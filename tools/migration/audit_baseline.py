@@ -1,0 +1,157 @@
+"""Read-only inventory of immutable FUUL Python baseline; optional reviewed local tests."""
+from __future__ import annotations
+
+import argparse
+import ast
+import collections
+import hashlib
+import importlib.metadata
+import json
+import os
+from pathlib import Path, PurePosixPath
+import platform
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+ARCHIVE_SHA256 = "5fe66f6431d9c321590cecf4203f0009caed8f50a57f8cb4cf1d7ce7517df5fa"
+BASELINE = "1d137e2da8e8ede685e4194e6a45670ecd29a3a5"
+REVIEWED = (
+    "test_startup_backup_guard.py", "test_adaptive_key_spend.py",
+    "test_backup_optimized.py", "test_db_backup_retention.py",
+    "test_backup_idle_policy.py", "test_ui_backup_nonblocking_contract.py",
+)
+
+def included(p):
+    return "__pycache__" not in p.parts and p.suffix not in (".pyc", ".pyo")
+
+def test_declarations(tree):
+    result = []
+    class Visitor(ast.NodeVisitor):
+        def __init__(self):
+            self.parents = []
+        def visit_ClassDef(self, node):
+            self.parents.append(node.name)
+            self.generic_visit(node)
+            self.parents.pop()
+        def visit_FunctionDef(self, node):
+            if node.name.startswith("test_"):
+                result.append({"symbol": "::".join([*self.parents, node.name]), "line": node.lineno})
+            self.parents.append(node.name)
+            self.generic_visit(node)
+            self.parents.pop()
+        visit_AsyncFunctionDef = visit_FunctionDef
+    Visitor().visit(tree)
+    return result
+
+def inventory():
+    archive = ROOT / "full_cycle_app99.zip"
+    assert hashlib.sha256(archive.read_bytes()).hexdigest() == ARCHIVE_SHA256, "archive digest mismatch"
+    files, tests, imports = [], [], collections.defaultdict(set)
+    groups = collections.Counter()
+    errors = []
+    expected = set()
+    with zipfile.ZipFile(archive) as source:
+        for entry in sorted(source.infolist(), key=lambda x: x.filename):
+            p = PurePosixPath(entry.filename)
+            if entry.is_dir() or not included(p):
+                continue
+            assert not p.is_absolute() and ".." not in p.parts and chr(92) not in entry.filename
+            assert p.parts[0] in ("src", "tests", "scripts") and str(p) not in expected
+            expected.add(str(p))
+            data = source.read(entry)
+            disk = ROOT.joinpath(*p.parts)
+            assert not disk.is_symlink() and disk.read_bytes() == data, f"source mismatch: {p}"
+            record = {"path": str(p), "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
+            files.append(record)
+            if p.suffix != ".py":
+                continue
+            group = p.parts[2] if p.parts[0] == "src" and len(p.parts) > 3 else p.parts[0]
+            groups[group] += 1
+            try:
+                tree = ast.parse(data, filename=str(p))
+            except SyntaxError as exc:
+                errors.append({"file": str(p), "error": str(exc)})
+                continue
+            record["lines"] = len(data.splitlines())
+            if p.parts[0] == "tests":
+                tests.extend({"path": str(p), **x} for x in test_declarations(tree))
+            if group == "_vendor":
+                continue
+            for node in ast.walk(tree):
+                roots = []
+                if isinstance(node, ast.Import):
+                    roots = [x.name.split(".")[0] for x in node.names]
+                elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+                    roots = [node.module.split(".")[0]]
+                for name in roots:
+                    if name not in sys.stdlib_module_names and name not in {"full_cycle_app", "source_contracts", "tests", "src"}:
+                        imports[name].add(str(p))
+    actual = {p.relative_to(ROOT).as_posix() for prefix in ("src", "tests", "scripts")
+              for p in (ROOT / prefix).rglob("*") if p.is_file() and included(p.relative_to(ROOT))}
+    assert actual == expected, {"added": sorted(actual - expected), "missing": sorted(expected - actual)}
+    assert len(files) == 828 and sum(x["bytes"] for x in files) == 8985394
+    assert sum(groups.values()) == 814 and len(tests) == 1421
+    assert not errors, errors
+    return {"baseline": BASELINE, "archive_sha256": ARCHIVE_SHA256, "files": files,
+            "python_modules_by_group": dict(sorted(groups.items())), "test_declarations": tests,
+            "nonstdlib_import_candidates": {k: sorted(v) for k, v in sorted(imports.items())},
+            "syntax_errors": errors, "notes": "AST declarations are not pytest collected cases. Import candidates are not a dependency lock."}
+
+def run_reviewed(out):
+    # Disposable copy, no inherited API tokens or repository credentials; only reviewed tests.
+    with tempfile.TemporaryDirectory(prefix="fuul-baseline-") as directory:
+        root = Path(directory)
+        for folder in ("src", "tests", "scripts"):
+            shutil.copytree(ROOT / folder, root / folder, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
+        home = root / "home"
+        home.mkdir()
+        env = {k: v for k, v in os.environ.items() if k.upper() in
+               {"PATH", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "SYSTEMDRIVE", "TMP", "TEMP", "LANG", "LC_ALL"}}
+        env.update(HOME=str(home), USERPROFILE=str(home), LOCALAPPDATA=str(home / "local"),
+                   APPDATA=str(home / "roaming"), FULL_CYCLE_DATA_DIR=str(root / "data"),
+                   PYTHONPATH=os.pathsep.join(str(root / p) for p in ("src", "tests")),
+                   PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTHONDONTWRITEBYTECODE="1",
+                   PYTHONIOENCODING="utf-8")
+        arch = subprocess.run([sys.executable, "scripts/check_architecture.py"], cwd=root, env=env,
+                              capture_output=True, encoding="utf-8", timeout=120)
+        (out / "architecture.txt").write_text(arch.stdout + arch.stderr, encoding="utf-8")
+        findings = [line for line in arch.stdout.splitlines() if line.startswith(" - ")]
+        assert arch.returncode == 1 and len(findings) == 19, "architecture baseline changed; investigate"
+        cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+               "--basetemp", str(root / "pytest"), "--junitxml", str(out / "reviewed.xml"),
+               *["tests/" + name for name in REVIEWED]]
+        result = subprocess.run(cmd, cwd=root, env=env, capture_output=True, encoding="utf-8", timeout=180)
+        (out / "reviewed.txt").write_text(result.stdout + result.stderr, encoding="utf-8")
+        print(result.stdout, result.stderr)
+        import xml.etree.ElementTree as ET
+        xml = ET.parse(out / "reviewed.xml")
+        cases = list(xml.iter("testcase"))
+        passed = sum(not any(c.find(tag) is not None for tag in ("failure", "error", "skipped")) for c in cases)
+        summary = {"selected": list(REVIEWED), "count": len(cases), "passed": passed,
+                   "exit_code": result.returncode, "architecture_findings": len(findings),
+                   "architecture_exit_code": arch.returncode}
+        (out / "reviewed-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        return 0 if result.returncode == 0 and len(cases) == passed == 25 else 1
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--run-reviewed", action="store_true")
+    args = parser.parse_args()
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    data = inventory()
+    env = {"python": sys.version, "platform": platform.platform(), "sqlite": sqlite3.sqlite_version,
+           "packages": sorted({(x.metadata["Name"], x.version) for x in importlib.metadata.distributions()})}
+    (out / "inventory.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out / "environment.json").write_text(json.dumps(env, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("FUUL_BASELINE files=828 python=814 test_declarations=1421 syntax_errors=0")
+    return run_reviewed(out) if args.run_reviewed else 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())

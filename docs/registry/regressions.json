@@ -1,4 +1,16 @@
 {
   "schema_version": 1,
-  "entries": []
+  "entries": [
+    {
+      "id": "BASE-ARCH-001",
+      "title": "Исходный архитектурный checker сообщает 19 нарушений",
+      "kind": "baseline_finding",
+      "status": "OPEN_REVIEW",
+      "source": "scripts/check_architecture.py",
+      "evidence_id": "E-M01-002",
+      "reproduction": "python scripts/check_architecture.py",
+      "expected_baseline": "exit 1, 12 global patch findings, 7 transitional file findings",
+      "notes": "Не считать автоматически функциональными дефектами. Не удалять до исследования контрактов, причин и зависимостей."
+    }
+  ]
 }

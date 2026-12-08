@@ -28,6 +28,173 @@
         "docs/STATUS.md"
       ],
       "decision": "Реестры и roadmap в Git; рабочие задачи в Issues; доказательства в CI и Git."
+    },
+    {
+      "id": "H-STORAGE-001",
+      "title": "Защитный снимок до миграции и безопасный запуск",
+      "scope": "historical_baseline",
+      "feature_id": "STORAGE-001",
+      "status": "PROVEN",
+      "rationale": "Докстринг startup_guard.py: прежний ZIP на каждом старте при изменении данных задерживал запуск; защиту миграций необходимо сохранить.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/storage/startup_guard.py",
+          "symbol": "StartupBackupGuard"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/app/main.py",
+          "symbol": "main"
+        },
+        "tests/test_startup_backup_guard.py::test_first_launch_requires_safety_backup_then_unchanged_launch_skips_it",
+        "tests/test_startup_backup_guard.py::test_new_code_or_schema_change_requires_presnapshot",
+        "tests/test_startup_backup_guard.py::test_marker_is_not_an_implicit_safety_snapshot",
+        "tests/test_startup_backup_guard.py::test_guard_only_reads_database_and_never_creates_missing_files",
+        "tests/test_startup_backup_guard.py::test_preupgrade_snapshot_contains_original_rows",
+        "tests/test_startup_backup_guard.py::test_guard_marker_is_written_atomically_and_tolerates_unicode_paths",
+        "tests/test_startup_backup_guard.py::test_main_window_is_shown_before_regular_auto_backup_is_queued",
+        "tests/test_startup_backup_guard.py::test_full_startup_runs_upgrade_snapshot_once_and_defers_regular_backup",
+        "tests/test_startup_backup_guard.py::test_backup_error_fails_closed_before_opening_database"
+      ],
+      "decision": "Сохранить контракт; альтернативы или изменение поведения требуют отдельного согласования."
+    },
+    {
+      "id": "H-STORAGE-002",
+      "title": "Согласованное резервное копирование и восстановление SQLite",
+      "scope": "historical_baseline",
+      "feature_id": "STORAGE-002",
+      "status": "PROVEN",
+      "rationale": "Комментарий теста test_streamed_hashes_zip_and_restore_preserve_wal_commits и докстринг DatabaseBackupManager; причина исключения очереди — привязка к конкретной сессии.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/storage/backup.py",
+          "symbol": "DatabaseBackupManager"
+        },
+        "tests/test_backup_optimized.py::test_log_only_changes_skip_automatic_but_manual_still_captures_logs",
+        "tests/test_backup_optimized.py::test_streamed_hashes_zip_and_restore_preserve_wal_commits"
+      ],
+      "decision": "Сохранить контракт; альтернативы или изменение поведения требуют отдельного согласования."
+    },
+    {
+      "id": "H-STORAGE-003",
+      "title": "Единый лимит хранения резервных копий",
+      "scope": "historical_baseline",
+      "feature_id": "STORAGE-003",
+      "status": "UNKNOWN",
+      "rationale": "Тесты и константа _MAX_BACKUPS подтверждают ограничение; исходная причина выбора числа семь неизвестна.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/storage/backup.py",
+          "symbol": "DatabaseBackupManager.prune_backups"
+        },
+        "tests/test_db_backup_retention.py::test_backup_retention_never_keeps_more_than_seven_archives",
+        "tests/test_db_backup_retention.py::test_backup_manager_prunes_legacy_overflow_on_startup"
+      ],
+      "decision": "Сохранить контракт; альтернативы или изменение поведения требуют отдельного согласования."
+    },
+    {
+      "id": "H-STORAGE-004",
+      "title": "Неблокирующие резервные копии",
+      "scope": "historical_baseline",
+      "feature_id": "STORAGE-004",
+      "status": "PROVEN",
+      "rationale": "Регрессионные контракты test_backup_idle_policy и test_ui_backup_nonblocking_contract явно направлены против конкуренции фоновых задач и зависания UI.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/ui/main_window/maintenance.py",
+          "symbol": "_start_periodic_db_backup"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/storage/ui/backups.py",
+          "symbol": "DatabaseBackupsDialog"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/storage/backup.py",
+          "symbol": "DatabaseBackupManager"
+        },
+        "tests/test_backup_idle_policy.py::test_automatic_backup_uses_fast_compression_policy",
+        "tests/test_backup_idle_policy.py::test_periodic_backup_is_gated_by_activity_registry",
+        "tests/test_ui_backup_nonblocking_contract.py::test_manual_backup_runs_on_qthread_not_ui",
+        "tests/test_ui_backup_nonblocking_contract.py::test_backup_workers_guard_parent_dialog_lifetime"
+      ],
+      "decision": "Сохранить контракт; альтернативы или изменение поведения требуют отдельного согласования."
+    },
+    {
+      "id": "H-UI-001",
+      "title": "Неблокирующая диагностика производительности",
+      "scope": "historical_baseline",
+      "feature_id": "UI-001",
+      "status": "PROVEN",
+      "rationale": "Докстринг test_ui_backup_nonblocking_contract.py: регрессионные контракты исправлений зависания GUI.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/ui/main_window/maintenance.py",
+          "symbol": "_run_performance_background"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/ui/performance.py",
+          "symbol": "PerformanceDiagnosticsDialog"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/common/performance.py",
+          "symbol": "PerformanceProfiler"
+        },
+        "tests/test_ui_backup_nonblocking_contract.py::test_timer_callbacks_offload_profiler_io",
+        "tests/test_ui_backup_nonblocking_contract.py::test_diagnostics_refresh_does_not_flush_sqlite"
+      ],
+      "decision": "Сохранить контракт; альтернативы или изменение поведения требуют отдельного согласования."
+    },
+    {
+      "id": "H-TRANS-001",
+      "title": "Адаптивные пакеты перевода с контролем лимитов",
+      "scope": "historical_baseline",
+      "feature_id": "TRANS-001",
+      "status": "PROVEN",
+      "rationale": "Докстринг AdaptiveKeySpendPlanner и тесты: ограничение ёмкостью важнее роста, планировщик не зависит от Qt/движка.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/adaptive_spend.py",
+          "symbol": "AdaptiveKeySpendPlanner"
+        },
+        "tests/test_adaptive_key_spend.py::test_adaptive_wave_grows_10_to_15_after_clean_wave",
+        "tests/test_adaptive_key_spend.py::test_adaptive_wave_is_capped_by_remaining_request_budget",
+        "tests/test_adaptive_key_spend.py::test_adaptive_wave_learns_real_request_cost_and_shrinks_on_errors",
+        "tests/test_adaptive_key_spend.py::test_deferred_failures_are_retried_only_after_first_pass"
+      ],
+      "decision": "Сохранить контракт; альтернативы или изменение поведения требуют отдельного согласования."
+    },
+    {
+      "id": "H-TRANS-002",
+      "title": "Отбор допустимых ключей Gemini",
+      "scope": "historical_baseline",
+      "feature_id": "TRANS-002",
+      "status": "INFERRED",
+      "rationale": "Докстринг usable_gemini_keys и тесты подтверждают фильтрацию; историческая причина появления AQ не установлена.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/adaptive_spend.py",
+          "symbol": "usable_gemini_keys"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/api_keys.py",
+          "symbol": "is_valid_gemini_api_key"
+        },
+        "tests/test_adaptive_key_spend.py::test_usable_gemini_keys_filters_invalid_and_exhausted",
+        "tests/test_adaptive_key_spend.py::test_usable_gemini_keys_accepts_aq_and_skips_provider_rejected"
+      ],
+      "decision": "Сохранить контракт; альтернативы или изменение поведения требуют отдельного согласования."
     }
   ]
 }

@@ -7,7 +7,7 @@
 | M00 | Зафиксирован оригинальный Python-код и подтверждён импорт | — | DONE | [Приёмка](acceptance/M00.md) |
 | M01 | Воспроизводимая среда Python, исходные тесты и запуск | M00 | ACTIVE | [#1](https://github.com/Lalalalendia/fuul/issues/1) |
 | M02 | Полная инвентаризация функций и сценариев | M00 | ACTIVE | [#2](https://github.com/Lalalalendia/fuul/issues/2) |
-| M03 | Исторические контракты, решения, ограничения и регрессии | M02 (итеративно) | PLANNED | [#2](https://github.com/Lalalalendia/fuul/issues/2) |
+| M03 | Исторические контракты, решения, ограничения и регрессии | M02 (итеративно) | ACTIVE | [#2](https://github.com/Lalalalendia/fuul/issues/2) |
 | M04 | Воспроизводимый стенд Python/Rust, fixtures, CI | M01, M02–M03 | PLANNED | [#3](https://github.com/Lalalalendia/fuul/issues/3) |
 | M05 | Архитектура Rust с обоснованными альтернативами | M02–M04 | PLANNED | ADR и приёмка архитектуры |
 | M06 | Хранение данных, настройки, резервные копии | M04–M05 | PLANNED | Совместимость и восстановление |

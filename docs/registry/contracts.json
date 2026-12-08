@@ -1,4 +1,172 @@
 {
   "schema_version": 1,
-  "entries": []
+  "entries": [
+    {
+      "id": "C-STORAGE-001",
+      "feature_id": "STORAGE-001",
+      "behavior": "При первом запуске, изменении сборки или схемы требуется защитный снимок; изменение только строк не требует снимка на критическом пути. Маркер готовности после открытия/миграции; ошибка защитного снимка блокирует запуск до открытия базы. Проверка схемы не создаёт БД.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/storage/startup_guard.py",
+          "symbol": "StartupBackupGuard"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/app/main.py",
+          "symbol": "main"
+        }
+      ],
+      "test_refs": [
+        "tests/test_startup_backup_guard.py::test_first_launch_requires_safety_backup_then_unchanged_launch_skips_it",
+        "tests/test_startup_backup_guard.py::test_new_code_or_schema_change_requires_presnapshot",
+        "tests/test_startup_backup_guard.py::test_marker_is_not_an_implicit_safety_snapshot",
+        "tests/test_startup_backup_guard.py::test_guard_only_reads_database_and_never_creates_missing_files",
+        "tests/test_startup_backup_guard.py::test_preupgrade_snapshot_contains_original_rows",
+        "tests/test_startup_backup_guard.py::test_guard_marker_is_written_atomically_and_tolerates_unicode_paths",
+        "tests/test_startup_backup_guard.py::test_main_window_is_shown_before_regular_auto_backup_is_queued",
+        "tests/test_startup_backup_guard.py::test_full_startup_runs_upgrade_snapshot_once_and_defers_regular_backup",
+        "tests/test_startup_backup_guard.py::test_backup_error_fails_closed_before_opening_database"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Реальные SQLite и ZIP; два сценария запуска используют Qt-заглушки, один — проверку исходника."
+    },
+    {
+      "id": "C-STORAGE-002",
+      "feature_id": "STORAGE-002",
+      "behavior": "Сохраняются подтверждённые WAL-транзакции; SHA-256 манифеста соответствует байтам архива. Изменения только диагностики не создают новую автоматическую копию; ручная копия включает диагностику. Browser profile и transient queue_snapshot.db исключены.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/storage/backup.py",
+          "symbol": "DatabaseBackupManager"
+        }
+      ],
+      "test_refs": [
+        "tests/test_backup_optimized.py::test_log_only_changes_skip_automatic_but_manual_still_captures_logs",
+        "tests/test_backup_optimized.py::test_streamed_hashes_zip_and_restore_preserve_wal_commits"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "WAL и restore исполнены на Linux; исключения профилей зафиксированы из кода, отдельные тесты ещё не сопоставлены."
+    },
+    {
+      "id": "C-STORAGE-003",
+      "feature_id": "STORAGE-003",
+      "behavior": "Не более семи архивов, независимо от причины создания; при запуске удаляются старейшие при превышении лимита.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/storage/backup.py",
+          "symbol": "DatabaseBackupManager.prune_backups"
+        }
+      ],
+      "test_refs": [
+        "tests/test_db_backup_retention.py::test_backup_retention_never_keeps_more_than_seven_archives",
+        "tests/test_db_backup_retention.py::test_backup_manager_prunes_legacy_overflow_on_startup"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Синтетические SQLite и ZIP; происхождение числа семь неизвестно."
+    },
+    {
+      "id": "C-STORAGE-004",
+      "feature_id": "STORAGE-004",
+      "behavior": "Периодическая копия не конкурирует с translation/source/publish/qc/statistics/chrome; ручная копия и планирование восстановления в worker; закрытие диалога ограничено при активной операции. У automatic сжатие 1, у manual 6.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/ui/main_window/maintenance.py",
+          "symbol": "_start_periodic_db_backup"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/storage/ui/backups.py",
+          "symbol": "DatabaseBackupsDialog"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/storage/backup.py",
+          "symbol": "DatabaseBackupManager"
+        }
+      ],
+      "test_refs": [
+        "tests/test_backup_idle_policy.py::test_automatic_backup_uses_fast_compression_policy",
+        "tests/test_backup_idle_policy.py::test_periodic_backup_is_gated_by_activity_registry",
+        "tests/test_ui_backup_nonblocking_contract.py::test_manual_backup_runs_on_qthread_not_ui",
+        "tests/test_ui_backup_nonblocking_contract.py::test_backup_workers_guard_parent_dialog_lifetime"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Четыре проверки исходника; реальный GUI, время ответа и конкурентность не проверены."
+    },
+    {
+      "id": "C-UI-001",
+      "feature_id": "UI-001",
+      "behavior": "Снятие/сохранение метрик выполняется в фоне; повторные активные workers не дублируются; обновление окна диагностики и список сессий не делают синхронный flush SQLite.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/ui/main_window/maintenance.py",
+          "symbol": "_run_performance_background"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/ui/performance.py",
+          "symbol": "PerformanceDiagnosticsDialog"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/common/performance.py",
+          "symbol": "PerformanceProfiler"
+        }
+      ],
+      "test_refs": [
+        "tests/test_ui_backup_nonblocking_contract.py::test_timer_callbacks_offload_profiler_io",
+        "tests/test_ui_backup_nonblocking_contract.py::test_diagnostics_refresh_does_not_flush_sqlite"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Две проверки исходника; измерений задержки и реального GUI нет."
+    },
+    {
+      "id": "C-TRANS-001",
+      "feature_id": "TRANS-001",
+      "behavior": "Успешная волна растёт 1,5x (10→15); бюджет ограничивает рост, запас 90%; фактическая стоимость обновляется, ошибочные волны уменьшают размер; отложенные неудачи повторяются только после первого прохода.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/adaptive_spend.py",
+          "symbol": "AdaptiveKeySpendPlanner"
+        }
+      ],
+      "test_refs": [
+        "tests/test_adaptive_key_spend.py::test_adaptive_wave_grows_10_to_15_after_clean_wave",
+        "tests/test_adaptive_key_spend.py::test_adaptive_wave_is_capped_by_remaining_request_budget",
+        "tests/test_adaptive_key_spend.py::test_adaptive_wave_learns_real_request_cost_and_shrinks_on_errors",
+        "tests/test_adaptive_key_spend.py::test_deferred_failures_are_retried_only_after_first_pass"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Чистые локальные алгоритмы; реальный API не вызывался."
+    },
+    {
+      "id": "C-TRANS-002",
+      "feature_id": "TRANS-002",
+      "behavior": "Фильтрация невалидных, дублирующихся, не-Gemini, исчерпанных по модели и отвергнутых авторизацией ключей; допустимы поддерживаемые форматы AIza и AQ.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/adaptive_spend.py",
+          "symbol": "usable_gemini_keys"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/api_keys.py",
+          "symbol": "is_valid_gemini_api_key"
+        }
+      ],
+      "test_refs": [
+        "tests/test_adaptive_key_spend.py::test_usable_gemini_keys_filters_invalid_and_exhausted",
+        "tests/test_adaptive_key_spend.py::test_usable_gemini_keys_accepts_aq_and_skips_provider_rejected"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Подставные настройки и ключи, без live-запросов; отдельные негативные ветки ещё не сопоставлены."
+    }
+  ]
 }

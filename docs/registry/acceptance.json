@@ -9,6 +9,23 @@
       "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48036249129",
       "evidence": "docs/acceptance/M00.md",
       "limits": "import only"
+    },
+    {
+      "id": "E-M01-001",
+      "scope": "M01 reviewed Python tests",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "environment": "local Linux x86_64; Python 3.13.5; SQLite 3.46.1; pytest 9.0.2",
+      "evidence": "docs/acceptance/M01-initial.md",
+      "limits": "25 allowlisted tests only; GUI stubs/source checks; no full run, no live calls, no Rust; CI repeat pending"
+    },
+    {
+      "id": "E-M01-002",
+      "scope": "M01 original architecture checker",
+      "status": "FAIL",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "evidence": "docs/acceptance/M01-initial.md",
+      "limits": "19 existing findings; not a new Rust regression"
     }
   ]
 }

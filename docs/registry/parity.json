@@ -1,4 +1,230 @@
 {
   "schema_version": 1,
-  "entries": []
+  "entries": [
+    {
+      "feature_id": "STORAGE-001",
+      "python_test": "tests/test_startup_backup_guard.py::test_first_launch_requires_safety_backup_then_unchanged_launch_skips_it",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-001",
+      "python_test": "tests/test_startup_backup_guard.py::test_new_code_or_schema_change_requires_presnapshot",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-001",
+      "python_test": "tests/test_startup_backup_guard.py::test_marker_is_not_an_implicit_safety_snapshot",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-001",
+      "python_test": "tests/test_startup_backup_guard.py::test_guard_only_reads_database_and_never_creates_missing_files",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-001",
+      "python_test": "tests/test_startup_backup_guard.py::test_preupgrade_snapshot_contains_original_rows",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-001",
+      "python_test": "tests/test_startup_backup_guard.py::test_guard_marker_is_written_atomically_and_tolerates_unicode_paths",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-001",
+      "python_test": "tests/test_startup_backup_guard.py::test_main_window_is_shown_before_regular_auto_backup_is_queued",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-001",
+      "python_test": "tests/test_startup_backup_guard.py::test_full_startup_runs_upgrade_snapshot_once_and_defers_regular_backup",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-001",
+      "python_test": "tests/test_startup_backup_guard.py::test_backup_error_fails_closed_before_opening_database",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-002",
+      "python_test": "tests/test_backup_optimized.py::test_log_only_changes_skip_automatic_but_manual_still_captures_logs",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-002",
+      "python_test": "tests/test_backup_optimized.py::test_streamed_hashes_zip_and_restore_preserve_wal_commits",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-003",
+      "python_test": "tests/test_db_backup_retention.py::test_backup_retention_never_keeps_more_than_seven_archives",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-003",
+      "python_test": "tests/test_db_backup_retention.py::test_backup_manager_prunes_legacy_overflow_on_startup",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-004",
+      "python_test": "tests/test_backup_idle_policy.py::test_automatic_backup_uses_fast_compression_policy",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-004",
+      "python_test": "tests/test_backup_idle_policy.py::test_periodic_backup_is_gated_by_activity_registry",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-004",
+      "python_test": "tests/test_ui_backup_nonblocking_contract.py::test_manual_backup_runs_on_qthread_not_ui",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-004",
+      "python_test": "tests/test_ui_backup_nonblocking_contract.py::test_backup_workers_guard_parent_dialog_lifetime",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "UI-001",
+      "python_test": "tests/test_ui_backup_nonblocking_contract.py::test_timer_callbacks_offload_profiler_io",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "UI-001",
+      "python_test": "tests/test_ui_backup_nonblocking_contract.py::test_diagnostics_refresh_does_not_flush_sqlite",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-001",
+      "python_test": "tests/test_adaptive_key_spend.py::test_adaptive_wave_grows_10_to_15_after_clean_wave",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-001",
+      "python_test": "tests/test_adaptive_key_spend.py::test_adaptive_wave_is_capped_by_remaining_request_budget",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-001",
+      "python_test": "tests/test_adaptive_key_spend.py::test_adaptive_wave_learns_real_request_cost_and_shrinks_on_errors",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-001",
+      "python_test": "tests/test_adaptive_key_spend.py::test_deferred_failures_are_retried_only_after_first_pass",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-002",
+      "python_test": "tests/test_adaptive_key_spend.py::test_usable_gemini_keys_filters_invalid_and_exhausted",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-002",
+      "python_test": "tests/test_adaptive_key_spend.py::test_usable_gemini_keys_accepts_aq_and_skips_provider_rejected",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-001",
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    }
+  ]
 }
