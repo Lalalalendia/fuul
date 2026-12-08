@@ -34,10 +34,10 @@
 | Риск восстановления SQLite | [#4](https://github.com/Lalalalendia/fuul/issues/4): Windows open handle / неатомарность набора БД |
 | Исходный архитектурный checker | FAIL: 19 замечаний |
 | Изучено / реализовано / принято функций | Не рассчитывается до фиксации реестра |
-| Подтверждённый Rust-паритет | M04 lab: 8650 domain states + 14049 watchdog states + 692 marker results на ОС, 4/4 CI PASS; reusable core 2/2 PASS; 6 unit tests + 23391 comparisons per OS; SOURCE-001 typed order candidate CI_PENDING; production-функции не приняты |
+| Подтверждённый Rust-паритет | M04 lab: 8650 domain states + 14049 watchdog states + 692 marker results на ОС, 4/4 CI PASS; reusable core 2/2 PASS; 6 unit tests + 23391 comparisons per OS; SOURCE-001 typed order policy PASS (7654 scenarios/60691 rows per OS); production-функции не приняты |
 | Автообновление FUUL | Не реализовано |
 
 ## Следующее действие
-M01/M02: 6 партий, дальнейшая классификация тестов и optional runtime dependencies; #4 остаётся открытым. M04: обе лаборатории PASS на обеих ОС; переиспользуемый Rust core PASS ([приёмка](acceptance/M04-core.md)); добавлен SOURCE-001 typed order candidate, [границы](architecture/RUST_CORE.md); интеграция не начата. [Пакет 7](acceptance/M01-batch7.md). Не выдавать статический анализ за исполнение тестов. Исходные дефекты и ограничения окружения фиксировать отдельно.
+M01/M02: 6 партий, дальнейшая классификация тестов и optional runtime dependencies; #4 остаётся открытым. M04: обе лаборатории PASS на обеих ОС; переиспользуемый Rust core PASS ([приёмка](acceptance/M04-core.md)); SOURCE-001 typed order policy PASS ([приёмка](acceptance/M04-chapter-order.md)), [границы](architecture/RUST_CORE.md); интеграция не начата. [Пакет 7](acceptance/M01-batch7.md). Не выдавать статический анализ за исполнение тестов. Исходные дефекты и ограничения окружения фиксировать отдельно.
 
 Обновление статуса: в том же PR, который изменяет проверяемый этап или реестр. Состояние исполнения CI берётся из CI, не из предположений.

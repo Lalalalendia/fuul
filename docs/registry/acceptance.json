@@ -261,6 +261,16 @@
       "environment": "CPython 3.13.5 Linux; isolated fresh extraction; pytest; network and process Python audit hook",
       "evidence": "docs/acceptance/M01-batch7.md",
       "limits": "67 PASS /65 AST declarations /14 modules; no actual Chromium/Qt live services. Source structure checks require target-specific applicability review."
+    },
+    {
+      "id": "E-M04-004",
+      "scope": "M04 reusable chapter-order typed policy",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "rust_sha": "128f1af7693dfcbf8b7c954293eefa4c557d2258",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48051418727",
+      "evidence": "docs/acceptance/M04-chapter-order.md",
+      "limits": "13 Rust unit tests per OS (7 new); 7654 chapter scenarios /60691 rows per OS, no mismatch. Rust title parsing, real TOC/EPUB/SQLite and lifecycle integration excluded."
     }
   ]
 }

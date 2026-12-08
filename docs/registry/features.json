@@ -728,18 +728,19 @@
         "L7"
       ],
       "evidence_ids": [
-        "E-M01-005"
+        "E-M01-005",
+        "E-M04-004"
       ],
       "blockers": [
-        "Rust CI pending; full title-number extraction, actual TOC/EPUB integration and translation preflight NOT RUN"
+        "Rust title-number extraction NOT RUN; TOC/EPUB persistence and translation lifecycle preflight integration NOT RUN; full caller contract not accepted."
       ],
-      "notes": "Локальные SQLite, EPUB, чистый алгоритм и проверка lifecycle source; живой сайт не запрашивался. Typed order-policy candidate, separate from title parsing. No parity claim before CI.",
+      "notes": "Локальные SQLite, EPUB, чистый алгоритм и проверка lifecycle source; живой сайт не запрашивался. Typed order-policy candidate, separate from title parsing. No parity claim before CI. CI PASS on Linux and Windows for 7654 typed sequences (60691 rows), all analysis flags, row positions and exact diagnostic matched. Full feature stage unchanged.",
       "candidate_refs": [
         "rust/crates/source-core/src/chapter_order.rs",
         "rust/crates/parity-runner/src/bin/chapter_order.rs",
         "tools/migration/parity/run_chapter_order.py"
       ],
-      "candidate_status": "CI_PENDING"
+      "candidate_status": "TYPED_POLICY_PARITY_PASS"
     },
     {
       "id": "SOURCE-002",
