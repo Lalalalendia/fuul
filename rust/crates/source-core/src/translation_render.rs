@@ -48,42 +48,7 @@ pub fn sequence_ratio(a: &str, b: &str) -> f64 {
     let mut queue = vec![(0, a.len(), 0, b.len())];
     let mut matched = 0usize;
     while let Some((alo, ahi, blo, bhi)) = queue.pop() {
-        let (mut bi, mut bj, mut size) = (alo, blo, 0usize);
-        let mut previous = HashMap::<usize, usize>::new();
-        for i in alo..ahi {
-            let mut next = HashMap::new();
-            if let Some(positions) = b2j.get(&a[i]) {
-                for &j in positions {
-                    if j < blo {
-                        continue;
-                    }
-                    if j >= bhi {
-                        break;
-                    }
-                    let k = j
-                        .checked_sub(1)
-                        .and_then(|k| previous.get(&k))
-                        .copied()
-                        .unwrap_or(0)
-                        + 1;
-                    next.insert(j, k);
-                    if k > size {
-                        bi = i + 1 - k;
-                        bj = j + 1 - k;
-                        size = k;
-                    }
-                }
-            }
-            previous = next;
-        }
-        while bi > alo && bj > blo && a[bi - 1] == b[bj - 1] {
-            bi -= 1;
-            bj -= 1;
-            size += 1;
-        }
-        while bi + size < ahi && bj + size < bhi && a[bi + size] == b[bj + size] {
-            size += 1;
-        }
+        let (bi, bj, size) = longest_match(&a, &b, &b2j, (alo, ahi, blo, bhi));
         if size == 0 {
             continue;
         }
@@ -97,6 +62,51 @@ pub fn sequence_ratio(a: &str, b: &str) -> f64 {
     }
     2.0 * matched as f64 / (a.len() + b.len()) as f64
 }
+fn longest_match(
+    a: &[char],
+    b: &[char],
+    b2j: &HashMap<char, Vec<usize>>,
+    (alo, ahi, blo, bhi): (usize, usize, usize, usize),
+) -> (usize, usize, usize) {
+    let (mut bi, mut bj, mut size) = (alo, blo, 0usize);
+    let mut previous = HashMap::<usize, usize>::new();
+    for i in alo..ahi {
+        let mut next = HashMap::new();
+        if let Some(positions) = b2j.get(&a[i]) {
+            for &j in positions {
+                if j < blo {
+                    continue;
+                }
+                if j >= bhi {
+                    break;
+                }
+                let k = j
+                    .checked_sub(1)
+                    .and_then(|k| previous.get(&k))
+                    .copied()
+                    .unwrap_or(0)
+                    + 1;
+                next.insert(j, k);
+                if k > size {
+                    bi = i + 1 - k;
+                    bj = j + 1 - k;
+                    size = k;
+                }
+            }
+        }
+        previous = next;
+    }
+    while bi > alo && bj > blo && a[bi - 1] == b[bj - 1] {
+        bi -= 1;
+        bj -= 1;
+        size += 1;
+    }
+    while bi + size < ahi && bj + size < bhi && a[bi + size] == b[bj + size] {
+        size += 1;
+    }
+    (bi, bj, size)
+}
+
 fn sorted_pair<'a>(a: &'a str, b: &'a str) -> (&'a str, &'a str) {
     if cp(a) <= cp(b) {
         (a, b)

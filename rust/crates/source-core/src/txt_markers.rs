@@ -19,23 +19,25 @@ const CONTEXT: &str = "__CONTEXT_INDENT_ANALYSIS__";
 fn regex(pattern: &str) -> Regex {
     Regex::new(pattern).expect("constant pattern")
 }
+fn cjk_digit(c: char) -> Option<i64> {
+    match c {
+        '〇' => Some(0),
+        '两' | '兩' => Some(2),
+        _ => "零一二三四五六七八九".chars().position(|v| v == c).map(|i| i as i64),
+    }
+}
+
 fn cjk_number(s: &str) -> Option<i64> {
     if s.chars().all(|c| decimal_digit(c).is_some()) {
         return parse_digits(s).ok();
     }
     let (mut total, mut section, mut number) = (0i64, 0i64, 0i64);
     for c in s.chars() {
+        if let Some(value) = cjk_digit(c) {
+            number = value;
+            continue;
+        }
         match c {
-            '零' | '〇' => number = 0,
-            '一' => number = 1,
-            '二' | '两' | '兩' => number = 2,
-            '三' => number = 3,
-            '四' => number = 4,
-            '五' => number = 5,
-            '六' => number = 6,
-            '七' => number = 7,
-            '八' => number = 8,
-            '九' => number = 9,
             '十' | '百' | '千' => {
                 let u = match c {
                     '十' => 10,
@@ -319,8 +321,7 @@ fn display(p: &str) -> String {
     )
     .to_owned()
 }
-pub fn discover(text: &str) -> Vec<Value> {
-    let ls = lines(text);
+fn marker_candidates(ls: &[&str]) -> (BTreeSet<String>, usize, usize) {
     let total = ls.len();
     let mut sample = (0..total.min(5000)).collect::<BTreeSet<_>>();
     if total > 15000 {
@@ -332,7 +333,6 @@ pub fn discover(text: &str) -> Vec<Value> {
     let zhan = regex(&format!(r"^([章节回卷])\s*({CJK})"));
     let (mut numeric, mut starts) = (HashMap::new(), HashMap::new());
     let (mut indent_hits, mut potential) = (0usize, 0usize);
-    let indent = |s: &str| s.chars().next().is_some_and(py_space);
     for i in sample {
         let line = ls[i];
         let l = line.trim_start_matches(py_space);
@@ -375,6 +375,17 @@ pub fn discover(text: &str) -> Vec<Value> {
             candidates.insert(format!(r"^{}\s", regex::escape(&word)));
         }
     }
+    (candidates, potential, indent_hits)
+}
+
+fn indent(s: &str) -> bool {
+    s.chars().next().is_some_and(py_space)
+}
+
+pub fn discover(text: &str) -> Vec<Value> {
+    let ls = lines(text);
+    let total = ls.len();
+    let (candidates, potential, indent_hits) = marker_candidates(&ls);
     let mut offset = vec![0usize];
     for l in &ls {
         offset.push(offset.last().unwrap() + l.chars().count() + 1);

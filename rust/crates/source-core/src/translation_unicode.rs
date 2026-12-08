@@ -34,7 +34,7 @@ pub(crate) fn nfkc(s: &str) -> String {
     s.nfkc().collect()
 }
 pub(crate) fn normalize_key(s: &str) -> String {
-    casefold(&nfkc(crate::book_text::trim(s)))
+    casefold(&nfkc(crate::text_whitespace::trim(s)))
 }
 pub(crate) fn is_word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'

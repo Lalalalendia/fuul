@@ -39,6 +39,7 @@ pub mod ready_translation;
 pub mod request_budget;
 pub mod source_snapshot;
 mod text_units;
+mod text_whitespace;
 pub mod translation_atoms;
 pub mod translation_context;
 pub mod translation_coverage;
