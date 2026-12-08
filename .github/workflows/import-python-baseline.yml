@@ -1,0 +1,80 @@
+name: Import Python baseline
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/import-python-baseline.yml'
+      - 'full_cycle_app99.zip'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: python-baseline-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+      - name: Validate and extract original source without executing it
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import pathlib
+          import stat
+          import zipfile
+          archive = pathlib.Path("full_cycle_app99.zip")
+          expected = "5fe66f6431d9c321590cecf4203f0009caed8f50a57f8cb4cf1d7ce7517df5fa"
+          if hashlib.sha256(archive.read_bytes()).hexdigest() != expected:
+              raise SystemExit("Unexpected archive digest")
+          planned = {}
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  if item.is_dir():
+                      continue
+                  p = pathlib.PurePosixPath(item.filename)
+                  if p.is_absolute() or ".." in p.parts or "\\" in item.filename:
+                      raise SystemExit("Unsafe archive path")
+                  if "__pycache__" in p.parts or p.suffix in (".pyc", ".pyo"):
+                      continue
+                  if not p.parts or p.parts[0] not in ("src", "tests", "scripts"):
+                      raise SystemExit(f"Unexpected path: {p}")
+                  mode = (item.external_attr >> 16) & 0o170000
+                  if mode not in (0, stat.S_IFREG):
+                      raise SystemExit(f"Nonregular archive entry: {p}")
+                  if p in planned:
+                      raise SystemExit(f"Duplicate path: {p}")
+                  data = z.read(item)
+                  dst = pathlib.Path(p)
+                  if dst.is_symlink() or any(parent.is_symlink() for parent in dst.parents):
+                      raise SystemExit(f"Symlink destination: {p}")
+                  if dst.exists() and (not dst.is_file() or dst.read_bytes() != data):
+                      raise SystemExit(f"Conflicting existing path: {p}")
+                  planned[p] = data
+          if len(planned) != 828 or sum(map(len, planned.values())) != 8985394:
+              raise SystemExit("Baseline count or size mismatch")
+          for p, data in planned.items():
+              dst = pathlib.Path(p)
+              dst.parent.mkdir(parents=True, exist_ok=True)
+              dst.write_bytes(data)
+          for p, data in planned.items():
+              if pathlib.Path(p).read_bytes() != data:
+                  raise SystemExit(f"Verification failed: {p}")
+          print("FUUL_BASELINE_VERIFIED files=828 bytes=8985394")
+          PY
+      - name: Commit and publish validated baseline
+        shell: bash
+        run: |
+          git add -- src tests scripts
+          if git diff --cached --quiet; then
+            echo "Baseline already imported"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Import verified original Python baseline (828 source and test files)"
+          git push origin HEAD:main
