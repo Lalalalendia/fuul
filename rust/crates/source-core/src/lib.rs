@@ -19,6 +19,9 @@ pub mod translation_prompt;
 pub mod glossary_matcher;
 pub mod chapter_context;
 pub mod translation_context;
+pub mod source_snapshot;
+pub mod translation_atoms;
+pub mod request_budget;
 mod translation_unicode;
 
 use std::collections::HashMap;

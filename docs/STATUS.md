@@ -54,4 +54,6 @@ M01/M02: 7 партий, дальнейшая классификация тес�
 
 - M07 translation/glossary PR #19 merged: 172/172 per OS, CI 48085558556; evidence-backed discovery/canonization, enforcement/promotion, merge and prompt composition. Versioned chapter context, semantic preflight persistence, providers and execution remain open.
 
-- M07 translation-context candidate: exact longest-first compiled matcher, chapter-specific glossary versions, authority/context conflict diagnostics, bounded predecessor continuity and snapshot freshness, adjacent chapter batching, model-facing context. CI pending; prepared source unit parsing, semantic response validation/ledger and providers remain open.
+- M07 translation-context PR #20 merged: 96/96 per OS, CI 48089292752; exact matcher, chapter glossary versions, authority/context conflicts, bounded continuity, snapshot freshness and context prompt.  prepared source unit parsing, semantic response validation/ledger and providers remain open.
+
+- M07 prepared-source candidate: DOM text slots, immutable source/target snapshots, original positional noise classification and source units, provider markers and atom protocol, request packing/debt ownership/fair admission. CI pending; media/link placeholders, prepared-cache orchestration, semantic preflight ledger, provider response reconciliation and execution remain open.
