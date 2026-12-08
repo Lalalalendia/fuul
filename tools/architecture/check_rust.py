@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 import io
+import difflib
 import json
 from pathlib import Path
 import shutil
@@ -289,6 +290,13 @@ def main():
         # Do not let either untouched or newly changed files drift afterwards.
         drift = sorted(k for k, value in original.items() if value != formatted_current[k])
         format_errors = drift
+        # Diagnostic only: display the exact pinned formatter's required changes.
+        for path in drift:
+            print(''.join(difflib.unified_diff(
+                original[path].decode('utf-8').splitlines(keepends=True),
+                formatted_current[path].decode('utf-8').splitlines(keepends=True),
+                fromfile=path, tofile=path + ' (rustfmt)',
+            )))
         current = reports["current"]["violations"]
         blocking = {
             label: regressions(current, reports[label]["violations"])

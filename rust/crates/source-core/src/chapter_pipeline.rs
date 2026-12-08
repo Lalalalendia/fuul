@@ -74,7 +74,7 @@ pub fn finish(
     let final_html = publication_gate::finalize(source, &restored, path)?;
     let target = source_snapshot::prepare_target(&final_html);
     let body = field(&target, "combined_text");
-    let title = crate::publish_text::snapshot_dom(&final_html).0;
+    let title = crate::html_slots::snapshot_dom(&final_html).0;
     let qc = quality::chapter(&json!({"title":title,"body":body,"chapter_no":chapter_no}))?;
     let qc = quality::attach(
         &qc,

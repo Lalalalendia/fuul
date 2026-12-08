@@ -2,7 +2,7 @@
 //! results. Never call publication automatically merely because this gate passes.
 use crate::{
     book_text::{py_space, trim, Result},
-    publish_text::snapshot_dom,
+    html_slots::snapshot_dom,
     source_snapshot::{self as s, BOILERPLATE, NEXT},
 };
 use regex::Regex;
