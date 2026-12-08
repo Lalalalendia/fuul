@@ -94,6 +94,8 @@ def inventory(root, crates):
             else:
                 module = ("@" + parts[0], *parts[1:])
             key = p.relative_to(root.parent).as_posix()
+            if (name, module) in modules:
+                raise RuntimeError(f"duplicate module identity: {key}")
             modules[(name, module)] = {"path": p, "key": key, "test": test}
     return modules
 

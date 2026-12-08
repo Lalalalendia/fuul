@@ -48,7 +48,7 @@ struct Facts {
 
 impl Facts {
     fn record_path(&mut self, path: Vec<String>, kind: &str, span: Span) {
-        if path.len() > 1 {
+        if path.len() > 1 || (kind != "path" && kind != "macro" && !path.is_empty()) {
             self.paths.push(json!({
                 "path": path, "scope": self.scope,
                 "kind": kind, "line": span.start().line,
