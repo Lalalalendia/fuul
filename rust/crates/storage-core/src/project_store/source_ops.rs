@@ -2,7 +2,7 @@
 use super::base::{changed, clean, one, query, require_id, ProjectStore};
 use crate::Result;
 use regex::Regex;
-use rusqlite::{params, OptionalExtension, TransactionBehavior};
+use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde_json::{json, Value};
 use std::{collections::BTreeSet, sync::OnceLock};
 
@@ -145,35 +145,7 @@ impl ProjectStore {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let candidates=query(&tx,"SELECT id,source_url FROM project_sources WHERE project_id=? ORDER BY toc_count DESC,is_primary DESC,id ASC",[v.project])?;
-        let mut existing = candidates
-            .iter()
-            .find(|r| clean(field(r, "source_url")) == url);
-        if existing.is_none() {
-            for row in &candidates {
-                if source_url_identity(field(row, "source_url"))? == identity {
-                    existing = Some(row);
-                    break;
-                }
-            }
-        }
-        let existing = existing.and_then(|r| r["id"].as_i64());
-        if let Some(id) = existing {
-            if tx
-                .query_row(
-                    "SELECT 1 FROM project_source_catalog_links WHERE project_source_id=?",
-                    [id],
-                    |r| r.get::<_, i64>(0),
-                )
-                .optional()?
-                .is_some()
-            {
-                return Err(
-                    "Источник связан с внешним China Manager; нельзя перезаписывать его привязку"
-                        .into(),
-                );
-            }
-        }
+        let existing = existing_source_id(&tx, v.project, &url, &identity)?;
         tx.execute(
             "UPDATE project_sources SET is_primary=0 WHERE project_id=?",
             [v.project],
@@ -316,23 +288,7 @@ impl ProjectStore {
     /// representations. Archive identity is checked by the caller before this operation.
     pub fn import_source_snapshots(&mut self, source: i64, items: &[Value]) -> Result<Value> {
         require_id(source)?;
-        let mut indexes = BTreeSet::new();
-        for item in items {
-            let i = item["chapter_index"].as_i64().unwrap_or(0);
-            if i <= 0 || !indexes.insert(i) {
-                return Err("Некорректный или повторяющийся chapter_index в source-импорте".into());
-            }
-            if [
-                "source_text",
-                "normalized_source_text",
-                "edited_source_text",
-            ]
-            .iter()
-            .all(|k| clean(field(item, k)).is_empty())
-            {
-                return Err("Source-глава пуста".into());
-            }
-        }
+        let indexes = validate_snapshot_items(items)?;
         if items.is_empty() {
             return Ok(json!({"imported":0,"stale_translations":0}));
         }
@@ -350,60 +306,7 @@ impl ProjectStore {
         }
         let mut stale = 0;
         for item in items {
-            let i = item["chapter_index"].as_i64().unwrap();
-            let original = field(item, "source_text");
-            let normalized = field(item, "normalized_source_text");
-            let edited = field(item, "edited_source_text");
-            let prior=one(&tx,"SELECT source_text,normalized_source_text,edited_source_text,edited_at,translated_text FROM source_chapters WHERE project_source_id=? AND chapter_index=?",params![source,i])?;
-            let old = if !clean(field(&prior, "edited_at")).is_empty() {
-                field(&prior, "edited_source_text")
-            } else if !field(&prior, "normalized_source_text").is_empty() {
-                field(&prior, "normalized_source_text")
-            } else {
-                field(&prior, "source_text")
-            };
-            let new = if !edited.is_empty() {
-                edited
-            } else if !normalized.is_empty() {
-                normalized
-            } else {
-                original
-            };
-            let is_stale = !prior.is_null()
-                && old != new
-                && !clean(field(&prior, "translated_text")).is_empty();
-            let edited_at = if edited.is_empty() {
-                String::new()
-            } else {
-                tx.query_row("SELECT datetime('now','localtime')", [], |r| {
-                    r.get::<_, String>(0)
-                })?
-            };
-            let meta = field(item, "normalization_meta_json");
-            let meta = if meta.is_empty() { "{}" } else { meta };
-            tx.execute(r#"INSERT INTO source_chapters(
-                    project_source_id, chapter_index, chapter_title, chapter_url,
-                    source_text, text_len, normalized_source_text, normalized_text_len, normalization_status, normalization_meta_json, normalized_at,
-                    edited_source_text, edited_text_len, edited_at, parse_status, parse_error
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'saved', '')
-                ON CONFLICT(project_source_id, chapter_index) DO UPDATE SET
-                    chapter_title = CASE WHEN excluded.chapter_title <> '' THEN excluded.chapter_title ELSE source_chapters.chapter_title END,
-                    chapter_url = CASE WHEN excluded.chapter_url <> '' THEN excluded.chapter_url ELSE source_chapters.chapter_url END,
-                    source_text = excluded.source_text,
-                    text_len = excluded.text_len,
-                    normalized_source_text = excluded.normalized_source_text,
-                    normalized_text_len = excluded.normalized_text_len,
-                    normalization_status = excluded.normalization_status,
-                    normalization_meta_json = excluded.normalization_meta_json,
-                    normalized_at = excluded.normalized_at,
-                    edited_source_text = excluded.edited_source_text,
-                    edited_text_len = excluded.edited_text_len,
-                    edited_at = excluded.edited_at,
-                    parse_status = 'saved',
-                    parse_error = '',
-                    updated_at = CURRENT_TIMESTAMP"#,params![source,i,field(item,"chapter_title"),field(item,"chapter_url"),original,original.chars().count() as i64,normalized,normalized.chars().count() as i64,field(item,"normalization_status"),meta,field(item,"normalized_at"),edited,edited.chars().count() as i64,edited_at])?;
-            if is_stale {
-                tx.execute("UPDATE source_chapters SET translation_status='stale',updated_at=CURRENT_TIMESTAMP WHERE project_source_id=? AND chapter_index=? AND translated_text<>''",params![source,i])?;
+            if import_snapshot_row(&tx, source, item)? {
                 stale += 1;
             }
         }
@@ -413,6 +316,119 @@ impl ProjectStore {
         Ok(json!({"imported":items.len(),"stale_translations":stale}))
     }
 }
+fn existing_source_id(conn: &Connection, project: i64, url: &str, identity: &str) -> Result<Option<i64>> {
+    let candidates=query(conn,"SELECT id,source_url FROM project_sources WHERE project_id=? ORDER BY toc_count DESC,is_primary DESC,id ASC",[project])?;
+    let mut existing = candidates
+        .iter()
+        .find(|r| clean(field(r, "source_url")) == url);
+    if existing.is_none() {
+        for row in &candidates {
+            if source_url_identity(field(row, "source_url"))? == identity {
+                existing = Some(row);
+                break;
+            }
+        }
+    }
+    let existing = existing.and_then(|r| r["id"].as_i64());
+    if let Some(id) = existing {
+        if conn
+            .query_row(
+                "SELECT 1 FROM project_source_catalog_links WHERE project_source_id=?",
+                [id],
+                |r| r.get::<_, i64>(0),
+            )
+            .optional()?
+            .is_some()
+        {
+            return Err(
+                "Источник связан с внешним China Manager; нельзя перезаписывать его привязку"
+                    .into(),
+            );
+        }
+    }
+    Ok(existing)
+}
+
+fn validate_snapshot_items(items: &[Value]) -> Result<BTreeSet<i64>> {
+    let mut indexes = BTreeSet::new();
+    for item in items {
+        let i = item["chapter_index"].as_i64().unwrap_or(0);
+        if i <= 0 || !indexes.insert(i) {
+            return Err("Некорректный или повторяющийся chapter_index в source-импорте".into());
+        }
+        if [
+            "source_text",
+            "normalized_source_text",
+            "edited_source_text",
+        ]
+        .iter()
+        .all(|k| clean(field(item, k)).is_empty())
+        {
+            return Err("Source-глава пуста".into());
+        }
+    }
+    Ok(indexes)
+}
+
+fn import_snapshot_row(conn: &Connection, source: i64, item: &Value) -> Result<bool> {
+    let i = item["chapter_index"].as_i64().unwrap();
+    let original = field(item, "source_text");
+    let normalized = field(item, "normalized_source_text");
+    let edited = field(item, "edited_source_text");
+    let prior=one(conn,"SELECT source_text,normalized_source_text,edited_source_text,edited_at,translated_text FROM source_chapters WHERE project_source_id=? AND chapter_index=?",params![source,i])?;
+    let old = if !clean(field(&prior, "edited_at")).is_empty() {
+        field(&prior, "edited_source_text")
+    } else if !field(&prior, "normalized_source_text").is_empty() {
+        field(&prior, "normalized_source_text")
+    } else {
+        field(&prior, "source_text")
+    };
+    let new = if !edited.is_empty() {
+        edited
+    } else if !normalized.is_empty() {
+        normalized
+    } else {
+        original
+    };
+    let is_stale = !prior.is_null()
+        && old != new
+        && !clean(field(&prior, "translated_text")).is_empty();
+    let edited_at = if edited.is_empty() {
+        String::new()
+    } else {
+        conn.query_row("SELECT datetime('now','localtime')", [], |r| {
+            r.get::<_, String>(0)
+        })?
+    };
+    let meta = field(item, "normalization_meta_json");
+    let meta = if meta.is_empty() { "{}" } else { meta };
+    conn.execute(r#"INSERT INTO source_chapters(
+            project_source_id, chapter_index, chapter_title, chapter_url,
+            source_text, text_len, normalized_source_text, normalized_text_len, normalization_status, normalization_meta_json, normalized_at,
+            edited_source_text, edited_text_len, edited_at, parse_status, parse_error
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'saved', '')
+        ON CONFLICT(project_source_id, chapter_index) DO UPDATE SET
+            chapter_title = CASE WHEN excluded.chapter_title <> '' THEN excluded.chapter_title ELSE source_chapters.chapter_title END,
+            chapter_url = CASE WHEN excluded.chapter_url <> '' THEN excluded.chapter_url ELSE source_chapters.chapter_url END,
+            source_text = excluded.source_text,
+            text_len = excluded.text_len,
+            normalized_source_text = excluded.normalized_source_text,
+            normalized_text_len = excluded.normalized_text_len,
+            normalization_status = excluded.normalization_status,
+            normalization_meta_json = excluded.normalization_meta_json,
+            normalized_at = excluded.normalized_at,
+            edited_source_text = excluded.edited_source_text,
+            edited_text_len = excluded.edited_text_len,
+            edited_at = excluded.edited_at,
+            parse_status = 'saved',
+            parse_error = '',
+            updated_at = CURRENT_TIMESTAMP"#,params![source,i,field(item,"chapter_title"),field(item,"chapter_url"),original,original.chars().count() as i64,normalized,normalized.chars().count() as i64,field(item,"normalization_status"),meta,field(item,"normalized_at"),edited,edited.chars().count() as i64,edited_at])?;
+    if is_stale {
+        conn.execute("UPDATE source_chapters SET translation_status='stale',updated_at=CURRENT_TIMESTAMP WHERE project_source_id=? AND chapter_index=? AND translated_text<>''",params![source,i])?;
+    }
+    Ok(is_stale)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

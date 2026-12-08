@@ -119,6 +119,24 @@ pub(crate) fn sha256_file(path: &Path) -> Result<String> {
     Ok(format!("{:x}", digest.finalize()))
 }
 
+fn copy_pages(src: &Connection, dst: &mut Connection) -> Result<()> {
+    let backup = Backup::new(src, dst)?;
+    let start = Instant::now();
+    loop {
+        if start.elapsed() >= STEP_BUDGET {
+            return Err("SQLite snapshot step budget exhausted".into());
+        }
+        match backup.step(PAGE_BATCH)? {
+            StepResult::Done => break,
+            StepResult::More | StepResult::Busy | StepResult::Locked => {
+                thread::sleep(RETRY_DELAY)
+            }
+            _ => return Err("unknown SQLite backup step result".into()),
+        }
+    }
+    Ok(())
+}
+
 fn snapshot_one(source: &Path, target: &Path) -> Result<()> {
     let src = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     src.busy_timeout(Duration::from_secs(2))?;
@@ -130,22 +148,7 @@ fn snapshot_one(source: &Path, target: &Path) -> Result<()> {
         .open(target)?;
     let mut dst = Connection::open_with_flags(target, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     dst.busy_timeout(Duration::from_secs(2))?;
-    {
-        let backup = Backup::new(&src, &mut dst)?;
-        let start = Instant::now();
-        loop {
-            if start.elapsed() >= STEP_BUDGET {
-                return Err("SQLite snapshot step budget exhausted".into());
-            }
-            match backup.step(PAGE_BATCH)? {
-                StepResult::Done => break,
-                StepResult::More | StepResult::Busy | StepResult::Locked => {
-                    thread::sleep(RETRY_DELAY)
-                }
-                _ => return Err("unknown SQLite backup step result".into()),
-            }
-        }
-    }
+    copy_pages(&src, &mut dst)?;
     // A standalone DB must not depend on any destination WAL sidecar.
     // The logical content is the contract, not SQLite header byte identity.
     let journal: String = dst.query_row("PRAGMA journal_mode=DELETE", [], |row| row.get(0))?;
