@@ -1,0 +1,5 @@
+# Keep immutable Python baseline byte-identical across platforms.
+/src/** -text
+/tests/** -text
+/scripts/** -text
+/full_cycle_app99.zip -text
