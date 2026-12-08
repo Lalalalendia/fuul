@@ -1,0 +1,149 @@
+"""Headless parity for actual glossary/discovery/prompt Python contracts."""
+import argparse
+import ast
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+from types import SimpleNamespace
+
+ROOT=Path(__file__).resolve().parents[3]
+sys.path.insert(0,str(ROOT/"src"))
+from full_cycle_app.translation.gemini.utils import glossary_discovery as g, glossary_enforcement as e
+
+def source_tree(relative):
+    path=ROOT/"src/full_cycle_app/translation/gemini"/relative
+    return path,ast.parse(path.read_text(encoding="utf-8"))
+def compile_nodes(path,nodes,env):
+    exec(compile(ast.Module(body=nodes,type_ignores=[]),str(path),"exec"),env)
+def oracle():
+    env=dict(re=re,json=json)
+    p,t=source_tree("utils/text.py")
+    compile_nodes(p,[n for n in t.body if isinstance(n,ast.FunctionDef) and n.name=="safe_format"],env)
+    p,t=source_tree("utils/glossary_tools.py")
+    compile_nodes(p,[n for n in t.body if isinstance(n,ast.ClassDef) and n.name=="GlossaryAggregator"],env)
+    config=json.loads((ROOT/"src/full_cycle_app/resources/translation/internal_prompts.json").read_text(encoding="utf-8"))
+    default="MODE:{mode}\nGLOSSARY:{glossary}\n{text}\nEXAMPLES:{examples}"
+    env.update(api_config=SimpleNamespace(internal_prompts=lambda:config,default_glossary_prompt=lambda:default),
+               select_known_non_terms_for_source=g.select_known_non_terms_for_source,
+               select_known_glossary_terms_for_source=g.select_known_glossary_terms_for_source)
+    p,t=source_tree("core/worker_helpers/prompt_builder.py")
+    cls=next(n for n in t.body if isinstance(n,ast.ClassDef) and n.name=="PromptBuilder")
+    names={"__init__","_detect_prompt_context_warnings","_load_glossary_context","prepare_for_glossary_discovery","prepare_for_glossary_generation"}
+    cls.body=[n for n in cls.body if isinstance(n,ast.FunctionDef) and n.name in names]
+    compile_nodes(p,[cls],env)
+    return env,default
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+    p=argparse.ArgumentParser()
+    p.add_argument("--candidate",required=True,type=Path)
+    p.add_argument("--out",required=True,type=Path)
+    args=p.parse_args();args.out.mkdir(parents=True,exist_ok=True)
+    env,default=oracle()
+    cases=[]
+    def add(op,expected_result,**kw):
+        cases.append((dict(op=op,**kw),dict(ok=True,data=json.loads(json.dumps(expected_result,ensure_ascii=False)))))
+    def err(op,**kw):cases.append((dict(op=op,**kw),dict(ok=False)))
+    compact=lambda v:json.dumps(v,ensure_ascii=False,separators=(",",":"))
+    for s in ["  ＡＢＣ  ","Straße","МАСТЕР","Ёж","ΟΣ","𐐀","İ","北冥","　林　","ﬃ","Ⅳ","가","𝐀","𝑩",""]:
+        add("key",g.normalize_source_key(s),original=s)
+    for text,key in [("The Alchemy Master","master"),("The masterful one","master"),("ＡＩ and AI","AI"),("北冥宗 北冥","北冥"),("北，冥","北冥"),("Shannaro!","shannaro!"),("a-b","a"),("Cat_Cat","cat"),("Straße","STRASSE"),("École","école"),("A＋B","A+B"),("这是猫","猫"),("x123","123"),("123!","123")]:
+        add("contains",g._contains_exact_source_key(text,key),text=text,original=key)
+    documents=[{"chapter":"301.xhtml","text":"😀 林月走进北冥宗。 The Master met AI. 不要。"},
+               {"chapter":"302.xhtml","text":"北冥宗和神剑。林月说：走。 MASTER. ＡＩ。"}]
+    glossary=[{"original":"Master","rus":"Мастер","note":"type=person"},{"original":"林月","rus":"Линь Юэ","authority":"required"},{"original":"北冥宗","rus":"Секта Бэймин","authority":"advisory"},{"original":"ＡＩ","rus":"ИИ"},{"original":"AI","rus":"Искусственный интеллект"},{"original":"missing","rus":"Отсутствует"}]
+    non_terms=["不要","masterful","MASTER","ＡＩ","AI","走","missing"]
+    add("known_terms",g.select_known_glossary_terms_for_source(glossary,documents),glossary=glossary,documents=documents)
+    add("known_non_terms",g.select_known_non_terms_for_source(non_terms,documents),non_terms=non_terms,documents=documents)
+    payload={
+        "神剑":{"type":"item","evidence":"北冥宗和神剑。"},
+        "林月":{"entity_type":"person","evidence":"林月走进北冥宗。"},
+        "北冥宗":{"type":"organization","evidence":"林月走进北冥宗。"},
+        "Master":{"type":"title","evidence":"The Master met AI."},
+        "不要":{"type":"other","evidence":"不要。"},
+        " nonexistent":{"type":"item","evidence":"fake"},
+        "no type":{"evidence":"no type"},
+        "wrong":"x",
+        "bad key":{"type":"item","evidence":"different"},
+        "fake":{"type":"person","evidence":"fake"},
+        "no evidence":{"type":"item"},
+    }
+    valid,rejected=g.validate_discovery_candidates(payload,documents)
+    add("discover",(valid,rejected),payload=compact(payload),documents=documents)
+    err("discover",payload="[]",documents=documents)
+    err("discover",payload="{broken",documents=documents)
+    valid[0]["additional_evidence"]=[{"type":"item","evidence":" 第一条 ","chapter_path":"a"},{"type":"item","evidence":"第二条","chapter_path":"b"},{"type":"item","evidence":"第三条","chapter_path":"c"}]
+    add("target",g.build_canonization_target(valid),candidates=valid)
+    add("partition",g.partition_canonization_candidates(valid,glossary,non_terms),candidates=valid,glossary=glossary,non_terms=non_terms)
+    for mode in ["supplement","update","accumulate"]:
+        for limit in [0,1,2,-1]:
+            add("select",g.select_canonization_candidates(valid,glossary,mode,limit,non_terms),candidates=valid,glossary=glossary,mode=mode,limit=limit,non_terms=non_terms)
+    decisions={"北冥宗":{"rus":"Секта Бэймин","note":"орден — клан"},"神剑":{"translation":"Божественный меч","note":None},"林月":{"rus":"Lin Yue","note":"персонаж"},"Master":{"rus":"Master"},"不要":{"rus":" ","note":"рус"},"unknown":{"rus":"Чужой"}}
+    for force in [False,True]:
+        add("canonize",g.validate_canonization_result(decisions,valid,force),payload=compact(decisions),candidates=valid,force=force)
+    err("canonize",payload="null",candidates=valid)
+    initial=[{"original":" A ","rus":"Первый"},{"original":"a","rus":"Повтор"},{"original":"北冥","rus":"Бэймин"},{"rus":"без ключа"}]
+    db=[{"original":"a","rus":"Новый"},{"original":"Ｂ","rus":"Б"},{"original":"北冥","rus":"Старый"},{"original":"new","rus":"Новый"}]
+    for mode in ["supplement","update","accumulate","unknown"]:
+        add("merge",env["GlossaryAggregator"](initial,mode).merge(db),initial=initial,glossary=db,mode=mode)
+    for s in ["strict"," HARD ","exact","required","family","morphological","morphology","soft","preferred","flexible","unknown",""]:
+        add("normalize_enforcement",e.normalize_enforcement(s),text=s)
+    for note in ["type=person","имя; Type = alias","type=rank","other","axtype=person","type=CONCEPT; x"]:
+        add("note_kind",e.note_kind(note),text=note)
+    bindings=[
+        {"original":"林月","note":"type=person"},
+        {"original":"剑","note":"type=technique"},
+        {"original":"精铁","note":"редкий металл"},
+        {"original":"天盟","note":""},
+        {"original":"普通","provenance":{"source":"semantic_preflight","semantic_kind":"concept"}},
+        {"original":"地名","note":"type=other","enforcement":"hard"},
+        {"original":"名","note":"type=person","provenance":{"enforcement_class":"soft"}},
+        {"original":"обычный","note":""},
+    ]
+    for binding in bindings:
+        original=binding["original"];note=binding.get("note","");provenance=binding.get("provenance",{});explicit=binding.get("enforcement","")
+        add("infer",e.infer_enforcement(original,"",note,provenance,explicit=explicit),original=original,note=note,provenance=provenance,explicit=explicit)
+        for count,conf in [(0,.9),(1,.64),(1,.65),(1,.9),(2,.75),(2,.4)]:
+            add("promotion",e.semantic_promotion_eligible(binding,evidence_count=count,confidence=conf),binding=binding,evidence_count=count,confidence=conf)
+    for tpl,values in [
+        ("Literal {json} and {text}",{"text":"原文","glossary":"词汇"}),
+        ("{text} <suppress_glossary_injection/>",{"text":"正文","glossary":"不要"}),
+        ("A\n",{"text":"Текст","empty":None}),
+        ("{text}",{"text":"{glossary}","glossary":"terms"}),
+        ("",{"text":"ignored"}),
+        ("{text} {text}",{"text":"X","flag":True}),
+        ("{text}<suppress_text_injection/>",{"text":"do not replace"}),
+    ]:
+        add("format",env["safe_format"](tpl,**values),template=tpl,args=compact(values))
+    for status in ["","COMPLETED","NOT_APPLICABLE","UNAVAILABLE","FAILED"]:
+        builder=env["PromptBuilder"]("林月 北冥宗 神剑",None,False,{"status":status})
+        add("warnings",builder._detect_prompt_context_warnings("林月走。","神剑"),template=builder.custom_prompt,text="林月走。",glossary_text="神剑",status=status)
+    for mode in ["supplement","update","accumulate"]:
+        for system in [True,False]:
+            settings={"glossary_merge_mode":mode,"reference_glossary_list":initial,"effective_non_terms":non_terms,"system_instruction":"system"}
+            manager=SimpleNamespace(fetch_and_clean_glossary=lambda mode:glossary)
+            context=SimpleNamespace(format_glossary_for_ai_generation=lambda **kw:('{"林月":"Линь Юэ"}',1))
+            builder=env["PromptBuilder"]("",context,system)
+            add("discovery_prompt",builder.prepare_for_glossary_discovery(documents,settings,manager),documents_json=compact(documents),settings=settings,glossary=glossary,system=system)
+            for canon in [False,True]:
+                gs=dict(settings,glossary_runtime_mode="canonization" if canon else "",send_notes_in_sequence=system)
+                for text in ["中文 한국어 日本語","English text"]:
+                    add("generation_prompt",builder.prepare_for_glossary_generation(text,gs,manager),text=text,settings=gs,glossary=glossary,default_prompt=default,formatted='{"林月":"Линь Юэ"}',filtered_count=1,system=system)
+    err("discovery_prompt",documents_json="{}",settings={},glossary=[])
+    payload="".join(json.dumps(case,ensure_ascii=False)+"\n" for case,_ in cases)
+    run=subprocess.run([str(args.candidate.resolve())],input=payload,encoding="utf-8",capture_output=True,check=True)
+    actual=[json.loads(line) for line in run.stdout.splitlines()]
+    if len(actual)!=len(cases):raise AssertionError((len(actual),len(cases)))
+    failures=[]
+    for (case,expected),received in zip(cases,actual):
+        if received==expected or (not expected["ok"] and not received["ok"]):continue
+        failures.append({"case":case,"expected":expected,"actual":received})
+    report={"status":"FAIL" if failures else "PASS","cases":len(cases),"expected_errors":sum(not r["ok"] for _,r in cases),"failures":failures,"scope":"original evidence, ordered canonization, enforcement/semantic promotion, glossary merge and embedded original prompt builders; no API calls"}
+    (args.out/"result.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+    print(json.dumps(report,ensure_ascii=True))
+    if failures:raise SystemExit(1)
+
+if __name__=="__main__":main()

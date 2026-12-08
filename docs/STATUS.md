@@ -50,4 +50,6 @@ M01/M02: 7 партий, дальнейшая классификация тес�
 
 - M07 catalog/EPUB updater PR #17 merged: 47/47 per OS, CI 48080485768; read-only multi-catalog export and staged EPUB replacement. TXT automatic marker discovery/renumber and final publishing transformation still open.
 
-- M07 text/publish candidate: automatic TXT marker scoring, native chapter-number fallback/renumber, publish heading/body and duplicate-leading-title transformation. CI pending. Optional recognizers and arbitrary malformed markup not accepted.
+- M07 text/publish PR #18 merged: 168/168 per OS, CI 48084246283; automatic TXT marker scoring, native renumber, publish payload and duplicate-leading-title transformation. Optional recognizers and arbitrary malformed markup not accepted.
+
+- M07 translation/glossary candidate: ordered evidence-backed discovery/canonization, known/non-term filtering, enforcement and promotion rules, glossary merge and real prompt template composition. CI pending. Versioned chapter context, semantic preflight persistence, providers and execution remain open.
