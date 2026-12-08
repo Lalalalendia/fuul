@@ -18,3 +18,7 @@ path = "src/bin/watchdog_markers.rs"
 [[bin]]
 name = "chapter-order"
 path = "src/bin/chapter_order.rs"
+
+[[bin]]
+name = "title-number"
+path = "src/bin/title_number.rs"
