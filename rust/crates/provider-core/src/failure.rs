@@ -190,3 +190,10 @@ pub fn classify(status: u16, raw: &str, model: &str) -> Value {
     }
     result
 }
+
+pub(crate) fn first_stream_reason(raw: &str) -> Option<String> {
+    let node: Node = serde_json::from_str(raw).ok()?;
+    let mut found = Vec::new();
+    reasons(node.get("error")?, &mut found);
+    found.into_iter().next()
+}
