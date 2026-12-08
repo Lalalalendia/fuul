@@ -141,7 +141,7 @@ fn tx_path(root: &Path) -> Result<PathBuf> {
     Ok(tx)
 }
 
-fn prepare(root: &Path, archive: &Path, max_bytes: u64) -> Result<Value> {
+fn checked_archive(root: &Path, archive: &Path) -> Result<PathBuf> {
     let archive = archive.canonicalize()?;
     let backup_dir = root.join("db_backups");
     if backup_dir.canonicalize()? != backup_dir
@@ -154,16 +154,12 @@ fn prepare(root: &Path, archive: &Path, max_bytes: u64) -> Result<Value> {
     {
         return Err("restore archive must be inside the existing db_backups directory".into());
     }
-    let manifest = verify_archive(&archive)?;
-    if manifest["total_bytes"]
-        .as_u64()
-        .ok_or("invalid archive total")?
-        > max_bytes
-    {
-        return Err("restore payload exceeds caller budget".into());
-    }
+    Ok(archive)
+}
+
+fn prepare_plan(root: &Path, archive: &Path, manifest: &Value) -> Result<Value> {
     let mut items = Vec::new();
-    for entry in entries(&manifest)? {
+    for entry in entries(manifest)? {
         let rel = entry_path(entry)?;
         if !allowed(rel) {
             return Err("archive contains an unowned database".into());
@@ -176,36 +172,57 @@ fn prepare(root: &Path, archive: &Path, max_bytes: u64) -> Result<Value> {
     let plan =
         json!({"version":1,"items":items,"backup":archive.file_name().unwrap().to_string_lossy()});
     plan_items(&plan)?;
+    Ok(plan)
+}
+
+fn stage_entry(zip: &mut ZipArchive<File>, tx: &Path, entry: &Value) -> Result<()> {
+    let rel = entry_path(entry)?;
+    let target = tx.join("new").join(rel);
+    fs::create_dir_all(target.parent().unwrap())?;
+    fs::create_dir_all(tx.join("old").join(rel).parent().unwrap())?;
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&target)?;
+    let member = zip.by_name(&format!("files/{rel}"))?;
+    if hash_stream(member, &mut file, entry_size(entry)?)? != entry_hash(entry)? {
+        return Err("restore payload digest changed".into());
+    }
+    file.sync_all()?;
+    drop(file);
+    let conn = Connection::open_with_flags(&target, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    quick_check(&conn)?;
+    conn.close().map_err(|(_, e)| e)?;
+    reject_sidecars(tx, &target)?;
+    if sha256_file(&target)? != entry_hash(entry)? {
+        return Err("staged database changed".into());
+    }
+    Ok(())
+}
+
+fn stage_plan(tx: &Path, archive: &Path, manifest: &Value, plan: &Value) -> Result<()> {
+    let mut zip = ZipArchive::new(File::open(archive)?)?;
+    for entry in entries(manifest)? {
+        stage_entry(&mut zip, tx, entry)?;
+    }
+    write_new(&tx.join("plan.json"), &serde_json::to_vec_pretty(plan)?)?;
+    Ok(())
+}
+
+fn prepare(root: &Path, archive: &Path, max_bytes: u64) -> Result<Value> {
+    let archive = checked_archive(root, archive)?;
+    let manifest = verify_archive(&archive)?;
+    if manifest["total_bytes"]
+        .as_u64()
+        .ok_or("invalid archive total")?
+        > max_bytes
+    {
+        return Err("restore payload exceeds caller budget".into());
+    }
+    let plan = prepare_plan(root, &archive, &manifest)?;
     let tx = root.join(TX);
     fs::create_dir(&tx)?; // refuses existing transaction; never delete someone else's stage
-    let staged = (|| -> Result<()> {
-        let mut zip = ZipArchive::new(File::open(&archive)?)?;
-        for entry in entries(&manifest)? {
-            let rel = entry_path(entry)?;
-            let target = tx.join("new").join(rel);
-            fs::create_dir_all(target.parent().unwrap())?;
-            fs::create_dir_all(tx.join("old").join(rel).parent().unwrap())?;
-            let mut file = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&target)?;
-            let member = zip.by_name(&format!("files/{rel}"))?;
-            if hash_stream(member, &mut file, entry_size(entry)?)? != entry_hash(entry)? {
-                return Err("restore payload digest changed".into());
-            }
-            file.sync_all()?;
-            drop(file);
-            let conn = Connection::open_with_flags(&target, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-            quick_check(&conn)?;
-            conn.close().map_err(|(_, e)| e)?;
-            reject_sidecars(&tx, &target)?;
-            if sha256_file(&target)? != entry_hash(entry)? {
-                return Err("staged database changed".into());
-            }
-        }
-        write_new(&tx.join("plan.json"), &serde_json::to_vec_pretty(&plan)?)?;
-        Ok(())
-    })();
+    let staged = stage_plan(&tx, &archive, &manifest, &plan);
     if let Err(error) = staged {
         // This transaction directory was just created by this invocation and
         // applying has not started: no destination database was touched.
@@ -217,46 +234,56 @@ fn prepare(root: &Path, archive: &Path, max_bytes: u64) -> Result<Value> {
     Ok(plan)
 }
 
+fn validate_rollback_item(root: &Path, tx: &Path, item: &Value) -> Result<()> {
+    let rel = entry_path(item)?;
+    let target = root.join(rel);
+    reject_sidecars(root, &target)?;
+    let live = hash_if_present(root, &target)?;
+    let saved = hash_if_present(tx, &tx.join("old").join(rel))?;
+    let original = item["old_sha256"].as_str();
+    let new = entry_hash(item)?;
+    match (original, saved.as_deref(), live.as_deref()) {
+        (Some(old), Some(copy), current)
+            if old == copy && (current.is_none() || current == Some(new)) =>
+        {
+            ()
+        }
+        (Some(old), None, Some(current)) if old == current => (),
+        (None, None, current) if current.is_none() || current == Some(new) => (),
+        _ => {
+            return Err(format!(
+                "ambiguous recovery state for {rel}; keep journal and block startup"
+            )
+            .into())
+        }
+    }
+    Ok(())
+}
+
+fn rollback_item(root: &Path, tx: &Path, item: &Value) -> Result<()> {
+    let rel = entry_path(item)?;
+    let target = root.join(rel);
+    let saved = tx.join("old").join(rel);
+    if checked(tx, &saved)?.is_some() {
+        if checked(root, &target)?.is_some() {
+            fs::remove_file(&target)?;
+        }
+        fs::rename(&saved, &target)?;
+    } else if item["old_sha256"].is_null() && checked(root, &target)?.is_some() {
+        fs::remove_file(&target)?;
+    }
+    Ok(())
+}
+
 fn rollback(root: &Path, plan: &Value) -> Result<()> {
     let tx = tx_path(root)?;
     let items = plan_items(plan)?;
     // Validate the entire recovery set before modifying any destination.
     for item in items {
-        let rel = entry_path(item)?;
-        let target = root.join(rel);
-        reject_sidecars(root, &target)?;
-        let live = hash_if_present(root, &target)?;
-        let saved = hash_if_present(&tx, &tx.join("old").join(rel))?;
-        let original = item["old_sha256"].as_str();
-        let new = entry_hash(item)?;
-        match (original, saved.as_deref(), live.as_deref()) {
-            (Some(old), Some(copy), current)
-                if old == copy && (current.is_none() || current == Some(new)) =>
-            {
-                ()
-            }
-            (Some(old), None, Some(current)) if old == current => (),
-            (None, None, current) if current.is_none() || current == Some(new) => (),
-            _ => {
-                return Err(format!(
-                    "ambiguous recovery state for {rel}; keep journal and block startup"
-                )
-                .into())
-            }
-        }
+        validate_rollback_item(root, &tx, item)?;
     }
     for item in items.iter().rev() {
-        let rel = entry_path(item)?;
-        let target = root.join(rel);
-        let saved = tx.join("old").join(rel);
-        if checked(&tx, &saved)?.is_some() {
-            if checked(root, &target)?.is_some() {
-                fs::remove_file(&target)?;
-            }
-            fs::rename(&saved, &target)?;
-        } else if item["old_sha256"].is_null() && checked(root, &target)?.is_some() {
-            fs::remove_file(&target)?;
-        }
+        rollback_item(root, &tx, item)?;
     }
     for item in items {
         let actual = hash_if_present(root, &root.join(entry_path(item)?))?;
@@ -265,6 +292,50 @@ fn rollback(root: &Path, plan: &Value) -> Result<()> {
         }
     }
     mark(&tx, "rolled_back")?;
+    Ok(())
+}
+
+fn validate_live(root: &Path, item: &Value, message: &str) -> Result<()> {
+    let rel = entry_path(item)?;
+    let target = root.join(rel);
+    reject_sidecars(root, &target)?;
+    if hash_if_present(root, &target)?.as_deref() != item["old_sha256"].as_str() {
+        return Err(message.to_owned().into());
+    }
+    Ok(())
+}
+
+fn apply_item(root: &Path, tx: &Path, item: &Value) -> Result<()> {
+    let rel = entry_path(item)?;
+    let target = root.join(rel);
+    validate_live(root, item, "live data changed during restore")?;
+    let staged = tx.join("new").join(rel);
+    if hash_if_present(tx, &staged)?.as_deref() != Some(entry_hash(item)?) {
+        return Err("staged payload changed".into());
+    }
+    if item["old_sha256"].is_string() {
+        fs::rename(&target, tx.join("old").join(rel))?;
+    }
+    fs::rename(&staged, &target)?;
+    Ok(())
+}
+
+fn apply_restore<F>(root: &Path, tx: &Path, items: &[Value], after_replace: &mut F) -> Result<()>
+where
+    F: FnMut(usize) -> Result<()>,
+{
+    for (index, item) in items.iter().enumerate() {
+        apply_item(root, tx, item)?;
+        after_replace(index + 1)?;
+    }
+    for item in items {
+        if hash_if_present(root, &root.join(entry_path(item)?))?.as_deref()
+            != Some(entry_hash(item)?)
+        {
+            return Err("installed database digest mismatch".into());
+        }
+    }
+    mark(tx, "committed")?;
     Ok(())
 }
 
@@ -284,42 +355,14 @@ where
     let tx = tx_path(&root)?;
     let items = plan_items(&plan)?;
     for item in items {
-        let rel = entry_path(item)?;
-        let target = root.join(rel);
-        reject_sidecars(&root, &target)?;
-        if hash_if_present(&root, &target)?.as_deref() != item["old_sha256"].as_str() {
-            return Err("live data changed before restore; preserve prepared journal".into());
-        }
+        validate_live(
+            &root,
+            item,
+            "live data changed before restore; preserve prepared journal",
+        )?;
     }
     mark(&tx, "applying")?;
-    let apply = (|| -> Result<()> {
-        for (index, item) in items.iter().enumerate() {
-            let rel = entry_path(item)?;
-            let target = root.join(rel);
-            reject_sidecars(&root, &target)?;
-            if hash_if_present(&root, &target)?.as_deref() != item["old_sha256"].as_str() {
-                return Err("live data changed during restore".into());
-            }
-            let staged = tx.join("new").join(rel);
-            if hash_if_present(&tx, &staged)?.as_deref() != Some(entry_hash(item)?) {
-                return Err("staged payload changed".into());
-            }
-            if item["old_sha256"].is_string() {
-                fs::rename(&target, tx.join("old").join(rel))?;
-            }
-            fs::rename(&staged, &target)?;
-            after_replace(index + 1)?;
-        }
-        for item in items {
-            if hash_if_present(&root, &root.join(entry_path(item)?))?.as_deref()
-                != Some(entry_hash(item)?)
-            {
-                return Err("installed database digest mismatch".into());
-            }
-        }
-        mark(&tx, "committed")?;
-        Ok(())
-    })();
+    let apply = apply_restore(&root, &tx, items, &mut after_replace);
     if let Err(error) = apply {
         if tx.join("committed").exists() {
             return Err(format!(
@@ -341,16 +384,37 @@ where
     )
 }
 
+fn read_recovery_plan(tx: &Path) -> Result<Value> {
+    let path = tx.join("plan.json");
+    if checked(tx, &path)?.is_none() || fs::metadata(&path)?.len() > 8 * 1024 * 1024 {
+        return Err("missing or oversized recovery plan; block startup".into());
+    }
+    let plan: Value = serde_json::from_slice(&fs::read(path)?)?;
+    Ok(plan)
+}
+
+fn validate_recovered(root: &Path, items: &[Value], committed: bool) -> Result<()> {
+    for item in items {
+        let target = root.join(entry_path(item)?);
+        reject_sidecars(root, &target)?;
+        let expected = if committed {
+            Some(entry_hash(item)?)
+        } else {
+            item["old_sha256"].as_str()
+        };
+        if hash_if_present(root, &target)?.as_deref() != expected {
+            return Err("journal and live database differ; block startup".into());
+        }
+    }
+    Ok(())
+}
+
 /// Startup recovery must run under the same exclusive ownership precondition.
 /// An interrupted apply is rolled back, never blindly resumed.
 pub fn recover_offline(data_dir: &Path) -> Result<Value> {
     let root = data_dir.canonicalize()?;
     let tx = tx_path(&root)?;
-    let path = tx.join("plan.json");
-    if checked(&tx, &path)?.is_none() || fs::metadata(&path)?.len() > 8 * 1024 * 1024 {
-        return Err("missing or oversized recovery plan; block startup".into());
-    }
-    let plan: Value = serde_json::from_slice(&fs::read(path)?)?;
+    let plan = read_recovery_plan(&tx)?;
     let items = plan_items(&plan)?;
     let committed = marker(&tx, "committed")?;
     let rolled = marker(&tx, "rolled_back")?;
@@ -359,18 +423,7 @@ pub fn recover_offline(data_dir: &Path) -> Result<Value> {
         return Err("contradictory recovery markers".into());
     }
     if committed || rolled || !applying {
-        for item in items {
-            let target = root.join(entry_path(item)?);
-            reject_sidecars(&root, &target)?;
-            let expected = if committed {
-                Some(entry_hash(item)?)
-            } else {
-                item["old_sha256"].as_str()
-            };
-            if hash_if_present(&root, &target)?.as_deref() != expected {
-                return Err("journal and live database differ; block startup".into());
-            }
-        }
+        validate_recovered(&root, items, committed)?;
         return Ok(
             json!({"status":if committed {"COMMITTED"} else if rolled {"ROLLED_BACK"} else {"PREPARED_ONLY"},"journal":TX}),
         );
