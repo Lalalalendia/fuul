@@ -5,6 +5,9 @@ use std::{env,io::{self,BufRead},path::PathBuf};
 fn id(v:&Value,key:&str)->Result<i64>{v[key].as_i64().ok_or_else(||format!("missing integer {key}").into())}
 fn text<'a>(v:&'a Value,key:&str)->Result<&'a str>{v[key].as_str().ok_or_else(||format!("missing string {key}").into())}
 fn flag(v:&Value,key:&str)->Result<bool>{v[key].as_bool().ok_or_else(||format!("missing flag {key}").into())}
+fn indexes(v:&Value)->Result<Vec<i64>>{
+    v["indexes"].as_array().ok_or("missing indexes")?.iter().map(|n|n.as_i64().ok_or_else(||"invalid index".into())).collect()
+}
 fn execute(store:&mut ProjectStore,v:&Value)->Result<Value>{
     Ok(match text(v,"op")?{
         "accounts"=>json!(store.list_accounts()?),
@@ -23,6 +26,19 @@ fn execute(store:&mut ProjectStore,v:&Value)->Result<Value>{
         "auto_check"=>{store.set_auto_check(id(v,"source")?,flag(v,"value")?)?;Value::Null},
         "glossary"=>json!(store.list_glossary(id(v,"project")?)?),
         "replace_glossary"=>json!(store.replace_glossary(id(v,"project")?,v["items"].as_array().ok_or("missing glossary")?)?),
+        "save_source"=>json!(store.save_source_chapters(id(v,"source")?,v["items"].as_array().ok_or("missing chapters")?)?),
+        "range"=>json!(store.chapters_range(id(v,"source")?,id(v,"start")?,v["end"].as_i64(),flag(v,"saved")?)?),
+        "by_indexes"=>json!(store.chapters_by_indexes(id(v,"source")?,&indexes(v)?,flag(v,"saved")?)?),
+        "save_translations"=>{
+            let items=v["items"].as_array().ok_or("missing translations")?.iter().map(fuul_storage_core::project_store::PreparedTranslation::from_prepared_payload).collect::<Result<Vec<_>>>()?;
+            json!(store.save_prepared_translations(id(v,"source")?,&items)?)
+        },
+        "edit_translation"=>{store.save_prepared_edit(id(v,"source")?,id(v,"index")?,text(v,"html")?,text(v,"text")?)?;Value::Null},
+        "cleanup_translation"=>{store.save_translation_cleanup(id(v,"source")?,id(v,"index")?,text(v,"html")?,text(v,"text")?)?;Value::Null},
+        "clear_translation"=>{store.clear_translation(id(v,"source")?,id(v,"index")?)?;Value::Null},
+        "translated_texts"=>json!(store.translated_texts(id(v,"source")?)?),
+        "mark_failed"=>json!(store.mark_translation_failed(id(v,"source")?,&indexes(v)?,text(v,"error")?)?),
+        "retryable"=>json!(store.retryable_failed_indexes(id(v,"source")?,&indexes(v)?)?),
         _=>return Err("unknown operation".into()),
     })
 }

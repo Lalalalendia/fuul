@@ -690,15 +690,18 @@
         "L6"
       ],
       "evidence_ids": [
-        "E-M01-005"
+        "E-M01-005",
+        "E-M07-001"
       ],
       "blockers": [
         "Rust implementation and comparative acceptance NOT RUN"
       ],
-      "notes": "Проверено хранение, не все проверки ошибок и не последующее применение при переводе. Project-store package candidate; CI pending. Full feature stage unchanged.",
+      "notes": "Проверено хранение, не все проверки ошибок и не последующее применение при переводе. Project-store package candidate; CI pending. Full feature stage unchanged. PR #11 merged, 36-operation workflow PASS on both OS; chapter persistence expansion pending.",
       "candidate_refs": [
-        "rust/crates/storage-core/src/project_store.rs"
-      ]
+        "rust/crates/storage-core/src/project_store.rs",
+        "rust/crates/storage-core/src/project_store/chapter_ops.rs"
+      ],
+      "candidate_status": "PROMPT_STORAGE_PARITY_PASS"
     },
     {
       "id": "SOURCE-001",
@@ -1246,15 +1249,18 @@
         "L7"
       ],
       "evidence_ids": [
-        "E-M01-007"
+        "E-M01-007",
+        "E-M07-001"
       ],
       "blockers": [
         "Rust parity NOT RUN"
       ],
-      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence. Project-store package candidate; CI pending. Full feature stage unchanged.",
+      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence. Project-store package candidate; CI pending. Full feature stage unchanged. PR #11 merged, 36-operation workflow PASS on both OS; chapter persistence expansion pending.",
       "candidate_refs": [
-        "rust/crates/storage-core/src/project_store.rs"
-      ]
+        "rust/crates/storage-core/src/project_store.rs",
+        "rust/crates/storage-core/src/project_store/chapter_ops.rs"
+      ],
+      "candidate_status": "PARTIAL_PROJECT_STORE_PARITY_PASS"
     },
     {
       "id": "PUB-001",
@@ -2428,18 +2434,20 @@
       ],
       "evidence_ids": [
         "E-M01-016",
-        "E-M06-001"
+        "E-M06-001",
+        "E-M07-001"
       ],
       "blockers": [
         "Rust parity NOT RUN; applicable levels require review",
         "Read-only row comparison PASS; all write/transaction/retranslation protections remain NOT RUN in Rust."
       ],
-      "notes": "Local isolated tests; mock/source/SQLite where applicable; no actual live/GUI/Rust evidence. PR #6 merged a30f207 after locked CI PASS on both OS; read-only scope only. Project-store package candidate; CI pending. Full feature stage unchanged.",
-      "candidate_status": "READ_ONLY_PARITY_PASS",
+      "notes": "Local isolated tests; mock/source/SQLite where applicable; no actual live/GUI/Rust evidence. PR #6 merged a30f207 after locked CI PASS on both OS; read-only scope only. Project-store package candidate; CI pending. Full feature stage unchanged. PR #11 merged, 36-operation workflow PASS on both OS; chapter persistence expansion pending.",
+      "candidate_status": "PARTIAL_PROJECT_STORE_PARITY_PASS",
       "candidate_refs": [
         "rust/crates/storage-core/src/lib.rs",
         "tools/migration/parity/run_storage_readonly.py",
-        "rust/crates/storage-core/src/project_store.rs"
+        "rust/crates/storage-core/src/project_store.rs",
+        "rust/crates/storage-core/src/project_store/chapter_ops.rs"
       ]
     },
     {
