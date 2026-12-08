@@ -76,6 +76,7 @@ def cases():
     seed=[a("import",records=legacy),a("import",records=legacy),a("import",model="m2",records=[103]),
           a("import",provider="other",model="m3",records=[104])]
     yield seed,[
+        a("import",records=legacy),a("import",model="m4",records=[103.125,103.125,{"ts":"104.25","id":"new-legacy-id"}]),
         a("count"),a("timestamps"),a("consume",limit=4,required=2,now=110),
         a("consume",limit=5,required=2,now=111),a("count"),a("timestamps"),
         a("consume",limit=5,required=2,now=112),a("reopen"),a("count"),
@@ -85,6 +86,9 @@ def cases():
         a("consume",key="synthetic-key-b",limit=0,required=99,now=115),
         a("consume",model="m2",since=112,limit=1,required=1,now=120),a("timestamps",model="m2")
     ]
+    yield [],[a("count"),a("import",records=[101.125,101.125,{"ts":102,"id":"fresh-legacy"}]),
+              a("import",records=[101.125,101.125,{"ts":102,"id":"fresh-legacy"}]),
+              a("consume",limit=5,required=1,now=110),a("reopen"),a("timestamps")]
     rng=random.Random(3107)
     for i in range(12):
         ops=[];now=10000
@@ -111,7 +115,8 @@ def main():
             folder=Path(tmp)/str(index);folder.mkdir()
             ref=folder/"python.sqlite3";candidate=folder/"rust.sqlite3"
             # Both databases start from the original Python-created schema and legacy data.
-            run_python(cls,ref,seed);run_python(cls,candidate,seed)
+            run_python(cls,ref,seed)
+            if seed:run_python(cls,candidate,seed)
             expected=run_python(cls,ref,actions)
             proc=subprocess.run([str(args.candidate.resolve()),str(candidate)],input=json.dumps(actions),
                                 encoding="utf-8",capture_output=True,check=True,timeout=60)
