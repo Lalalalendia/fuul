@@ -43,3 +43,5 @@
 M01/M02: 7 партий, дальнейшая классификация тестов и optional runtime dependencies; #4 остаётся открытым. M04: обе лаборатории PASS на обеих ОС; переиспользуемый Rust core PASS ([приёмка](acceptance/M04-core.md)); SOURCE-001 typed order/title PASS ([приёмка](acceptance/M04-title-number.md)), [границы](architecture/RUST_CORE.md); интеграция не начата. [Пакет 8](acceptance/M01-batch8.md). M06: read-only accepted in limited scope; SQLite snapshot/native ZIP and pure policy accepted; offline restore accepted; move to application repository operations in larger packages; production startup integration remains separate. [Design](architecture/STORAGE_COMPATIBILITY.md). Не выдавать статический анализ за исполнение тестов. Исходные дефекты и ограничения окружения фиксировать отдельно.
 
 Обновление статуса: в том же PR, который изменяет проверяемый этап или реестр. Состояние исполнения CI берётся из CI, не из предположений.
+
+- M07 file export candidate: local source identity/URLs, TXT wizard materialization and structure editing, EPUB 2 export with resource preservation. CI pending; catalog database export and EPUB updater still open.
