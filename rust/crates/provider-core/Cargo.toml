@@ -10,3 +10,8 @@ chrono-tz = "=0.10.4"
 regex = "=1.11.1"
 serde = "=1.0.229"
 serde_json = "=1.0.157"
+reqwest = { version = "=0.12.28", default-features = false, features = ["rustls-tls-native-roots", "json", "socks", "gzip", "deflate"] }
+tokio = { version = "=1.48.0", features = ["rt", "macros", "sync", "time"] }
+
+[dev-dependencies]
+tokio = { version = "=1.48.0", features = ["net", "io-util"] }
