@@ -75,6 +75,7 @@ jobs:
           python tools/migration/parity/run_storage_restore.py --candidate "rust/target/debug/restore_probe${suffix}" --out core-evidence/storage-restore
           python tools/migration/parity/run_project_store.py --candidate "rust/target/debug/project_store_probe${suffix}" --out core-evidence/project-store
           python tools/migration/parity/run_book_text.py --candidate "rust/target/debug/book_text_probe${suffix}" --out core-evidence/book-text
+          python tools/migration/parity/run_file_export.py --candidate "rust/target/debug/file_export_probe${suffix}" --out core-evidence/file-export
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

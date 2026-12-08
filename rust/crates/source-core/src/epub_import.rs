@@ -9,7 +9,7 @@ use zip::ZipArchive;
 pub struct Candidate {pub internal_path:String,pub title:String,pub estimated_chars:u64}
 #[derive(Clone,Debug)]
 pub struct Chapter {pub chapter_index:usize,pub internal_path:String,pub chapter_title:String,pub source_text:String}
-fn normalize_path(s:&str)->String {
+pub(crate) fn normalize_path(s:&str)->String {
     let replaced=s.replace('\\',"/");
     let mut parts:Vec<&str>=Vec::new();
     for p in replaced.split('/') {
@@ -17,7 +17,7 @@ fn normalize_path(s:&str)->String {
     }
     parts.join("/")
 }
-fn opf_path(zip:&mut ZipArchive<File>,names:&[String])->Result<String> {
+pub(crate) fn opf_path(zip:&mut ZipArchive<File>,names:&[String])->Result<String> {
     if let Ok(bytes)=read_member(zip,"META-INF/container.xml") {
         if let Ok(xml)=xml_string(&bytes) {
             if let Ok(doc)=Document::parse(&xml) {

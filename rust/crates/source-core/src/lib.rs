@@ -6,6 +6,9 @@ pub mod chapter_numbers;
 pub mod book_text;
 pub mod epub_import;
 pub mod ready_translation;
+pub mod file_identity;
+pub mod txt_structure;
+pub mod epub_export;
 
 use std::collections::HashMap;
 
