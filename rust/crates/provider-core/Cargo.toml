@@ -1,0 +1,10 @@
+[package]
+name = "fuul-provider-core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+regex = "=1.11.1"
+serde = "=1.0.229"
+serde_json = "=1.0.157"
