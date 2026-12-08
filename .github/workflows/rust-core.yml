@@ -51,6 +51,7 @@ jobs:
           set -o pipefail
           rustup toolchain install 1.85.1 --profile minimal
           rustc +1.85.1 --version --verbose > core-evidence/rust-version.txt
+          cargo +1.85.1 fetch --manifest-path rust/Cargo.toml --locked
           cargo +1.85.1 test --manifest-path rust/Cargo.toml --workspace --locked --offline 2>&1 | tee core-evidence/cargo-test.txt
           cargo +1.85.1 build --manifest-path rust/Cargo.toml --workspace --bins --locked --offline
       - name: Install pinned Python oracle dependencies
@@ -63,6 +64,7 @@ jobs:
           python tools/migration/parity/run_domain_health.py --candidate "rust/target/debug/domain-health${suffix}" --out core-evidence/domain
           python tools/migration/parity/run_watchdog_markers.py --candidate "rust/target/debug/watchdog-markers${suffix}" --out core-evidence/watchdog
           python tools/migration/parity/run_chapter_order.py --candidate "rust/target/debug/chapter-order${suffix}" --out core-evidence/chapter-order
+          python tools/migration/parity/run_title_number.py --candidate "rust/target/debug/title-number${suffix}" --out core-evidence/title-number
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
