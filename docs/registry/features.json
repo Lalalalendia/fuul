@@ -729,18 +729,21 @@
       ],
       "evidence_ids": [
         "E-M01-005",
-        "E-M04-004"
+        "E-M04-004",
+        "E-M04-005"
       ],
       "blockers": [
-        "Rust title-number extraction NOT RUN; TOC/EPUB persistence and translation lifecycle preflight integration NOT RUN; full caller contract not accepted."
+        "TOC/EPUB persistence and translation lifecycle integration NOT RUN; full caller semantics and Unicode outside fixture scope not accepted."
       ],
-      "notes": "Локальные SQLite, EPUB, чистый алгоритм и проверка lifecycle source; живой сайт не запрашивался. Typed order-policy candidate, separate from title parsing. No parity claim before CI. CI PASS on Linux and Windows for 7654 typed sequences (60691 rows), all analysis flags, row positions and exact diagnostic matched. Full feature stage unchanged.",
+      "notes": "Локальные SQLite, EPUB, чистый алгоритм и проверка lifecycle source; живой сайт не запрашивался. Typed order-policy candidate, separate from title parsing. No parity claim before CI. CI PASS on Linux and Windows for 7654 typed sequences (60691 rows), all analysis flags, row positions and exact diagnostic matched. Full feature stage unchanged. PR #5 merged b0de778 after locked CI PASS 8354 raw title cases + previous typed order cases per OS.",
       "candidate_refs": [
         "rust/crates/source-core/src/chapter_order.rs",
         "rust/crates/parity-runner/src/bin/chapter_order.rs",
-        "tools/migration/parity/run_chapter_order.py"
+        "tools/migration/parity/run_chapter_order.py",
+        "rust/crates/source-core/src/chapter_numbers.rs",
+        "tools/migration/parity/run_title_number.py"
       ],
-      "candidate_status": "TYPED_POLICY_PARITY_PASS"
+      "candidate_status": "TITLE_AND_ORDER_PARITY_PASS"
     },
     {
       "id": "SOURCE-002",

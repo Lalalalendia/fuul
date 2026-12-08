@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'tools/migration/gui_probe.py'
+      - 'tools/migration/offline_pytest.py'
       - 'tools/migration/requirements-gui-candidate.txt'
       - 'tools/migration/requirements-windows-gui.txt'
       - 'tools/migration/requirements-reviewed.txt'
@@ -59,7 +60,7 @@ jobs:
             try {
               & $python "$env:GITHUB_WORKSPACE/tools/migration/gui_probe.py" $out
               $guiExit = $LASTEXITCODE
-              & $python -m pytest -q -p no:cacheprovider --basetemp "$root/pytest" --junitxml "$out/rulate-pacing.xml" tests/test_rulate_paced_request_paths.py
+              & $python "$env:GITHUB_WORKSPACE/tools/migration/offline_pytest.py" -q -p no:cacheprovider --basetemp "$root/pytest" --junitxml "$out/qt-dependent.xml" tests/test_rulate_paced_request_paths.py tests/test_glossary_runtime_quality_contracts.py::test_effective_glossary_preserves_scope_authority_and_available_provenance
               $testExit = $LASTEXITCODE
             } finally { Pop-Location }
             if ($guiExit -ne 0 -or $testExit -ne 0) { exit 1 }

@@ -43,6 +43,8 @@ jobs:
         with:
           python-version: '3.13.5'
       - run: python -m pip install -r tools/migration/requirements-reviewed.txt
+      - name: Verify offline guard including asyncio startup
+        run: python tools/migration/offline_pytest.py --self-test
       - run: python tools/migration/audit_baseline.py --out baseline-evidence --run-reviewed --batch ${{ matrix.batch }}
       - name: Validate registry links and produce full test ledger
         if: always()
