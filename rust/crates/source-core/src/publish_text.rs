@@ -369,7 +369,7 @@ impl Fragment{
     }
 }
 pub(crate) fn prepare_placeholders(raw:&str,maps_only:bool)->Value{
-    let mut f=Fragment::new(raw);let mut media=serde_json::Map::new();let mut links=serde_json::Map::new();
+    let mut f=Fragment::parse(raw,true);let mut media=serde_json::Map::new();let mut links=serde_json::Map::new();
     let tags=f.order(0).into_iter().filter(|&id|media_tag(name(&f.nodes[id].kind))).collect::<Vec<_>>();
     for (i,id) in tags.into_iter().enumerate(){
         let comment=format!(" MEDIA_{i} ");let marker=format!("<!--{comment}-->");
@@ -397,7 +397,7 @@ pub(crate) fn restore_placeholders(translated:&str,prepared:&Value)->String{
     }
     let links=prepared["link_map"].as_object();
     if links.is_none_or(|o|o.is_empty())&&lost.is_empty(){return restored;}
-    let mut target=Fragment::new(&restored);
+    let mut target=Fragment::parse(&restored,true);
     if let Some(links)=links{
         let anchors=target.order(0).into_iter().filter(|&id|name(&target.nodes[id].kind)=="a").collect::<Vec<_>>();
         for id in anchors{
@@ -419,7 +419,7 @@ pub(crate) fn restore_placeholders(translated:&str,prepared:&Value)->String{
         // inserting a second copy of the source-language anchor text.
     }
     if lost.is_empty(){return target.html();}
-    let original=Fragment::new(field(prepared,"content_with_placeholders"));
+    let original=Fragment::parse(field(prepared,"content_with_placeholders"),true);
     let original_order=original.order(0);
     let total_orig=cp(&original.get_text(0));
     for (marker,data) in lost{

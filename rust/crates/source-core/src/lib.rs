@@ -25,6 +25,9 @@ pub mod request_budget;
 pub mod translation_salvage;
 pub mod translation_coverage;
 pub mod translation_render;
+pub mod quality;
+pub mod publication_gate;
+pub mod chapter_pipeline;
 mod translation_unicode;
 
 use std::collections::HashMap;
