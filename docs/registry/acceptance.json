@@ -371,6 +371,16 @@
       "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48056110610",
       "evidence": "docs/acceptance/M06-readonly.md",
       "limits": "17 SQLite scenarios, 3 new storage unit tests plus 17 source-core tests and 39399 source comparisons per OS; synthetic ProjectStore DB and canonical markers only, not write, backup, restore, or full feature acceptance"
+    },
+    {
+      "id": "E-M06-002",
+      "scope": "M06 isolated SQLite snapshot staging cross-platform locked acceptance",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "rust_sha": "6fb3311b95360ba2cf668cf38cd29e805f9a8936",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48059653491",
+      "evidence": "docs/acceptance/M06-snapshot.md",
+      "limits": "13 checks on each OS, 8 logical database snapshots per set, committed WAL preserved, uncommitted excluded; Python test packaging, no native ZIP, retention, restore, production lifecycle or real user data."
     }
   ]
 }

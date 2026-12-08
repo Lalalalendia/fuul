@@ -107,14 +107,20 @@
         "E-M01-003",
         "E-M01-004",
         "E-M01-006",
-        "E-M01-014"
+        "E-M01-014",
+        "E-M06-002"
       ],
       "blockers": [
-        "Rust implementation and comparative acceptance NOT RUN",
         "BASE-WIN-001: Windows restore with open connection fails; classify before acceptance.",
-        "BASE-RESTORE-002: multi-database interrupted restore is non-atomic; characterize and decide."
+        "BASE-RESTORE-002: multi-database interrupted restore is non-atomic; characterize and decide.",
+        "Native ZIP publication, automatic skip, retention, restoration and startup integration NOT RUN; snapshot step-budget load acceptance pending."
       ],
-      "notes": "WAL и restore исполнены на Linux; исключения профилей зафиксированы из кода, отдельные тесты ещё не сопоставлены."
+      "notes": "WAL и restore исполнены на Linux; исключения профилей зафиксированы из кода, отдельные тесты ещё не сопоставлены. PR #7 merged; SQLite snapshot staging passed 13 checks per OS, including Python verification of test-packaged Rust payloads.",
+      "candidate_status": "SNAPSHOT_STAGING_PARITY_PASS",
+      "candidate_refs": [
+        "rust/crates/storage-core/src/snapshot.rs",
+        "tools/migration/parity/run_storage_snapshot.py"
+      ]
     },
     {
       "id": "STORAGE-003",

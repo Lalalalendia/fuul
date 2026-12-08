@@ -35,11 +35,11 @@
 | Риск восстановления SQLite | [#4](https://github.com/Lalalalendia/fuul/issues/4): Windows open handle / неатомарность набора БД |
 | Исходный архитектурный checker | FAIL: 19 замечаний |
 | Изучено / реализовано / принято функций | Не рассчитывается до фиксации реестра |
-| Подтверждённый Rust-паритет | M04 lab: 8650 domain states + 14049 watchdog states + 692 marker results на ОС, 4/4 CI PASS; reusable core 2/2 PASS; 6 unit tests + 23391 comparisons per OS; SOURCE-001 typed order + title extraction PASS; PR #5 merged; 20 unit tests, 39399 source comparisons + 17 SQLite scenarios per OS; production-функции не приняты |
+| Подтверждённый Rust-паритет | M04 lab: 8650 domain states + 14049 watchdog states + 692 marker results на ОС, 4/4 CI PASS; reusable core 2/2 PASS; 6 unit tests + 23391 comparisons per OS; SOURCE-001 typed order + title extraction PASS; PR #5 merged; 22 unit tests, 39399 source comparisons + 17 SQLite readonly scenarios + 13 snapshot checks per OS; production-функции не приняты |
 | Автообновление FUUL | Не реализовано |
-| M06 storage | Read-only guard/chapter rows PASS 17/17 each OS; PR #6 merged; [acceptance](acceptance/M06-readonly.md) |
+| M06 storage | PR #6 read-only PASS 17/17; PR #7 snapshot PASS 13/13 each OS; [acceptance](acceptance/M06-snapshot.md) |
 
 ## Следующее действие
-M01/M02: 7 партий, дальнейшая классификация тестов и optional runtime dependencies; #4 остаётся открытым. M04: обе лаборатории PASS на обеих ОС; переиспользуемый Rust core PASS ([приёмка](acceptance/M04-core.md)); SOURCE-001 typed order/title PASS ([приёмка](acceptance/M04-title-number.md)), [границы](architecture/RUST_CORE.md); интеграция не начата. [Пакет 8](acceptance/M01-batch8.md). M06: read-only accepted in limited scope; next SQLite backup staging, compatibility with Python snapshots and failure cleanup; ZIP publication/restore remain separate. [Design](architecture/STORAGE_COMPATIBILITY.md). Не выдавать статический анализ за исполнение тестов. Исходные дефекты и ограничения окружения фиксировать отдельно.
+M01/M02: 7 партий, дальнейшая классификация тестов и optional runtime dependencies; #4 остаётся открытым. M04: обе лаборатории PASS на обеих ОС; переиспользуемый Rust core PASS ([приёмка](acceptance/M04-core.md)); SOURCE-001 typed order/title PASS ([приёмка](acceptance/M04-title-number.md)), [границы](architecture/RUST_CORE.md); интеграция не начата. [Пакет 8](acceptance/M01-batch8.md). M06: read-only accepted in limited scope; SQLite snapshot staging accepted; next native ZIP creation and hash verification; retention/restore remain separate. [Design](architecture/STORAGE_COMPATIBILITY.md). Не выдавать статический анализ за исполнение тестов. Исходные дефекты и ограничения окружения фиксировать отдельно.
 
 Обновление статуса: в том же PR, который изменяет проверяемый этап или реестр. Состояние исполнения CI берётся из CI, не из предположений.
