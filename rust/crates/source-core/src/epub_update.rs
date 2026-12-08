@@ -274,10 +274,7 @@ fn prepare_replacements(replacements: &[Replacement]) -> Result<UpdatePlan> {
 
 type ArchiveEntry = (String, String, bool, CompressionMethod);
 
-fn validate_entries(
-    source: &mut ZipArchive<File>,
-    plan: &UpdatePlan,
-) -> Result<Vec<ArchiveEntry>> {
+fn validate_entries(source: &mut ZipArchive<File>, plan: &UpdatePlan) -> Result<Vec<ArchiveEntry>> {
     let old_paths = &plan.old_paths;
     let pairs = &plan.pairs;
     let mut names = HashSet::new();
@@ -361,5 +358,7 @@ pub fn update(original: &Path, output: &Path, replacements: &[Replacement]) -> R
     let mut source = ZipArchive::new(File::open(original)?)?;
     let entries = validate_entries(&mut source, &plan)?;
     // The staging closure owns the input handle and releases it before Windows replaces the file.
-    atomic_output(output, move |file| write_update(file, source, entries, plan))
+    atomic_output(output, move |file| {
+        write_update(file, source, entries, plan)
+    })
 }
