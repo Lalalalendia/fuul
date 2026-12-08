@@ -34,7 +34,11 @@ fn attribute(s:&str)->String{
     if s.contains('"')&&!s.contains('\''){format!("'{s}'")}else{format!("\"{}\"",s.replace('"',"&quot;"))}
 }
 impl Fragment{
-    fn new(raw:&str)->Self{
+    fn new(raw:&str)->Self{Self::parse(raw,false)}
+    // Python html.parser treats literal comments inside <title> as nodes;
+    // HTML5 tokenization instead returns RCDATA. Recover only source-owned
+    // marker comments in the render path, without changing ordinary parsing.
+    fn parse(raw:&str,marked:bool)->Self{
         let mut f=Self{nodes:vec![Node{kind:Kind::Root,parent:None,children:Vec::new(),removed:false}]};
         let mut stack=vec![0];
         let mut emitter=DefaultEmitter::default();emitter.naively_switch_states(true);
@@ -59,7 +63,18 @@ impl Fragment{
                 Token::String(s)=>{
                     let mut s=String::from_utf8_lossy(&s).into_owned();
                     if !s.is_empty()&&s.chars().all(|c|matches!(c,' '|'\t'|'\n'|'\r'|'\u{c}'))&&!stack.iter().any(|id|matches!(name(&f.nodes[*id].kind),"pre"|"textarea")){s=if s.contains('\n'){"\n".into()}else{" ".into()};}
-                    if !s.is_empty(){f.push(parent,Kind::Text(s));}
+                    if marked&&name(&f.nodes[parent].kind)=="title"{
+                        static TITLE_MARKERS:OnceLock<Regex>=OnceLock::new();
+                        let re=TITLE_MARKERS.get_or_init(||Regex::new(r"<!--(\s*(?:TSEG_\d{6}|TSRC_[0-9a-fA-F]{12})\s*)-->").unwrap());
+                        let mut last=0;
+                        for m in re.captures_iter(&s){
+                            let full=m.get(0).unwrap();
+                            if !raw.contains(full.as_str()){continue;}
+                            if full.start()>last{f.push(parent,Kind::Text(s[last..full.start()].to_owned()));}
+                            f.push(parent,Kind::Comment(m[1].to_owned()));last=full.end();
+                        }
+                        if last<s.len(){f.push(parent,Kind::Text(s[last..].to_owned()));}
+                    }else if !s.is_empty(){f.push(parent,Kind::Text(s));}
                 },
                 Token::Comment(s)=>{f.push(parent,Kind::Comment(String::from_utf8_lossy(&s).into_owned()));},
                 Token::Doctype(d)=>{f.push(parent,Kind::Doctype(String::from_utf8_lossy(&d.name).into_owned()));},
@@ -264,7 +279,7 @@ pub(crate) fn render_marked_source(raw:&str,replacements:&[(Vec<String>,Option<S
     let (marker,hash)=MARKERS.get_or_init(||(
         Regex::new(r"^\s*TSEG_(\d{6})\s*$").unwrap(),
         Regex::new(r"^\s*TSRC_[0-9a-fA-F]{12}\s*$").unwrap()));
-    let mut f=Fragment::new(raw);
+    let mut f=Fragment::parse(raw,true);
     let mut nodes=std::collections::HashMap::new();
     for (i,node) in f.nodes.iter().enumerate(){
         let Kind::Comment(s)=&node.kind else{continue;};
