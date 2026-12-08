@@ -141,6 +141,52 @@
       "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48045606167",
       "evidence": "docs/acceptance/M01-batch4.md",
       "limits": "Both jobs failed collection because pytz not installed; no batch3 PASS inferred."
+    },
+    {
+      "id": "E-M01-016",
+      "scope": "M01 fifth reviewed batch Linux local",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "environment": "CPython 3.13.5 Linux; pytest 9.0.2; isolated HOME/data; Python audit-hook denies network/external processes",
+      "evidence": "docs/acceptance/M01-batch5.md",
+      "limits": "42 PASS in separate invocation; 42 AST declarations; no real service/GUI/Rust"
+    },
+    {
+      "id": "E-M01-017",
+      "scope": "M01 three baseline batches Linux CI",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48046733868",
+      "evidence": "docs/acceptance/M01-batch5.md",
+      "limits": "68+67+73=208 PASS; distinct jobs; not complete suite"
+    },
+    {
+      "id": "E-M01-018",
+      "scope": "M01 three baseline batches Windows CI",
+      "status": "FAIL",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48046733868",
+      "evidence": "docs/acceptance/M01-batch5.md",
+      "limits": "207 PASS, 1 known restore FAIL; 6/6 registry/triage checks across platforms"
+    },
+    {
+      "id": "E-M01-019",
+      "scope": "M01 repeat pinned GUI startup Windows",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48046574458",
+      "evidence": "docs/acceptance/M01-batch5.md",
+      "limits": "Empty profile Qt startup and five Rulate pacing cases; not full GUI E2E"
+    },
+    {
+      "id": "E-M04-001",
+      "scope": "M04 DomainOpenHealth laboratory",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "rust_sha": "b72b1fe687dc9058f2316ffab5b7fd45485f8718",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48046733886",
+      "evidence": "docs/acceptance/M04-lab.md",
+      "limits": "8650 equal states per OS, ASCII integer-threshold pilot, repeated outputs and negative controls; no production parity"
     }
   ]
 }

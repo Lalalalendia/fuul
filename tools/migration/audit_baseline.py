@@ -70,6 +70,17 @@ BATCH4 = (
     "test_runtime_worker_lifecycle_regressions.py",
 )
 
+BATCH5 = (
+    "test_translation_response_identity_normalization.py",
+    "test_translation_text_salvage.py",
+    "test_translation_storage.py",
+    "test_glossary_matcher_hot_path.py",
+    "test_source_toc_duplicate_titles.py",
+    "test_source_request.py",
+    "test_rulate_project_resolver.py",
+    "test_translation_cost_authority.py",
+)
+
 def included(p):
     return "__pycache__" not in p.parts and p.suffix not in (".pyc", ".pyo")
 
@@ -147,7 +158,7 @@ def inventory():
             "syntax_errors": errors, "notes": "AST declarations are not pytest collected cases. Import candidates are not a dependency lock."}
 
 def run_reviewed(out, batch):
-    selected, expected = {'initial': (REVIEWED, 68), 'batch3': (BATCH3, 67), 'batch4': (BATCH4, 73)}[batch]
+    selected, expected = {'initial': (REVIEWED, 68), 'batch3': (BATCH3, 67), 'batch4': (BATCH4, 73), 'batch5': (BATCH5, 42)}[batch]
     # Disposable copy, no inherited API tokens or repository credentials; only reviewed tests.
     with tempfile.TemporaryDirectory(prefix="fuul-baseline-") as directory:
         root = Path(directory)
@@ -193,7 +204,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--run-reviewed", action="store_true")
-    parser.add_argument("--batch", choices=("initial", "batch3", "batch4"), default="initial")
+    parser.add_argument("--batch", choices=("initial", "batch3", "batch4", "batch5"), default="initial")
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)

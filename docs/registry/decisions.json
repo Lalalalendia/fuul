@@ -1128,6 +1128,204 @@
         "tests/test_runtime_worker_lifecycle_regressions.py::test_chunk_parser_has_single_console_log_sink"
       ],
       "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-TRANS-009",
+      "title": "Привязка ответа провайдера к локальной идентичности и покрытию атомов",
+      "scope": "historical_baseline",
+      "feature_id": "TRANS-009",
+      "status": "INFERRED",
+      "rationale": "Тесты защищают от потери ответа при безвредном дрейфе формата и от смешения глав или скрытого пропуска при недоказанном покрытии.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/translation_units.py"
+        },
+        "tests/test_translation_response_identity_normalization.py::test_single_job_pack_ignores_provider_job_id_drift",
+        "tests/test_translation_response_identity_normalization.py::test_single_job_reconciler_owns_job_and_segment_identity",
+        "tests/test_translation_response_identity_normalization.py::test_multi_job_pack_still_rejects_unknown_provider_job_id",
+        "tests/test_translation_response_identity_normalization.py::test_reconcile_accepts_punctuation_target_for_punctuation_source",
+        "tests/test_translation_response_identity_normalization.py::test_reconcile_salvages_adjacent_json_objects_without_newline",
+        "tests/test_translation_response_identity_normalization.py::test_reconcile_salvages_comma_packed_covers_when_every_atom_exists",
+        "tests/test_translation_response_identity_normalization.py::test_reconcile_salvages_comma_packed_covers_when_covers_is_string",
+        "tests/test_translation_response_identity_normalization.py::test_reconcile_does_not_guess_comma_packed_covers_with_unknown_atom",
+        "tests/test_translation_response_identity_normalization.py::test_reconcile_keeps_contiguity_guard_after_comma_cover_salvage"
+      ],
+      "decision": "Сохранить установленное поведение; причины и альтернативы проверять отдельно."
+    },
+    {
+      "id": "H-TRANS-010",
+      "title": "Локальное исправление протекания разметки в перевод",
+      "scope": "historical_baseline",
+      "feature_id": "TRANS-010",
+      "status": "INFERRED",
+      "rationale": "Тесты разделяют обратимую очистку известного мусора и ошибочное агрессивное удаление содержания.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/translation_text_salvage.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/translation_units.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/request_packing.py"
+        },
+        "tests/test_translation_text_salvage.py::test_spaced_html_wrappers_are_salvaged_without_llm_retry",
+        "tests/test_translation_text_salvage.py::test_heading_and_paragraph_dust_becomes_plain_text",
+        "tests/test_translation_text_salvage.py::test_literal_source_markup_and_math_are_preserved",
+        "tests/test_translation_text_salvage.py::test_internal_marker_is_not_silently_deleted",
+        "tests/test_translation_text_salvage.py::test_reconcile_coverage_salvages_model_html_locally",
+        "tests/test_translation_text_salvage.py::test_debt_pack_response_salvages_markup_before_persisting_result",
+        "tests/test_translation_text_salvage.py::test_existing_rendered_html_text_nodes_are_repaired_without_touching_dom"
+      ],
+      "decision": "Сохранить установленное поведение; причины и альтернативы проверять отдельно."
+    },
+    {
+      "id": "H-TRANS-011",
+      "title": "Долговечное сохранение перевода, ручных правок и QC",
+      "scope": "historical_baseline",
+      "feature_id": "TRANS-011",
+      "status": "INFERRED",
+      "rationale": "Комментарии исходных тестов прямо фиксируют защиту от утраты ручной работы и независимость версии QC.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/storage/store.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/repository.py"
+        },
+        "tests/test_translation_storage.py::test_translation_batch_and_glossary_are_persisted",
+        "tests/test_translation_storage.py::test_source_change_marks_existing_translation_stale_without_deleting_it",
+        "tests/test_translation_storage.py::test_manual_translation_edit_updates_current_db_version",
+        "tests/test_translation_storage.py::test_exact_translation_selection_does_not_expand_to_range",
+        "tests/test_translation_storage.py::test_translation_qc_is_persisted_and_manual_edit_is_protected_from_retranslation",
+        "tests/test_translation_storage.py::test_donor_quality_projection_is_persisted_and_manual_edit_invalidates_it"
+      ],
+      "decision": "Сохранить установленное поведение; причины и альтернативы проверять отдельно."
+    },
+    {
+      "id": "H-GLOSSARY-001",
+      "title": "Точные совпадения глоссария и кеширование matcher",
+      "scope": "historical_baseline",
+      "feature_id": "GLOSSARY-001",
+      "status": "INFERRED",
+      "rationale": "Исходные тесты защищают корректность контекста и устранение повторного построения matcher; производительность Rust измерять отдельно.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/glossary_tools.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/language_tools.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/translation_context.py"
+        },
+        "tests/test_glossary_matcher_hot_path.py::test_exact_matcher_handles_alpha_cjk_nfkc_and_punctuation_boundaries",
+        "tests/test_glossary_matcher_hot_path.py::test_translation_context_ignores_hidden_nodes_and_returns_only_exact_visible_terms",
+        "tests/test_glossary_matcher_hot_path.py::test_translation_context_rebuilds_only_for_legacy_matcher_missing_version_only_key",
+        "tests/test_glossary_matcher_hot_path.py::test_context_manager_caches_matcher_by_source_key_revision",
+        "tests/test_glossary_matcher_hot_path.py::test_translation_context_hot_path_uses_compiled_exact_matcher_directly"
+      ],
+      "decision": "Сохранить установленное поведение; причины и альтернативы проверять отдельно."
+    },
+    {
+      "id": "H-SOURCE-010",
+      "title": "Диагностика дублей названий TOC без удаления глав",
+      "scope": "historical_baseline",
+      "feature_id": "SOURCE-010",
+      "status": "INFERRED",
+      "rationale": "Комментарии тестов фиксируют, что дубликат заголовка не равен дубликату главы.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/toc_quality.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/china/repository.py"
+        },
+        "tests/test_source_toc_duplicate_titles.py::test_source_toc_duplicate_titles_are_detected_without_dropping_rows",
+        "tests/test_source_toc_duplicate_titles.py::test_source_toc_duplicate_title_normalization_ignores_unicode_case_and_spacing_noise",
+        "tests/test_source_toc_duplicate_titles.py::test_source_toc_similar_titles_with_different_chapter_numbers_are_not_duplicates",
+        "tests/test_source_toc_duplicate_titles.py::test_replace_book_toc_entries_clears_old_source_urls"
+      ],
+      "decision": "Сохранить установленное поведение; причины и альтернативы проверять отдельно."
+    },
+    {
+      "id": "H-SOURCE-011",
+      "title": "Сохранение URL-шаблонов и точного выбора книги",
+      "scope": "historical_baseline",
+      "feature_id": "SOURCE-011",
+      "status": "INFERRED",
+      "rationale": "Тесты документируют совместимость URL и запрет расширения выбранной области.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/request.py"
+        },
+        "tests/test_source_request.py::test_old_ui_url_templates_are_preserved",
+        "tests/test_source_request.py::test_101kks_accepts_both_book_url_forms",
+        "tests/test_source_request.py::test_scan_payload_targets_only_selected_source_book",
+        "tests/test_source_request.py::test_request_rejects_missing_chrome",
+        "tests/test_source_request.py::test_timotxt_request_preserves_leading_zero_book_id"
+      ],
+      "decision": "Сохранить установленное поведение; причины и альтернативы проверять отдельно."
+    },
+    {
+      "id": "H-RULATE-004",
+      "title": "Разбор ссылки книги и уникальных глав из HTML",
+      "scope": "historical_baseline",
+      "feature_id": "RULATE-004",
+      "status": "INFERRED",
+      "rationale": "Локальные HTML-образцы; реальный сайт не проверялся.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/rulate/project_resolver.py"
+        },
+        "tests/test_rulate_project_resolver.py::test_extract_rulate_book_id_accepts_url_and_numeric_id",
+        "tests/test_rulate_project_resolver.py::test_parse_rulate_project_html_reads_title_and_unique_chapters"
+      ],
+      "decision": "Сохранить установленное поведение; причины и альтернативы проверять отдельно."
+    },
+    {
+      "id": "H-TRANS-012",
+      "title": "Единый авторитет оценки стоимости запросов",
+      "scope": "historical_baseline",
+      "feature_id": "TRANS-012",
+      "status": "INFERRED",
+      "rationale": "Комментарии тестов прямо описывают устранение повторного дорогого расчёта и совместимость API. Все четыре проверки статические; необходимы поведенческие и нагрузочные тесты.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/translation_engine.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/workers.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/task_manager.py"
+        },
+        "tests/test_translation_cost_authority.py::test_preflight_materializes_per_task_request_costs_in_queue",
+        "tests/test_translation_cost_authority.py::test_worker_budget_hot_path_does_not_reopen_or_reparse_epub_for_cost",
+        "tests/test_translation_cost_authority.py::test_claim_returns_materialized_request_cost_without_changing_legacy_default_shape",
+        "tests/test_translation_cost_authority.py::test_rpd_plan_cache_reuses_cost_vector_for_new_task_ids"
+      ],
+      "decision": "Сохранить установленное поведение; причины и альтернативы проверять отдельно."
     }
   ]
 }

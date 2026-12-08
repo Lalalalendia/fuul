@@ -785,12 +785,13 @@
         "L9"
       ],
       "evidence_ids": [
-        "E-M01-005"
+        "E-M01-005",
+        "E-M04-001"
       ],
       "blockers": [
-        "Rust implementation and comparative acceptance NOT RUN"
+        "Production Rust module NOT RUN; watchdog, marker classification and Unicode comparison not yet verified; integration NOT RUN"
       ],
-      "notes": "Чистые алгоритмы и синтетические timestamps, без реального browser outage."
+      "notes": "Чистые алгоритмы и синтетические timestamps, без реального browser outage. M04 lab passed 8650 ASCII DomainOpenHealth states on Linux and Windows; does not execute production Rust, watchdog or browser marker code."
     },
     {
       "id": "STORAGE-005",
@@ -2225,6 +2226,396 @@
         "Rust parity NOT RUN; level applicability needs review"
       ],
       "notes": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "TRANS-009",
+      "subsystem": "translation",
+      "title": "Привязка ответа провайдера к локальной идентичности и покрытию атомов",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/translation_units.py"
+        }
+      ],
+      "scenarios": [
+        "В single-job локальная идентичность job/segment авторитетна; в multi-job неизвестный job ID отвергается. Пунктуация допустима для пунктуационного исходника; смежные JSON-объекты и строковые comma-covers восстанавливать только при доказанном существовании и непрерывности атомов. Не угадывать отсутствующие атомы."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-TRANS-009"
+      ],
+      "decision_ids": [
+        "H-TRANS-009"
+      ],
+      "test_refs": [
+        "tests/test_translation_response_identity_normalization.py::test_single_job_pack_ignores_provider_job_id_drift",
+        "tests/test_translation_response_identity_normalization.py::test_single_job_reconciler_owns_job_and_segment_identity",
+        "tests/test_translation_response_identity_normalization.py::test_multi_job_pack_still_rejects_unknown_provider_job_id",
+        "tests/test_translation_response_identity_normalization.py::test_reconcile_accepts_punctuation_target_for_punctuation_source",
+        "tests/test_translation_response_identity_normalization.py::test_reconcile_salvages_adjacent_json_objects_without_newline",
+        "tests/test_translation_response_identity_normalization.py::test_reconcile_salvages_comma_packed_covers_when_every_atom_exists",
+        "tests/test_translation_response_identity_normalization.py::test_reconcile_salvages_comma_packed_covers_when_covers_is_string",
+        "tests/test_translation_response_identity_normalization.py::test_reconcile_does_not_guess_comma_packed_covers_with_unknown_atom",
+        "tests/test_translation_response_identity_normalization.py::test_reconcile_keeps_contiguity_guard_after_comma_cover_salvage"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-016"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local isolated tests; mock/source/SQLite where applicable; no actual live/GUI/Rust evidence."
+    },
+    {
+      "id": "TRANS-010",
+      "subsystem": "translation",
+      "title": "Локальное исправление протекания разметки в перевод",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/translation_text_salvage.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/translation_units.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/request_packing.py"
+        }
+      ],
+      "scenarios": [
+        "Без повторного LLM-запроса удалять доказанные артефакты HTML-обёрток из текста, не удалять буквальную исходную разметку и математические знаки; внутренние маркеры не скрывать, помечать небезопасность. Применять к coverage, debt-response и текстовым узлам готового HTML без повреждения DOM."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-TRANS-010"
+      ],
+      "decision_ids": [
+        "H-TRANS-010"
+      ],
+      "test_refs": [
+        "tests/test_translation_text_salvage.py::test_spaced_html_wrappers_are_salvaged_without_llm_retry",
+        "tests/test_translation_text_salvage.py::test_heading_and_paragraph_dust_becomes_plain_text",
+        "tests/test_translation_text_salvage.py::test_literal_source_markup_and_math_are_preserved",
+        "tests/test_translation_text_salvage.py::test_internal_marker_is_not_silently_deleted",
+        "tests/test_translation_text_salvage.py::test_reconcile_coverage_salvages_model_html_locally",
+        "tests/test_translation_text_salvage.py::test_debt_pack_response_salvages_markup_before_persisting_result",
+        "tests/test_translation_text_salvage.py::test_existing_rendered_html_text_nodes_are_repaired_without_touching_dom"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-016"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local isolated tests; mock/source/SQLite where applicable; no actual live/GUI/Rust evidence."
+    },
+    {
+      "id": "TRANS-011",
+      "subsystem": "translation",
+      "title": "Долговечное сохранение перевода, ручных правок и QC",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/storage/store.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/repository.py"
+        }
+      ],
+      "scenarios": [
+        "Batch сохраняет перевод и project-level glossary; изменение оригинала оставляет перевод и ставит stale; ручная правка — текущая edited-версия и защищена от машинной замены и mark_failed. Обновление текста сбрасывает старый QC/quality projection; точный список глав не расширяется в диапазон."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-TRANS-011"
+      ],
+      "decision_ids": [
+        "H-TRANS-011"
+      ],
+      "test_refs": [
+        "tests/test_translation_storage.py::test_translation_batch_and_glossary_are_persisted",
+        "tests/test_translation_storage.py::test_source_change_marks_existing_translation_stale_without_deleting_it",
+        "tests/test_translation_storage.py::test_manual_translation_edit_updates_current_db_version",
+        "tests/test_translation_storage.py::test_exact_translation_selection_does_not_expand_to_range",
+        "tests/test_translation_storage.py::test_translation_qc_is_persisted_and_manual_edit_is_protected_from_retranslation",
+        "tests/test_translation_storage.py::test_donor_quality_projection_is_persisted_and_manual_edit_invalidates_it"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-016"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local isolated tests; mock/source/SQLite where applicable; no actual live/GUI/Rust evidence."
+    },
+    {
+      "id": "GLOSSARY-001",
+      "subsystem": "translation",
+      "title": "Точные совпадения глоссария и кеширование matcher",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/glossary_tools.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/language_tools.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/translation_context.py"
+        }
+      ],
+      "scenarios": [
+        "Точные видимые совпадения с NFKC, границами латиницы, CJK и пунктуацией; скрытые узлы не создают обязательный термин; кеш по revision исходных ключей, смена только версии не вызывает лишнего перестроения, старый matcher восстанавливается. Горячий путь использует compiled matcher."
+      ],
+      "criticality": "P1",
+      "contract_ids": [
+        "C-GLOSSARY-001"
+      ],
+      "decision_ids": [
+        "H-GLOSSARY-001"
+      ],
+      "test_refs": [
+        "tests/test_glossary_matcher_hot_path.py::test_exact_matcher_handles_alpha_cjk_nfkc_and_punctuation_boundaries",
+        "tests/test_glossary_matcher_hot_path.py::test_translation_context_ignores_hidden_nodes_and_returns_only_exact_visible_terms",
+        "tests/test_glossary_matcher_hot_path.py::test_translation_context_rebuilds_only_for_legacy_matcher_missing_version_only_key",
+        "tests/test_glossary_matcher_hot_path.py::test_context_manager_caches_matcher_by_source_key_revision",
+        "tests/test_glossary_matcher_hot_path.py::test_translation_context_hot_path_uses_compiled_exact_matcher_directly"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-016"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local isolated tests; mock/source/SQLite where applicable; no actual live/GUI/Rust evidence."
+    },
+    {
+      "id": "SOURCE-010",
+      "subsystem": "sources",
+      "title": "Диагностика дублей названий TOC без удаления глав",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/toc_quality.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/china/repository.py"
+        }
+      ],
+      "scenarios": [
+        "Ровно совпадающие нормализованные названия отмечаются группой, но обе главы сохраняются; разные номера глав не склеиваются. Замена TOC с новым URL источника удаляет старые строки данного TOC, не удваивая главы."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-010"
+      ],
+      "decision_ids": [
+        "H-SOURCE-010"
+      ],
+      "test_refs": [
+        "tests/test_source_toc_duplicate_titles.py::test_source_toc_duplicate_titles_are_detected_without_dropping_rows",
+        "tests/test_source_toc_duplicate_titles.py::test_source_toc_duplicate_title_normalization_ignores_unicode_case_and_spacing_noise",
+        "tests/test_source_toc_duplicate_titles.py::test_source_toc_similar_titles_with_different_chapter_numbers_are_not_duplicates",
+        "tests/test_source_toc_duplicate_titles.py::test_replace_book_toc_entries_clears_old_source_urls"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-016"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local isolated tests; mock/source/SQLite where applicable; no actual live/GUI/Rust evidence."
+    },
+    {
+      "id": "SOURCE-011",
+      "subsystem": "sources",
+      "title": "Сохранение URL-шаблонов и точного выбора книги",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/request.py"
+        }
+      ],
+      "scenarios": [
+        "Сохранить старые URL templates, распознать обе формы 101kks, канонический URL и выбранный chapter interval; scan payload относится только к выбранной книге, missing Chrome отклоняется; ведущий ноль timotxt является частью ID."
+      ],
+      "criticality": "P1",
+      "contract_ids": [
+        "C-SOURCE-011"
+      ],
+      "decision_ids": [
+        "H-SOURCE-011"
+      ],
+      "test_refs": [
+        "tests/test_source_request.py::test_old_ui_url_templates_are_preserved",
+        "tests/test_source_request.py::test_101kks_accepts_both_book_url_forms",
+        "tests/test_source_request.py::test_scan_payload_targets_only_selected_source_book",
+        "tests/test_source_request.py::test_request_rejects_missing_chrome",
+        "tests/test_source_request.py::test_timotxt_request_preserves_leading_zero_book_id"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-016"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local isolated tests; mock/source/SQLite where applicable; no actual live/GUI/Rust evidence."
+    },
+    {
+      "id": "RULATE-004",
+      "subsystem": "rulate",
+      "title": "Разбор ссылки книги и уникальных глав из HTML",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/rulate/project_resolver.py"
+        }
+      ],
+      "scenarios": [
+        "Принимать числовой ID и ссылку, сохранять канонический URL; из HTML извлекать русское название и число уникальных глав."
+      ],
+      "criticality": "P1",
+      "contract_ids": [
+        "C-RULATE-004"
+      ],
+      "decision_ids": [
+        "H-RULATE-004"
+      ],
+      "test_refs": [
+        "tests/test_rulate_project_resolver.py::test_extract_rulate_book_id_accepts_url_and_numeric_id",
+        "tests/test_rulate_project_resolver.py::test_parse_rulate_project_html_reads_title_and_unique_chapters"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-016"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local isolated tests; mock/source/SQLite where applicable; no actual live/GUI/Rust evidence."
+    },
+    {
+      "id": "TRANS-012",
+      "subsystem": "translation",
+      "title": "Единый авторитет оценки стоимости запросов",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/translation_engine.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/workers.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/task_manager.py"
+        }
+      ],
+      "scenarios": [
+        "Preflight материализует cost каждой задачи; worker использует сохранённый cost, не открывает ZIP/HTML повторно; старый API claim возвращает прежнюю пару, по флагу отдаёт cost; кеш вектора расходов привязывается к текущим ID по порядку."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-TRANS-012"
+      ],
+      "decision_ids": [
+        "H-TRANS-012"
+      ],
+      "test_refs": [
+        "tests/test_translation_cost_authority.py::test_preflight_materializes_per_task_request_costs_in_queue",
+        "tests/test_translation_cost_authority.py::test_worker_budget_hot_path_does_not_reopen_or_reparse_epub_for_cost",
+        "tests/test_translation_cost_authority.py::test_claim_returns_materialized_request_cost_without_changing_legacy_default_shape",
+        "tests/test_translation_cost_authority.py::test_rpd_plan_cache_reuses_cost_vector_for_new_task_ids"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-016"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN; applicable levels require review"
+      ],
+      "notes": "Static source-contract checks only; execution and latency unverified."
     }
   ]
 }
