@@ -11,6 +11,8 @@ pub mod txt_structure;
 pub mod epub_export;
 pub mod chapter_exchange;
 pub mod epub_update;
+pub mod txt_markers;
+pub mod publish_text;
 
 use std::collections::HashMap;
 

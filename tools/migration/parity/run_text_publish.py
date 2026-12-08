@@ -1,0 +1,121 @@
+"""TXT deterministic discovery and native publish payload parity."""
+import argparse
+import ast
+from collections import Counter
+import json
+import math
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from typing import Optional
+import unicodedata
+import zipfile
+from xml.etree import ElementTree as ET
+
+ROOT=Path(__file__).resolve().parents[3]
+sys.path.insert(0,str(ROOT/"src"))
+from full_cycle_app.sources.chapter_titles import (
+    normalize_translated_chapter_title,remove_duplicate_leading_translated_title_html,
+    strip_leading_translated_title,
+)
+from full_cycle_app.publishing.content import extract_title_and_body,prepare_chapter_for_publish
+
+def oracle():
+    source=ROOT/"src/full_cycle_app/translation/gemini/utils/txt_importer.py"
+    tree=ast.parse(source.read_text(encoding="utf-8"))
+    names={"smart_replace_number_in_title","_cjk_to_int","_english_words_to_int","_roman_to_int","_looks_like_title_line","smart_extract_number_from_title","TxtChapterAnalyzer"}
+    maps={"_CJK_DIGITS","_CJK_UNITS","_CJK_BIG","_EN_UNITS","_EN_TENS","_EN_SCALES","_ROMAN_MAP"}
+    body=[n for n in tree.body if (isinstance(n,(ast.ClassDef,ast.FunctionDef)) and n.name in names) or (isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id in maps for t in n.targets))]
+    env=dict(re=re,math=math,Counter=Counter,Optional=Optional,unicodedata=unicodedata,HAS_RECOGNIZERS=False)
+    exec(compile(ast.Module(body=body,type_ignores=[]),str(source),"exec"),env)
+    return env
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--candidate",required=True,type=Path)
+    parser.add_argument("--out",required=True,type=Path)
+    a=parser.parse_args();a.out.mkdir(parents=True,exist_ok=True)
+    env=oracle()
+    cases=[]
+    def add(op,expected_result,**kw):cases.append((dict(op=op,**kw),{"ok":True,"data":json.loads(json.dumps(expected_result,ensure_ascii=False))}))
+    def err(op,**kw):cases.append((dict(op=op,**kw),{"ok":False}))
+    titles=["Глава 301. Имя","Chapter 009","Chapter IX","Chapter Twenty One","第十二章","第302章","제5장","章12","卷 5","第七次","2024-01-12","12:34","https://example.com/12","50%","Chapter ４２","Пролог","001","第 一百二十 回","Глава четырнадцатая","Chapter １２: hi"]
+    for title in titles:
+        add("number",env["smart_extract_number_from_title"](title),title=title)
+        for n in [1,401]:add("renumber",env["smart_replace_number_in_title"](title,n),title=title,number=n)
+        for expected in [None,500]:add("normalize",normalize_translated_chapter_title(title,expected_number=expected),title=title,expected=expected)
+    for titles in [
+        [f"Глава {i}. Заголовок" for i in range(301,309)],
+        [f"Chapter {i}. Title" for i in range(1,9)],
+        [f"第{i}章 标题" for i in range(301,309)],
+        ["第一章","第二章","第三章","第四章","第五章"],
+        [str(i) for i in range(1,9)],
+        ["第一次","第二次","第三次","第四次","第五次"],
+        [f"Глава {i}. Заголовок" for i in [3,1,2,2,8,7]],
+    ]:
+        for indented in [False,True]:
+            raw="\n".join(title+"\n"+("　" if indented else "")+("正文 текст "*90) for title in titles)
+            expected=env["TxtChapterAnalyzer"](raw).analyze_potential_markers()
+            # Python's candidates are a set, and ties have process-dependent order.
+            expected=sorted(expected,key=lambda row:row["tuple"][1])
+            add("discover",expected,text=raw)
+    samples=[
+        (301,"<h2>Глава 301. Имя</h2><p>Тело &amp; 中文</p>","Глава 301. Имя\nТело & 中文"),
+        (4,"<html><head><title>Книга</title></head><body><h1>Chapter 4</h1><p><em>Привет</em><br/>Мир</p></body></html>","Chapter 4\nПривет Мир"),
+        (8,"<p>Глава 8</p><p>Текст</p>","Глава 8\nТекст"),
+        (2,"<p>Просто текст</p>","Просто текст"),
+        (7,"","Глава семь. Имя\n\nТело\n\nКонец"),
+        (9,"<div><h3>Глава <b>9</b></h3><p class='a b'>Тело</p></div>","Глава 9\nТело"),
+        (5,"<h4>Глава 5</h4>","Глава 5"),
+        (10,"<h6>Имя</h6><p>Body</p>","Имя\nBody"),
+        (3,"<h2></h2><p>Глава 3</p><p>Текст</p>","Глава 3\nТекст"),
+        (1,"<h2>Глава 1</h2>\n<!--comment--><p title='a &amp; b'>Текст</p>","Глава 1\nТекст"),
+    ]
+    for index,html,text in samples:
+        add("extract",list(extract_title_and_body(index,html,text)),index=index,html=html,text=text)
+        for source_title,remote in [("第301章",700),("Пролог",0),("Глава 9",-1)]:
+            row=dict(chapter_index=index,chapter_title=source_title,translated_html=html,translated_text=text,rulate_chapter_id=remote)
+            add("publish",prepare_chapter_for_publish(row),row=row)
+    for html in ["", "<h2>Глава 301. Имя</h2><p>ГЛАВА 301: Имя!</p><p>Тело</p>",
+                 "<h2>Глава 2</h2><p>Глава 2</p><p>Глава 2</p>", "<p>Тело</p>",
+                 "<html><body><h1>Ёж</h1><blockquote>Еж!</blockquote><p>Конец</p></body></html>",
+                 "<h1>Тема</h1><p>Разное</p><p>Тема</p>","<h2>Глава <b>2</b></h2><p></p><p>Глава 2</p><p>Текст</p>"]:
+        add("deduplicate",list(remove_duplicate_leading_translated_title_html(html)),html=html)
+    for text,title in [("\nГлава 1\n\nТекст","глава 1"),("  Другое\nТекст","Глава 1"),("a\r\nb",""),("Глава １\nТекст","Глава 1")]:
+        add("strip",strip_leading_translated_title(text,title),text=text,title=title)
+    with tempfile.TemporaryDirectory(prefix="fuul-text-publish-") as work:
+        root=Path(work);out=root/"book.epub"
+        text="Предисловие & текст\nГлава 301\nТекст < & >\nГлава 302\n正文"
+        boundaries=[dict(line_idx=0,title="Начало / Предисловие"),dict(line_idx=1,title="Глава 301"),dict(line_idx=3,title="Глава 302")]
+        add("generate",3,path=str(out),text=text,title="Книга",boundaries=boundaries,renumber=True,uuid="00000000-0000-4000-8000-000000000001")
+        err("generate",path=str(root/"bad.epub"),text=text,title="Книга",boundaries=[],uuid="fixture")
+        payload="".join(json.dumps(case,ensure_ascii=False)+"\n" for case,_ in cases)
+        run=subprocess.run([str(a.candidate.resolve())],input=payload,encoding="utf-8",capture_output=True,check=True)
+        results=[json.loads(line) for line in run.stdout.splitlines()]
+        failures=[]
+        if len(results)!=len(cases):raise AssertionError((len(results),len(cases)))
+        for (case,expected),actual in zip(cases,results):
+            if case["op"]=="discover" and actual.get("ok"):actual["data"].sort(key=lambda row:row["tuple"][1])
+            if actual==expected or (not expected["ok"] and not actual["ok"]):continue
+            failures.append(dict(case=case,expected=expected,actual=actual))
+        if out.exists():
+            with zipfile.ZipFile(out) as z:
+                ns={"h":"http://www.w3.org/1999/xhtml"}
+                texts=[];headings=[]
+                for i in [1,2,3]:
+                    doc=ET.fromstring(z.read(f"OEBPS/chapter_{i}.xhtml"))
+                    headings.append(doc.find(".//h:h1",ns).text)
+                    texts.append([p.text for p in doc.findall(".//h:p",ns)])
+                if headings!=["Начало / Предисловие","Глава 2","Глава 3"] or texts!=[["Предисловие & текст"],["Текст < & >"],["正文"]]:
+                    failures.append(dict(case="TXT EPUB roundtrip",headings=headings,texts=texts))
+        else:failures.append(dict(case="TXT EPUB missing"))
+        report=dict(status="FAIL" if failures else "PASS",cases=len(cases)+1,expected_errors=1,failures=failures,scope="native TXT discovery without optional recognizers; publish payload and leading duplicate; escaped TXT EPUB")
+        (a.out/"result.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+        print(json.dumps(report,ensure_ascii=True))
+        if failures:raise SystemExit(1)
+
+if __name__=="__main__":main()

@@ -23,7 +23,7 @@ fn py_word(ch: char) -> bool {
     RE.get_or_init(|| Regex::new(r"\A[\p{L}\p{N}_]\z").expect("constant pattern"))
         .is_match(ch.encode_utf8(&mut buffer))
 }
-fn clean_title_shell(value: &str) -> String {
+pub(crate) fn clean_title_shell(value: &str) -> String {
     let normalized: String = value.nfkc().collect();
     let mut text = normalized.trim_start_matches(|c| matches!(c, '\u{feff}' | '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{2060}'));
     text = text.trim_start_matches(py_space);
@@ -41,7 +41,7 @@ fn clean_title_shell(value: &str) -> String {
 
 // Decimal block zeros generated from CPython 3.13.5 unicodedata 15.1.0.
 const DECIMAL_ZEROS: &[u32] = &[0x30, 0x660, 0x6f0, 0x7c0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66, 0xde6, 0xe50, 0xed0, 0xf20, 0x1040, 0x1090, 0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90, 0x1b50, 0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0, 0xa9f0, 0xaa50, 0xabf0, 0xff10, 0x104a0, 0x10d30, 0x11066, 0x110f0, 0x11136, 0x111d0, 0x112f0, 0x11450, 0x114d0, 0x11650, 0x116c0, 0x11730, 0x118e0, 0x11950, 0x11c50, 0x11d50, 0x11da0, 0x11f50, 0x16a60, 0x16ac0, 0x16b50, 0x1d7ce, 0x1d7d8, 0x1d7e2, 0x1d7ec, 0x1d7f6, 0x1e140, 0x1e2f0, 0x1e4f0, 0x1e950, 0x1fbf0];
-fn decimal_digit(ch: char) -> Option<i64> {
+pub(crate) fn decimal_digit(ch: char) -> Option<i64> {
     let n = ch as u32;
     let pos = DECIMAL_ZEROS.partition_point(|zero| *zero <= n);
     if pos == 0 { return None; }
@@ -53,7 +53,7 @@ fn take_digits(text: &str) -> (&str, &str) {
         .map(|(i, _)| i).unwrap_or(text.len());
     text.split_at(end)
 }
-fn parse_digits(digits: &str) -> Result<i64, NumberOverflow> {
+pub(crate) fn parse_digits(digits: &str) -> Result<i64, NumberOverflow> {
     digits.chars().try_fold(0i64, |number, ch| {
         number.checked_mul(10).and_then(|n| n.checked_add(decimal_digit(ch).expect("digit prefix")))
             .ok_or(NumberOverflow)
@@ -223,28 +223,24 @@ fn russian_word(word: &str) -> Option<(i64, bool)> {
         _ => None,
     }
 }
-fn parse_russian_prefix(text: &str) -> Result<Option<i64>, NumberOverflow> {
-    static TOKENS: OnceLock<Regex> = OnceLock::new();
-    let tokens = TOKENS.get_or_init(|| Regex::new(r"[А-Яа-яЁё]+").expect("constant pattern"));
-    let (mut total, mut current, mut found) = (0i64, 0i64, false);
-    for token in tokens.find_iter(text) {
-        let word = token.as_str().to_lowercase().replace('ё', "е");
-        if let Some((number, ordinal)) = russian_word(&word) {
-            current = current.checked_add(number).ok_or(NumberOverflow)?;
-            found = true;
-            if ordinal { return Ok(Some(total.checked_add(current).ok_or(NumberOverflow)?)); }
-        } else if matches!(word.as_str(), "тысяча" | "тысячи" | "тысяч") {
-            total = total.checked_add(current.max(1).checked_mul(1000).ok_or(NumberOverflow)?).ok_or(NumberOverflow)?;
-            current = 0;
-            found = true;
-        } else if found {
-            break;
-        } else {
-            return Ok(None);
-        }
+pub(crate) fn russian_prefix_span(text:&str)->Result<(Option<i64>,usize),NumberOverflow>{
+    static TOKENS:OnceLock<Regex>=OnceLock::new();
+    let tokens=TOKENS.get_or_init(||Regex::new(r"[А-Яа-яЁё]+").unwrap());
+    let (mut total,mut current,mut found,mut consumed)=(0i64,0i64,false,0usize);
+    for token in tokens.find_iter(text){
+        let word=token.as_str().to_lowercase().replace('ё',"е");
+        if let Some((number,ordinal))=russian_word(&word){
+            current=current.checked_add(number).ok_or(NumberOverflow)?;
+            found=true;consumed=token.end();
+            if ordinal{break;}
+        }else if matches!(word.as_str(),"тысяча"|"тысячи"|"тысяч"){
+            total=total.checked_add(current.max(1).checked_mul(1000).ok_or(NumberOverflow)?).ok_or(NumberOverflow)?;
+            current=0;found=true;consumed=token.end();
+        }else if found{break;}else{return Ok((None,0));}
     }
-    if found { Ok(Some(total.checked_add(current).ok_or(NumberOverflow)?)) } else { Ok(None) }
+    if found{Ok((Some(total.checked_add(current).ok_or(NumberOverflow)?),consumed))}else{Ok((None,0))}
 }
+fn parse_russian_prefix(text:&str)->Result<Option<i64>,NumberOverflow>{Ok(russian_prefix_span(text)?.0)}
 
 pub fn extract_chapter_number_smart(title: &str) -> Result<Option<i64>, NumberOverflow> {
     static RU: OnceLock<Regex> = OnceLock::new();

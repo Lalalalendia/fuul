@@ -1,0 +1,28 @@
+use fuul_source_core::{book_text::Result,txt_markers as t,txt_structure::Boundary,publish_text as p};
+use serde_json::{Value,json};
+use std::{io::{self,BufRead},path::Path};
+fn s<'a>(v:&'a Value,k:&str)->&'a str{v[k].as_str().unwrap_or("")}
+fn run(v:&Value)->Result<Value>{
+    let title=s(v,"title");let text=s(v,"text");let html=s(v,"html");
+    Ok(match s(v,"op"){
+        "number"=>json!(t::number(title)),
+        "renumber"=>json!(t::replace_number(title,v["number"].as_i64().unwrap_or(1))),
+        "discover"=>json!(t::discover(text)),
+        "normalize"=>json!(p::normalize_title(title,v["expected"].as_i64())?),
+        "extract"=>json!(p::extract_title_body(v["index"].as_i64().unwrap_or(0),html,text)?),
+        "publish"=>p::prepare(&v["row"])?,
+        "deduplicate"=>json!(p::remove_duplicate(html)),
+        "strip"=>json!(p::strip_leading_title(text,title)),
+        "generate"=>{
+            let boundaries=v["boundaries"].as_array().ok_or("missing boundaries")?.iter().map(|b|Boundary{line_idx:b["line_idx"].as_u64().unwrap_or(0) as usize,title:s(b,"title").into(),char_idx:0}).collect();
+            json!(t::generate_epub(text,boundaries,v["renumber"].as_bool().unwrap_or(false),Path::new(s(v,"path")),title,s(v,"uuid"))?)
+        },
+        _=>return Err("unknown operation".into())
+    })
+}
+fn main(){
+    for line in io::stdin().lock().lines(){
+        let result=line.map_err(|e|e.into()).and_then(|l|serde_json::from_str::<Value>(&l).map_err(|e|e.into())).and_then(|v|run(&v));
+        println!("{}",match result{Ok(data)=>json!({"ok":true,"data":data}),Err(e)=>json!({"ok":false,"error":e.to_string()})});
+    }
+}
