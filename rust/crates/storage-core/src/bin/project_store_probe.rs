@@ -1,74 +1,230 @@
 //! Fixed operation adapter; no arbitrary SQL and no unmarked profile writes.
-use fuul_storage_core::{project_store::ProjectStore,Result};
-use serde_json::{json,Value};
-use std::{env,io::{self,BufRead},path::PathBuf};
-fn id(v:&Value,key:&str)->Result<i64>{v[key].as_i64().ok_or_else(||format!("missing integer {key}").into())}
-fn text<'a>(v:&'a Value,key:&str)->Result<&'a str>{v[key].as_str().ok_or_else(||format!("missing string {key}").into())}
-fn flag(v:&Value,key:&str)->Result<bool>{v[key].as_bool().ok_or_else(||format!("missing flag {key}").into())}
-fn indexes(v:&Value)->Result<Vec<i64>>{
-    v["indexes"].as_array().ok_or("missing indexes")?.iter().map(|n|n.as_i64().ok_or_else(||"invalid index".into())).collect()
+use fuul_storage_core::{project_store::ProjectStore, Result};
+use serde_json::{json, Value};
+use std::{
+    env,
+    io::{self, BufRead},
+    path::PathBuf,
+};
+fn id(v: &Value, key: &str) -> Result<i64> {
+    v[key]
+        .as_i64()
+        .ok_or_else(|| format!("missing integer {key}").into())
 }
-fn execute(store:&mut ProjectStore,v:&Value)->Result<Value>{
-    Ok(match text(v,"op")?{
-        "accounts"=>json!(store.list_accounts()?),
-        "add_account"=>json!(store.add_account(text(v,"login")?,id(v,"site_id")?,text(v,"url")?,text(v,"agent")?)?),
-        "projects"=>json!(store.list_project_ids(v["account"].as_i64())?),
-        "project"=>store.get_project(id(v,"project")?)?,
-        "add_project"=>json!(store.add_project(id(v,"book")?,text(v,"url")?,text(v,"title")?,id(v,"account")?,id(v,"count")?)?),
-        "pin"=>{store.set_pinned(id(v,"project")?,flag(v,"value")?)?;Value::Null},
-        "lifecycle"=>{store.set_lifecycle(id(v,"project")?,text(v,"value")?)?;Value::Null},
-        "prompt"=>store.get_prompt(id(v,"project")?)?,
-        "save_prompt"=>{store.save_prompt(id(v,"project")?,text(v,"name")?,text(v,"text")?)?;Value::Null},
-        "sources"=>json!(store.list_sources(id(v,"project")?)?),
-        "chapters"=>json!(store.list_chapters(id(v,"source")?)?),
-        "chapter"=>store.get_chapter(id(v,"source")?,id(v,"index")?)?,
-        "edit_source"=>{store.save_source_edit(id(v,"source")?,id(v,"index")?,text(v,"text")?)?;Value::Null},
-        "auto_check"=>{store.set_auto_check(id(v,"source")?,flag(v,"value")?)?;Value::Null},
-        "glossary"=>json!(store.list_glossary(id(v,"project")?)?),
-        "replace_glossary"=>json!(store.replace_glossary(id(v,"project")?,v["items"].as_array().ok_or("missing glossary")?)?),
-        "save_source"=>json!(store.save_source_chapters(id(v,"source")?,v["items"].as_array().ok_or("missing chapters")?)?),
-        "range"=>json!(store.chapters_range(id(v,"source")?,id(v,"start")?,v["end"].as_i64(),flag(v,"saved")?)?),
-        "by_indexes"=>json!(store.chapters_by_indexes(id(v,"source")?,&indexes(v)?,flag(v,"saved")?)?),
-        "save_translations"=>{
-            let items=v["items"].as_array().ok_or("missing translations")?.iter().map(fuul_storage_core::project_store::PreparedTranslation::from_prepared_payload).collect::<Result<Vec<_>>>()?;
-            json!(store.save_prepared_translations(id(v,"source")?,&items)?)
-        },
-        "edit_translation"=>{store.save_prepared_edit(id(v,"source")?,id(v,"index")?,text(v,"html")?,text(v,"text")?)?;Value::Null},
-        "cleanup_translation"=>{store.save_translation_cleanup(id(v,"source")?,id(v,"index")?,text(v,"html")?,text(v,"text")?)?;Value::Null},
-        "clear_translation"=>{store.clear_translation(id(v,"source")?,id(v,"index")?)?;Value::Null},
-        "translated_texts"=>json!(store.translated_texts(id(v,"source")?)?),
-        "mark_failed"=>json!(store.mark_translation_failed(id(v,"source")?,&indexes(v)?,text(v,"error")?)?),
-        "retryable"=>json!(store.retryable_failed_indexes(id(v,"source")?,&indexes(v)?)?),
-        "normalize_url"=>json!(fuul_storage_core::project_store::normalize_source_url(text(v,"url")?)?),
-        "url_identity"=>json!(fuul_storage_core::project_store::source_url_identity(text(v,"url")?)?),
-        "bind_source"=>json!(store.bind_source(fuul_storage_core::project_store::SourceBinding{project:id(v,"project")?,book:id(v,"book")?,url:text(v,"url")?,domain:text(v,"domain")?,external_id:text(v,"external_id")?,toc_count:id(v,"toc")?,chrome:"",profile:""})?),
-        "get_source"=>store.get_source(id(v,"source")?)?,
-        "due_sources"=>json!(store.due_source_checks(text(v,"now")?,id(v,"limit")?)?),
-        "check_success"=>{store.source_check_success(id(v,"source")?,id(v,"book")?,id(v,"toc")?,text(v,"hash")?,id(v,"new")?,text(v,"checked")?,text(v,"next")?)?;Value::Null},
-        "check_failure"=>{store.source_check_failure(id(v,"source")?,text(v,"error")?,text(v,"checked")?,text(v,"next")?,id(v,"count")?)?;Value::Null},
-        "import_snapshots"=>store.import_source_snapshots(id(v,"source")?,v["items"].as_array().ok_or("missing items")?)?,
-        "auto_state"=>store.automation_state(id(v,"project")?)?,
-        "auto_cursor"=>{store.automation_cursor(id(v,"project")?,id(v,"index")?,id(v,"rulate")?)?;Value::Null},
-        "auto_create"=>json!(store.create_automation_run(v["plan"].as_array().ok_or("missing plan")?)?),
-        "auto_run"=>store.automation_run(id(v,"run")?)?,
-        "auto_active"=>store.active_automation_run()?,
-        "auto_runs"=>json!(store.automation_runs(id(v,"limit")?)?),
-        "auto_status"=>store.automation_status(id(v,"run")?)?,
-        "auto_update"=>{store.update_automation_run(id(v,"run")?,&v["patch"])?;Value::Null},
-        "auto_finish"=>{store.finish_automation_run(id(v,"run")?,flag(v,"cancelled")?)?;Value::Null},
-        "auto_event"=>json!(store.append_automation_event(id(v,"run")?,id(v,"project")?,text(v,"stage")?,id(v,"index")?,text(v,"level")?,text(v,"message")?)?),
-        "auto_events"=>json!(store.automation_events(id(v,"run")?,v["after"].as_i64(),id(v,"limit")?)?),
-        _=>return Err("unknown operation".into()),
+fn text<'a>(v: &'a Value, key: &str) -> Result<&'a str> {
+    v[key]
+        .as_str()
+        .ok_or_else(|| format!("missing string {key}").into())
+}
+fn flag(v: &Value, key: &str) -> Result<bool> {
+    v[key]
+        .as_bool()
+        .ok_or_else(|| format!("missing flag {key}").into())
+}
+fn indexes(v: &Value) -> Result<Vec<i64>> {
+    v["indexes"]
+        .as_array()
+        .ok_or("missing indexes")?
+        .iter()
+        .map(|n| n.as_i64().ok_or_else(|| "invalid index".into()))
+        .collect()
+}
+fn execute(store: &mut ProjectStore, v: &Value) -> Result<Value> {
+    Ok(match text(v, "op")? {
+        "accounts" => json!(store.list_accounts()?),
+        "add_account" => json!(store.add_account(
+            text(v, "login")?,
+            id(v, "site_id")?,
+            text(v, "url")?,
+            text(v, "agent")?
+        )?),
+        "projects" => json!(store.list_project_ids(v["account"].as_i64())?),
+        "project" => store.get_project(id(v, "project")?)?,
+        "add_project" => json!(store.add_project(
+            id(v, "book")?,
+            text(v, "url")?,
+            text(v, "title")?,
+            id(v, "account")?,
+            id(v, "count")?
+        )?),
+        "pin" => {
+            store.set_pinned(id(v, "project")?, flag(v, "value")?)?;
+            Value::Null
+        }
+        "lifecycle" => {
+            store.set_lifecycle(id(v, "project")?, text(v, "value")?)?;
+            Value::Null
+        }
+        "prompt" => store.get_prompt(id(v, "project")?)?,
+        "save_prompt" => {
+            store.save_prompt(id(v, "project")?, text(v, "name")?, text(v, "text")?)?;
+            Value::Null
+        }
+        "sources" => json!(store.list_sources(id(v, "project")?)?),
+        "chapters" => json!(store.list_chapters(id(v, "source")?)?),
+        "chapter" => store.get_chapter(id(v, "source")?, id(v, "index")?)?,
+        "edit_source" => {
+            store.save_source_edit(id(v, "source")?, id(v, "index")?, text(v, "text")?)?;
+            Value::Null
+        }
+        "auto_check" => {
+            store.set_auto_check(id(v, "source")?, flag(v, "value")?)?;
+            Value::Null
+        }
+        "glossary" => json!(store.list_glossary(id(v, "project")?)?),
+        "replace_glossary" => json!(store.replace_glossary(
+            id(v, "project")?,
+            v["items"].as_array().ok_or("missing glossary")?
+        )?),
+        "save_source" => json!(store.save_source_chapters(
+            id(v, "source")?,
+            v["items"].as_array().ok_or("missing chapters")?
+        )?),
+        "range" => json!(store.chapters_range(
+            id(v, "source")?,
+            id(v, "start")?,
+            v["end"].as_i64(),
+            flag(v, "saved")?
+        )?),
+        "by_indexes" => {
+            json!(store.chapters_by_indexes(id(v, "source")?, &indexes(v)?, flag(v, "saved")?)?)
+        }
+        "save_translations" => {
+            let items = v["items"]
+                .as_array()
+                .ok_or("missing translations")?
+                .iter()
+                .map(fuul_storage_core::project_store::PreparedTranslation::from_prepared_payload)
+                .collect::<Result<Vec<_>>>()?;
+            json!(store.save_prepared_translations(id(v, "source")?, &items)?)
+        }
+        "edit_translation" => {
+            store.save_prepared_edit(
+                id(v, "source")?,
+                id(v, "index")?,
+                text(v, "html")?,
+                text(v, "text")?,
+            )?;
+            Value::Null
+        }
+        "cleanup_translation" => {
+            store.save_translation_cleanup(
+                id(v, "source")?,
+                id(v, "index")?,
+                text(v, "html")?,
+                text(v, "text")?,
+            )?;
+            Value::Null
+        }
+        "clear_translation" => {
+            store.clear_translation(id(v, "source")?, id(v, "index")?)?;
+            Value::Null
+        }
+        "translated_texts" => json!(store.translated_texts(id(v, "source")?)?),
+        "mark_failed" => json!(store.mark_translation_failed(
+            id(v, "source")?,
+            &indexes(v)?,
+            text(v, "error")?
+        )?),
+        "retryable" => json!(store.retryable_failed_indexes(id(v, "source")?, &indexes(v)?)?),
+        "normalize_url" => json!(fuul_storage_core::project_store::normalize_source_url(
+            text(v, "url")?
+        )?),
+        "url_identity" => json!(fuul_storage_core::project_store::source_url_identity(
+            text(v, "url")?
+        )?),
+        "bind_source" => json!(store.bind_source(
+            fuul_storage_core::project_store::SourceBinding {
+                project: id(v, "project")?,
+                book: id(v, "book")?,
+                url: text(v, "url")?,
+                domain: text(v, "domain")?,
+                external_id: text(v, "external_id")?,
+                toc_count: id(v, "toc")?,
+                chrome: "",
+                profile: ""
+            }
+        )?),
+        "get_source" => store.get_source(id(v, "source")?)?,
+        "due_sources" => json!(store.due_source_checks(text(v, "now")?, id(v, "limit")?)?),
+        "check_success" => {
+            store.source_check_success(
+                id(v, "source")?,
+                id(v, "book")?,
+                id(v, "toc")?,
+                text(v, "hash")?,
+                id(v, "new")?,
+                text(v, "checked")?,
+                text(v, "next")?,
+            )?;
+            Value::Null
+        }
+        "check_failure" => {
+            store.source_check_failure(
+                id(v, "source")?,
+                text(v, "error")?,
+                text(v, "checked")?,
+                text(v, "next")?,
+                id(v, "count")?,
+            )?;
+            Value::Null
+        }
+        "import_snapshots" => store.import_source_snapshots(
+            id(v, "source")?,
+            v["items"].as_array().ok_or("missing items")?,
+        )?,
+        "auto_state" => store.automation_state(id(v, "project")?)?,
+        "auto_cursor" => {
+            store.automation_cursor(id(v, "project")?, id(v, "index")?, id(v, "rulate")?)?;
+            Value::Null
+        }
+        "auto_create" => {
+            json!(store.create_automation_run(v["plan"].as_array().ok_or("missing plan")?)?)
+        }
+        "auto_run" => store.automation_run(id(v, "run")?)?,
+        "auto_active" => store.active_automation_run()?,
+        "auto_runs" => json!(store.automation_runs(id(v, "limit")?)?),
+        "auto_status" => store.automation_status(id(v, "run")?)?,
+        "auto_update" => {
+            store.update_automation_run(id(v, "run")?, &v["patch"])?;
+            Value::Null
+        }
+        "auto_finish" => {
+            store.finish_automation_run(id(v, "run")?, flag(v, "cancelled")?)?;
+            Value::Null
+        }
+        "auto_event" => json!(store.append_automation_event(
+            id(v, "run")?,
+            id(v, "project")?,
+            text(v, "stage")?,
+            id(v, "index")?,
+            text(v, "level")?,
+            text(v, "message")?
+        )?),
+        "auto_events" => {
+            json!(store.automation_events(id(v, "run")?, v["after"].as_i64(), id(v, "limit")?)?)
+        }
+        _ => return Err("unknown operation".into()),
     })
 }
-fn main()->Result<()>{
-    let path=PathBuf::from(env::args_os().nth(1).ok_or("missing database path")?);
-    if std::fs::read(path.parent().ok_or("missing parent")?.join(".fuul-test-profile"))?!=b"disposable\n"{return Err("disposable profile required".into());}
-    let mut store=ProjectStore::open_existing(&path)?;
-    for line in io::stdin().lock().lines(){
-        let value:Value=serde_json::from_str(&line?)?;
-        let answer=match execute(&mut store,&value){Ok(v)=>json!({"ok":true,"value":v}),Err(e)=>json!({"ok":false,"error":e.to_string()})};
-        println!("{}",serde_json::to_string(&answer)?);
+fn main() -> Result<()> {
+    let path = PathBuf::from(env::args_os().nth(1).ok_or("missing database path")?);
+    if std::fs::read(
+        path.parent()
+            .ok_or("missing parent")?
+            .join(".fuul-test-profile"),
+    )? != b"disposable\n"
+    {
+        return Err("disposable profile required".into());
+    }
+    let mut store = ProjectStore::open_existing(&path)?;
+    for line in io::stdin().lock().lines() {
+        let value: Value = serde_json::from_str(&line?)?;
+        let answer = match execute(&mut store, &value) {
+            Ok(v) => json!({"ok":true,"value":v}),
+            Err(e) => json!({"ok":false,"error":e.to_string()}),
+        };
+        println!("{}", serde_json::to_string(&answer)?);
     }
     Ok(())
 }

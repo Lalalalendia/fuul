@@ -1,10 +1,21 @@
-use fuul_source_core::{book_text::{self,Result},epub_import,ready_translation};
-use serde_json::{json,Value};
-use std::{io::{self,BufRead},path::{Path,PathBuf},fs};
-fn s<'a>(v:&'a Value,k:&str)->&'a str {v[k].as_str().unwrap_or("")}
-fn b(v:&Value,k:&str)->bool {v[k].as_bool().unwrap_or(false)}
-fn dispatch(v:&Value)->Result<Value> {
-    let p=Path::new(s(v,"path"));
+use fuul_source_core::{
+    book_text::{self, Result},
+    epub_import, ready_translation,
+};
+use serde_json::{json, Value};
+use std::{
+    fs,
+    io::{self, BufRead},
+    path::{Path, PathBuf},
+};
+fn s<'a>(v: &'a Value, k: &str) -> &'a str {
+    v[k].as_str().unwrap_or("")
+}
+fn b(v: &Value, k: &str) -> bool {
+    v[k].as_bool().unwrap_or(false)
+}
+fn dispatch(v: &Value) -> Result<Value> {
+    let p = Path::new(s(v, "path"));
     Ok(match s(v,"op"){
         "normalize"=>{let (text,changed)=book_text::normalize_n21_full_translation_text(s(v,"text"));json!([text,changed])},
         "docx"=>json!(book_text::docx_bytes_to_text_fast(&fs::read(p)?,b(v,"keep_empty"),b(v,"textboxes"))?),
@@ -23,9 +34,18 @@ fn dispatch(v:&Value)->Result<Value> {
         _=>return Err("unknown operation".into())
     })
 }
-fn main(){
-    for line in io::stdin().lock().lines(){
-        let result=line.map_err(|e|e.into()).and_then(|line|serde_json::from_str::<Value>(&line).map_err(|e|e.into())).and_then(|v|dispatch(&v));
-        println!("{}",match result{Ok(data)=>json!({"ok":true,"data":data}),Err(err)=>json!({"ok":false,"error":err.to_string()})});
+fn main() {
+    for line in io::stdin().lock().lines() {
+        let result = line
+            .map_err(|e| e.into())
+            .and_then(|line| serde_json::from_str::<Value>(&line).map_err(|e| e.into()))
+            .and_then(|v| dispatch(&v));
+        println!(
+            "{}",
+            match result {
+                Ok(data) => json!({"ok":true,"data":data}),
+                Err(err) => json!({"ok":false,"error":err.to_string()}),
+            }
+        );
     }
 }

@@ -12,8 +12,7 @@ fn identifiers(path: &Path) -> Vec<String> {
 fn test_only(attrs: &[Attribute]) -> bool {
     attrs.iter().any(|a| {
         a.path().is_ident("test")
-            || (a.path().is_ident("cfg")
-                && a.parse_args::<syn::Ident>().is_ok_and(|i| i == "test"))
+            || (a.path().is_ident("cfg") && a.parse_args::<syn::Ident>().is_ok_and(|i| i == "test"))
     })
 }
 
@@ -23,10 +22,10 @@ struct Complexity(usize);
 impl<'ast> Visit<'ast> for Complexity {
     fn visit_expr(&mut self, expr: &'ast Expr) {
         self.0 += match expr {
-            Expr::If(_) | Expr::ForLoop(_) | Expr::While(_) | Expr::Loop(_)
-            | Expr::Try(_) => 1,
-            Expr::Match(e) => e.arms.len().saturating_sub(1)
-                + e.arms.iter().filter(|a| a.guard.is_some()).count(),
+            Expr::If(_) | Expr::ForLoop(_) | Expr::While(_) | Expr::Loop(_) | Expr::Try(_) => 1,
+            Expr::Match(e) => {
+                e.arms.len().saturating_sub(1) + e.arms.iter().filter(|a| a.guard.is_some()).count()
+            }
             Expr::Binary(e) if matches!(e.op, syn::BinOp::And(_) | syn::BinOp::Or(_)) => 1,
             _ => 0,
         };

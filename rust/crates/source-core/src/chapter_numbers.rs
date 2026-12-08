@@ -25,37 +25,70 @@ fn py_word(ch: char) -> bool {
 }
 pub(crate) fn clean_title_shell(value: &str) -> String {
     let normalized: String = value.nfkc().collect();
-    let mut text = normalized.trim_start_matches(|c| matches!(c, '\u{feff}' | '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{2060}'));
+    let mut text = normalized.trim_start_matches(|c| {
+        matches!(
+            c,
+            '\u{feff}' | '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{2060}'
+        )
+    });
     text = text.trim_start_matches(py_space);
     let hashes = text.bytes().take(6).take_while(|b| *b == b'#').count();
-    if hashes > 0 { text = &text[hashes..]; }
+    if hashes > 0 {
+        text = &text[hashes..];
+    }
     text = text.trim_matches(py_space);
     // Exactly one outer pair, after NFKC, as in the original Python helper.
-    for (left, right) in [('【','】'),('[',']'),('(',')'),('「','」'),('『','』'),('《','》'),('〈','〉'),('{','}')] {
+    for (left, right) in [
+        ('【', '】'),
+        ('[', ']'),
+        ('(', ')'),
+        ('「', '」'),
+        ('『', '』'),
+        ('《', '》'),
+        ('〈', '〉'),
+        ('{', '}'),
+    ] {
         if text.starts_with(left) && text.ends_with(right) && text.chars().count() > 2 {
-            return text[left.len_utf8()..text.len()-right.len_utf8()].trim_matches(py_space).to_owned();
+            return text[left.len_utf8()..text.len() - right.len_utf8()]
+                .trim_matches(py_space)
+                .to_owned();
         }
     }
     text.to_owned()
 }
 
 // Decimal block zeros generated from CPython 3.13.5 unicodedata 15.1.0.
-const DECIMAL_ZEROS: &[u32] = &[0x30, 0x660, 0x6f0, 0x7c0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66, 0xde6, 0xe50, 0xed0, 0xf20, 0x1040, 0x1090, 0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90, 0x1b50, 0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0, 0xa9f0, 0xaa50, 0xabf0, 0xff10, 0x104a0, 0x10d30, 0x11066, 0x110f0, 0x11136, 0x111d0, 0x112f0, 0x11450, 0x114d0, 0x11650, 0x116c0, 0x11730, 0x118e0, 0x11950, 0x11c50, 0x11d50, 0x11da0, 0x11f50, 0x16a60, 0x16ac0, 0x16b50, 0x1d7ce, 0x1d7d8, 0x1d7e2, 0x1d7ec, 0x1d7f6, 0x1e140, 0x1e2f0, 0x1e4f0, 0x1e950, 0x1fbf0];
+const DECIMAL_ZEROS: &[u32] = &[
+    0x30, 0x660, 0x6f0, 0x7c0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66,
+    0xde6, 0xe50, 0xed0, 0xf20, 0x1040, 0x1090, 0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90,
+    0x1b50, 0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0, 0xa9f0, 0xaa50, 0xabf0, 0xff10,
+    0x104a0, 0x10d30, 0x11066, 0x110f0, 0x11136, 0x111d0, 0x112f0, 0x11450, 0x114d0, 0x11650,
+    0x116c0, 0x11730, 0x118e0, 0x11950, 0x11c50, 0x11d50, 0x11da0, 0x11f50, 0x16a60, 0x16ac0,
+    0x16b50, 0x1d7ce, 0x1d7d8, 0x1d7e2, 0x1d7ec, 0x1d7f6, 0x1e140, 0x1e2f0, 0x1e4f0, 0x1e950,
+    0x1fbf0,
+];
 pub(crate) fn decimal_digit(ch: char) -> Option<i64> {
     let n = ch as u32;
     let pos = DECIMAL_ZEROS.partition_point(|zero| *zero <= n);
-    if pos == 0 { return None; }
+    if pos == 0 {
+        return None;
+    }
     let digit = n - DECIMAL_ZEROS[pos - 1];
     (digit < 10).then_some(digit as i64)
 }
 fn take_digits(text: &str) -> (&str, &str) {
-    let end = text.char_indices().find(|(_, ch)| decimal_digit(*ch).is_none())
-        .map(|(i, _)| i).unwrap_or(text.len());
+    let end = text
+        .char_indices()
+        .find(|(_, ch)| decimal_digit(*ch).is_none())
+        .map(|(i, _)| i)
+        .unwrap_or(text.len());
     text.split_at(end)
 }
 pub(crate) fn parse_digits(digits: &str) -> Result<i64, NumberOverflow> {
     digits.chars().try_fold(0i64, |number, ch| {
-        number.checked_mul(10).and_then(|n| n.checked_add(decimal_digit(ch).expect("digit prefix")))
+        number
+            .checked_mul(10)
+            .and_then(|n| n.checked_add(decimal_digit(ch).expect("digit prefix")))
             .ok_or(NumberOverflow)
     })
 }
@@ -67,8 +100,11 @@ fn word_after(text: &str, position: usize) -> bool {
 }
 fn numeric_after_prefix(text: &str, pattern: &Regex) -> Result<Option<i64>, NumberOverflow> {
     for found in pattern.find_iter(text) {
-        if word_before(text, found.start()) { continue; }
-        let rest = text[found.end()..].trim_start_matches(py_space)
+        if word_before(text, found.start()) {
+            continue;
+        }
+        let rest = text[found.end()..]
+            .trim_start_matches(py_space)
             .trim_start_matches(|c| matches!(c, '.' | '_' | '-' | '№' | '#'));
         let (digits, tail) = take_digits(rest);
         if !digits.is_empty() && !tail.chars().next().is_some_and(py_word) {
@@ -79,10 +115,12 @@ fn numeric_after_prefix(text: &str, pattern: &Regex) -> Result<Option<i64>, Numb
 }
 fn numeric_chinese(text: &str) -> Result<Option<i64>, NumberOverflow> {
     for (pos, _) in text.match_indices('第') {
-        let rest = text[pos+'第'.len_utf8()..].trim_start_matches(py_space);
+        let rest = text[pos + '第'.len_utf8()..].trim_start_matches(py_space);
         let (digits, tail) = take_digits(rest);
         let tail = tail.trim_start_matches(py_space);
-        if digits.is_empty() { continue; }
+        if digits.is_empty() {
+            continue;
+        }
         if let Some(ch @ ('章' | '节' | '回')) = tail.chars().next() {
             if !tail[ch.len_utf8()..].chars().next().is_some_and(py_word) {
                 return Ok(Some(parse_digits(digits)?));
@@ -223,24 +261,44 @@ fn russian_word(word: &str) -> Option<(i64, bool)> {
         _ => None,
     }
 }
-pub(crate) fn russian_prefix_span(text:&str)->Result<(Option<i64>,usize),NumberOverflow>{
-    static TOKENS:OnceLock<Regex>=OnceLock::new();
-    let tokens=TOKENS.get_or_init(||Regex::new(r"[А-Яа-яЁё]+").unwrap());
-    let (mut total,mut current,mut found,mut consumed)=(0i64,0i64,false,0usize);
-    for token in tokens.find_iter(text){
-        let word=token.as_str().to_lowercase().replace('ё',"е");
-        if let Some((number,ordinal))=russian_word(&word){
-            current=current.checked_add(number).ok_or(NumberOverflow)?;
-            found=true;consumed=token.end();
-            if ordinal{break;}
-        }else if matches!(word.as_str(),"тысяча"|"тысячи"|"тысяч"){
-            total=total.checked_add(current.max(1).checked_mul(1000).ok_or(NumberOverflow)?).ok_or(NumberOverflow)?;
-            current=0;found=true;consumed=token.end();
-        }else if found{break;}else{return Ok((None,0));}
+pub(crate) fn russian_prefix_span(text: &str) -> Result<(Option<i64>, usize), NumberOverflow> {
+    static TOKENS: OnceLock<Regex> = OnceLock::new();
+    let tokens = TOKENS.get_or_init(|| Regex::new(r"[А-Яа-яЁё]+").unwrap());
+    let (mut total, mut current, mut found, mut consumed) = (0i64, 0i64, false, 0usize);
+    for token in tokens.find_iter(text) {
+        let word = token.as_str().to_lowercase().replace('ё', "е");
+        if let Some((number, ordinal)) = russian_word(&word) {
+            current = current.checked_add(number).ok_or(NumberOverflow)?;
+            found = true;
+            consumed = token.end();
+            if ordinal {
+                break;
+            }
+        } else if matches!(word.as_str(), "тысяча" | "тысячи" | "тысяч") {
+            total = total
+                .checked_add(current.max(1).checked_mul(1000).ok_or(NumberOverflow)?)
+                .ok_or(NumberOverflow)?;
+            current = 0;
+            found = true;
+            consumed = token.end();
+        } else if found {
+            break;
+        } else {
+            return Ok((None, 0));
+        }
     }
-    if found{Ok((Some(total.checked_add(current).ok_or(NumberOverflow)?),consumed))}else{Ok((None,0))}
+    if found {
+        Ok((
+            Some(total.checked_add(current).ok_or(NumberOverflow)?),
+            consumed,
+        ))
+    } else {
+        Ok((None, 0))
+    }
 }
-fn parse_russian_prefix(text:&str)->Result<Option<i64>,NumberOverflow>{Ok(russian_prefix_span(text)?.0)}
+fn parse_russian_prefix(text: &str) -> Result<Option<i64>, NumberOverflow> {
+    Ok(russian_prefix_span(text)?.0)
+}
 
 pub fn extract_chapter_number_smart(title: &str) -> Result<Option<i64>, NumberOverflow> {
     static RU: OnceLock<Regex> = OnceLock::new();
@@ -249,14 +307,24 @@ pub fn extract_chapter_number_smart(title: &str) -> Result<Option<i64>, NumberOv
     let en = EN.get_or_init(|| Regex::new(r"(?i:chapter|ch)").expect("constant pattern"));
     let text = clean_title_shell(title);
     // Python searches by pattern priority over the entire title, not earliest cross-language match.
-    if let Some(number) = numeric_after_prefix(&text, ru)? { return Ok(Some(number)); }
-    if let Some(number) = numeric_after_prefix(&text, en)? { return Ok(Some(number)); }
-    if let Some(number) = numeric_chinese(&text)? { return Ok(Some(number)); }
+    if let Some(number) = numeric_after_prefix(&text, ru)? {
+        return Ok(Some(number));
+    }
+    if let Some(number) = numeric_after_prefix(&text, en)? {
+        return Ok(Some(number));
+    }
+    if let Some(number) = numeric_chinese(&text)? {
+        return Ok(Some(number));
+    }
     for prefix in ru.find_iter(&text) {
-        if word_before(&text, prefix.start()) || word_after(&text, prefix.end()) { continue; }
+        if word_before(&text, prefix.start()) || word_after(&text, prefix.end()) {
+            continue;
+        }
         // Equivalent to Python re.search(...\s*(.*)$) after shell stripping; dot excludes LF.
         let rest = text[prefix.end()..].trim_start_matches(py_space);
-        if rest.contains('\n') { continue; }
+        if rest.contains('\n') {
+            continue;
+        }
         return parse_russian_prefix(rest);
     }
     Ok(None)
@@ -270,10 +338,16 @@ mod tests {
     #[test]
     fn priority_and_boundaries() {
         for (text, expected) in [
-            ("Chapter 2. Глава 7", Some(7)), ("第9章 A Chapter 3", Some(3)),
-            ("第9章标题", None), ("xChapter 3", None), ("Глава 7a", None),
-            ("Глава 7_foo", None), ("第9章 标题", Some(9)), ("Chapter 000", Some(0)),
-            ("Глава №2", None), ("Глава -3", Some(3)),
+            ("Chapter 2. Глава 7", Some(7)),
+            ("第9章 A Chapter 3", Some(3)),
+            ("第9章标题", None),
+            ("xChapter 3", None),
+            ("Глава 7a", None),
+            ("Глава 7_foo", None),
+            ("第9章 标题", Some(9)),
+            ("Chapter 000", Some(0)),
+            ("Глава №2", None),
+            ("Глава -3", Some(3)),
         ] {
             assert_eq!(extract_chapter_number_smart(text), Ok(expected), "{text}");
         }
@@ -281,10 +355,14 @@ mod tests {
     #[test]
     fn unicode_and_shell() {
         for (text, expected) in [
-            ("\u{feff}### 【第００７章 标题】", Some(7)), ("Ｃｈａｐｔｅｒ １２", Some(12)),
-            ("Глава ١٢", Some(12)), ("Chapter 𝟡", Some(9)), ("Глава четырнадцатая", Some(14)),
+            ("\u{feff}### 【第００７章 标题】", Some(7)),
+            ("Ｃｈａｐｔｅｒ １２", Some(12)),
+            ("Глава ١٢", Some(12)),
+            ("Chapter 𝟡", Some(9)),
+            ("Глава четырнадцатая", Some(14)),
             ("ГЛАВА тысяча двести тридцать четвёртая", Some(1234)),
-            ("Глава XYZ первая", Some(1)), ("Глава неизвестная первая", None),
+            ("Глава XYZ первая", Some(1)),
+            ("Глава неизвестная первая", None),
             ("Глава неизвестная\nГлава первая", Some(1)),
         ] {
             assert_eq!(extract_chapter_number_smart(text), Ok(expected), "{text}");
@@ -292,17 +370,29 @@ mod tests {
     }
     #[test]
     fn overflow_is_explicit() {
-        assert_eq!(extract_chapter_number_smart("Chapter 9223372036854775807"), Ok(Some(i64::MAX)));
-        assert_eq!(extract_chapter_number_smart("Chapter 9223372036854775808"), Err(NumberOverflow));
-        assert_eq!(extract_chapter_number_smart("Chapter 9223372036854775808x"), Ok(None));
+        assert_eq!(
+            extract_chapter_number_smart("Chapter 9223372036854775807"),
+            Ok(Some(i64::MAX))
+        );
+        assert_eq!(
+            extract_chapter_number_smart("Chapter 9223372036854775808"),
+            Err(NumberOverflow)
+        );
+        assert_eq!(
+            extract_chapter_number_smart("Chapter 9223372036854775808x"),
+            Ok(None)
+        );
     }
     #[test]
     fn compose_with_conservative_order_policy() {
         let titles = ["Глава третья", "第1章 标题", "Chapter 2"];
-        let entries = titles.iter().map(|title| ChapterEntry {
-            title_number: extract_chapter_number_smart(title).unwrap(),
-            chapter_index: None,
-        }).collect::<Vec<_>>();
+        let entries = titles
+            .iter()
+            .map(|title| ChapterEntry {
+                title_number: extract_chapter_number_smart(title).unwrap(),
+                chapter_index: None,
+            })
+            .collect::<Vec<_>>();
         let (positions, analysis) = canonical_indices(&entries);
         assert!(analysis.safe_reorder);
         assert_eq!(positions, vec![1, 2, 0]);
