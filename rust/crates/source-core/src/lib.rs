@@ -2,6 +2,7 @@
 //! The caller owns a batch-local health registry and supplies timestamps and fingerprints.
 
 pub mod chapter_order;
+pub mod chapter_numbers;
 
 use std::collections::HashMap;
 
