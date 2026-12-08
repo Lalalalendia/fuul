@@ -110,20 +110,20 @@
         "E-M01-014",
         "E-M06-002",
         "E-M06-003",
-        "E-M06-004"
+        "E-M06-004",
+        "E-M06-005"
       ],
       "blockers": [
-        "BASE-WIN-001: Windows restore with open connection fails; classify before acceptance.",
-        "BASE-RESTORE-002: multi-database interrupted restore is non-atomic; characterize and decide.",
-        "Native restore, archive lifecycle integration and filesystem/power-loss acceptance NOT RUN; snapshot step-budget load acceptance pending."
+        "Production startup and backup lifecycle integration remain open; exclusive offline profile required. Known Python restore defect preserved in baseline; native offline rollback accepted. Power-loss/filesystem edge cases deferred."
       ],
       "notes": "WAL и restore исполнены на Linux; исключения профилей зафиксированы из кода, отдельные тесты ещё не сопоставлены. PR #7 merged; SQLite snapshot staging passed 13 checks per OS, including Python verification of test-packaged Rust payloads. PR #8 and #9 merged after cross-platform locked CI. Limited acceptance, not full feature stage.",
-      "candidate_status": "ARCHIVE_AND_SNAPSHOT_PARITY_PASS",
+      "candidate_status": "OFFLINE_RESTORE_PARITY_PASS",
       "candidate_refs": [
         "rust/crates/storage-core/src/snapshot.rs",
         "tools/migration/parity/run_storage_snapshot.py",
         "rust/crates/storage-core/src/backup_policy.rs",
-        "rust/crates/storage-core/src/archive.rs"
+        "rust/crates/storage-core/src/archive.rs",
+        "rust/crates/storage-core/src/restore.rs"
       ]
     },
     {
@@ -695,7 +695,10 @@
       "blockers": [
         "Rust implementation and comparative acceptance NOT RUN"
       ],
-      "notes": "Проверено хранение, не все проверки ошибок и не последующее применение при переводе."
+      "notes": "Проверено хранение, не все проверки ошибок и не последующее применение при переводе. Project-store package candidate; CI pending. Full feature stage unchanged.",
+      "candidate_refs": [
+        "rust/crates/storage-core/src/project_store.rs"
+      ]
     },
     {
       "id": "SOURCE-001",
@@ -1248,7 +1251,10 @@
       "blockers": [
         "Rust parity NOT RUN"
       ],
-      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence."
+      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence. Project-store package candidate; CI pending. Full feature stage unchanged.",
+      "candidate_refs": [
+        "rust/crates/storage-core/src/project_store.rs"
+      ]
     },
     {
       "id": "PUB-001",
@@ -2428,11 +2434,12 @@
         "Rust parity NOT RUN; applicable levels require review",
         "Read-only row comparison PASS; all write/transaction/retranslation protections remain NOT RUN in Rust."
       ],
-      "notes": "Local isolated tests; mock/source/SQLite where applicable; no actual live/GUI/Rust evidence. PR #6 merged a30f207 after locked CI PASS on both OS; read-only scope only.",
+      "notes": "Local isolated tests; mock/source/SQLite where applicable; no actual live/GUI/Rust evidence. PR #6 merged a30f207 after locked CI PASS on both OS; read-only scope only. Project-store package candidate; CI pending. Full feature stage unchanged.",
       "candidate_status": "READ_ONLY_PARITY_PASS",
       "candidate_refs": [
         "rust/crates/storage-core/src/lib.rs",
-        "tools/migration/parity/run_storage_readonly.py"
+        "tools/migration/parity/run_storage_readonly.py",
+        "rust/crates/storage-core/src/project_store.rs"
       ]
     },
     {
