@@ -23,7 +23,10 @@ impl KeyPool {
             return Err("Список API ключей не может быть пустым.".into());
         }
         let mut seen = HashSet::new();
-        let keys = keys.into_iter().filter(|key| seen.insert(key.clone())).collect();
+        let keys = keys
+            .into_iter()
+            .filter(|key| seen.insert(key.clone()))
+            .collect();
         Ok(Self {
             state: Mutex::new(State {
                 keys,
@@ -58,7 +61,11 @@ impl KeyPool {
     pub fn add_keys(&self, keys: &[String]) -> Result<Vec<String>> {
         self.with(|s| {
             let mut seen: HashSet<_> = s.keys.iter().cloned().collect();
-            let added: Vec<_> = keys.iter().filter(|key| !key.is_empty() && seen.insert((*key).clone())).cloned().collect();
+            let added: Vec<_> = keys
+                .iter()
+                .filter(|key| !key.is_empty() && seen.insert((*key).clone()))
+                .cloned()
+                .collect();
             s.keys.extend(added.iter().cloned());
             added
         })
@@ -96,7 +103,9 @@ impl KeyPool {
     }
 
     pub fn resume(&self, key: &str) -> Result<()> {
-        self.with(|s| { s.paused.remove(key); })
+        self.with(|s| {
+            s.paused.remove(key);
+        })
     }
 
     pub fn exhaust(&self, key: &str) -> Result<()> {
@@ -108,7 +117,9 @@ impl KeyPool {
     }
 
     pub fn release(&self, key: &str) -> Result<()> {
-        self.with(|s| { s.active.remove(key); })
+        self.with(|s| {
+            s.active.remove(key);
+        })
     }
 
     pub fn has_idle(&self) -> Result<bool> {
@@ -122,7 +133,11 @@ impl KeyPool {
     pub fn counts(&self) -> Result<Value> {
         self.with(|s| {
             let unavailable = s.unavailable();
-            let reserve = s.keys.iter().filter(|key| !unavailable.contains(key.as_str())).count();
+            let reserve = s
+                .keys
+                .iter()
+                .filter(|key| !unavailable.contains(key.as_str()))
+                .count();
             json!({"active":s.active.len(),"reserve":reserve,"exhausted":s.exhausted.len(),
                 "paused":s.paused.len(),"total":s.keys.len()})
         })
@@ -135,7 +150,12 @@ impl State {
     }
 
     fn unavailable(&self) -> HashSet<&str> {
-        self.active.iter().chain(&self.exhausted).chain(&self.paused).map(String::as_str).collect()
+        self.active
+            .iter()
+            .chain(&self.exhausted)
+            .chain(&self.paused)
+            .map(String::as_str)
+            .collect()
     }
 }
 
@@ -147,11 +167,16 @@ mod tests {
     #[test]
     fn concurrent_leases_are_unique() {
         let pool = Arc::new(KeyPool::new((0..8).map(|i| format!("test-{i}")).collect()).unwrap());
-        let threads: Vec<_> = (0..32).map(|_| {
-            let pool = Arc::clone(&pool);
-            thread::spawn(move || pool.next_key().unwrap())
-        }).collect();
-        let leased: Vec<_> = threads.into_iter().filter_map(|t| t.join().unwrap()).collect();
+        let threads: Vec<_> = (0..32)
+            .map(|_| {
+                let pool = Arc::clone(&pool);
+                thread::spawn(move || pool.next_key().unwrap())
+            })
+            .collect();
+        let leased: Vec<_> = threads
+            .into_iter()
+            .filter_map(|t| t.join().unwrap())
+            .collect();
         assert_eq!(leased.len(), 8);
         assert_eq!(leased.iter().collect::<HashSet<_>>().len(), 8);
         assert_eq!(pool.counts().unwrap()["reserve"], 0);

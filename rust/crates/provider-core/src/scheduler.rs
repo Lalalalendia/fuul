@@ -14,11 +14,19 @@ pub struct Limits {
 
 impl Limits {
     pub fn new(rpm: i64, tpm: i64, rps: f64) -> Self {
-        Self { rpm: rpm.max(0), tpm: tpm.max(0), rps: rps.max(0.0) }
+        Self {
+            rpm: rpm.max(0),
+            tpm: tpm.max(0),
+            rps: rps.max(0.0),
+        }
     }
 
     fn interval(self) -> f64 {
-        let rpm = if self.rpm > 0 { 60.0 / self.rpm as f64 } else { 0.0 };
+        let rpm = if self.rpm > 0 {
+            60.0 / self.rpm as f64
+        } else {
+            0.0
+        };
         let rps = if self.rps > 0.0 { 1.0 / self.rps } else { 0.0 };
         rpm.max(rps)
     }
@@ -27,8 +35,11 @@ impl Limits {
 fn priority(role: &str) -> i64 {
     match role {
         "repair_verify" => 0,
-        "missing_unit_repair" | "missing_repair" | "alignment_repair" |
-        "completeness_repair" | "translation_recovery" => 1,
+        "missing_unit_repair"
+        | "missing_repair"
+        | "alignment_repair"
+        | "completeness_repair"
+        | "translation_recovery" => 1,
         "targeted_repair" | "deterministic_repair" => 2,
         "semantic_audit" | "book_consistency" => 3,
         "consistency" | "glossary" => 4,
@@ -80,14 +91,23 @@ pub struct Scheduler {
 impl Scheduler {
     pub fn new(limits: Limits, aging: Option<f64>) -> Self {
         Self {
-            limits, aging, last_time: 0.0, has_request: false, cooldown: 0.0,
-            tokens: VecDeque::new(), waiters: BTreeMap::new(),
-            next_ticket: 1, next_permit: 1, last_permit: None,
+            limits,
+            aging,
+            last_time: 0.0,
+            has_request: false,
+            cooldown: 0.0,
+            tokens: VecDeque::new(),
+            waiters: BTreeMap::new(),
+            next_ticket: 1,
+            next_permit: 1,
+            last_permit: None,
         }
     }
 
     fn aging_seconds(&self) -> f64 {
-        self.aging.map(|v| v.max(0.01)).unwrap_or_else(|| self.limits.interval().max(1.0))
+        self.aging
+            .map(|v| v.max(0.01))
+            .unwrap_or_else(|| self.limits.interval().max(1.0))
     }
 
     fn prune(&mut self, now: f64) {
@@ -118,30 +138,52 @@ impl Scheduler {
 
     fn ready_at(&mut self, now: f64, tokens: i64) -> f64 {
         let interval = self.limits.interval();
-        let spacing = if self.has_request && interval > 0.0 { self.last_time + interval } else { 0.0 };
+        let spacing = if self.has_request && interval > 0.0 {
+            self.last_time + interval
+        } else {
+            0.0
+        };
         spacing.max(self.cooldown).max(self.tpm_ready(now, tokens))
     }
 
     pub fn enqueue(&mut self, now: f64, role: &str, tokens: i64) -> Result<u64> {
         let tokens = tokens.max(0);
         if self.limits.tpm > 0 && tokens > self.limits.tpm {
-            return Err(format!("Request token budget {tokens} exceeds TPM limit {}.", self.limits.tpm).into());
+            return Err(format!(
+                "Request token budget {tokens} exceeds TPM limit {}.",
+                self.limits.tpm
+            )
+            .into());
         }
         let ticket = self.next_ticket;
         self.next_ticket += 1;
-        self.waiters.insert(ticket, Waiter {
-            ticket, role: role.to_owned(), priority: priority(role), created: now,
-            depth: self.waiters.len() + 1, tokens,
-        });
+        self.waiters.insert(
+            ticket,
+            Waiter {
+                ticket,
+                role: role.to_owned(),
+                priority: priority(role),
+                created: now,
+                depth: self.waiters.len() + 1,
+                tokens,
+            },
+        );
         Ok(ticket)
     }
 
     pub fn winner(&self, now: f64) -> Option<u64> {
         let aging = self.aging_seconds();
-        self.waiters.values().min_by(|a, b| {
-            let aged = |w: &Waiter| (w.priority - ((now - w.created).max(0.0) / aging) as i64).max(0);
-            aged(a).cmp(&aged(b)).then_with(|| a.created.total_cmp(&b.created)).then_with(|| a.ticket.cmp(&b.ticket))
-        }).map(|w| w.ticket)
+        self.waiters
+            .values()
+            .min_by(|a, b| {
+                let aged =
+                    |w: &Waiter| (w.priority - ((now - w.created).max(0.0) / aging) as i64).max(0);
+                aged(a)
+                    .cmp(&aged(b))
+                    .then_with(|| a.created.total_cmp(&b.created))
+                    .then_with(|| a.ticket.cmp(&b.ticket))
+            })
+            .map(|w| w.ticket)
     }
 
     pub fn cancel(&mut self, ticket: u64) -> bool {
@@ -155,10 +197,17 @@ impl Scheduler {
         let winner = self.winner(now).ok_or("missing scheduler waiter")?;
         let ready = self.ready_at(now, self.waiters[&winner].tokens);
         if winner == ticket && now >= ready {
-            let waiter = self.waiters.remove(&ticket).ok_or("missing scheduler waiter")?;
+            let waiter = self
+                .waiters
+                .remove(&ticket)
+                .ok_or("missing scheduler waiter")?;
             return Ok(Admission::Granted(self.grant(now, waiter)));
         }
-        let delay = if winner == ticket { (ready - now).max(0.01) } else { 0.05 };
+        let delay = if winner == ticket {
+            (ready - now).max(0.01)
+        } else {
+            0.05
+        };
         Ok(Admission::Wait(delay.min(0.20)))
     }
 
@@ -173,12 +222,17 @@ impl Scheduler {
         if waiter.tokens > 0 && self.limits.tpm > 0 {
             self.tokens.push_back((now, waiter.tokens, id));
         }
-        Permit { id, previous_time, previous_has, data: json!({
-            "permit_id":id,"request_role":waiter.role,"waited_seconds":(now-waiter.created).max(0.0),
-            "queue_depth":waiter.depth,"granted_at":now,"rpm_limit":self.limits.rpm,
-            "tpm_limit":self.limits.tpm,"rps_limit":self.limits.rps,"interval_seconds":self.limits.interval(),
-            "token_cost":waiter.tokens,"previous_last_request_time":previous_time,"previous_has_request":previous_has
-        }) }
+        Permit {
+            id,
+            previous_time,
+            previous_has,
+            data: json!({
+                "permit_id":id,"request_role":waiter.role,"waited_seconds":(now-waiter.created).max(0.0),
+                "queue_depth":waiter.depth,"granted_at":now,"rpm_limit":self.limits.rpm,
+                "tpm_limit":self.limits.tpm,"rps_limit":self.limits.rps,"interval_seconds":self.limits.interval(),
+                "token_cost":waiter.tokens,"previous_last_request_time":previous_time,"previous_has_request":previous_has
+            }),
+        }
     }
 
     pub fn refund(&mut self, permit: &Permit) -> bool {

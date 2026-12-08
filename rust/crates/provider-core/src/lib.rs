@@ -2,9 +2,9 @@
 pub mod catalog;
 pub mod failover;
 pub mod failure;
+pub mod key_pool;
 mod ordered_json;
 pub mod request;
-pub mod key_pool;
 pub mod scheduler;
 pub mod scheduler_registry;
 
