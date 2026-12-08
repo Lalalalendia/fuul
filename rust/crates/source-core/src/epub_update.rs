@@ -227,7 +227,13 @@ fn rewrite(
     }
     Ok(out)
 }
-pub fn update(original: &Path, output: &Path, replacements: &[Replacement]) -> Result<()> {
+struct UpdatePlan {
+    pairs: Vec<Prepared>,
+    old_paths: HashSet<String>,
+    titles: HashMap<String, String>,
+}
+
+fn prepare_replacements(replacements: &[Replacement]) -> Result<UpdatePlan> {
     let mut pairs = Vec::new();
     let mut old_paths = HashSet::new();
     let mut new_paths = HashSet::new();
@@ -259,7 +265,21 @@ pub fn update(original: &Path, output: &Path, replacements: &[Replacement]) -> R
             title,
         });
     }
-    let mut source = ZipArchive::new(File::open(original)?)?;
+    Ok(UpdatePlan {
+        pairs,
+        old_paths,
+        titles,
+    })
+}
+
+type ArchiveEntry = (String, String, bool, CompressionMethod);
+
+fn validate_entries(
+    source: &mut ZipArchive<File>,
+    plan: &UpdatePlan,
+) -> Result<Vec<ArchiveEntry>> {
+    let old_paths = &plan.old_paths;
+    let pairs = &plan.pairs;
     let mut names = HashSet::new();
     let mut entries = Vec::new();
     for i in 0..source.len() {
@@ -271,7 +291,7 @@ pub fn update(original: &Path, output: &Path, replacements: &[Replacement]) -> R
         }
         entries.push((name, path, m.is_dir(), m.compression()));
     }
-    for p in &pairs {
+    for p in pairs {
         if !names.contains(&p.old) {
             return Err("replacement target not found".into());
         }
@@ -286,42 +306,60 @@ pub fn update(original: &Path, output: &Path, replacements: &[Replacement]) -> R
             return Err("cannot replace EPUB package metadata as a chapter".into());
         }
     }
-    // Own the input handle inside the staging closure, so it is dropped before
-    // atomic_output replaces the original on Windows.
-    atomic_output(output, move |file| {
-        let mut z = ZipWriter::new(file);
-        for (name, path, is_dir, compression) in entries {
-            if old_paths.contains(&path) {
-                continue;
-            }
-            let options = SimpleFileOptions::default().compression_method(
-                if compression == CompressionMethod::Stored {
-                    CompressionMethod::Stored
-                } else {
-                    CompressionMethod::Deflated
-                },
-            );
-            if is_dir {
-                z.add_directory(&name, options)?;
-                continue;
-            }
-            let bytes = read_member(&mut source, &name)?;
-            let bytes = match std::str::from_utf8(&bytes) {
-                Ok(s) if path != "mimetype" => rewrite(s, &path, &pairs, &titles)?.into_bytes(),
-                _ => bytes,
-            };
-            z.start_file(&name, options)?;
-            z.write_all(&bytes)?;
+    Ok(entries)
+}
+
+fn write_update(
+    file: File,
+    mut source: ZipArchive<File>,
+    entries: Vec<ArchiveEntry>,
+    plan: UpdatePlan,
+) -> Result<()> {
+    let UpdatePlan {
+        pairs,
+        old_paths,
+        titles,
+    } = plan;
+    let mut z = ZipWriter::new(file);
+    for (name, path, is_dir, compression) in entries {
+        if old_paths.contains(&path) {
+            continue;
         }
-        for p in pairs {
-            z.start_file(
-                &p.new,
-                SimpleFileOptions::default().compression_method(CompressionMethod::Deflated),
-            )?;
-            z.write_all(p.content.as_bytes())?;
+        let options = SimpleFileOptions::default().compression_method(
+            if compression == CompressionMethod::Stored {
+                CompressionMethod::Stored
+            } else {
+                CompressionMethod::Deflated
+            },
+        );
+        if is_dir {
+            z.add_directory(&name, options)?;
+            continue;
         }
-        z.finish()?.sync_all()?;
-        drop(source);
-        Ok(())
-    })
+        let bytes = read_member(&mut source, &name)?;
+        let bytes = match std::str::from_utf8(&bytes) {
+            Ok(s) if path != "mimetype" => rewrite(s, &path, &pairs, &titles)?.into_bytes(),
+            _ => bytes,
+        };
+        z.start_file(&name, options)?;
+        z.write_all(&bytes)?;
+    }
+    for p in pairs {
+        z.start_file(
+            &p.new,
+            SimpleFileOptions::default().compression_method(CompressionMethod::Deflated),
+        )?;
+        z.write_all(p.content.as_bytes())?;
+    }
+    z.finish()?.sync_all()?;
+    drop(source);
+    Ok(())
+}
+
+pub fn update(original: &Path, output: &Path, replacements: &[Replacement]) -> Result<()> {
+    let plan = prepare_replacements(replacements)?;
+    let mut source = ZipArchive::new(File::open(original)?)?;
+    let entries = validate_entries(&mut source, &plan)?;
+    // The staging closure owns the input handle and releases it before Windows replaces the file.
+    atomic_output(output, move |file| write_update(file, source, entries, plan))
 }
