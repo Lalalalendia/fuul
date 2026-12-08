@@ -12,11 +12,19 @@ pub struct Request {
 pub fn build(model: &Value, provider: &Value, settings: &Value, api_key: &str) -> Result<Request> {
     let id = text(&model["id"]).trim();
     // Discovery is an untrusted source of path components; refuse URL injection.
-    if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)) {
+    if id.is_empty()
+        || !id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+    {
         return Err("invalid model id".into());
     }
     let stream = settings["stream"].as_bool().unwrap_or(true);
-    let operation = if stream { "streamGenerateContent" } else { "generateContent" };
+    let operation = if stream {
+        "streamGenerateContent"
+    } else {
+        "generateContent"
+    };
     let mut generation = json!({});
     if !truth(&model["omit_sampling_parameters"]) && !id.starts_with("gemini-3") {
         generation["temperature"] = if settings["temperature_override"].is_null() {
@@ -34,9 +42,13 @@ pub fn build(model: &Value, provider: &Value, settings: &Value, api_key: &str) -
     if let Some(thinking) = thinking_config(model, settings) {
         generation["thinkingConfig"] = thinking;
     }
-    let safety = ["HARM_CATEGORY_HATE_SPEECH","HARM_CATEGORY_SEXUALLY_EXPLICIT",
-        "HARM_CATEGORY_DANGEROUS_CONTENT","HARM_CATEGORY_HARASSMENT"]
-        .map(|category| json!({"category":category,"threshold":"BLOCK_NONE"}));
+    let safety = [
+        "HARM_CATEGORY_HATE_SPEECH",
+        "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+        "HARM_CATEGORY_DANGEROUS_CONTENT",
+        "HARM_CATEGORY_HARASSMENT",
+    ]
+    .map(|category| json!({"category":category,"threshold":"BLOCK_NONE"}));
     let mut payload = json!({
         "contents":[{"parts":[{"text":text(&settings["prompt"])}]}],
         "generationConfig":generation,"safetySettings":safety
@@ -65,14 +77,19 @@ fn thinking_config(model: &Value, settings: &Value) -> Option<Value> {
         } else {
             level
         };
-        return (!selected.is_empty()).then(|| json!({"thinkingLevel":selected.trim().to_lowercase()}));
+        return (!selected.is_empty())
+            .then(|| json!({"thinkingLevel":selected.trim().to_lowercase()}));
     }
     let min = minimum.as_i64().unwrap_or(0);
     let user = settings["thinking_budget"].as_i64().unwrap_or(0);
     let budget = if enabled && user == -1 {
         -1
     } else if enabled {
-        if min > 0 { user.max(min) } else { user }
+        if min > 0 {
+            user.max(min)
+        } else {
+            user
+        }
     } else {
         min.max(0)
     };

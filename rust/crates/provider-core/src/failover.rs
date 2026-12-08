@@ -11,16 +11,24 @@ pub struct Failover {
 
 impl Failover {
     pub fn new(policy: &Value, initial: &str) -> Self {
-        let chain = policy["chain"].as_array().into_iter().flatten()
-            .map(|v| text(v).trim().to_owned()).filter(|s| !s.is_empty()).collect();
+        let chain = policy["chain"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|v| text(v).trim().to_owned())
+            .filter(|s| !s.is_empty())
+            .collect();
         Self {
             state: json!({"base_model_id":initial,"active_model_id":initial,
                 "provider_error_streak":0,"switch_count":0,"last_failure":null}),
             chain,
             enabled: truth(&policy["enabled"]),
-            threshold: policy["provider_error_threshold"].as_i64()
+            threshold: policy["provider_error_threshold"]
+                .as_i64()
                 .or_else(|| policy["provider_error_threshold"].as_str()?.parse().ok())
-                .filter(|n| *n != 0).unwrap_or(2).max(1),
+                .filter(|n| *n != 0)
+                .unwrap_or(2)
+                .max(1),
         }
     }
 
@@ -40,7 +48,11 @@ impl Failover {
     }
 
     pub fn transient(&mut self, catalog: &Catalog, worker_model: &str, error: &Value) -> Value {
-        let failure = error["model_id"].as_str().filter(|s| !s.is_empty()).unwrap_or(worker_model).trim();
+        let failure = error["model_id"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .unwrap_or(worker_model)
+            .trim();
         let mut result = json!({"enabled":self.enabled,"switched":false,"failure_model_id":failure,
             "active_model_id":worker_model,"streak":0,"threshold":self.threshold,
             "next_model_id":null,"stale_failure":false});
@@ -64,10 +76,13 @@ impl Failover {
         result["streak"] = json!(streak);
         let next = self.chain.get(index + 1);
         result["next_model_id"] = json!(next);
-        if let Some(next) = next.filter(|id| streak >= self.threshold && catalog.gemini_card(id).is_some()) {
+        if let Some(next) =
+            next.filter(|id| streak >= self.threshold && catalog.gemini_card(id).is_some())
+        {
             self.state["active_model_id"] = json!(next);
             self.state["provider_error_streak"] = json!(0);
-            self.state["switch_count"] = json!(self.state["switch_count"].as_i64().unwrap_or(0)+1);
+            self.state["switch_count"] =
+                json!(self.state["switch_count"].as_i64().unwrap_or(0) + 1);
             result["active_model_id"] = json!(next);
             result["switched"] = json!(true);
         }

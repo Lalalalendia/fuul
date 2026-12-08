@@ -40,8 +40,14 @@ impl Node {
             Self::Scalar(Value::Number(n)) => n.as_f64().map(|x| x as i64),
             Self::Scalar(Value::String(s)) => {
                 let lower = s.to_lowercase();
-                lower.strip_suffix('s').unwrap_or(&lower).trim().parse::<f64>()
-                    .ok().filter(|x| x.is_finite()).map(|x| x as i64)
+                lower
+                    .strip_suffix('s')
+                    .unwrap_or(&lower)
+                    .trim()
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|x| x.is_finite())
+                    .map(|x| x as i64)
             }
             _ => None,
         }

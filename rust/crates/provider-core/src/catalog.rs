@@ -3,7 +3,8 @@ use crate::{text, Result};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
-const PACKAGED: &str = include_str!("../../../../src/full_cycle_app/resources/translation/api_providers.json");
+const PACKAGED: &str =
+    include_str!("../../../../src/full_cycle_app/resources/translation/api_providers.json");
 pub const DEFAULT_MODEL: &str = "Gemini 3.8 Flash";
 pub const MODELS_URL: &str = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -80,7 +81,9 @@ impl Catalog {
     }
 
     fn unique_name(&self, record: &Value, id: &str) -> String {
-        let mut name = first_text(record, &["displayName", "display_name"]).trim().to_owned();
+        let mut name = first_text(record, &["displayName", "display_name"])
+            .trim()
+            .to_owned();
         if name.is_empty() {
             name = id.to_owned();
         }
@@ -127,7 +130,8 @@ pub fn discovery_page(payload: &Value, seen: &mut HashSet<String>) -> (Vec<Value
                 &raw["supportedGenerationMethods"]
             };
             let generate = methods.as_array().is_some_and(|a| {
-                a.iter().any(|m| text(m).trim().eq_ignore_ascii_case("generatecontent"))
+                a.iter()
+                    .any(|m| text(m).trim().eq_ignore_ascii_case("generatecontent"))
             });
             let id = normalized_id(raw, &["baseModelId", "name"]);
             if generate && !id.is_empty() && seen.insert(id.clone()) {

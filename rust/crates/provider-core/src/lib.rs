@@ -1,9 +1,9 @@
 //! Provider request/response contracts, independent of transport, storage and UI.
 pub mod catalog;
-pub mod failure;
 pub mod failover;
-pub mod request;
+pub mod failure;
 mod ordered_json;
+pub mod request;
 
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
