@@ -143,3 +143,4 @@ mod tests {
 }
 
 pub mod backup_policy;
+pub mod restore;

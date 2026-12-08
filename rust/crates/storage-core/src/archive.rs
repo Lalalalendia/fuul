@@ -51,23 +51,23 @@ fn checked_rel(rel: &str) -> Result<&str> {
     }
     Ok(rel)
 }
-fn entries(manifest: &Value) -> Result<&Vec<Value>> {
+pub(crate) fn entries(manifest: &Value) -> Result<&Vec<Value>> {
     manifest.get("databases").and_then(Value::as_array).ok_or_else(|| "missing databases array".into())
 }
-fn entry_path(entry: &Value) -> Result<&str> {
+pub(crate) fn entry_path(entry: &Value) -> Result<&str> {
     checked_rel(entry.get("path").and_then(Value::as_str).ok_or("missing database path")?)
 }
-fn entry_size(entry: &Value) -> Result<u64> {
+pub(crate) fn entry_size(entry: &Value) -> Result<u64> {
     entry.get("size").and_then(Value::as_u64).ok_or_else(|| "invalid database size".into())
 }
-fn entry_hash(entry: &Value) -> Result<&str> {
+pub(crate) fn entry_hash(entry: &Value) -> Result<&str> {
     let value = entry.get("sha256").and_then(Value::as_str).ok_or("missing database SHA256")?;
     if value.len() != 64 || !value.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)) {
         return Err("invalid database SHA256".into());
     }
     Ok(value)
 }
-fn hash_stream<R: Read, W: Write>(mut source: R, mut target: W, expected: u64) -> Result<String> {
+pub(crate) fn hash_stream<R: Read, W: Write>(mut source: R, mut target: W, expected: u64) -> Result<String> {
     let mut digest = Sha256::new();
     let mut total = 0u64;
     let mut buffer = vec![0u8; BLOCK];
