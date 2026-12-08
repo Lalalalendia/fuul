@@ -45,7 +45,10 @@ pub(crate) fn visible_slots(fragment: &Fragment, root: usize) -> Vec<DomSlot> {
                 .position(|&c| c == cursor)
                 .unwrap_or(0);
             tags.push(index);
-            names.push(format!("{}[{index}]", tag_name(&fragment.nodes[cursor].kind)));
+            names.push(format!(
+                "{}[{index}]",
+                tag_name(&fragment.nodes[cursor].kind)
+            ));
             cursor = ancestor;
         }
         if hidden || matches!(tag_name(&fragment.nodes[root].kind), "script" | "style") {

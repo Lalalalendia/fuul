@@ -100,7 +100,13 @@ pub(crate) fn restore_placeholders(translated: &str, prepared: &Value) -> String
         };
         let expected = field(data, "parent_tag");
         let rel = field(data, "rel_pos");
-        let node = relative_node(&original, &original_order, marker_index, total_orig, &target);
+        let node = relative_node(
+            &original,
+            &original_order,
+            marker_index,
+            total_orig,
+            &target,
+        );
         let (block, anchor) = select_anchor(&target, node, expected, rel);
         let Some(anchor) = anchor.or_else(|| target.first(0, &["body"])) else {
             continue;
@@ -216,9 +222,7 @@ fn select_anchor(
         })
         .or(block);
     if let Some(b) = block {
-        if !expected.is_empty()
-            && tag_name(&target.nodes[b].kind) != expected
-            && anchor == Some(b)
+        if !expected.is_empty() && tag_name(&target.nodes[b].kind) != expected && anchor == Some(b)
         {
             anchor = target
                 .siblings_tag(b, true)

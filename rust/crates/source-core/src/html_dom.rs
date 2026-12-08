@@ -200,7 +200,6 @@ impl Fragment {
         } else if !s.is_empty() {
             self.push(parent, Kind::Text(s));
         }
-
     }
     pub(crate) fn push(&mut self, parent: usize, kind: Kind) -> usize {
         let i = self.nodes.len();

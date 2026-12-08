@@ -254,12 +254,7 @@ pub fn classify_text(text: &str) -> Value {
 }
 pub use crate::text_units::split;
 
-fn analyze(
-    raw: &str,
-    path: &str,
-    title: &str,
-    next: &str,
-) -> (String, Vec<DomSlot>, Vec<Value>) {
+fn analyze(raw: &str, path: &str, title: &str, next: &str) -> (String, Vec<DomSlot>, Vec<Value>) {
     let (derived, slots) = snapshot_dom(raw);
     let title = if title.is_empty() {
         derived
