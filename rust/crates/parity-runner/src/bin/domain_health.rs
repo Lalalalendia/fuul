@@ -17,7 +17,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "query" => health.state(argument),
             _ => return Err(format!("invalid operation {op}").into()),
         };
-        println!("{}\t{}\t{}", state.consecutive_failures, state.successes, u8::from(state.blocked));
+        println!(
+            "{}\t{}\t{}",
+            state.consecutive_failures,
+            state.successes,
+            u8::from(state.blocked)
+        );
     }
     Ok(())
 }

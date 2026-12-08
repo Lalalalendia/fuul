@@ -1,34 +1,34 @@
 //! Pure SOURCE-002 candidate. No I/O, browser, clock, globals, or persistent state.
 //! The caller owns a batch-local health registry and supplies timestamps and fingerprints.
 
-pub mod chapter_order;
-pub mod chapter_numbers;
 pub mod book_text;
-pub mod epub_import;
-pub mod ready_translation;
-pub mod file_identity;
-pub mod txt_structure;
-pub mod epub_export;
+pub mod chapter_context;
 pub mod chapter_exchange;
+pub mod chapter_numbers;
+pub mod chapter_order;
+pub mod chapter_pipeline;
+pub mod epub_export;
+pub mod epub_import;
 pub mod epub_update;
-pub mod txt_markers;
-pub mod publish_text;
+pub mod file_identity;
 pub mod glossary_discovery;
 pub mod glossary_enforcement;
-pub mod translation_prompt;
 pub mod glossary_matcher;
-pub mod chapter_context;
-pub mod translation_context;
+pub mod publication_gate;
+pub mod publish_text;
+pub mod quality;
+pub mod ready_translation;
+pub mod request_budget;
 pub mod source_snapshot;
 pub mod translation_atoms;
-pub mod request_budget;
-pub mod translation_salvage;
+pub mod translation_context;
 pub mod translation_coverage;
+pub mod translation_prompt;
 pub mod translation_render;
-pub mod quality;
-pub mod publication_gate;
-pub mod chapter_pipeline;
+pub mod translation_salvage;
 mod translation_unicode;
+pub mod txt_markers;
+pub mod txt_structure;
 
 use std::collections::HashMap;
 
@@ -70,7 +70,9 @@ impl DomainOpenHealth {
     }
 
     fn state_mut(&mut self, domain: &str) -> &mut DomainOpenState {
-        self.states.entry(Self::normalize_domain(domain)).or_default()
+        self.states
+            .entry(Self::normalize_domain(domain))
+            .or_default()
     }
 
     pub fn state(&mut self, domain: &str) -> DomainOpenState {
@@ -83,7 +85,10 @@ impl DomainOpenHealth {
 
     pub fn record_success(&mut self, domain: &str) -> DomainOpenState {
         let st = self.state_mut(domain);
-        st.successes = st.successes.checked_add(1).expect("success counter overflow");
+        st.successes = st
+            .successes
+            .checked_add(1)
+            .expect("success counter overflow");
         st.consecutive_failures = 0;
         st.blocked = false;
         *st
@@ -92,7 +97,10 @@ impl DomainOpenHealth {
     pub fn record_open_failure(&mut self, domain: &str) -> DomainOpenState {
         let threshold = self.threshold;
         let st = self.state_mut(domain);
-        st.consecutive_failures = st.consecutive_failures.checked_add(1).expect("failure counter overflow");
+        st.consecutive_failures = st
+            .consecutive_failures
+            .checked_add(1)
+            .expect("failure counter overflow");
         if st.consecutive_failures >= threshold {
             st.blocked = true;
         }
@@ -132,7 +140,11 @@ pub struct PageActivityWatchdog<T> {
 
 impl<T: PartialEq> PageActivityWatchdog<T> {
     pub fn new(stall_timeout_sec: f64) -> Self {
-        let timeout = if stall_timeout_sec == 0.0 { 10.0 } else { stall_timeout_sec };
+        let timeout = if stall_timeout_sec == 0.0 {
+            10.0
+        } else {
+            stall_timeout_sec
+        };
         Self {
             stall_timeout_sec: timeout.max(1.0),
             last: None,
@@ -187,14 +199,28 @@ mod tests {
 
     #[test]
     fn threshold_zero_defaults_and_negative_floors() {
-        assert!(!DomainOpenHealth::new(0).record_open_failure("example.test").blocked);
-        assert!(DomainOpenHealth::new(-1).record_open_failure("example.test").blocked);
+        assert!(
+            !DomainOpenHealth::new(0)
+                .record_open_failure("example.test")
+                .blocked
+        );
+        assert!(
+            DomainOpenHealth::new(-1)
+                .record_open_failure("example.test")
+                .blocked
+        );
     }
 
     #[test]
     fn domain_normalization_keeps_one_prefix_rule() {
-        assert_eq!(DomainOpenHealth::normalize_domain("www.www.Example.test"), "www.example.test");
-        assert_eq!(DomainOpenHealth::normalize_domain("\u{001c}WWW.Example.test\u{001f}"), "example.test");
+        assert_eq!(
+            DomainOpenHealth::normalize_domain("www.www.Example.test"),
+            "www.example.test"
+        );
+        assert_eq!(
+            DomainOpenHealth::normalize_domain("\u{001c}WWW.Example.test\u{001f}"),
+            "example.test"
+        );
         assert_eq!(DomainOpenHealth::normalize_domain(" www. "), "");
     }
 
@@ -216,7 +242,13 @@ mod tests {
             detect_browser_network_error("ERR_CONNECTION_REFUSED", "Ошибка ERR_NAME_NOT_RESOLVED"),
             "err_name_not_resolved"
         );
-        assert_eq!(detect_browser_network_error("err_name_not_", "resolved"), "");
-        assert_eq!(detect_browser_network_error("https://example.test", "Обычная страница"), "");
+        assert_eq!(
+            detect_browser_network_error("err_name_not_", "resolved"),
+            ""
+        );
+        assert_eq!(
+            detect_browser_network_error("https://example.test", "Обычная страница"),
+            ""
+        );
     }
 }
