@@ -71,3 +71,5 @@ M01/M02: 7 партий, дальнейшая классификация тес�
 - Architecture HTML decomposition candidate: extracted neutral fragment tree/navigation, immutable text slots, provider markers, media/link recovery and code-point splitting from publish_text; original publisher API retained. Removes source_snapshot/publish_text dependency cycle and isolates HTML from translation policy. No intended behavior changes; strict architecture and Python parity pending.
 
 - Repository rules PR #25 merged: all strict checks passed, 60 files, 57 existing hard violations, 142 warnings, zero new violations and zero formatting drift (CI 48109819398; full parity CI 48109819468). Baseline unchanged. HTML extraction is the first debt reduction package.
+
+- Architecture QC/coverage decomposition candidate: stable public APIs; chapter checks split by diagnostic groups, project QC and shared report signatures separated; provider wire parsing, immutable coverage model, reconciliation, checkpoint scope, repair and provenance isolated. No changes to thresholds, order, original Python or comparative scenarios. Architecture and parity CI pending.
