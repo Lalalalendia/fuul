@@ -1,5 +1,6 @@
 //! Durable automation checkpoints and append-only journal. No execution of jobs.
-use super::{clean, one, query, ProjectStore, Result};
+use super::base::{clean, one, query, ProjectStore};
+use crate::Result;
 use rusqlite::{
     params, params_from_iter, types::Value as SqlValue, OptionalExtension, TransactionBehavior,
 };

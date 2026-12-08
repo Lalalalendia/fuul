@@ -1,6 +1,7 @@
 //! Source/translation persistence on the current legacy schema.
 //! Prepared target HTML/text has already passed the caller's title cleanup.
-use super::{changed, clean, query, require_id, ProjectStore, Result};
+use super::base::{changed, clean, query, require_id, ProjectStore};
+use crate::Result;
 use regex::Regex;
 use rusqlite::{
     params, params_from_iter, types::Value as SqlValue, OptionalExtension, TransactionBehavior,

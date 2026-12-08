@@ -1,5 +1,6 @@
 //! Source binding, monitor and prepared source exchange.
-use super::{changed, clean, one, query, require_id, ProjectStore, Result};
+use super::base::{changed, clean, one, query, require_id, ProjectStore};
+use crate::Result;
 use regex::Regex;
 use rusqlite::{params, OptionalExtension, TransactionBehavior};
 use serde_json::{json, Value};

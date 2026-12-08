@@ -4,7 +4,8 @@
 use crate::{
     book_text::Result,
     chapter_context::{field, list, sha},
-    publication_gate, quality, source_snapshot, translation_atoms, translation_coverage,
+    chapter_postprocess::finalize_target,
+    source_snapshot, translation_atoms, translation_coverage,
     translation_render,
 };
 use serde_json::{json, Value};
@@ -70,18 +71,12 @@ pub fn finish(
             json!({"status":"NEEDS_REPAIR","checkpoint":cp,"debts":debts,"coverage":coverage.json(),"html":null}),
         );
     };
-    let restored = translation_render::restore_media(html, &prepared["prepared"]);
-    let final_html = publication_gate::finalize(source, &restored, path)?;
-    let target = source_snapshot::prepare_target(&final_html);
-    let body = field(&target, "combined_text");
-    let title = crate::html_slots::snapshot_dom(&final_html).0;
-    let qc = quality::chapter(&json!({"title":title,"body":body,"chapter_no":chapter_no}))?;
-    let qc = quality::attach(
-        &qc,
-        &quality::fingerprint(&body, &quality::glossary_revision(glossary), 1),
-    );
+    let mut target = finalize_target(source, path, html, &prepared["prepared"], chapter_no, glossary)?;
     let provenance = translation_coverage::provenance(&coverage, document, None)?;
-    Ok(
-        json!({"status":"READY_FOR_REVIEW","checkpoint":cp,"debts":[],"coverage":coverage.json(),"html":final_html,"title":title,"body":body,"qc":qc,"provenance":provenance}),
-    )
+    target["status"] = json!("READY_FOR_REVIEW");
+    target["checkpoint"] = cp;
+    target["debts"] = json!([]);
+    target["coverage"] = coverage.json();
+    target["provenance"] = json!(provenance);
+    Ok(target)
 }
