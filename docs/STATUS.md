@@ -37,11 +37,13 @@
 | Изучено / реализовано / принято функций | Не рассчитывается до фиксации реестра |
 | Подтверждённый Rust-паритет | M04 lab: 8650 domain states + 14049 watchdog states + 692 marker results на ОС, 4/4 CI PASS; reusable core 2/2 PASS; 6 unit tests + 23391 comparisons per OS; SOURCE-001 typed order + title extraction PASS; PR #5 merged; 31 unit tests PASS after PR #10; offline restore 9/10 checks (Linux/Windows); individually accepted 39399 source comparisons, 17 readonly, 13 snapshot, 22 archive and 845 policy cases per OS; production-функции не приняты |
 | Автообновление FUUL | Не реализовано |
-| M06 storage | PR #6–#10 merged; offline restore PASS; project-store PR #11 accepted; chapter persistence PR #12 accepted; source binding and automation PR #13 merged (33 unit tests, 97 operations, 9 expected errors, 8 matching tables per OS, [CI](https://github.com/Lalalalendia/fuul/actions/runs/48069025352)); book/document/ready-translation candidate, CI pending; startup lifecycle open |
+| M06 storage | PR #6–#10 merged; offline restore PASS; project-store PR #11 accepted; chapter persistence PR #12 accepted; source binding and automation PR #13 merged (33 unit tests, 97 operations, 9 expected errors, 8 matching tables per OS, [CI](https://github.com/Lalalalendia/fuul/actions/runs/48069025352)); book/document/ready-translation PR #14 merged (66/66 per OS, CI 48076145236); startup lifecycle open |
 
 ## Следующее действие
 M01/M02: 7 партий, дальнейшая классификация тестов и optional runtime dependencies; #4 остаётся открытым. M04: обе лаборатории PASS на обеих ОС; переиспользуемый Rust core PASS ([приёмка](acceptance/M04-core.md)); SOURCE-001 typed order/title PASS ([приёмка](acceptance/M04-title-number.md)), [границы](architecture/RUST_CORE.md); интеграция не начата. [Пакет 8](acceptance/M01-batch8.md). M06: read-only accepted in limited scope; SQLite snapshot/native ZIP and pure policy accepted; offline restore accepted; move to application repository operations in larger packages; production startup integration remains separate. [Design](architecture/STORAGE_COMPATIBILITY.md). Не выдавать статический анализ за исполнение тестов. Исходные дефекты и ограничения окружения фиксировать отдельно.
 
 Обновление статуса: в том же PR, который изменяет проверяемый этап или реестр. Состояние исполнения CI берётся из CI, не из предположений.
 
-- M07 file export candidate: local source identity/URLs, TXT wizard materialization and structure editing, EPUB 2 export with resource preservation. CI pending; catalog database export and EPUB updater still open.
+- M07 file export PR #15 merged: 71/71 per OS, 3 EPUB round trips, CI 48077062692; local source identity/URLs, TXT wizard materialization and structure editing, EPUB 2 export with resource preservation; catalog database export and EPUB updater still open.
+
+- M07 chapter exchange candidate: native DOCX and ZIP v1 export/inspect/reimport, including original text, provenance and SQLite snapshot operations. CI pending.
