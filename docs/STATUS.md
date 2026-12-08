@@ -59,3 +59,5 @@ M01/M02: 7 партий, дальнейшая классификация тес�
 - M07 prepared-source PR #21 merged: 374/374 per OS, CI 48097560343; DOM slots, immutable snapshots, source noise policy, provider markers, atom protocol and debt packing.  media/link placeholders, prepared-cache orchestration, semantic preflight ledger, provider response reconciliation and execution remain open.
 
 - M07 translation-coverage candidate: provider JSON/JSONL response reconciliation, source-aware markup cleanup, scoped checkpoint/rebind, targeted repair replacement and document provenance. CI pending; final DOM render, adjacent contamination detection, semantic preflight persistence, placeholders, cache orchestration and providers remain open.
+
+- M07 translation-render candidate: source-owned DOM render plan, original SequenceMatcher-compatible contamination heuristics, adjacent completeness/alignment debt, media/link placeholder maps and position-based media recovery. CI pending. Full quality gates, cross-job coordinator integration, prepared cache and semantic preflight remain open. Python remains the reference; tests execute original functions.

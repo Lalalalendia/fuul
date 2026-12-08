@@ -24,6 +24,7 @@ pub mod translation_atoms;
 pub mod request_budget;
 pub mod translation_salvage;
 pub mod translation_coverage;
+pub mod translation_render;
 mod translation_unicode;
 
 use std::collections::HashMap;

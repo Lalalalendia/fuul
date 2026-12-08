@@ -256,3 +256,194 @@ pub(crate) fn provider_mark(raw:&str)->(String,Vec<serde_json::Value>){
     }
     (f.html(),units)
 }
+
+
+// The original render plan owns the DOM; provider text is never parsed as HTML.
+pub(crate) fn render_marked_source(raw:&str,replacements:&[(Vec<String>,Option<String>)])->Result<String>{
+    static MARKERS:OnceLock<(Regex,Regex)>=OnceLock::new();
+    let (marker,hash)=MARKERS.get_or_init(||(
+        Regex::new(r"^\s*TSEG_(\d{6})\s*$").unwrap(),
+        Regex::new(r"^\s*TSRC_[0-9a-fA-F]{12}\s*$").unwrap()));
+    let mut f=Fragment::new(raw);
+    let mut nodes=std::collections::HashMap::new();
+    for (i,node) in f.nodes.iter().enumerate(){
+        let Kind::Comment(s)=&node.kind else{continue;};
+        let Some(m)=marker.captures(s)else{continue;};
+        let Some(parent)=node.parent else{continue;};
+        let siblings=&f.nodes[parent].children;
+        let pos=siblings.iter().position(|&id|id==i).ok_or("missing TSEG sibling")?;
+        let mut next=siblings.get(pos+1).copied();
+        if next.is_some_and(|id|matches!(&f.nodes[id].kind,Kind::Comment(s) if hash.is_match(s))){next=siblings.get(pos+2).copied();}
+        let target=next.filter(|&id|matches!(&f.nodes[id].kind,Kind::Text(_)|Kind::Doctype(_))).ok_or_else(||format!("Не найден immutable source text node для atom {}.",&m[1]))?;
+        nodes.insert(m[1].to_owned(),target);
+    }
+    for (ids,replacement) in replacements{
+        let targets=ids.iter().map(|a|nodes.get(a).copied().ok_or_else(||format!("Render plan не нашел source atom: {a}."))).collect::<std::result::Result<Vec<_>,_>>()?;
+        let Some(text)=replacement else{continue;};
+        let first=*targets.first().ok_or("empty render scope")?;
+        let original=match &f.nodes[first].kind{Kind::Text(s)|Kind::Doctype(s)=>s.as_str(),_=>return Err("invalid source node".into())};
+        let left=&original[..original.len()-original.trim_start_matches(crate::book_text::py_space).len()];
+        let right=&original[original.trim_end_matches(crate::book_text::py_space).len()..];
+        f.nodes[first].kind=Kind::Text(format!("{left}{text}{right}"));
+        for &id in &targets[1..]{f.nodes[id].kind=Kind::Text(String::new());}
+    }
+    Ok(f.html())
+}
+
+// Placeholder maps and recovery follow PromptBuilder and ResponseParser.
+fn media_tag(n:&str)->bool{matches!(n,"img"|"svg"|"picture")}
+fn cp(s:&str)->usize{s.chars().count()}
+impl Fragment{
+    fn markup(&self,id:usize)->String{
+        let mut s=String::new();self.render(id,&mut s,false);s
+    }
+    fn contents(&self,id:usize)->String{
+        let mut s=String::new();for &c in &self.nodes[id].children{self.render(c,&mut s,false);}s
+    }
+    fn order(&self,root:usize)->Vec<usize>{
+        let mut out=Vec::new();let mut stack=vec![root];
+        while let Some(id)=stack.pop(){
+            if self.nodes[id].removed{continue;}
+            out.push(id);stack.extend(self.nodes[id].children.iter().rev().copied());
+        }
+        out
+    }
+    fn parent_named(&self,id:usize,matching:impl Fn(&str)->bool)->Option<usize>{
+        let mut p=self.nodes[id].parent;
+        while let Some(i)=p{if matching(tag_name(&self.nodes[i].kind)){return Some(i);}p=self.nodes[i].parent;}
+        None
+    }
+    fn position(&self,id:usize)->&'static str{
+        let Some(p)=self.nodes[id].parent else{return "MIDDLE";};
+        let s=&self.nodes[p].children;
+        let Some(pos)=s.iter().position(|&i|i==id)else{return "MIDDLE";};
+        let nonempty=|i:usize|!self.nodes[i].removed&&match &self.nodes[i].kind{Kind::Text(s)|Kind::Comment(s)|Kind::Doctype(s)=>!trim(s).is_empty(),_=>true};
+        let prev=s[..pos].iter().copied().any(nonempty);let next=s[pos+1..].iter().copied().any(nonempty);
+        match (prev,next){(false,true)=>"START",(true,false)=>"END",(false,false)=>"SOLO",_=>"MIDDLE"}
+    }
+    fn parent_tag(&self,id:usize)->&str{self.nodes[id].parent.map(|p|tag_name(&self.nodes[p].kind)).unwrap_or("body")}
+    fn get_text(&self,root:usize)->String{
+        self.order(root).into_iter().filter_map(|id|{
+            let Kind::Text(s)=&self.nodes[id].kind else{return None;};
+            let hidden=self.parent_named(id,|n|matches!(n,"script"|"style"|"template"|"rt"|"rp"));
+            if hidden.is_some(){None}else{Some(s.as_str())}
+        }).collect()
+    }
+    fn replace_with_comment(&mut self,id:usize,text:String){
+        if let Some(p)=self.nodes[id].parent{
+            let i=self.nodes.len();self.nodes.push(Node{kind:Kind::Comment(text),parent:Some(p),children:vec![],removed:false});
+            if let Some(k)=self.nodes[p].children.iter().position(|&c|c==id){self.nodes[p].children[k]=i;self.nodes[id].parent=None;}
+        }
+    }
+    fn import_node(&mut self,source:&Fragment,id:usize,parent:usize)->usize{
+        let kind=match &source.nodes[id].kind{
+            Kind::Root=>Kind::Root,Kind::Text(s)=>Kind::Text(s.clone()),Kind::Comment(s)=>Kind::Comment(s.clone()),Kind::Doctype(s)=>Kind::Doctype(s.clone()),
+            Kind::Tag(n,a,v)=>Kind::Tag(n.clone(),a.clone(),*v)
+        };
+        let next=self.nodes.len();self.nodes.push(Node{kind,parent:Some(parent),children:vec![],removed:false});
+        for &child in &source.nodes[id].children{
+            if source.nodes[child].removed{continue;}
+            let i=self.import_node(source,child,next);self.nodes[next].children.push(i);
+        }
+        next
+    }
+    fn siblings_tag(&self,id:usize,before:bool)->Option<usize>{
+        let p=self.nodes[id].parent?;let children=&self.nodes[p].children;let pos=children.iter().position(|&i|i==id)?;
+        let is_tag=|&i:&usize|matches!(self.nodes[i].kind,Kind::Tag(..))&&!self.nodes[i].removed;
+        if before{children[..pos].iter().rev().copied().find(is_tag)}else{children[pos+1..].iter().copied().find(is_tag)}
+    }
+}
+pub(crate) fn prepare_placeholders(raw:&str,maps_only:bool)->Value{
+    let mut f=Fragment::new(raw);let mut media=serde_json::Map::new();let mut links=serde_json::Map::new();
+    let tags=f.order(0).into_iter().filter(|&id|media_tag(name(&f.nodes[id].kind))).collect::<Vec<_>>();
+    for (i,id) in tags.into_iter().enumerate(){
+        let comment=format!(" MEDIA_{i} ");let marker=format!("<!--{comment}-->");
+        media.insert(marker,json!({"tag_str":f.markup(id),"parent_tag":f.parent_tag(id),"rel_pos":f.position(id)}));
+        if !maps_only{f.replace_with_comment(id,comment);}
+    }
+    let anchors=f.order(0).into_iter().filter(|&id|name(&f.nodes[id].kind)=="a").collect::<Vec<_>>();
+    for id in anchors{
+        let pid=format!("link_{}",links.len());let tag=f.markup(id);let inner=f.contents(id);
+        if (cp(&tag) as i64-cp(&inner) as i64-5-cp(&format!("id=\"{pid}\"")) as i64)<10{continue;}
+        links.insert(pid.clone(),json!({"tag_str":tag,"text":f.get_text(id),"parent_tag":f.parent_tag(id),"rel_pos":f.position(id)}));
+        if !maps_only{if let Kind::Tag(_,a,_)=&mut f.nodes[id].kind{a.clear();a.insert("id".into(),pid);}}
+    }
+    json!({"content_with_placeholders":if maps_only{raw.to_owned()}else{f.html()},"media_map":media,"link_map":links})
+}
+fn map_order(key:&str)->usize{
+    key.trim_end_matches(" -->").rsplit('_').next().and_then(|n|n.parse().ok()).unwrap_or(usize::MAX)
+}
+pub(crate) fn restore_placeholders(translated:&str,prepared:&Value)->String{
+    let mut restored=translated.to_owned();let mut lost=Vec::new();
+    let mut media=prepared["media_map"].as_object().map(|o|o.iter().collect::<Vec<_>>()).unwrap_or_default();
+    media.sort_by_key(|(k,_)|map_order(k));
+    for (marker,data) in media{
+        if restored.contains(marker.as_str()){restored=restored.replace(marker.as_str(),field(data,"tag_str"));}else{lost.push((marker,data));}
+    }
+    let links=prepared["link_map"].as_object();
+    if links.is_none_or(|o|o.is_empty())&&lost.is_empty(){return restored;}
+    let mut target=Fragment::new(&restored);
+    if let Some(links)=links{
+        let anchors=target.order(0).into_iter().filter(|&id|name(&target.nodes[id].kind)=="a").collect::<Vec<_>>();
+        for id in anchors{
+            let pid=match &target.nodes[id].kind{Kind::Tag(_,a,_)=>a.get("id").cloned().unwrap_or_default(),_=>continue};
+            if !pid.starts_with("link_"){continue;}
+            let Some(data)=links.get(&pid)else{continue;};
+            let original=Fragment::new(field(data,"tag_str"));
+            let Some(a)=original.first(0,&["a"])else{continue;};
+            if let Kind::Tag(_,attrs,_)=&original.nodes[a].kind{
+                if let Kind::Tag(_,target_attrs,_)=&mut target.nodes[id].kind{*target_attrs=attrs.clone();}
+            }
+            if target.nodes[id].children.is_empty(){
+                for &child in &original.nodes[a].children{
+                    let c=target.import_node(&original,child,id);target.nodes[id].children.push(c);
+                }
+            }
+        }
+        // Missing links are not reconstructed: Python intentionally avoids
+        // inserting a second copy of the source-language anchor text.
+    }
+    if lost.is_empty(){return target.html();}
+    let original=Fragment::new(field(prepared,"content_with_placeholders"));
+    let original_order=original.order(0);
+    let total_orig=cp(&original.get_text(0));
+    for (marker,data) in lost{
+        let marker_text=trim(marker.trim_start_matches("<!--").trim_end_matches("-->"));
+        let Some(marker_index)=original_order.iter().position(|&id|matches!(&original.nodes[id].kind,Kind::Comment(s) if trim(s)==marker_text))else{continue;};
+        let expected=field(data,"parent_tag");let rel=field(data,"rel_pos");
+        let text_nodes=target.order(0).into_iter().filter(|&id|raw_slot(&target.nodes[id].kind).is_some()).collect::<Vec<_>>();
+        let total_trans=text_nodes.iter().map(|&id|cp(raw_slot(&target.nodes[id].kind).unwrap())).sum::<usize>();
+        let mut node=None;
+        if total_orig>0&&total_trans>0{
+            let before=original_order[..marker_index].iter().filter_map(|&id|raw_slot(&original.nodes[id].kind)).map(cp).sum::<usize>();
+            let at=(total_trans as f64*(before as f64/total_orig as f64).clamp(0.0,1.0)) as usize;
+            let mut cursor=0;
+            for id in text_nodes{cursor+=cp(raw_slot(&target.nodes[id].kind).unwrap());if cursor>=at{node=Some(id);break;}}
+        }
+        let block=node.and_then(|id|target.parent_named(id,|n|matches!(n,"p"|"div"|"h1"|"h2"|"h3"|"h4"|"h5"|"h6"|"li"|"blockquote")));
+        let mut anchor=node.and_then(|id|if expected.is_empty(){block}else{target.parent_named(id,|n|n==expected)}).or(block);
+        if let Some(b)=block{
+            if !expected.is_empty()&&tag_name(&target.nodes[b].kind)!=expected&&anchor==Some(b){
+                anchor=target.siblings_tag(b,true).filter(|&i|tag_name(&target.nodes[i].kind)==expected)
+                    .or_else(||target.siblings_tag(b,false).filter(|&i|tag_name(&target.nodes[i].kind)==expected)).or(anchor);
+            }
+        }
+        if anchor.is_none()&&!expected.is_empty(){
+            let candidates=target.order(0).into_iter().filter(|&id|name(&target.nodes[id].kind)==expected).collect::<Vec<_>>();
+            anchor=if matches!(rel,"START"|"SOLO"|"MIDDLE"){candidates.first().copied()}else{candidates.last().copied()};
+        }
+        let Some(anchor)=anchor.or_else(||target.first(0,&["body"]))else{continue;};
+        let media=Fragment::new(field(data,"tag_str"));
+        let Some(tag)=media.first(0,&["img","svg","picture"])else{continue;};
+        let mut parent=anchor;let mut pos=target.nodes[anchor].children.len();
+        if matches!(rel,"START"|"SOLO"){pos=0;}
+        else if rel!="END"&&block==Some(anchor){
+            if let Some(n)=node{
+                let point=if target.nodes[n].parent==Some(anchor){n}else{target.nodes[n].parent.unwrap_or(n)};
+                if let Some(p)=target.nodes[point].parent{if let Some(i)=target.nodes[p].children.iter().position(|&id|id==point){parent=p;pos=i;}}
+            }
+        }
+        let inserted=target.import_node(&media,tag,parent);target.nodes[parent].children.insert(pos,inserted);
+    }
+    target.html()
+}
