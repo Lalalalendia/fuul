@@ -9,6 +9,7 @@ pub mod ready_translation;
 pub mod file_identity;
 pub mod txt_structure;
 pub mod epub_export;
+pub mod chapter_exchange;
 
 use std::collections::HashMap;
 

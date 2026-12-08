@@ -192,6 +192,7 @@ dependencies = [
  "roxmltree",
  "serde_json",
  "sha1",
+ "sha2",
  "unicode-normalization",
  "zip",
 ]
@@ -200,6 +201,7 @@ dependencies = [
 name = "fuul-storage-core"
 version = "0.1.0"
 dependencies = [
+ "fuul-source-core",
  "flate2",
  "regex",
  "rusqlite",
