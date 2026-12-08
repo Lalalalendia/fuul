@@ -1,0 +1,9 @@
+# M07: frozen chapter context and versioned glossary candidate
+
+Original Python unchanged; parent PR #19 accepted. CI pending.
+
+- Native trie matcher compiled once per source-key set, four alphabetic boundary groups plus CJK, NFKC, longest-first non-overlap and code-point spans. Reuse an existing matcher if it covers all versioned keys; no per-term regex on the visible-node hot path. Typed visible nodes supplied by caller, not an HTML parser substitute. Exotic Unicode IGNORECASE exceptions and tie ordering of equivalent matches not claimed.
+- Port original coexistence version overrides, full/partial batch coverage, version-only terms, local/session/advisory authority, unresolved target exclusion, advisory cap and entity catalog. Chapter context conflicts are diagnostic only and never mutate canonical glossary.
+- Port SHA-256 fingerprints of glossary decisions and normalized frozen snapshots, schema/prompt version checks, source and predecessor dependency checks, bounded predecessor tail, adjacency-aware context request batching, explicit gender disagreements, and model-facing filtering. Generated time supplied by caller. Nested nonstring scalar fields with insertion-order-dependent JSON and exotic float serialization not accepted.
+- Preserve original model instructions; JSON key ordering in prompt blocks is normalized in comparative CI (semantic equivalence, not byte-identical prompt). Evidence includes original Python matcher, real _apply_versioning AST, snapshot and conflict functions, and original context compiler with prepared visible nodes supplied on both sides. No paid calls, no real books.
+- Deferred: HTML source-unit/visible-node extraction, prepared source and context caches beyond the reusable matcher, model context-response coercion/validation, semantic preflight ledger/persistence, provider adapters and executor. No application integration yet.

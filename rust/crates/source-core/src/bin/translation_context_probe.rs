@@ -1,0 +1,37 @@
+use fuul_source_core::{book_text::Result,chapter_context as c,translation_context as t,glossary_discovery as g,glossary_matcher::Matcher};
+use serde_json::{Value,json};
+use std::io::{self,BufRead};
+fn s<'a>(v:&'a Value,k:&str)->&'a str{v[k].as_str().unwrap_or("")}
+fn a<'a>(v:&'a Value,k:&str)->&'a [Value]{v[k].as_array().map(Vec::as_slice).unwrap_or(&[])}
+fn strings(v:&Value,k:&str)->Vec<String>{a(v,k).iter().filter_map(Value::as_str).map(str::to_owned).collect()}
+fn object(v:&Value,k:&str)->Result<g::OrderedObject>{if let Some(raw)=v[k].as_str(){g::parse_object(raw)}else{Ok(Vec::new())}}
+fn run(v:&Value)->Result<Value>{
+    let glossary=if v["glossary"].is_array(){t::from_list(a(v,"glossary"))}else{object(v,"glossary")?};
+    let versions=object(v,"versions")?;let chapters=strings(v,"chapters");let nodes=strings(v,"nodes");
+    let chapter=s(v,"chapter");let source_hash=s(v,"source_hash");let glossary_hash=s(v,"glossary_hash");
+    let snapshot=&v["snapshot"];let predecessor=&v["predecessor"];
+    Ok(match s(v,"op"){
+        "spans"=>{let m=Matcher::new(strings(v,"keys"));let mut result=m.spans(&nodes).into_iter().map(|x|(x.node,x.start,x.end,x.original)).collect::<Vec<_>>();result.sort();json!(result)},
+        "version"=>{let result=t::apply_versioning(&glossary,&versions,&chapters,s(v,"folder"))?;Value::Object(result.into_iter().collect())},
+        "glossary_hash"=>json!(if v["glossary"].is_array(){c::glossary_list_fingerprint(a(v,"glossary"))}else{c::glossary_fingerprint(&glossary)}),
+        "batches"=>json!(c::batches(&chapters,&v["sizes"],v["limit"].as_i64().unwrap_or(0),&strings(v,"ordered"))),
+        "tail"=>json!(c::bounded_tail(s(v,"text"),v["limit"].as_i64().unwrap_or(0))),
+        "normalize"=>c::normalize_model(&v["context"])?,
+        "snapshot"=>c::make_snapshot(chapter,source_hash,glossary_hash,&v["context"],predecessor,a(v,"semantic_terms"),v["generated_at"].as_f64().unwrap_or(0.0))?,
+        "current"=>json!([c::policy_current(snapshot,glossary_hash),c::current(snapshot,source_hash,glossary_hash,predecessor)]),
+        "model"=>c::model_facing(snapshot).unwrap_or(Value::Null),
+        "conflicts"=>{let result=c::conflicts(&v["context"],&glossary,chapter);json!([result,c::conflict_fingerprint(&json!(result))])},
+        "compile"=>{
+            let scope=t::Scope{glossary:&glossary,versions:&versions,folder:s(v,"folder"),authority:&v["authority"],snapshots:&v["snapshots"],chapter_context_enabled:v["enabled"].as_bool().unwrap_or(false),chapters:&chapters,nodes:&nodes,advisory_limit:v["advisory_limit"].as_i64().unwrap_or(24)};
+            let cache=v["cached_keys"].as_array().map(|_|Matcher::new(strings(v,"cached_keys")));
+            let result=t::compile(&scope,cache.as_ref())?;let formatted=t::format(&result)?;json!([result,formatted])
+        },
+        _=>return Err("unknown operation".into())
+    })
+}
+fn main(){
+    for line in io::stdin().lock().lines(){
+        let result=line.map_err(|e|e.into()).and_then(|l|serde_json::from_str::<Value>(&l).map_err(|e|e.into())).and_then(|v|run(&v));
+        println!("{}",match result{Ok(data)=>json!({"ok":true,"data":data}),Err(err)=>json!({"ok":false,"error":err.to_string()})});
+    }
+}

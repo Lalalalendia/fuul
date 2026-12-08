@@ -16,6 +16,9 @@ pub mod publish_text;
 pub mod glossary_discovery;
 pub mod glossary_enforcement;
 pub mod translation_prompt;
+pub mod glossary_matcher;
+pub mod chapter_context;
+pub mod translation_context;
 mod translation_unicode;
 
 use std::collections::HashMap;
