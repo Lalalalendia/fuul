@@ -1,6 +1,8 @@
 //! Durable provider-start ledger, interoperable with the original Python SQLite schema.
 use crate::{rpd_pool::Pool, Result};
-use rusqlite::{params, params_from_iter, types::Value as SqlValue, Connection, TransactionBehavior};
+use rusqlite::{
+    params, params_from_iter, types::Value as SqlValue, Connection, TransactionBehavior,
+};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{collections::HashSet, path::Path};
@@ -64,13 +66,20 @@ fn count(conn: &Connection, hash: &str, scope: &Scope<'_>) -> Result<i64> {
         )?);
     };
     let mut seen = HashSet::new();
-    let models: Vec<_> = models.iter().filter(|s| !s.is_empty() && seen.insert(s.as_str())).collect();
+    let models: Vec<_> = models
+        .iter()
+        .filter(|s| !s.is_empty() && seen.insert(s.as_str()))
+        .collect();
     if models.is_empty() {
         return Ok(0);
     }
     let marks = vec!["?"; models.len()].join(",");
     let sql = format!("SELECT COUNT(*) FROM request_ledger WHERE key_hash=? AND provider=? AND started_at>? AND model_id IN ({marks})");
-    let mut arguments = vec![SqlValue::from(hash.to_owned()), SqlValue::from(scope.provider.to_owned()), SqlValue::from(scope.since)];
+    let mut arguments = vec![
+        SqlValue::from(hash.to_owned()),
+        SqlValue::from(scope.provider.to_owned()),
+        SqlValue::from(scope.since),
+    ];
     arguments.extend(models.into_iter().map(|s| SqlValue::from(s.clone())));
     Ok(conn.query_row(&sql, params_from_iter(arguments), |r| r.get(0))?)
 }
@@ -81,7 +90,9 @@ fn remaining(limit: i64, used: i64) -> Option<i64> {
 
 impl RpdLedger {
     pub fn open(path: &Path) -> Result<Self> {
-        Ok(Self { pool: Pool::new(path, SCHEMA)? })
+        Ok(Self {
+            pool: Pool::new(path, SCHEMA)?,
+        })
     }
 
     pub fn count_requests(&self, scope: &Scope<'_>) -> Result<i64> {
@@ -119,7 +130,10 @@ impl RpdLedger {
             tx.commit()?;
             return Ok((false, before, before, used));
         }
-        tx.execute(INSERT_START, params![hash, scope.provider, scope.model, now])?;
+        tx.execute(
+            INSERT_START,
+            params![hash, scope.provider, scope.model, now],
+        )?;
         // Historical Python grace interval; keep identical key-wide pruning.
         tx.execute(
             "DELETE FROM request_ledger WHERE key_hash=? AND started_at<=?",
@@ -130,7 +144,13 @@ impl RpdLedger {
         Ok((true, before, remaining(limit, after), after))
     }
 
-    pub fn import_legacy(&self, key: &str, provider: &str, model: &str, records: &[Value]) -> Result<usize> {
+    pub fn import_legacy(
+        &self,
+        key: &str,
+        provider: &str,
+        model: &str,
+        records: &[Value],
+    ) -> Result<usize> {
         let hash = key_hash(key);
         let rows = legacy_rows(&hash, model, records);
         let conn = self.pool.get()?;
@@ -146,9 +166,10 @@ impl RpdLedger {
 }
 
 fn timestamp(value: &Value) -> Option<f64> {
-    let parsed = value.as_f64()
+    let parsed = value
+        .as_f64()
         .or_else(|| value.as_str().and_then(|s| s.trim().parse().ok()))
-        .or_else(|| value.as_bool().map(|b| if b {1.0} else {0.0}))?;
+        .or_else(|| value.as_bool().map(|b| if b { 1.0 } else { 0.0 }))?;
     parsed.is_finite().then_some(parsed)
 }
 
@@ -167,7 +188,7 @@ fn legacy_rows(hash: &str, model: &str, records: &[Value]) -> Vec<(String, f64)>
         } else {
             id.to_owned()
         };
-        rows.push((id,ts));
+        rows.push((id, ts));
     }
     rows
 }
@@ -175,30 +196,59 @@ fn legacy_rows(hash: &str, model: &str, records: &[Value]) -> Vec<(String, f64)>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{sync::Arc, thread, time::{SystemTime, UNIX_EPOCH}};
+    use std::{
+        sync::Arc,
+        thread,
+        time::{SystemTime, UNIX_EPOCH},
+    };
 
     #[test]
     fn concurrent_admission_across_independent_instances() {
         let folder = std::env::temp_dir().join(format!(
-            "fuul-rpd-test-{}-{}", std::process::id(),
-            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+            "fuul-rpd-test-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         std::fs::create_dir(&folder).unwrap();
         let db = folder.join("rpd_ledger.sqlite3");
-        let ledgers = [Arc::new(RpdLedger::open(&db).unwrap()), Arc::new(RpdLedger::open(&db).unwrap())];
-        let workers: Vec<_> = (0..40).map(|i| {
-            let ledger = Arc::clone(&ledgers[i%2]);
-            thread::spawn(move || {
-                let scope = Scope { key:"synthetic-concurrent", provider:"gemini", model:"model", since:0.0, shared_models:None };
-                ledger.try_consume(&scope, 15, 1, 100.0).unwrap().0
+        let ledgers = [
+            Arc::new(RpdLedger::open(&db).unwrap()),
+            Arc::new(RpdLedger::open(&db).unwrap()),
+        ];
+        let workers: Vec<_> = (0..40)
+            .map(|i| {
+                let ledger = Arc::clone(&ledgers[i % 2]);
+                thread::spawn(move || {
+                    let scope = Scope {
+                        key: "synthetic-concurrent",
+                        provider: "gemini",
+                        model: "model",
+                        since: 0.0,
+                        shared_models: None,
+                    };
+                    ledger.try_consume(&scope, 15, 1, 100.0).unwrap().0
+                })
             })
-        }).collect();
-        let accepted = workers.into_iter().map(|worker| worker.join().unwrap()).filter(|ok| *ok).count();
+            .collect();
+        let accepted = workers
+            .into_iter()
+            .map(|worker| worker.join().unwrap())
+            .filter(|ok| *ok)
+            .count();
         assert_eq!(accepted, 15);
         drop(ledgers);
         let reopened = RpdLedger::open(&db).unwrap();
-        let scope = Scope { key:"synthetic-concurrent", provider:"gemini", model:"model", since:0.0, shared_models:None };
-        assert_eq!(reopened.count_requests(&scope).unwrap(),15);
+        let scope = Scope {
+            key: "synthetic-concurrent",
+            provider: "gemini",
+            model: "model",
+            since: 0.0,
+            shared_models: None,
+        };
+        assert_eq!(reopened.count_requests(&scope).unwrap(), 15);
         drop(reopened);
         std::fs::remove_dir_all(folder).unwrap();
     }

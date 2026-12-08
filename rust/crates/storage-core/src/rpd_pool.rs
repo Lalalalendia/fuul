@@ -46,31 +46,49 @@ impl Pool {
         conn.execute_batch(schema)?;
         Ok(Self {
             path: path.to_owned(),
-            state: Mutex::new(State { idle: vec![conn], opened: 1 }),
+            state: Mutex::new(State {
+                idle: vec![conn],
+                opened: 1,
+            }),
             available: Condvar::new(),
         })
     }
 
     pub(crate) fn get(&self) -> Result<Lease<'_>> {
-        let mut state = self.state.lock().map_err(|_| "RPD connection pool poisoned")?;
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "RPD connection pool poisoned")?;
         loop {
             if let Some(connection) = state.idle.pop() {
-                return Ok(Lease { pool: self, connection: Some(connection) });
+                return Ok(Lease {
+                    pool: self,
+                    connection: Some(connection),
+                });
             }
             if state.opened < CAPACITY {
                 state.opened += 1;
                 drop(state);
                 return self.open_reserved();
             }
-            state = self.available.wait(state).map_err(|_| "RPD connection pool poisoned")?;
+            state = self
+                .available
+                .wait(state)
+                .map_err(|_| "RPD connection pool poisoned")?;
         }
     }
 
     fn open_reserved(&self) -> Result<Lease<'_>> {
         match connect(&self.path) {
-            Ok(connection) => Ok(Lease { pool: self, connection: Some(connection) }),
+            Ok(connection) => Ok(Lease {
+                pool: self,
+                connection: Some(connection),
+            }),
             Err(error) => {
-                let mut state = self.state.lock().map_err(|_| "RPD connection pool poisoned")?;
+                let mut state = self
+                    .state
+                    .lock()
+                    .map_err(|_| "RPD connection pool poisoned")?;
                 state.opened -= 1;
                 self.available.notify_one();
                 Err(error)
