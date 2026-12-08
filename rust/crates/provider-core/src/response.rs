@@ -77,9 +77,16 @@ impl Failure {
 
     pub fn is_network_partial(&self) -> bool {
         self.kind == Kind::Partial
-            && matches!(self.reason.as_deref().map(str::to_uppercase).as_deref(),
-                Some("NETWORK_ERROR" | "TRANSPORT_STALLED" | "TRANSPORT_TRUNCATED" |
-                    "STREAM_TRUNCATED" | "CONNECTION_RESET"))
+            && matches!(
+                self.reason.as_deref().map(str::to_uppercase).as_deref(),
+                Some(
+                    "NETWORK_ERROR"
+                        | "TRANSPORT_STALLED"
+                        | "TRANSPORT_TRUNCATED"
+                        | "STREAM_TRUNCATED"
+                        | "CONNECTION_RESET"
+                )
+            )
     }
 
     fn data(&self) -> Value {

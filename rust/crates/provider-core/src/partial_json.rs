@@ -12,31 +12,38 @@ fn decode_prefix(fragment: &str) -> (String, usize) {
             break;
         }
         if c != '\\' {
-            units.extend_from_slice(c.encode_utf16(&mut [0u16;2]));
+            units.extend_from_slice(c.encode_utf16(&mut [0u16; 2]));
             count += 1;
             continue;
         }
-        let Some(escaped) = chars.next() else { break; };
+        let Some(escaped) = chars.next() else {
+            break;
+        };
         if escaped == 'u' {
             let digits: String = chars.by_ref().take(4).collect();
             if digits.len() != 4 || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
                 break;
             }
-            if let Ok(unit) = u16::from_str_radix(&digits,16) {
+            if let Ok(unit) = u16::from_str_radix(&digits, 16) {
                 units.push(unit);
                 count += 1;
             }
         } else {
             let value = match escaped {
-                'b'=>'\u{0008}','f'=>'\u{000c}','n'=>'\n','r'=>'\r','t'=>'\t',other=>other,
+                'b' => '\u{0008}',
+                'f' => '\u{000c}',
+                'n' => '\n',
+                'r' => '\r',
+                't' => '\t',
+                other => other,
             };
-            units.extend_from_slice(value.encode_utf16(&mut [0u16;2]));
+            units.extend_from_slice(value.encode_utf16(&mut [0u16; 2]));
             count += 1;
         }
     }
     // Rust strings cannot contain isolated UTF-16 surrogates. Preserve valid
     // pairs and replace isolated surrogates rather than emitting invalid UTF-8.
-    (String::from_utf16_lossy(&units),count)
+    (String::from_utf16_lossy(&units), count)
 }
 
 pub(crate) fn extract(raw: &str) -> String {
@@ -47,12 +54,16 @@ pub(crate) fn extract(raw: &str) -> String {
     let mut result = String::new();
     for field in text.find_iter(raw) {
         let after = &raw[field.end()..];
-        let (decoded,count) = decode_prefix(after);
+        let (decoded, count) = decode_prefix(after);
         if decoded.is_empty() {
             continue;
         }
         let limit = (count + 120).max(300);
-        let end = after.char_indices().nth(limit).map(|(i,_)|i).unwrap_or(after.len());
+        let end = after
+            .char_indices()
+            .nth(limit)
+            .map(|(i, _)| i)
+            .unwrap_or(after.len());
         if !thought.is_match(&after[..end]) {
             result.push_str(&decoded);
         }

@@ -100,7 +100,9 @@ impl Decoder {
                 break;
             };
             let end = parser.byte_offset();
-            let reason = frame.get("error").and_then(|_| first_stream_reason(&self.buffer[..end]));
+            let reason = frame
+                .get("error")
+                .and_then(|_| first_stream_reason(&self.buffer[..end]));
             self.buffer.drain(..end);
             self.progress.objects += 1;
             if let Some(failure) = self.handle_frame(&frame, reason) {
@@ -131,7 +133,10 @@ impl Decoder {
     }
 
     fn stream_error(&self, error: &Value, provider_reason: Option<String>) -> Failure {
-        let status = error["status"].as_str().unwrap_or("API_ERROR").to_uppercase();
+        let status = error["status"]
+            .as_str()
+            .unwrap_or("API_ERROR")
+            .to_uppercase();
         let message = text(&error["message"]);
         if error["code"].as_i64() == Some(503)
             && (status == "UNAVAILABLE" || message.to_lowercase().contains("high demand"))
@@ -142,7 +147,8 @@ impl Decoder {
             failure.provider_status = (!status.trim().is_empty()).then(|| status.trim().to_owned());
             failure.provider_reason = provider_reason;
             failure.failure_stage = Some("STREAM_ERROR");
-            failure.model_id = (!self.model.trim().is_empty()).then(|| self.model.trim().to_owned());
+            failure.model_id =
+                (!self.model.trim().is_empty()).then(|| self.model.trim().to_owned());
             return failure;
         }
         Failure::partial(self.answer.clone(), Some(status))
@@ -174,7 +180,12 @@ impl Decoder {
         self.progress.answer_chars += content.chars().count();
         let window = format!("{}{}", self.tseg_tail, content);
         self.progress.tseg_count += window.matches("TSEG_").count();
-        let tail = window.char_indices().rev().nth(3).map(|(i, _)| i).unwrap_or(0);
+        let tail = window
+            .char_indices()
+            .rev()
+            .nth(3)
+            .map(|(i, _)| i)
+            .unwrap_or(0);
         self.tseg_tail = window[tail..].to_owned();
     }
 
@@ -204,20 +215,32 @@ impl Decoder {
             };
             return Response::Failed(failure);
         }
-        let reason = self.finish_reason.or_else(|| Some("UNKNOWN_INTERRUPT".into()));
+        let reason = self
+            .finish_reason
+            .or_else(|| Some("UNKNOWN_INTERRUPT".into()));
         finish_answer(self.answer, reason)
     }
 
     fn interrupted(self, end: End) -> Response {
         let stalled = end == End::Stalled;
         let failure = if !self.answer.is_empty() {
-            Failure::partial(self.answer, Some(if stalled {
-                "TRANSPORT_STALLED"
-            } else {
-                "NETWORK_ERROR"
-            }.into()))
+            Failure::partial(
+                self.answer,
+                Some(
+                    if stalled {
+                        "TRANSPORT_STALLED"
+                    } else {
+                        "NETWORK_ERROR"
+                    }
+                    .into(),
+                ),
+            )
         } else if stalled {
-            let stage = if self.progress.frames > 0 { "FIRST_RESPONSE" } else { "RESPONSE_HEADERS" };
+            let stage = if self.progress.frames > 0 {
+                "FIRST_RESPONSE"
+            } else {
+                "RESPONSE_HEADERS"
+            };
             Failure::network(10.0, Some(stage))
         } else {
             Failure::network(30.0, None)
