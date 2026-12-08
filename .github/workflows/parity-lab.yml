@@ -1,0 +1,49 @@
+name: M04 Python Rust parity laboratory
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/migration/parity/**'
+      - '.github/workflows/parity-lab.yml'
+      - 'src/full_cycle_app/sources/parsers/domain_health.py'
+  pull_request:
+    paths:
+      - 'tools/migration/parity/**'
+      - '.github/workflows/parity-lab.yml'
+      - 'src/full_cycle_app/sources/parsers/domain_health.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  domain-health-lab:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
+      - name: Compile isolated Rust candidate with pinned toolchain
+        shell: bash
+        run: |
+          rustup toolchain install 1.85.1 --profile minimal
+          mkdir -p parity-evidence
+          rustc +1.85.1 --version --verbose > parity-evidence/rust-version.txt
+          rustc +1.85.1 --edition 2021 tools/migration/parity/domain_health.rs -o parity-evidence/domain-health.exe
+      - name: Differential comparison and negative controls
+        shell: bash
+        run: |
+          python tools/migration/parity/run_domain_health.py --candidate parity-evidence/domain-health.exe --out parity-evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: domain-health-parity-${{ matrix.os }}
+          path: parity-evidence/
+          if-no-files-found: warn
+          retention-days: 30
