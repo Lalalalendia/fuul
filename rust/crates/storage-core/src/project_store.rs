@@ -138,3 +138,6 @@ impl ProjectStore {
         tx.commit()?;Ok(rows.len())
     }
 }
+
+mod chapter_ops;
+pub use chapter_ops::PreparedTranslation;

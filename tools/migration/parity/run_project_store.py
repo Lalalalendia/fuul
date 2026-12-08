@@ -14,7 +14,7 @@ def normalize(value):
     # Timestamps may differ by seconds across independent processes. Preserve
     # empty/nonempty state and all other data.
     if isinstance(value,dict):
-        return {k: ("<timestamp>" if v else v) if k in {"created_at","updated_at","edited_at"} else normalize(v) for k,v in value.items()}
+        return {k: ("<timestamp>" if v else v) if k in {"created_at","updated_at","edited_at","translated_at","translation_edited_at","normalized_at"} else normalize(v) for k,v in value.items()}
     if isinstance(value,list):return [normalize(v) for v in value]
     return value
 def run_python(store,v):
@@ -35,6 +35,16 @@ def run_python(store,v):
     if op=="auto_check":return store.set_source_auto_check(v["source"],v["value"])
     if op=="glossary":return store.list_project_glossary(v["project"])
     if op=="replace_glossary":return store.replace_project_glossary(v["project"],v["items"])
+    if op=="save_source":return store.save_source_chapters(project_source_id=v["source"],chapters=v["items"])
+    if op=="range":return store.list_source_chapters_range(v["source"],start_chapter_index=v["start"],end_chapter_index=v.get("end"),require_saved=v["saved"])
+    if op=="by_indexes":return store.list_source_chapters_by_indexes(v["source"],v["indexes"],require_saved=v["saved"])
+    if op=="save_translations":return store.save_chapter_translations(project_source_id=v["source"],translations=v["items"])
+    if op=="edit_translation":return store.save_chapter_translation_edit(project_source_id=v["source"],chapter_index=v["index"],translated_html=v["html"],translated_text=v["text"])
+    if op=="cleanup_translation":return store.save_chapter_translation_cleanup(project_source_id=v["source"],chapter_index=v["index"],translated_html=v["html"],translated_text=v["text"])
+    if op=="clear_translation":return store.clear_chapter_translation(project_source_id=v["source"],chapter_index=v["index"])
+    if op=="translated_texts":return store.list_translated_chapter_texts(v["source"])
+    if op=="mark_failed":return store.mark_translation_failed(project_source_id=v["source"],chapter_indexes=v["indexes"],error=v["error"])
+    if op=="retryable":return store.list_retryable_failed_translation_indexes(v["source"],v["indexes"])
     raise AssertionError(op)
 def main():
     parser=argparse.ArgumentParser()
@@ -84,6 +94,42 @@ def main():
             {"op":"add_project","book":1,"url":"https://example.test/duplicate","title":"Duplicate","account":2,"count":0},
             {"op":"project","project":project},{"op":"chapters","source":source},
         ]
+        # Append an editor/translation workflow to the previously accepted 36 operations.
+        # All target payloads here are already prepared, not raw HTML parser inputs.
+        commands.extend([
+            {"op":"save_source","source":source,"items":[
+                {"chapter_index":3,"chapter_title":"第三章","source_text":"新正文 🐼"},
+                {"chapter_index":4,"chapter_title":"第四章","source_text":"","parse_status":"failed","parse_error":"missing"},
+                {"chapter_index":5,"chapter_title":"第五章","source_text":"第五"},
+                {"chapter_index":6,"chapter_title":"第六章","source_text":"第六"}]},
+            {"op":"range","source":source,"start":2,"end":5,"saved":True},
+            {"op":"by_indexes","source":source,"indexes":[5,1,5,0,4],"saved":True},
+            {"op":"save_translations","source":source,"items":[
+                {"chapter_index":3,"translated_html":"<p>Черновик</p>","translated_text":"Черновик"},
+                {"chapter_index":3,"translated_html":"<p>Перевод три 🐼</p>","translated_text":"Перевод три 🐼","translation_source_hash":"source3","translation_quality":{"score":1},"translation_quality_status":"ok","translation_revision_id":7}]},
+            {"op":"edit_translation","source":source,"index":3,"html":"<p>Ручная правка 🐼</p>","text":"Ручная правка 🐼"},
+            {"op":"save_translations","source":source,"items":[
+                {"chapter_index":3,"translated_html":"<p>НЕ затирать</p>","translated_text":"НЕ затирать"},
+                {"chapter_index":5,"translated_html":"<p>Пять</p>","translated_text":"Пять"}]},
+            {"op":"chapter","source":source,"index":3},
+            {"op":"save_translations","source":source,"items":[
+                {"chapter_index":5,"translated_html":"<p>Не менять</p>","translated_text":"Не менять"},
+                {"chapter_index":999,"translated_html":"<p>Missing</p>","translated_text":"Missing"}]},
+            {"op":"cleanup_translation","source":source,"index":5,"html":"<p>Пять исправлено</p>","text":"Пять исправлено"},
+            {"op":"save_source","source":source,"items":[{"chapter_index":5,"chapter_title":"第五章","source_text":"更新"}]},
+            {"op":"chapter","source":source,"index":5},
+            {"op":"mark_failed","source":source,"indexes":[3,4,5,6,6,0],"error":"fixture provider error"},
+            {"op":"retryable","source":source,"indexes":[]},
+            {"op":"retryable","source":source,"indexes":[3,4,5,6]},
+            {"op":"translated_texts","source":source},
+            {"op":"clear_translation","source":source,"index":3},
+            {"op":"save_translations","source":source,"items":[{"chapter_index":3,"translated_html":"<p>Повторный перевод</p>","translated_text":"Повторный перевод"}]},
+            {"op":"save_translations","source":source,"items":[{"chapter_index":6,"translated_html":"<p>Шесть</p>","translated_text":"Шесть"}]},
+            {"op":"retryable","source":source,"indexes":[]},
+            {"op":"save_source","source":source,"items":[{"chapter_index":7,"source_text":"Не записывать"},{"chapter_index":0,"source_text":"invalid"}]},
+            {"op":"clear_translation","source":source,"index":999},
+            {"op":"chapters","source":source},
+        ])
         expected=[];store=ProjectStore(py)
         for command in commands:
             try:expected.append({"ok":True,"value":normalize(run_python(store,command))})
@@ -105,6 +151,9 @@ def main():
         assert first["translation_status"]=="stale" and first["translated_text"]=="Перевод"
         assert check.get_project_translation_prompt(project)=={"name":"__custom__","text":"Правила перевода"}
         assert check.get_project_translation_prompt(2)=={"name":"","text":""}
+        assert check.get_source_chapter(source,3)["translated_text"]=="Повторный перевод"
+        assert check.get_source_chapter(source,5)["translation_status"]=="stale"
+        assert check.get_source_chapter(source,7) is None
         check.close()
         tables=("rulate_accounts","projects","project_sources","source_chapters","project_glossary")
         with closing(sqlite3.connect(py)) as a,closing(sqlite3.connect(rs)) as b:
@@ -114,7 +163,7 @@ def main():
                 right=normalize([dict(r) for r in b.execute(f"SELECT * FROM {table} ORDER BY id")])
                 assert left==right,table
             assert b.execute("PRAGMA quick_check").fetchone()[0]=="ok"
-        report={"status":"PASS","operations":len(commands),"errors_checked":sum(not r["ok"] for r in expected),"tables_compared":list(tables),"scope":"existing current Python schema, single-owner CRUD subset, no migrations, full source URL identity, translation write or GUI"}
+        report={"status":"PASS","operations":len(commands),"errors_checked":sum(not r["ok"] for r in expected),"tables_compared":list(tables),"scope":"existing current Python schema, single-owner CRUD and chapter persistence, prepared target HTML/text only; no migrations, full source URL identity, HTML cleanup or GUI"}
     (args.out/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
     print(json.dumps(report))
     return 0

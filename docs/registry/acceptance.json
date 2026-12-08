@@ -411,6 +411,16 @@
       "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48064469473",
       "evidence": "docs/acceptance/M06-restore.md",
       "limits": "9 Linux / 10 Windows checks, 8 databases, exclusive offline synthetic profiles, no startup lock or power-loss guarantee"
+    },
+    {
+      "id": "E-M07-001",
+      "scope": "Account/project/source edits/glossary existing-schema operations",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "rust_sha": "60156686e6b638c72b69b073f1cb99ac64b0f1dd",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48065863947",
+      "evidence": "docs/acceptance/M07-project-store.md",
+      "limits": "36 operations, 4 errors, five tables, both OS; full source identity, HTML cleanup and schema initialization open."
     }
   ]
 }
