@@ -24,6 +24,14 @@ REVIEWED = (
     "test_startup_backup_guard.py", "test_adaptive_key_spend.py",
     "test_backup_optimized.py", "test_db_backup_retention.py",
     "test_backup_idle_policy.py", "test_ui_backup_nonblocking_contract.py",
+    "test_boosty_worker_safety_v3.py",
+    "test_boosty_publication_sequence_v4.py",
+    "test_boosty_title_limit_v5.py",
+    "test_account_switch_nonblocking.py",
+    "test_alignment_term_qc_priority.py",
+    "test_project_translation_prompt.py",
+    "test_source_chapter_order_guard.py",
+    "test_source_domain_circuit_breaker.py",
 )
 
 def included(p):
@@ -116,7 +124,7 @@ def run_reviewed(out):
                    APPDATA=str(home / "roaming"), FULL_CYCLE_DATA_DIR=str(root / "data"),
                    PYTHONPATH=os.pathsep.join(str(root / p) for p in ("src", "tests")),
                    PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTHONDONTWRITEBYTECODE="1",
-                   PYTHONIOENCODING="utf-8")
+                   PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
         arch = subprocess.run([sys.executable, "scripts/check_architecture.py"], cwd=root, env=env,
                               capture_output=True, encoding="utf-8", timeout=120)
         (out / "architecture.txt").write_text(arch.stdout + arch.stderr, encoding="utf-8")
@@ -136,7 +144,13 @@ def run_reviewed(out):
                    "exit_code": result.returncode, "architecture_findings": len(findings),
                    "architecture_exit_code": arch.returncode}
         (out / "reviewed-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-        return 0 if result.returncode == 0 and len(cases) == passed == 25 else 1
+        # Run an independent restore diagnostic even when an original test fails.
+        probe = subprocess.run([sys.executable, str(ROOT / "tools/migration/probe_restore.py")],
+                               cwd=root, env=env, capture_output=True, encoding="utf-8", timeout=180)
+        (out / "restore-probe.json").write_text(probe.stdout, encoding="utf-8")
+        (out / "restore-probe-stderr.txt").write_text(probe.stderr, encoding="utf-8")
+        print(probe.stdout, probe.stderr)
+        return 0 if result.returncode == 0 and len(cases) == passed == 68 and probe.returncode == 0 else 1
 
 def main():
     parser = argparse.ArgumentParser()

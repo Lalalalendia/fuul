@@ -26,6 +26,41 @@
       "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
       "evidence": "docs/acceptance/M01-initial.md",
       "limits": "19 existing findings; not a new Rust regression"
+    },
+    {
+      "id": "E-M01-003",
+      "scope": "M01 original 25 reviewed tests Linux CI",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48040701522/job/147388944587",
+      "evidence": "docs/acceptance/M01-expansion.md",
+      "limits": "CI subset; no Qt GUI, live or Rust"
+    },
+    {
+      "id": "E-M01-004",
+      "scope": "M01 original 25 reviewed tests Windows CI",
+      "status": "FAIL",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48040701522/job/147388943850",
+      "evidence": "docs/acceptance/M01-expansion.md",
+      "limits": "24 PASS, 1 FAIL; WinError 5 at os.replace during restore"
+    },
+    {
+      "id": "E-M01-005",
+      "scope": "M01 expanded reviewed tests Linux local",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "environment": "CPython 3.13.5, SQLite 3.46.1, pytest 9.0.2; Linux",
+      "evidence": "docs/acceptance/M01-expansion.md",
+      "limits": "68 collected PASS; 61 distinct AST declarations (8 parametrized failure cases); no real Qt/live/Rust. CI repeat pending."
+    },
+    {
+      "id": "E-M01-006",
+      "scope": "M01 restore diagnostic Linux local",
+      "status": "OBSERVED",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "evidence": "docs/acceptance/M01-expansion.md",
+      "limits": "Synthetic closed-handle restore PASS; injected second-replace failure reproduces mixed DB generation, pending marker preserved, retry PASS. Windows open-handle probe NOT RUN."
     }
   ]
 }

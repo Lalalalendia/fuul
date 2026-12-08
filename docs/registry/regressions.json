@@ -11,6 +11,30 @@
       "reproduction": "python scripts/check_architecture.py",
       "expected_baseline": "exit 1, 12 global patch findings, 7 transitional file findings",
       "notes": "Не считать автоматически функциональными дефектами. Не удалять до исследования контрактов, причин и зависимостей."
+    },
+    {
+      "id": "BASE-WIN-001",
+      "feature_id": "STORAGE-002",
+      "title": "Windows restore: PermissionError replacing an open SQLite database",
+      "kind": "baseline_platform_divergence",
+      "status": "OPEN_REVIEW",
+      "source": "tests/test_backup_optimized.py::test_streamed_hashes_zip_and_restore_preserve_wal_commits",
+      "issue": "https://github.com/Lalalalendia/fuul/issues/4",
+      "evidence_id": "E-M01-004",
+      "reproduction": "CI Windows 48040701522/job/147388943850; os.replace at backup.py:412; WinError 5",
+      "notes": "with sqlite3.connect manages transactions, does not close connection. Hypothesis: test retains open connection. Separate diagnostic with explicit close required; no baseline test modification."
+    },
+    {
+      "id": "BASE-RESTORE-002",
+      "feature_id": "STORAGE-002",
+      "title": "Interrupted restore can leave mixed database generations",
+      "kind": "baseline_behavior_risk",
+      "status": "OPEN_REVIEW",
+      "source": "src/full_cycle_app/storage/backup.py::DatabaseBackupManager.apply_pending_restore",
+      "issue": "https://github.com/Lalalalendia/fuul/issues/4",
+      "evidence_id": "E-M01-006",
+      "reproduction": "tools/migration/probe_restore.py: inject failure replacing second synthetic database; first restored, second changed, marker retained; retry succeeds.",
+      "notes": "Observed on Linux with injected failure, not a reported real-world incident. Do not copy partial restore as an intentional contract; define approved recovery semantics later."
     }
   ]
 }
