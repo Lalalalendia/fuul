@@ -252,6 +252,15 @@
       "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48050575008/job/147422933435",
       "evidence": "docs/acceptance/M04-core.md",
       "limits": "105 PASS, no live source actions"
+    },
+    {
+      "id": "E-M01-025",
+      "scope": "M01 seventh reviewed batch: Boosty and source orchestration local",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "environment": "CPython 3.13.5 Linux; isolated fresh extraction; pytest; network and process Python audit hook",
+      "evidence": "docs/acceptance/M01-batch7.md",
+      "limits": "67 PASS /65 AST declarations /14 modules; no actual Chromium/Qt live services. Source structure checks require target-specific applicability review."
     }
   ]
 }

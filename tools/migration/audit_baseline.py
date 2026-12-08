@@ -99,6 +99,23 @@ BATCH6 = (
     "test_source_common_reader_cleanup.py",
 )
 
+BATCH7 = (
+    "test_boosty_chapter_counts.py",
+    "test_boosty_file_books.py",
+    "test_boosty_manager.py",
+    "test_boosty_optional_tag.py",
+    "test_boosty_planning.py",
+    "test_boosty_repository.py",
+    "test_boosty_run_journal_v3.py",
+    "test_boosty_shared_rulate_accounts.py",
+    "test_boosty_single_post_controller_v3.py",
+    "test_boosty_txt_export.py",
+    "test_source_catalog_invariants.py",
+    "test_source_chunk_soft_errors.py",
+    "test_source_http_first_catalog.py",
+    "test_source_parser_structure.py",
+)
+
 def included(p):
     return "__pycache__" not in p.parts and p.suffix not in (".pyc", ".pyo")
 
@@ -176,7 +193,7 @@ def inventory():
             "syntax_errors": errors, "notes": "AST declarations are not pytest collected cases. Import candidates are not a dependency lock."}
 
 def run_reviewed(out, batch):
-    selected, expected = {'initial': (REVIEWED, 68), 'batch3': (BATCH3, 67), 'batch4': (BATCH4, 73), 'batch5': (BATCH5, 42), 'batch6': (BATCH6, 105)}[batch]
+    selected, expected = {'initial': (REVIEWED, 68), 'batch3': (BATCH3, 67), 'batch4': (BATCH4, 73), 'batch5': (BATCH5, 42), 'batch6': (BATCH6, 105), 'batch7': (BATCH7, 67)}[batch]
     # Disposable copy, no inherited API tokens or repository credentials; only reviewed tests.
     with tempfile.TemporaryDirectory(prefix="fuul-baseline-") as directory:
         root = Path(directory)
@@ -222,7 +239,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--run-reviewed", action="store_true")
-    parser.add_argument("--batch", choices=("initial", "batch3", "batch4", "batch5", "batch6"), default="initial")
+    parser.add_argument("--batch", choices=("initial", "batch3", "batch4", "batch5", "batch6", "batch7"), default="initial")
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)

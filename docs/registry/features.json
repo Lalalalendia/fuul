@@ -3383,6 +3383,871 @@
         "Rust implementation and live integration NOT RUN; refine applicability before acceptance"
       ],
       "notes": "Local Linux, offline audit-hook, synthetic HTML/mocked transports or temporary SQLite. No live service or browser integration, no Rust. Historical cause inferred unless directly documented."
+    },
+    {
+      "id": "BOOSTY-005",
+      "subsystem": "boosty",
+      "title": "Согласованный счётчик глав книги в Boosty и основном списке",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/manager_ui.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/storage/store.py"
+        }
+      ],
+      "scenarios": [
+        "Использовать существующий rulate_chapter_count из metadata, а не заново считать содержимое. Значение одинаково в основном списке и Boosty; фильтр владельца остаётся рабочим. UI отображает счётчик вместо столбца аккаунта."
+      ],
+      "criticality": "P1",
+      "contract_ids": [
+        "C-BOOSTY-005"
+      ],
+      "decision_ids": [
+        "H-BOOSTY-005"
+      ],
+      "test_refs": [
+        "tests/test_boosty_chapter_counts.py::test_boosty_book_chapter_count_matches_main_table_across_rulate_accounts",
+        "tests/test_boosty_chapter_counts.py::test_boosty_ui_replaces_account_column_not_account_filter"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust implementation/comparison NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "BOOSTY-006",
+      "subsystem": "boosty",
+      "title": "Готовый текст из источника или кеша Rulate без подмены оригинала",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/ready_text.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/service.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/storage/store.py"
+        }
+      ],
+      "scenarios": [
+        "Предпочитать источник с готовым переводом, включая вторичный. Для книги без source использовать сохранённые главы Rulate; сохранять очередь с валидной ссылкой на источник, не создавать фиктивные переводы и не менять основной источник. Удалять известные рекламные карточки, не дублировать заголовок пролога, отклонять повторные номера и отсутствие готового текста."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-BOOSTY-006"
+      ],
+      "decision_ids": [
+        "H-BOOSTY-006"
+      ],
+      "test_refs": [
+        "tests/test_boosty_file_books.py::test_cached_ad_cards_are_removed_and_prologue_title_is_not_duplicated",
+        "tests/test_boosty_file_books.py::test_file_created_book_without_source_builds_persistent_queue_from_rulate",
+        "tests/test_boosty_file_books.py::test_missing_text_has_actionable_error_and_does_not_invent_translations",
+        "tests/test_boosty_file_books.py::test_repeated_cached_chapter_numbers_are_rejected",
+        "tests/test_boosty_file_books.py::test_rulate_fallback_keeps_existing_primary_source",
+        "tests/test_boosty_file_books.py::test_secondary_ready_file_source_outranks_untranslated_primary"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust implementation/comparison NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "BOOSTY-007",
+      "subsystem": "boosty",
+      "title": "Идемпотентный append-only план и сохранность опубликованных частей",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/service.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/manager.py"
+        }
+      ],
+      "scenarios": [
+        "Начальный инвентарь показывает все готовые главы вне Boosty. Повторное сохранение плана не дублирует строки; продолжение добавляется без перезаписи опубликованной части, пересекающиеся диапазоны отклоняются. Не пропускать разрывы готовых глав и не терять вторичный источник. Миграция старой схемы сохраняет существующие посты."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-BOOSTY-007"
+      ],
+      "decision_ids": [
+        "H-BOOSTY-007"
+      ],
+      "test_refs": [
+        "tests/test_boosty_manager.py::test_book_inventory_initially_all_chapters_missing",
+        "tests/test_boosty_manager.py::test_merge_is_append_only_idempotent_and_retains_published_row",
+        "tests/test_boosty_manager.py::test_planning_rejects_gaps_in_ready_chapter_numbers",
+        "tests/test_boosty_manager.py::test_planning_uses_ready_text_from_secondary_source_without_silent_loss",
+        "tests/test_boosty_manager.py::test_schema_upgrades_preexisting_boosty_posts_without_deletion"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust implementation/comparison NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "BOOSTY-008",
+      "subsystem": "boosty",
+      "title": "Доказательства публикации и восстановление неопределённых результатов",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/manager.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/export.py"
+        }
+      ],
+      "scenarios": [
+        "После сбоя uploading → uncertain без увеличения retry и без ready. Старый published без доказательства и привязка remote URL без подтверждения требуют review. Историческая ссылка требует явного подтверждения, уникальности и непересечения. Только подтверждённая публикация покрывает главы; CSV сохраняет неподтверждённый статус."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-BOOSTY-008"
+      ],
+      "decision_ids": [
+        "H-BOOSTY-008"
+      ],
+      "test_refs": [
+        "tests/test_boosty_manager.py::test_crash_during_upload_never_blind_retries",
+        "tests/test_boosty_manager.py::test_export_books_and_links_csv_preserves_unverified_status",
+        "tests/test_boosty_manager.py::test_historical_external_links_require_explicit_confirmation",
+        "tests/test_boosty_manager.py::test_link_planned_post_without_confirmation_remains_uncertain",
+        "tests/test_boosty_manager.py::test_previous_version_published_row_is_not_automatically_trusted"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust implementation/comparison NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "BOOSTY-009",
+      "subsystem": "boosty",
+      "title": "Валидация remote URL и подтверждение браузерной публикации",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/browser.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/manager.py"
+        }
+      ],
+      "scenarios": [
+        "Принимать HTTPS permalink поста ожидаемого creator, удалять query, отвергать чужой host/creator, login и new-post. Login redirect не является успехом; реальный post URL с соответствующим заголовком служит доказательством. Компактные диапазоны глав сортируют и дедуплицируют номера."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-BOOSTY-009"
+      ],
+      "decision_ids": [
+        "H-BOOSTY-009"
+      ],
+      "test_refs": [
+        "tests/test_boosty_manager.py::test_browser_real_post_url_with_title_counts_as_redirect_evidence",
+        "tests/test_boosty_manager.py::test_browser_redirect_to_login_never_counts_as_success",
+        "tests/test_boosty_manager.py::test_url_rejects_redirects_foreign_hosts_and_wrong_creator"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust implementation/comparison NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "BOOSTY-010",
+      "subsystem": "boosty",
+      "title": "Явный retry после review и безопасное расписание",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/browser.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/repository.py"
+        }
+      ],
+      "scenarios": [
+        "Повтор uncertain разрешён только после явного review. Новое расписание должно быть будущим; просроченная дата не превращается в немедленную публикацию."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-BOOSTY-010"
+      ],
+      "decision_ids": [
+        "H-BOOSTY-010"
+      ],
+      "test_refs": [
+        "tests/test_boosty_manager.py::test_calendar_never_falls_back_to_instant_post_when_date_stale",
+        "tests/test_boosty_manager.py::test_retry_requires_manual_review_and_future_schedule"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust implementation/comparison NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "BOOSTY-011",
+      "subsystem": "boosty",
+      "title": "Необязательный тег не блокирует корректную публикацию",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/browser.py"
+        }
+      ],
+      "scenarios": [
+        "Длина тега ограничена 40 даже при большем maxlength; сокращение касается только тега. Не принятый/отсутствующий тег очищается и пропускается без потери заголовка или тела, не повторять поиск chip после commit. Проверка полного текста и заголовка остаётся блокирующей. Реальный DOM требует отдельной приёмки."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-BOOSTY-011"
+      ],
+      "decision_ids": [
+        "H-BOOSTY-011"
+      ],
+      "test_refs": [
+        "tests/test_boosty_optional_tag.py::test_optional_tag_does_not_repeatedly_search_for_chip_after_commit",
+        "tests/test_boosty_optional_tag.py::test_optional_tag_failure_keeps_full_post_and_submits_without_tag",
+        "tests/test_boosty_optional_tag.py::test_optional_tag_missing_field_skips_without_blocking",
+        "tests/test_boosty_optional_tag.py::test_tag_longer_than_boosty_limit_is_truncated_even_if_attribute_larger",
+        "tests/test_boosty_optional_tag.py::test_validate_form_does_not_reject_post_for_missing_tag",
+        "tests/test_boosty_optional_tag.py::test_validate_form_still_blocks_corrupted_title"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust implementation/comparison NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "BOOSTY-012",
+      "subsystem": "boosty",
+      "title": "Упаковка целых глав и ручная нумерация частей",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/builder.py"
+        }
+      ],
+      "scenarios": [
+        "Собирать целые главы в части в пределах проверенного лимита, не разрезая главу; использовать ручной номер первой части, заданное расписание и интервал. Если plain text не содержит заголовок, использовать heading из HTML. Случай главы больше лимита требует отдельного изучения."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-BOOSTY-012"
+      ],
+      "decision_ids": [
+        "H-BOOSTY-012"
+      ],
+      "test_refs": [
+        "tests/test_boosty_planning.py::test_boosty_builder_falls_back_to_html_title_when_plain_text_has_no_title",
+        "tests/test_boosty_planning.py::test_build_post_plan_uses_manual_part_number_and_cadence",
+        "tests/test_boosty_planning.py::test_pack_chapters_never_splits_chapter_and_respects_limit"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust implementation/comparison NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "BOOSTY-013",
+      "subsystem": "boosty",
+      "title": "Хранение уровней подписки, настроек и плана книги",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/models.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/service.py"
+        }
+      ],
+      "scenarios": [
+        "Сохранять auth status, профиль creator, уровни подписки и их порядок, project settings (номер части, диапазон, интервал, выбранный уровень, лимит). Сохранённая часть связана с правильным источником и имеет ready status."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-BOOSTY-013"
+      ],
+      "decision_ids": [
+        "H-BOOSTY-013"
+      ],
+      "test_refs": [
+        "tests/test_boosty_repository.py::test_boosty_schema_levels_settings_and_plan_persistence"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust implementation/comparison NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "BOOSTY-014",
+      "subsystem": "boosty",
+      "title": "Append-only журнал операций без текста и секретов",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/diagnostics.py"
+        }
+      ],
+      "scenarios": [
+        "JSONL-журнал добавляет события последовательно, хранит технические метрики, очищает query URL и сообщения, отфильтровывает неизвестные поля, chapter body, cookies и context. Последний журнал доступен для диагностики; лог не должен раскрывать текст и секреты."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-BOOSTY-014"
+      ],
+      "decision_ids": [
+        "H-BOOSTY-014"
+      ],
+      "test_refs": [
+        "tests/test_boosty_run_journal_v3.py::test_log_filters_unknown_fields_to_prevent_accidental_text_dump",
+        "tests/test_boosty_run_journal_v3.py::test_operation_log_is_append_only_sanitized_and_without_chapter_text"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust implementation/comparison NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "BOOSTY-015",
+      "subsystem": "boosty",
+      "title": "Один Boosty creator обслуживает несколько владельцев Rulate",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/service.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/export.py"
+        }
+      ],
+      "scenarios": [
+        "Фильтр Rulate owner влияет на список книг и экспорт, не навязывает отдельный Boosty account. Общий creator публикует книги разных владельцев, старое binding не блокирует выбор; сохранение нового проекта и экспорт не смешивают книги/владельцев."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-BOOSTY-015"
+      ],
+      "decision_ids": [
+        "H-BOOSTY-015"
+      ],
+      "test_refs": [
+        "tests/test_boosty_shared_rulate_accounts.py::test_legacy_boosty_binding_does_not_block_the_shared_publisher",
+        "tests/test_boosty_shared_rulate_accounts.py::test_one_boosty_for_two_rulate_accounts_without_binding"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust implementation/comparison NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "BOOSTY-016",
+      "subsystem": "boosty",
+      "title": "Изолированный запуск выбранной части",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/controller.py"
+        }
+      ],
+      "scenarios": [
+        "Single-post mode запускает только выбранный допустимый post, не затрагивает остальные части. Чужой аккаунт, недопустимый статус или устаревшая выбранная часть блокируют операцию. Просроченная другая часть блокирует bulk, но не корректно выбранную single."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-BOOSTY-016"
+      ],
+      "decision_ids": [
+        "H-BOOSTY-016"
+      ],
+      "test_refs": [
+        "tests/test_boosty_single_post_controller_v3.py::test_bulk_queue_rejects_outdated_part_while_single_can_send_other",
+        "tests/test_boosty_single_post_controller_v3.py::test_invalid_or_wrong_account_post_cannot_start",
+        "tests/test_boosty_single_post_controller_v3.py::test_single_post_selection_ignores_other_posts_and_outdated_dates"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust implementation/comparison NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "BOOSTY-017",
+      "subsystem": "boosty",
+      "title": "Автономный экспорт частей без публикации или изменения базы",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/txt_export.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/manager_ui.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/quick_ui.py"
+        }
+      ],
+      "scenarios": [
+        "Сохранять точные байты UTF-8 BOM и исходные переносы строк, отдельно индекс заголовков/дат и CSV; сортировать части без мутации входа. Без перезаписи прежнего экспорта, безопасные Windows filename, откат неполной выгрузки при отказе. 422 части проверены офлайн. Отклонять дубли, пустой текст, чужие книги/аккаунты. Preview и persisted export не публикуют и не изменяют содержимое SQLite."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-BOOSTY-017"
+      ],
+      "decision_ids": [
+        "H-BOOSTY-017"
+      ],
+      "test_refs": [
+        "tests/test_boosty_txt_export.py::test_atomic_on_failure_after_first_file",
+        "tests/test_boosty_txt_export.py::test_bulk_422_parts_offline_and_exact",
+        "tests/test_boosty_txt_export.py::test_dataclass_preview_exports_without_saving_db",
+        "tests/test_boosty_txt_export.py::test_export_does_not_mutate_input_or_touch_boosty",
+        "tests/test_boosty_txt_export.py::test_export_exact_text_separate_titles_dates_and_utf8_notepad",
+        "tests/test_boosty_txt_export.py::test_export_is_collision_safe_and_does_not_overwrite",
+        "tests/test_boosty_txt_export.py::test_filename_safe_for_windows_reserved_names",
+        "tests/test_boosty_txt_export.py::test_manager_and_preview_are_wired_without_silent_upload",
+        "tests/test_boosty_txt_export.py::test_rejects_broken_duplicate_cross_book_and_cross_account",
+        "tests/test_boosty_txt_export.py::test_store_export_uses_saved_text_and_leaves_sqlite_unchanged"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust implementation/comparison NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "SOURCE-027",
+      "subsystem": "sources",
+      "title": "Успешный каталог требует непустого верифицированного TOC",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/batch_catalog_worker.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/china/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/chunked_parse_worker.py"
+        }
+      ],
+      "scenarios": [
+        "Пустой TOC нельзя сохранить как ok; количество реально подтверждённых строк корректирует metadata книги и источника, разные URL одинакового title сохраняются. Результат chunked не считается успехом при blocked, error, отсутствии завершённых chunks или неполном выполнении."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-027"
+      ],
+      "decision_ids": [
+        "H-SOURCE-027"
+      ],
+      "test_refs": [
+        "tests/test_source_catalog_invariants.py::test_empty_toc_can_never_be_persisted_as_ok",
+        "tests/test_source_catalog_invariants.py::test_parse_success_rejects_blocked_errors_and_zero_completed_chunks",
+        "tests/test_source_catalog_invariants.py::test_verified_toc_count_matches_rows_and_repairs_metadata_count"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust implementation/comparison NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "SOURCE-028",
+      "subsystem": "sources",
+      "title": "Авторитетные профили и точные ID источников",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/site_profiles.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/builtin_sites/registry.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/request.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/china/worker.py"
+        }
+      ],
+      "scenarios": [
+        "Не выдумывать TOC URL для профиля без достоверного шаблона. Сохранять slug и буквенно-цифровые ID, single-book request не превращать в диапазон. Использовать явно настроенные book/TOC шаблоны, сохранять активные mobile/root profiles и не включать автоматически устаревшие/unsupported сайты."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-028"
+      ],
+      "decision_ids": [
+        "H-SOURCE-028"
+      ],
+      "test_refs": [
+        "tests/test_source_catalog_invariants.py::test_builtin_profile_without_url_does_not_invent_index_path",
+        "tests/test_source_catalog_invariants.py::test_problematic_builtin_profiles_use_real_book_page_templates",
+        "tests/test_source_catalog_invariants.py::test_single_book_request_supports_slug_and_alphanumeric_ids",
+        "tests/test_source_catalog_invariants.py::test_stale_and_legacy_sources_are_not_active",
+        "tests/test_source_catalog_invariants.py::test_xqishuta_mobile_and_root_domains_are_active"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust implementation/comparison NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "SOURCE-029",
+      "subsystem": "sources",
+      "title": "Изоляция ошибок каталога и мягких ошибок глав",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/batch_catalog_worker.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/chunked_parse_worker.py"
+        }
+      ],
+      "scenarios": [
+        "Блокировка одного каталога учитывается в итоговом fail и не останавливает следующий независимый job. Сохранять точную причину 403/blocked, не обходить проверку доступа. Мягкие ошибки отдельных глав не прекращают оставшиеся chunks; результат сохраняет корректные счётчики ошибок."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-029"
+      ],
+      "decision_ids": [
+        "H-SOURCE-029"
+      ],
+      "test_refs": [
+        "tests/test_source_catalog_invariants.py::test_cloudflare_failure_does_not_stop_next_batch_job",
+        "tests/test_source_catalog_invariants.py::test_transport_classifier_preserves_browser_fetch_403_reason",
+        "tests/test_source_chunk_soft_errors.py::test_soft_chapter_errors_do_not_stop_later_chunks"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust implementation/comparison NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "SOURCE-030",
+      "subsystem": "sources",
+      "title": "Единая HTTP-first стратегия для одного и нескольких каталогов",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/batch_catalog_worker.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/controller.py"
+        }
+      ],
+      "scenarios": [
+        "Единая последовательность HTTP_DIRECT → BROWSER_FETCH → BROWSER_NAV только при допустимых условиях; Chrome создаётся лениво. Одиночный каталог использует тот же batch worker и HTTP-first. Эти две проверки являются статическими, не подтверждают browser или сеть."
+      ],
+      "criticality": "P1",
+      "contract_ids": [
+        "C-SOURCE-030"
+      ],
+      "decision_ids": [
+        "H-SOURCE-030"
+      ],
+      "test_refs": [
+        "tests/test_source_http_first_catalog.py::test_catalog_transport_cascades_without_eager_chrome",
+        "tests/test_source_http_first_catalog.py::test_single_catalog_uses_same_http_first_transport"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust implementation/comparison NOT RUN; applicable levels require review"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "SOURCE-031",
+      "subsystem": "sources",
+      "title": "Пакетирование ресурсов и границы source parser",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/constants.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/engine.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/resources/source_parser/config_lxml_parser.json"
+        }
+      ],
+      "scenarios": [
+        "При поставке доступен встроенный конфигурационный ресурс парсера. Старые Python transition paths отсутствуют, модули интегрированы в приложение. Это инфраструктурный контракт, не требование воспроизвести Python пути в Rust; проверить эквивалентное пакетирование и применимость каждого исходного статического теста."
+      ],
+      "criticality": "P1",
+      "contract_ids": [
+        "C-SOURCE-031"
+      ],
+      "decision_ids": [
+        "H-SOURCE-031"
+      ],
+      "test_refs": [
+        "tests/test_source_parser_structure.py::test_source_parser_config_path_points_to_packaged_resource",
+        "tests/test_source_parser_structure.py::test_source_parser_is_integrated_into_application_package"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L2",
+        "L4",
+        "L10"
+      ],
+      "evidence_ids": [
+        "E-M01-025"
+      ],
+      "blockers": [
+        "Rust packaging NOT RUN; Python-specific source shape is not a Rust requirement"
+      ],
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence.",
+      "classification": "internal_packaging_contract"
     }
   ]
 }
