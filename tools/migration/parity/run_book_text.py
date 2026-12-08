@@ -1,5 +1,6 @@
 """Differential file conversion and ready-translation fixtures. Original source stays unchanged."""
 import argparse
+import copy
 from dataclasses import asdict
 import io
 import json
@@ -17,6 +18,10 @@ from full_cycle_app.publishing.content import text_to_html
 
 
 def main():
+    # Python's own EPUB fallback emits Cyrillic diagnostics on stdout.
+    # A redirected Windows console otherwise uses cp1252.
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
     parser.add_argument("--candidate", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
@@ -24,7 +29,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     cases = []
     def add(op, expected, **kwargs):
-        cases.append((dict(op=op, **kwargs), {"ok": True, "data": expected}))
+        cases.append((copy.deepcopy(dict(op=op, **kwargs)), {"ok": True, "data": copy.deepcopy(expected)}))
     def error(op, **kwargs):
         cases.append((dict(op=op, **kwargs), {"ok": False}))
 
