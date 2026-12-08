@@ -1,0 +1,193 @@
+//! Isolated, unpublished SQLite snapshot set.
+//! Existing live DBs and archives are never replaced or pruned.
+use crate::Result;
+use rusqlite::{backup::{Backup, StepResult}, Connection, OpenFlags};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::BTreeMap,
+    fs::{self, File, OpenOptions},
+    io::Read,
+    path::{Path, PathBuf},
+    thread,
+    time::{Duration, Instant},
+};
+
+const FIXED: &[&str] = &[
+    "projects.sqlite3", "erolate.sqlite3", "connected_network.sqlite3",
+    "diagnostics.sqlite3", "source_parser/china_projects.db",
+    "gemini/rpd_ledger.sqlite3",
+];
+const PAGE_BATCH: i32 = 2048;
+const RETRY_DELAY: Duration = Duration::from_millis(20);
+const STEP_BUDGET: Duration = Duration::from_secs(30);
+
+fn safe_relative(root: &Path, path: &Path) -> Result<String> {
+    let relative = path.strip_prefix(root).map_err(|_| "database resolves outside data directory")?;
+    let parts = relative.components().map(|part| {
+        if let std::path::Component::Normal(name) = part {
+            let text = name.to_str().ok_or("non-UTF-8 database path")?;
+            if text.contains('\\') || text.contains(':') {
+                return Err("unsupported database path component");
+            }
+            Ok(text)
+        } else {
+            Err("invalid database path component")
+        }
+    }).collect::<std::result::Result<Vec<_>, _>>()?;
+    if parts.is_empty() { return Err("empty database path".into()); }
+    Ok(parts.join("/"))
+}
+
+/// The original Python manager owns this explicit allowlist. Do not glob
+/// arbitrary .sqlite files (browser profiles and session queues are excluded).
+pub fn discover_databases(data_dir: &Path) -> Result<Vec<(String, PathBuf)>> {
+    if !data_dir.exists() { return Ok(Vec::new()); }
+    let root = data_dir.canonicalize()?;
+    if !root.is_dir() { return Err("data directory is not a directory".into()); }
+    let mut candidates: Vec<PathBuf> = FIXED.iter().map(|rel| root.join(rel)).collect();
+    let projects = root.join("gemini/projects");
+    if projects.is_dir() {
+        let mut extra = Vec::new();
+        for entry in fs::read_dir(projects)? {
+            let entry = entry?;
+            if entry.file_name().to_string_lossy().starts_with("project_") {
+                extra.push(entry.path().join("translation_quality.sqlite"));
+            }
+        }
+        extra.sort();
+        candidates.extend(extra);
+    }
+    let mut seen = BTreeMap::new();
+    for path in candidates {
+        if !path.is_file() { continue; }
+        let resolved = path.canonicalize()?;
+        let rel = safe_relative(&root, &resolved)?;
+        let key = if cfg!(windows) { rel.to_lowercase() } else { rel.clone() };
+        seen.entry(key).or_insert((rel, resolved));
+    }
+    let mut out: Vec<_> = seen.into_values().collect();
+    out.sort_by(|a,b| a.0.cmp(&b.0));
+    Ok(out)
+}
+
+fn quick_check(conn: &Connection) -> Result<()> {
+    let mut stmt = conn.prepare("PRAGMA quick_check")?;
+    let checks = stmt.query_map([], |row| row.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    if checks.len() != 1 || !checks[0].eq_ignore_ascii_case("ok") {
+        return Err("SQLite snapshot quick_check failed".into());
+    }
+    Ok(())
+}
+
+fn sha256_file(path: &Path) -> Result<String> {
+    let mut source = File::open(path)?;
+    let mut buffer = vec![0; 1024 * 1024];
+    let mut digest = Sha256::new();
+    loop {
+        let count = source.read(&mut buffer)?;
+        if count == 0 { break; }
+        digest.update(&buffer[..count]);
+    }
+    Ok(format!("{:x}", digest.finalize()))
+}
+
+fn snapshot_one(source: &Path, target: &Path) -> Result<()> {
+    let src = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    src.busy_timeout(Duration::from_secs(2))?;
+    src.pragma_update(None, "query_only", true)?;
+    // Reserve the new filename before SQLite opens it; never replace a file.
+    OpenOptions::new().write(true).create_new(true).open(target)?;
+    let mut dst = Connection::open_with_flags(target, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    dst.busy_timeout(Duration::from_secs(2))?;
+    {
+        let backup = Backup::new(&src, &mut dst)?;
+        let start = Instant::now();
+        loop {
+            if start.elapsed() >= STEP_BUDGET {
+                return Err("SQLite snapshot step budget exhausted".into());
+            }
+            match backup.step(PAGE_BATCH)? {
+                StepResult::Done => break,
+                StepResult::More | StepResult::Busy | StepResult::Locked => thread::sleep(RETRY_DELAY),
+                _ => return Err("unknown SQLite backup step result".into()),
+            }
+        }
+    }
+    // A standalone DB must not depend on any destination WAL sidecar.
+    // The logical content is the contract, not SQLite header byte identity.
+    let journal: String = dst.query_row("PRAGMA journal_mode=DELETE", [], |row| row.get(0))?;
+    if !journal.eq_ignore_ascii_case("delete") {
+        return Err("could not produce standalone snapshot".into());
+    }
+    quick_check(&dst)?;
+    dst.close().map_err(|(_, e)| e)?;
+    src.close().map_err(|(_, e)| e)?;
+    for suffix in ["-wal", "-shm", "-journal"] {
+        let mut sidecar = target.as_os_str().to_os_string();
+        sidecar.push(suffix);
+        if PathBuf::from(sidecar).exists() {
+            return Err("snapshot unexpectedly depends on a sidecar".into());
+        }
+    }
+    OpenOptions::new().write(true).open(target)?.sync_all()?;
+    Ok(())
+}
+
+/// Only fresh private staging directories outside the source tree are allowed.
+/// Ordinary errors remove the stage; process-kill cleanup and durable ZIP
+/// publication are separate work. The caller must not consume incomplete stages.
+pub fn stage_databases(data_dir: &Path, stage: &Path) -> Result<Value> {
+    let databases = discover_databases(data_dir)?;
+    if stage.exists() {
+        return Err("snapshot stage already exists".into());
+    }
+    if databases.is_empty() {
+        return Ok(json!({"database_count":0,"total_bytes":0,"databases":[]}));
+    }
+    let data_root = data_dir.canonicalize()?;
+    let parent = stage.parent().ok_or("stage needs an existing parent")?;
+    let stage_parent = parent.canonicalize()?;
+    if stage_parent.starts_with(&data_root) {
+        return Err("snapshot stage must be outside source data directory".into());
+    }
+    let name = stage.file_name().ok_or("invalid stage filename")?;
+    let stage = stage_parent.join(name);
+    fs::create_dir(&stage)?;
+    let result = (|| -> Result<Value> {
+        let mut entries = Vec::new();
+        let mut total = 0u64;
+        for (rel, source) in databases {
+            let target = stage.join("files").join(&rel);
+            fs::create_dir_all(target.parent().ok_or("invalid snapshot target")?)?;
+            snapshot_one(&source, &target)?;
+            let size = fs::metadata(&target)?.len();
+            total = total.checked_add(size).ok_or("snapshot size overflow")?;
+            entries.push(json!({"path":rel,"size":size,"quick_check":"ok","sha256":sha256_file(&target)?}));
+        }
+        Ok(json!({"database_count":entries.len(),"total_bytes":total,"databases":entries}))
+    })();
+    if result.is_err() {
+        // Never attempt cleanup of a pre-existing directory. Failure to clean
+        // is reported and the stage remains unpublished.
+        if let Err(cleanup) = fs::remove_dir_all(&stage) {
+            return Err(format!("snapshot failed; stage cleanup also failed: {cleanup}").into());
+        }
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn path_escape_is_rejected() {
+        assert!(safe_relative(Path::new("/data"), Path::new("/other/a")).is_err());
+    }
+    #[test]
+    fn fixed_allowlist_excludes_transient_queue_and_browser_profile() {
+        assert_eq!(FIXED.len(), 6);
+        assert!(FIXED.iter().all(|rel| !rel.contains("queue_snapshot") && !rel.contains("browser")));
+    }
+}

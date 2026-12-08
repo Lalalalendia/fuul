@@ -1,5 +1,6 @@
 //! M06 candidate: read-only access to the original SQLite format.
-//! No schema migration, backup creation, marker write, or user data modification.
+//! Read-only inspection and isolated backup staging; no migration or restore.
+pub mod snapshot;
 use rusqlite::{types::ValueRef, Connection, OpenFlags};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
