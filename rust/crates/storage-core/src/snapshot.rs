@@ -71,7 +71,7 @@ pub fn discover_databases(data_dir: &Path) -> Result<Vec<(String, PathBuf)>> {
     Ok(out)
 }
 
-fn quick_check(conn: &Connection) -> Result<()> {
+pub(crate) fn quick_check(conn: &Connection) -> Result<()> {
     let mut stmt = conn.prepare("PRAGMA quick_check")?;
     let checks = stmt.query_map([], |row| row.get::<_, String>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -81,7 +81,7 @@ fn quick_check(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-fn sha256_file(path: &Path) -> Result<String> {
+pub(crate) fn sha256_file(path: &Path) -> Result<String> {
     let mut source = File::open(path)?;
     let mut buffer = vec![0; 1024 * 1024];
     let mut digest = Sha256::new();
