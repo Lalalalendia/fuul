@@ -346,6 +346,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "fuul-application-core"
+version = "0.1.0"
+dependencies = [
+ "fuul-provider-core",
+ "fuul-storage-core",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "fuul-parity-runner"
 version = "0.1.0"
 dependencies = [
