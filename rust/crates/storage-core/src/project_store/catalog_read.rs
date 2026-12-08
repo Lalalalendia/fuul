@@ -148,62 +148,8 @@ pub(super) fn read_projects(root: &Path) -> Result<(Projects, Option<String>)> {
         ],
     )?;
     let mut projects=query(&c,"SELECT p.id,p.title_ru,p.rulate_book_id,p.rulate_url,p.account_id,p.lifecycle_status,p.stage,p.status,p.rulate_chapter_count,COALESCE(a.login,'') AS account_login FROM projects p LEFT JOIN rulate_accounts a ON a.id=p.account_id ORDER BY p.id",[])?.into_iter().map(|r|(num(&r,"id"),r)).collect::<Projects>();
-    let sql = if table(&c, "project_source_catalog_links")? {
-        "SELECT ps.id,ps.project_id,ps.source_book_id,ps.source_url,ps.is_primary,scl.catalog_kind FROM project_sources ps LEFT JOIN project_source_catalog_links scl ON scl.project_source_id=ps.id ORDER BY ps.project_id,ps.is_primary DESC,ps.id"
-    } else {
-        "SELECT id,project_id,source_book_id,source_url,is_primary,NULL AS catalog_kind FROM project_sources ORDER BY project_id,is_primary DESC,id"
-    };
-    let mut preferred = BTreeMap::new();
-    for row in query(&c, sql, [])? {
-        let pid = num(&row, "project_id");
-        let sid = num(&row, "source_book_id");
-        let Some(p) = projects.get_mut(&pid) else {
-            continue;
-        };
-        if sid > 0 && field(&row, "catalog_kind").is_empty() {
-            if !p["source_refs"].is_array() {
-                p["source_refs"] = json!([]);
-            }
-            p["source_refs"]
-                .as_array_mut()
-                .unwrap()
-                .push(json!([sid, field(&row, "source_url")]));
-        }
-        let count = num(p, "source_count") + 1;
-        p["source_count"] = json!(count);
-        preferred.entry(pid).or_insert(num(&row, "id"));
-    }
-    let reverse = preferred
-        .into_iter()
-        .map(|(pid, sid)| (sid, pid))
-        .collect::<HashMap<_, _>>();
-    for row in query(&c,"SELECT project_source_id,SUM(CASE WHEN text_len>0 THEN 1 ELSE 0 END) AS collected,SUM(CASE WHEN translated_text_len>0 AND translation_status IN ('translated','edited') THEN 1 ELSE 0 END) AS translated FROM source_chapters GROUP BY project_source_id",[])?{
-        if let Some(p)=reverse.get(&num(&row,"project_source_id")).and_then(|pid|projects.get_mut(pid)){p["collected"]=json!(num(&row,"collected"));p["translated"]=json!(num(&row,"translated"));}
-    }
-    for row in query(
-        &c,
-        "SELECT project_id,COUNT(*) AS total FROM rulate_chapters GROUP BY project_id",
-        [],
-    )? {
-        if let Some(p) = projects.get_mut(&num(&row, "project_id")) {
-            p["rulate_in_db"] = json!(num(&row, "total"));
-        }
-    }
-    if table(&c, "boosty_project_settings")? {
-        for row in query(&c,"SELECT s.project_id,a.creator_slug FROM boosty_project_settings s JOIN boosty_accounts a ON a.id=s.account_id",[])?{
-            if let Some(p)=projects.get_mut(&num(&row,"project_id")){p["boosty_account"]=json!(field(&row,"creator_slug"));}
-        }
-    }
-    if table(&c, "book_catalog_links")? {
-        for row in query(&c,"SELECT project_id,catalog_kind,catalog_path,catalog_book_id,catalog_created_at,catalog_cn_title FROM book_catalog_links",[])?{
-            if let Some(p)=projects.get_mut(&num(&row,"project_id")){p["explicit_link"]=row;}
-        }
-    }
-    if table(&c, "boosty_posts")? {
-        for row in query(&c,"SELECT project_id,COUNT(*) AS total FROM boosty_posts WHERE status='published' AND confirmation_method IN ('browser','manual') GROUP BY project_id",[])?{
-            if let Some(p)=projects.get_mut(&num(&row,"project_id")){p["boosty_posts"]=json!(num(&row,"total"));}
-        }
-    }
+    read_source_counts(&c, &mut projects)?;
+    read_publication_metadata(&c, &mut projects)?;
     Ok((projects, None))
 }
 pub(super) fn funnel(root: &Path) -> Result<BTreeMap<(String, String, i64), Value>> {
@@ -252,4 +198,68 @@ pub fn details(
         json!([])
     };
     Ok(Some(book))
+}
+
+fn read_source_counts(c: &Connection, projects: &mut Projects) -> Result<()> {
+    let sql = if table(c, "project_source_catalog_links")? {
+        "SELECT ps.id,ps.project_id,ps.source_book_id,ps.source_url,ps.is_primary,scl.catalog_kind FROM project_sources ps LEFT JOIN project_source_catalog_links scl ON scl.project_source_id=ps.id ORDER BY ps.project_id,ps.is_primary DESC,ps.id"
+    } else {
+        "SELECT id,project_id,source_book_id,source_url,is_primary,NULL AS catalog_kind FROM project_sources ORDER BY project_id,is_primary DESC,id"
+    };
+    let mut preferred = BTreeMap::new();
+    for row in query(c, sql, [])? {
+        let pid = num(&row, "project_id");
+        let sid = num(&row, "source_book_id");
+        let Some(p) = projects.get_mut(&pid) else {
+            continue;
+        };
+        if sid > 0 && field(&row, "catalog_kind").is_empty() {
+            if !p["source_refs"].is_array() {
+                p["source_refs"] = json!([]);
+            }
+            p["source_refs"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!([sid, field(&row, "source_url")]));
+        }
+        let count = num(p, "source_count") + 1;
+        p["source_count"] = json!(count);
+        preferred.entry(pid).or_insert(num(&row, "id"));
+    }
+    let reverse = preferred
+        .into_iter()
+        .map(|(pid, sid)| (sid, pid))
+        .collect::<HashMap<_, _>>();
+    for row in query(c,"SELECT project_source_id,SUM(CASE WHEN text_len>0 THEN 1 ELSE 0 END) AS collected,SUM(CASE WHEN translated_text_len>0 AND translation_status IN ('translated','edited') THEN 1 ELSE 0 END) AS translated FROM source_chapters GROUP BY project_source_id",[])?{
+        if let Some(p)=reverse.get(&num(&row,"project_source_id")).and_then(|pid|projects.get_mut(pid)){p["collected"]=json!(num(&row,"collected"));p["translated"]=json!(num(&row,"translated"));}
+    }
+    Ok(())
+}
+
+fn read_publication_metadata(c: &Connection, projects: &mut Projects) -> Result<()> {
+    for row in query(
+        c,
+        "SELECT project_id,COUNT(*) AS total FROM rulate_chapters GROUP BY project_id",
+        [],
+    )? {
+        if let Some(p) = projects.get_mut(&num(&row, "project_id")) {
+            p["rulate_in_db"] = json!(num(&row, "total"));
+        }
+    }
+    if table(c, "boosty_project_settings")? {
+        for row in query(c,"SELECT s.project_id,a.creator_slug FROM boosty_project_settings s JOIN boosty_accounts a ON a.id=s.account_id",[])?{
+            if let Some(p)=projects.get_mut(&num(&row,"project_id")){p["boosty_account"]=json!(field(&row,"creator_slug"));}
+        }
+    }
+    if table(c, "book_catalog_links")? {
+        for row in query(c,"SELECT project_id,catalog_kind,catalog_path,catalog_book_id,catalog_created_at,catalog_cn_title FROM book_catalog_links",[])?{
+            if let Some(p)=projects.get_mut(&num(&row,"project_id")){p["explicit_link"]=row;}
+        }
+    }
+    if table(c, "boosty_posts")? {
+        for row in query(c,"SELECT project_id,COUNT(*) AS total FROM boosty_posts WHERE status='published' AND confirmation_method IN ('browser','manual') GROUP BY project_id",[])?{
+            if let Some(p)=projects.get_mut(&num(&row,"project_id")){p["boosty_posts"]=json!(num(&row,"total"));}
+        }
+    }
+    Ok(())
 }

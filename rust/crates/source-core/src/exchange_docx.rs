@@ -195,10 +195,7 @@ fn finish(chapters: &mut Vec<Value>, current: &mut Option<(i64, String, Vec<Stri
             .push(json!({"chapter_index":i,"chapter_title":title,"text":paragraphs.join("\n")}));
     }
 }
-pub fn parse_docx(path: &Path) -> Result<Value> {
-    let mut zip = ZipArchive::new(File::open(path)?)?;
-    let xml = xml_string(&read_member(&mut zip, "word/document.xml")?)?;
-    let doc = Document::parse(&xml)?;
+fn read_docx_identity(doc: &Document<'_>) -> Result<(i64, &'static str, String)> {
     let mut version = 0;
     let mut kind = "";
     let mut source_hash = String::new();
@@ -223,6 +220,14 @@ pub fn parse_docx(path: &Path) -> Result<Value> {
         return Err("Неподдерживаемая версия DOCX-обмена".into());
     }
     validate_kind(kind)?;
+    Ok((version, kind, source_hash))
+}
+
+pub fn parse_docx(path: &Path) -> Result<Value> {
+    let mut zip = ZipArchive::new(File::open(path)?)?;
+    let xml = xml_string(&read_member(&mut zip, "word/document.xml")?)?;
+    let doc = Document::parse(&xml)?;
+    let (version, kind, source_hash) = read_docx_identity(&doc)?;
     let body = doc
         .root_element()
         .children()

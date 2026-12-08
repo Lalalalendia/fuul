@@ -65,22 +65,7 @@ pub(super) fn set_funnel(
     let life = field(row, "lifecycle_status");
     let status = field(row, "rulate_status");
     let next = next_action(row, pid, stage, review, life, status);
-    let state = if review {
-        "Спорные связи"
-    } else if life == "archive" {
-        "Архив"
-    } else if life == "completed" {
-        "Завершена"
-    } else if pid > 0 {
-        "В работе"
-    } else {
-        match status {
-            "mine" => "Наша, без проекта",
-            "free" => "Свободна",
-            "taken" => "Не наша",
-            _ => "Не проверена",
-        }
-    };
+    let state = state_label(pid, review, life, status);
     row["next_action"] = json!(next);
     row["state_label"] = json!(state);
     Ok(())
@@ -122,5 +107,24 @@ fn next_action(
         "Перевести главы"
     } else {
         "Проверить публикацию"
+    }
+}
+
+fn state_label(pid: i64, review: bool, life: &str, status: &str) -> &'static str {
+    if review {
+        "Спорные связи"
+    } else if life == "archive" {
+        "Архив"
+    } else if life == "completed" {
+        "Завершена"
+    } else if pid > 0 {
+        "В работе"
+    } else {
+        match status {
+            "mine" => "Наша, без проекта",
+            "free" => "Свободна",
+            "taken" => "Не наша",
+            _ => "Не проверена",
+        }
     }
 }

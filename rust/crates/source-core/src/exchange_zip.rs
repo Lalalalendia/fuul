@@ -117,52 +117,9 @@ pub fn plan_zip(path: &Path, source: &Value, edited_at: &str) -> Result<Value> {
         validate_index(index, &mut seen)?;
         let mut base = json!({"chapter_index":index,"chapter_title":field(item,"chapter_title"),"chapter_url":field(item,"chapter_url")});
         let fields = if kind == "source" {
-            let work = read_text(&mut z, field(item, "working_file"))?;
-            let original = read_text(&mut z, field(item, "original_file"))?;
-            if trim(&work).is_empty() && trim(&original).is_empty() {
-                return Err("Оба source-текста пусты".into());
-            }
-            let h = field(item, "working_sha256");
-            let changed = !h.is_empty() && sha(&work) != h;
-            let edited = if changed || flag(item, "had_edited_copy") {
-                work.as_str()
-            } else {
-                ""
-            };
-            let normalized = if flag(item, "had_normalized_copy") && edited.is_empty() {
-                work.as_str()
-            } else {
-                ""
-            };
-            json!({"source_text":original,"normalized_source_text":normalized,"edited_source_text":edited,"normalization_status":if normalized.is_empty(){""}else{field(item,"normalization_status")},"normalization_meta_json":if normalized.is_empty(){"{}"}else{fallback(field(item,"normalization_meta_json"),"{}")},"normalized_at":if normalized.is_empty(){""}else{field(item,"normalized_at")}})
+            plan_source_row(&mut z, item)?
         } else {
-            let text = read_text(&mut z, field(item, "text_file"))?;
-            if trim(&text).is_empty() {
-                return Err("Перевод пуст".into());
-            }
-            let h = field(item, "text_sha256");
-            let changed = !h.is_empty() && sha(&text) != h;
-            let member = trim(field(item, "html_file"));
-            let mut html = String::new();
-            let mut html_changed = false;
-            if !member.is_empty() {
-                html = read_text(&mut z, member)?;
-                let h = field(item, "html_sha256");
-                html_changed = !h.is_empty() && sha(&html) != h;
-            }
-            if changed || html.is_empty() {
-                html = text_to_html(&text);
-            }
-            let external = changed || html_changed;
-            let archived = field(item, "translation_status");
-            let status = if external {
-                "edited"
-            } else if matches!(archived, "translated" | "edited" | "stale") {
-                archived
-            } else {
-                "translated"
-            };
-            json!({"translated_text":text,"translated_html":html,"translation_status":status,"translation_source_hash":if same&&!external{field(item,"translation_source_hash")}else{""},"translation_edited_at":if external{edited_at}else if status=="edited"{field(item,"translation_edited_at")}else{""}})
+            plan_translation_row(&mut z, item, same, edited_at)?
         };
         base.as_object_mut()
             .unwrap()
@@ -170,4 +127,64 @@ pub fn plan_zip(path: &Path, source: &Value, edited_at: &str) -> Result<Value> {
         rows.push(base);
     }
     Ok(plan(kind, same, rows))
+}
+
+fn plan_source_row(z: &mut ZipArchive<File>, item: &Value) -> Result<Value> {
+    let work = read_text(z, field(item, "working_file"))?;
+    let original = read_text(z, field(item, "original_file"))?;
+    if trim(&work).is_empty() && trim(&original).is_empty() {
+        return Err("Оба source-текста пусты".into());
+    }
+    let h = field(item, "working_sha256");
+    let changed = !h.is_empty() && sha(&work) != h;
+    let edited = if changed || flag(item, "had_edited_copy") {
+        work.as_str()
+    } else {
+        ""
+    };
+    let normalized = if flag(item, "had_normalized_copy") && edited.is_empty() {
+        work.as_str()
+    } else {
+        ""
+    };
+    Ok(
+        json!({"source_text":original,"normalized_source_text":normalized,"edited_source_text":edited,"normalization_status":if normalized.is_empty(){""}else{field(item,"normalization_status")},"normalization_meta_json":if normalized.is_empty(){"{}"}else{fallback(field(item,"normalization_meta_json"),"{}")},"normalized_at":if normalized.is_empty(){""}else{field(item,"normalized_at")}}),
+    )
+}
+
+fn plan_translation_row(
+    z: &mut ZipArchive<File>,
+    item: &Value,
+    same: bool,
+    edited_at: &str,
+) -> Result<Value> {
+    let text = read_text(z, field(item, "text_file"))?;
+    if trim(&text).is_empty() {
+        return Err("Перевод пуст".into());
+    }
+    let h = field(item, "text_sha256");
+    let changed = !h.is_empty() && sha(&text) != h;
+    let member = trim(field(item, "html_file"));
+    let mut html = String::new();
+    let mut html_changed = false;
+    if !member.is_empty() {
+        html = read_text(z, member)?;
+        let h = field(item, "html_sha256");
+        html_changed = !h.is_empty() && sha(&html) != h;
+    }
+    if changed || html.is_empty() {
+        html = text_to_html(&text);
+    }
+    let external = changed || html_changed;
+    let archived = field(item, "translation_status");
+    let status = if external {
+        "edited"
+    } else if matches!(archived, "translated" | "edited" | "stale") {
+        archived
+    } else {
+        "translated"
+    };
+    Ok(
+        json!({"translated_text":text,"translated_html":html,"translation_status":status,"translation_source_hash":if same&&!external{field(item,"translation_source_hash")}else{""},"translation_edited_at":if external{edited_at}else if status=="edited"{field(item,"translation_edited_at")}else{""}}),
+    )
 }

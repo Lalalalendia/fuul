@@ -317,6 +317,7 @@ def main():
             "errors": errors,
             "top_files": sorted(reports["current"]["files"].items(), key=lambda p: -p[1]["lines"])[:10],
             "debt_by_rule": dict(Counter(k.split(":", 1)[0] for k in current)),
+            "violation_details": current,
             "cycle_edges": sorted(k.removeprefix("cycle:") for k in current if k.startswith("cycle:")),
             "fanout_violations": {k.removeprefix("fanout:"): v for k, v in current.items() if k.startswith("fanout:")},
         }
