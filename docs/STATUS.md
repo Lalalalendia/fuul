@@ -52,4 +52,6 @@ M01/M02: 7 партий, дальнейшая классификация тес�
 
 - M07 text/publish PR #18 merged: 168/168 per OS, CI 48084246283; automatic TXT marker scoring, native renumber, publish payload and duplicate-leading-title transformation. Optional recognizers and arbitrary malformed markup not accepted.
 
-- M07 translation/glossary candidate: ordered evidence-backed discovery/canonization, known/non-term filtering, enforcement and promotion rules, glossary merge and real prompt template composition. CI pending. Versioned chapter context, semantic preflight persistence, providers and execution remain open.
+- M07 translation/glossary PR #19 merged: 172/172 per OS, CI 48085558556; evidence-backed discovery/canonization, enforcement/promotion, merge and prompt composition. Versioned chapter context, semantic preflight persistence, providers and execution remain open.
+
+- M07 translation-context candidate: exact longest-first compiled matcher, chapter-specific glossary versions, authority/context conflict diagnostics, bounded predecessor continuity and snapshot freshness, adjacent chapter batching, model-facing context. CI pending; prepared source unit parsing, semantic response validation/ledger and providers remain open.

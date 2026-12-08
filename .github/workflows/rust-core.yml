@@ -80,6 +80,7 @@ jobs:
           python tools/migration/parity/run_catalog_epub.py --candidate "rust/target/debug/catalog_epub_probe${suffix}" --out core-evidence/catalog-epub
           python tools/migration/parity/run_text_publish.py --candidate "rust/target/debug/text_publish_probe${suffix}" --out core-evidence/text-publish
           python tools/migration/parity/run_glossary_prompts.py --candidate "rust/target/debug/glossary_prompt_probe${suffix}" --out core-evidence/glossary-prompts
+          python tools/migration/parity/run_translation_context.py --candidate "rust/target/debug/translation_context_probe${suffix}" --out core-evidence/translation-context
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
