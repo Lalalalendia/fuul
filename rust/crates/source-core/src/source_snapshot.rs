@@ -33,7 +33,7 @@ fn policy()->&'static Policy{
         numbers:[r"第\s*(\d+)\s*[章節节回卷]",r"(?i)(?:глава|chapter)\s*[-_:：№#]*\s*(\d+)",r"(?i)(?:^|[/_\-])chapter[_\-]?(\d+)(?:\D|$)"].iter().map(|p|regex(p)).collect()
     })
 }
-fn unescape(raw:&str)->String{
+pub(crate) fn unescape(raw:&str)->String{
     // HTML references in a literal text value; do not interpret '<' as a tag.
     if !raw.contains('&'){return raw.to_owned();}
     let escaped=raw.replace('<',"&lt;");

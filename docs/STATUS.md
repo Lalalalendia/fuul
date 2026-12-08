@@ -56,4 +56,6 @@ M01/M02: 7 партий, дальнейшая классификация тес�
 
 - M07 translation-context PR #20 merged: 96/96 per OS, CI 48089292752; exact matcher, chapter glossary versions, authority/context conflicts, bounded continuity, snapshot freshness and context prompt.  prepared source unit parsing, semantic response validation/ledger and providers remain open.
 
-- M07 prepared-source candidate: DOM text slots, immutable source/target snapshots, original positional noise classification and source units, provider markers and atom protocol, request packing/debt ownership/fair admission. CI pending; media/link placeholders, prepared-cache orchestration, semantic preflight ledger, provider response reconciliation and execution remain open.
+- M07 prepared-source PR #21 merged: 374/374 per OS, CI 48097560343; DOM slots, immutable snapshots, source noise policy, provider markers, atom protocol and debt packing.  media/link placeholders, prepared-cache orchestration, semantic preflight ledger, provider response reconciliation and execution remain open.
+
+- M07 translation-coverage candidate: provider JSON/JSONL response reconciliation, source-aware markup cleanup, scoped checkpoint/rebind, targeted repair replacement and document provenance. CI pending; final DOM render, adjacent contamination detection, semantic preflight persistence, placeholders, cache orchestration and providers remain open.
