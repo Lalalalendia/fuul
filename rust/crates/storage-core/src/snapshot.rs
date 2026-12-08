@@ -128,9 +128,7 @@ fn copy_pages(src: &Connection, dst: &mut Connection) -> Result<()> {
         }
         match backup.step(PAGE_BATCH)? {
             StepResult::Done => break,
-            StepResult::More | StepResult::Busy | StepResult::Locked => {
-                thread::sleep(RETRY_DELAY)
-            }
+            StepResult::More | StepResult::Busy | StepResult::Locked => thread::sleep(RETRY_DELAY),
             _ => return Err("unknown SQLite backup step result".into()),
         }
     }

@@ -316,7 +316,12 @@ impl ProjectStore {
         Ok(json!({"imported":items.len(),"stale_translations":stale}))
     }
 }
-fn existing_source_id(conn: &Connection, project: i64, url: &str, identity: &str) -> Result<Option<i64>> {
+fn existing_source_id(
+    conn: &Connection,
+    project: i64,
+    url: &str,
+    identity: &str,
+) -> Result<Option<i64>> {
     let candidates=query(conn,"SELECT id,source_url FROM project_sources WHERE project_id=? ORDER BY toc_count DESC,is_primary DESC,id ASC",[project])?;
     let mut existing = candidates
         .iter()
@@ -390,9 +395,8 @@ fn import_snapshot_row(conn: &Connection, source: i64, item: &Value) -> Result<b
     } else {
         original
     };
-    let is_stale = !prior.is_null()
-        && old != new
-        && !clean(field(&prior, "translated_text")).is_empty();
+    let is_stale =
+        !prior.is_null() && old != new && !clean(field(&prior, "translated_text")).is_empty();
     let edited_at = if edited.is_empty() {
         String::new()
     } else {
