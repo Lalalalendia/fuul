@@ -86,6 +86,7 @@ jobs:
           python tools/migration/parity/run_translation_render.py --candidate "rust/target/debug/translation_render_probe${suffix}" --out core-evidence/translation-render
           python tools/migration/parity/run_quality_pipeline.py --candidate "rust/target/debug/quality_pipeline_probe${suffix}" --out core-evidence/quality-pipeline
           python tools/migration/parity/run_provider_contract.py --candidate "rust/target/debug/provider_contract_probe${suffix}" --out core-evidence/provider-contract
+          python tools/migration/parity/run_provider_scheduler.py --candidate "rust/target/debug/provider_scheduler_probe${suffix}" --out core-evidence/provider-scheduler
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
