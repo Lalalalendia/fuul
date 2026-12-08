@@ -46,6 +46,8 @@ M01/M02: 7 партий, дальнейшая классификация тес�
 
 - M07 file export PR #15 merged: 71/71 per OS, 3 EPUB round trips, CI 48077062692; local source identity/URLs, TXT wizard materialization and structure editing, EPUB 2 export with resource preservation; catalog database export and EPUB updater still open.
 
-- M07 chapter exchange candidate: native DOCX and ZIP v1 export/inspect/reimport, including original text, provenance and SQLite snapshot operations. CI pending.
+- M07 chapter exchange PR #16 merged: 76/76 per OS, 4 formats, 8 paired import scenarios; CI 48079620930.
 
-- M07 catalog/EPUB updater candidate: read-only multi-catalog portfolio/export and staged EPUB chapter replacement, reference/title rewrite. CI pending. TXT automatic marker discovery/renumber and final publishing transformation still open.
+- M07 catalog/EPUB updater PR #17 merged: 47/47 per OS, CI 48080485768; read-only multi-catalog export and staged EPUB replacement. TXT automatic marker discovery/renumber and final publishing transformation still open.
+
+- M07 text/publish candidate: automatic TXT marker scoring, native chapter-number fallback/renumber, publish heading/body and duplicate-leading-title transformation. CI pending. Optional recognizers and arbitrary malformed markup not accepted.
