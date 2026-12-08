@@ -144,3 +144,4 @@ mod tests {
 
 pub mod backup_policy;
 pub mod restore;
+pub mod project_store;

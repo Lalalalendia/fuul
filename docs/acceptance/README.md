@@ -19,3 +19,4 @@
 - [M06 — совместимое чтение SQLite](M06-readonly.md).
 - [M06 — изолированные SQLite-снимки](M06-snapshot.md).
 - [M06 — native ZIP и политика резервирования](M06-archive-policy.md).
+- [M06 — offline restore](M06-restore.md).

@@ -401,6 +401,16 @@
       "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48063255451",
       "evidence": "docs/acceptance/M06-archive-policy.md",
       "limits": "22 checks each OS, 8 database payloads, Python verifies and restores native ZIP into disposable profile; Rust verifies Python ZIP. Native restore, filesystem coverage, automatic lifecycle and power-loss excluded."
+    },
+    {
+      "id": "E-M06-005",
+      "scope": "Offline restore with process-exit rollback",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "rust_sha": "9a2675abe7599c6961c76c6ea5570adee731a2c1",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48064469473",
+      "evidence": "docs/acceptance/M06-restore.md",
+      "limits": "9 Linux / 10 Windows checks, 8 databases, exclusive offline synthetic profiles, no startup lock or power-loss guarantee"
     }
   ]
 }

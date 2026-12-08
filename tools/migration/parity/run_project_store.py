@@ -1,0 +1,121 @@
+"""M06/M07: one representative end-to-end account/book/source editing workflow."""
+from __future__ import annotations
+import argparse
+from contextlib import closing
+import json
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+import tempfile
+ROOT=Path(__file__).resolve().parents[3]
+def normalize(value):
+    # Timestamps may differ by seconds across independent processes. Preserve
+    # empty/nonempty state and all other data.
+    if isinstance(value,dict):
+        return {k: ("<timestamp>" if v else v) if k in {"created_at","updated_at","edited_at"} else normalize(v) for k,v in value.items()}
+    if isinstance(value,list):return [normalize(v) for v in value]
+    return value
+def run_python(store,v):
+    op=v["op"]
+    if op=="accounts":return store.list_accounts()
+    if op=="add_account":return store.add_account(login=v["login"],site_user_id=v["site_id"],account_url=v["url"],user_agent=v["agent"])
+    if op=="projects":return store.list_project_ids(v.get("account"))
+    if op=="project":return store.get_project(v["project"])
+    if op=="add_project":return store.add_project(rulate_book_id=v["book"],rulate_url=v["url"],title_ru=v["title"],account_id=v["account"],rulate_chapter_count=v["count"])
+    if op=="pin":return store.set_project_pinned(v["project"],v["value"])
+    if op=="lifecycle":return store.set_project_lifecycle_status(v["project"],v["value"])
+    if op=="prompt":return store.get_project_translation_prompt(v["project"])
+    if op=="save_prompt":return store.save_project_translation_prompt(v["project"],name=v["name"],text=v["text"])
+    if op=="sources":return store.list_sources(v["project"])
+    if op=="chapters":return store.list_source_chapters(v["source"])
+    if op=="chapter":return store.get_source_chapter(v["source"],v["index"])
+    if op=="edit_source":return store.save_source_chapter_edit(project_source_id=v["source"],chapter_index=v["index"],edited_text=v["text"])
+    if op=="auto_check":return store.set_source_auto_check(v["source"],v["value"])
+    if op=="glossary":return store.list_project_glossary(v["project"])
+    if op=="replace_glossary":return store.replace_project_glossary(v["project"],v["items"])
+    raise AssertionError(op)
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--candidate",type=Path,required=True)
+    parser.add_argument("--out",type=Path,required=True)
+    args=parser.parse_args();args.out.mkdir(parents=True,exist_ok=True)
+    sys.path.insert(0,str(ROOT/"src"))
+    with tempfile.TemporaryDirectory(prefix="fuul-project-") as directory:
+        root=Path(directory);home=root/"home";home.mkdir()
+        os.environ.update(HOME=str(home),USERPROFILE=str(home),LOCALAPPDATA=str(home/"local"),APPDATA=str(home/"roaming"),FULL_CYCLE_DATA_DIR=str(root/"isolated"/"data"))
+        from full_cycle_app.storage.store import ProjectStore
+        py=root/"python"/"projects.sqlite3";rs=root/"rust"/"projects.sqlite3"
+        py.parent.mkdir();rs.parent.mkdir();(rs.parent/".fuul-test-profile").write_bytes(b"disposable\n")
+        store=ProjectStore(py)
+        account=store.add_account(login="owner",site_user_id=1001)
+        project=store.add_project(rulate_book_id=1,rulate_url="https://example.test/1",title_ru="Первая книга",account_id=account)
+        source=store.add_or_update_source(project_id=project,source_book_id=10,source_url="https://example.test/book/10",domain="example.test",external_book_id="10",toc_count=2)
+        store.save_source_chapters(project_source_id=source,chapters=[
+            {"chapter_index":i,"chapter_title":f"第{i}章","chapter_url":f"https://example.test/{i}","source_text":f"原文 {i}","parse_status":"saved"} for i in (2,1)])
+        store.save_chapter_translations(project_source_id=source,translations=[{"chapter_index":1,"translated_html":"<p>Перевод</p>","translated_text":"Перевод"}])
+        store.close()
+        with closing(sqlite3.connect(py)) as a,closing(sqlite3.connect(rs)) as b:a.backup(b)
+        commands=[
+            {"op":"accounts"},
+            {"op":"add_account","login":" second ","site_id":1002,"url":" https://example.test/owner ","agent":" agent "},
+            {"op":"add_account","login":"second","site_id":1002,"url":"","agent":"changed"},
+            {"op":"add_project","book":2,"url":" https://example.test/book2 ","title":" Вторая книга ","account":2,"count":-5},
+            {"op":"accounts"},{"op":"projects"},{"op":"projects","account":account},{"op":"project","project":2},
+            {"op":"pin","project":project,"value":True},{"op":"pin","project":project,"value":True},
+            {"op":"lifecycle","project":project,"value":" COMPLETED "},{"op":"project","project":project},
+            {"op":"prompt","project":project},{"op":"save_prompt","project":project,"name":" ","text":" Правила перевода "},
+            {"op":"prompt","project":project},{"op":"prompt","project":2},
+            {"op":"sources","project":project},{"op":"chapters","source":source},
+            {"op":"edit_source","source":source,"index":1,"text":" 修订 🐼\n"},
+            {"op":"chapter","source":source,"index":1},
+            {"op":"edit_source","source":source,"index":2,"text":"Вторая правка"},
+            {"op":"chapters","source":source},
+            {"op":"auto_check","source":source,"value":False},{"op":"auto_check","source":source,"value":True},
+            {"op":"sources","project":project},
+            {"op":"replace_glossary","project":project,"items":[{"original":" 蝙蝠侠 ","rus":"Бэтмен","note":"имя"},{"original":"蝙蝠侠","rus":"дубль"},{"original":"系统","translation":"Система"},{"original":" "}]},
+            {"op":"glossary","project":project},{"op":"glossary","project":2},
+            {"op":"replace_glossary","project":2,"items":[{"original":"蝙蝠侠","rus":"другое имя"}]},
+            {"op":"glossary","project":project},
+            {"op":"save_prompt","project":project,"name":"bad","text":" "},
+            {"op":"edit_source","source":source,"index":999,"text":"missing"},
+            {"op":"lifecycle","project":project,"value":"invalid"},
+            {"op":"add_project","book":1,"url":"https://example.test/duplicate","title":"Duplicate","account":2,"count":0},
+            {"op":"project","project":project},{"op":"chapters","source":source},
+        ]
+        expected=[];store=ProjectStore(py)
+        for command in commands:
+            try:expected.append({"ok":True,"value":normalize(run_python(store,command))})
+            except (ValueError,sqlite3.IntegrityError):
+                store._conn.rollback()
+                expected.append({"ok":False})
+        store.close()
+        result=subprocess.run([str(args.candidate.resolve()),str(rs)],input="".join(json.dumps(c,ensure_ascii=True)+"\n" for c in commands),encoding="utf-8",capture_output=True,timeout=60)
+        assert result.returncode==0 and not result.stderr,result.stderr
+        actual=[json.loads(line) for line in result.stdout.splitlines()]
+        actual=[{"ok":True,"value":normalize(v["value"])} if v["ok"] else {"ok":False} for v in actual]
+        assert len(actual)==len(expected)
+        for i,(a,b) in enumerate(zip(actual,expected)):assert a==b,(commands[i],a,b)
+        # Re-open the Rust-written DB using the real Python application.
+        check=ProjectStore(rs)
+        assert check.get_project(project)["account_id"]==account
+        first=check.get_source_chapter(source,1)
+        assert first["source_text"]=="原文 1" and first["edited_source_text"]==" 修订 🐼\n"
+        assert first["translation_status"]=="stale" and first["translated_text"]=="Перевод"
+        assert check.get_project_translation_prompt(project)=={"name":"__custom__","text":"Правила перевода"}
+        assert check.get_project_translation_prompt(2)=={"name":"","text":""}
+        check.close()
+        tables=("rulate_accounts","projects","project_sources","source_chapters","project_glossary")
+        with closing(sqlite3.connect(py)) as a,closing(sqlite3.connect(rs)) as b:
+            a.row_factory=b.row_factory=sqlite3.Row
+            for table in tables:
+                left=normalize([dict(r) for r in a.execute(f"SELECT * FROM {table} ORDER BY id")])
+                right=normalize([dict(r) for r in b.execute(f"SELECT * FROM {table} ORDER BY id")])
+                assert left==right,table
+            assert b.execute("PRAGMA quick_check").fetchone()[0]=="ok"
+        report={"status":"PASS","operations":len(commands),"errors_checked":sum(not r["ok"] for r in expected),"tables_compared":list(tables),"scope":"existing current Python schema, single-owner CRUD subset, no migrations, full source URL identity, translation write or GUI"}
+    (args.out/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+    print(json.dumps(report))
+    return 0
+if __name__=="__main__":raise SystemExit(main())
