@@ -355,7 +355,11 @@ where
     let tx = tx_path(&root)?;
     let items = plan_items(&plan)?;
     for item in items {
-        validate_live(&root, item, "live data changed before restore; preserve prepared journal")?;
+        validate_live(
+            &root,
+            item,
+            "live data changed before restore; preserve prepared journal",
+        )?;
     }
     mark(&tx, "applying")?;
     let apply = apply_restore(&root, &tx, items, &mut after_replace);
