@@ -1,7 +1,7 @@
 # Owner-approved FUUL architecture policy. Changes are shared-contract changes.
 baseline = "5648214f43e4ee9f271a00bb69cfd2c29e9323b4"
 python_reference = "1d137e2da8e8ede685e4194e6a45670ecd29a3a5"
-toolchain = "1.85.1"
+toolchain = "1.100.1"
 
 [limits]
 production_warn = 400
