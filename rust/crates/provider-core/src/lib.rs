@@ -4,6 +4,9 @@ pub mod failover;
 pub mod failure;
 mod ordered_json;
 pub mod request;
+pub mod key_pool;
+pub mod scheduler;
+pub mod scheduler_registry;
 
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
