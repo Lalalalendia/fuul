@@ -32,7 +32,7 @@ impl Limits {
     }
 }
 
-fn priority(role: &str) -> i64 {
+pub(crate) fn priority(role: &str) -> i64 {
     match role {
         "repair_verify" => 0,
         "missing_unit_repair"

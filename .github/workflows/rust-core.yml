@@ -88,6 +88,7 @@ jobs:
           python tools/migration/parity/run_provider_contract.py --candidate "rust/target/debug/provider_contract_probe${suffix}" --out core-evidence/provider-contract
           python tools/migration/parity/run_provider_scheduler.py --candidate "rust/target/debug/provider_scheduler_probe${suffix}" --out core-evidence/provider-scheduler
           python tools/migration/parity/run_rpd_ledger.py --candidate "rust/target/debug/rpd_ledger_probe${suffix}" --out core-evidence/rpd-ledger
+          python tools/migration/parity/run_network_quota.py --candidate "rust/target/debug/network_quota_probe${suffix}" --out core-evidence/network-quota
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
