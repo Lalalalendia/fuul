@@ -689,8 +689,417 @@
         "tests/test_rulate_paced_request_paths.py::test_fragment_http_429_is_not_saved_as_html",
         "tests/test_rulate_paced_request_paths.py::test_cover_request_obeys_global_rate_and_429_stops_fallback"
       ],
-      "status": "BASELINE_STATIC_ONLY",
-      "limits": "Module skipped during collection: PyQt6.QtCore unavailable; no case executed."
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "5 tests passed with real PyQt6 in Windows CI; local Linux collection skipped, network mocked."
+    },
+    {
+      "id": "C-ACCOUNTS-002",
+      "feature_id": "ACCOUNTS-002",
+      "behavior": "Архивировать только отсутствующие книги текущего аккаунта при доказанной полноте каталога; не удалять данные и не затрагивать чужой аккаунт; блокировать пустые, повторяющиеся, неполные и подозрительно сокращённые каталоги, login redirect и pagination.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/rulate/account_books.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/projects/repository.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_account_catalog_auto_archive.py::test_verified_account_catalog_archives_missing_projects_but_keeps_data_and_other_account",
+        "tests/test_account_catalog_auto_archive.py::test_incomplete_empty_invalid_or_duplicated_catalog_never_archives",
+        "tests/test_account_catalog_auto_archive.py::test_mass_missing_guard_prevents_archiving_on_partial_stats",
+        "tests/test_account_catalog_auto_archive.py::test_catalog_confidence_rejects_login_redirect_pagination_and_general_links",
+        "tests/test_account_catalog_auto_archive.py::test_account_catalog_reader_stable_full_list_is_authoritative"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "C-ACCOUNTS-003",
+      "feature_id": "ACCOUNTS-003",
+      "behavior": "Сохранить ID, этап, индекс, параметры, ошибки и журнал контрольных точек; завершённый run не возвращается как pending.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/accounts/repository.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_account_full_sync_persistence.py::test_account_full_sync_run_survives_restart"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "C-QC-002",
+      "feature_id": "QC-002",
+      "behavior": "Отпечаток учитывает релевантные входы, версию QC и ревизию глоссария; повторно проверяются только устаревшие главы; сохраняются результаты остальных.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/quality/fingerprint.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/quality/service.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_incremental_qc_fingerprint.py::test_qc_fingerprint_changes_only_for_relevant_inputs",
+        "tests/test_incremental_qc_fingerprint.py::test_incremental_qc_rechecks_only_stale_chapter_local_detectors"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "C-QC-003",
+      "feature_id": "QC-003",
+      "behavior": "Уникальные findings получают отдельные ID; повтор unresolved signature переиспользует ID; чужой source unit отклоняет весь batch до записи. Исходный SQL hot path выполняет 4 SELECT на 60 findings, без роста SELECT с размером этого пакета.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/quality_store/findings.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_qc_persistence_batching.py::test_add_findings_batches_ownership_dedup_and_insert",
+        "tests/test_qc_persistence_batching.py::test_add_findings_reuses_existing_and_deduplicates_input_batch",
+        "tests/test_qc_persistence_batching.py::test_add_findings_rejects_foreign_source_unit_before_batch_insert"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "C-PUB-002",
+      "feature_id": "PUB-002",
+      "behavior": "Статус хранится на уровне source chapter; заголовок извлекается из переведённого текста и исключается из тела; созданный remote ID сохраняется до конечного результата, остаётся при ошибке и переиспользуется на повторе; порядок действий визуального uploader защищён исходными проверками.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/publishing/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/publishing/content.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/publishing/chapter_upload.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_publisher_boundary.py::test_publish_state_is_persisted_per_source_chapter",
+        "tests/test_publisher_boundary.py::test_publisher_uses_translated_heading_as_rulate_title",
+        "tests/test_publisher_boundary.py::test_visual_uploader_preserves_proven_rulate_browser_sequence",
+        "tests/test_publisher_boundary.py::test_remote_chapter_id_is_persisted_before_terminal_publish",
+        "tests/test_publisher_boundary.py::test_visual_uploader_retry_reuses_existing_remote_chapter_id"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "C-QC-004",
+      "feature_id": "QC-004",
+      "behavior": "Fast QC включает recap_insert, site_garbage и too_many_short_lines; китайский исходный заголовок не является автоматически плохим русским заголовком.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/quality/service.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/quality/structure.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_reimport_qc_unified.py::test_fast_qc_includes_reimport_site_garbage_and_recap_detectors",
+        "tests/test_reimport_qc_unified.py::test_fast_qc_includes_reimport_broken_structure_detector"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "C-SOURCE-007",
+      "feature_id": "SOURCE-007",
+      "behavior": "Различать HTTP_DIRECT и BROWSER_FETCH, сохранять конечный URL, применять CSS очистку и переносы строк; короткое непустое тело — предупреждение, пустое — ошибка; multipage требует соответствующей навигации.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/http_transport.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_source_http_transport.py::test_http_direct_and_browser_fetch_have_distinct_transport_modes",
+        "tests/test_source_http_transport.py::test_http_chapter_parser_reuses_content_and_remove_selectors",
+        "tests/test_source_http_transport.py::test_http_chapter_path_treats_min_length_as_warning_and_keeps_multipage_gate",
+        "tests/test_source_http_transport.py::test_http_chapter_path_still_rejects_empty_body"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "C-SOURCE-008",
+      "feature_id": "SOURCE-008",
+      "behavior": "При успешном HTTP-first получении чанка Chrome не требуется; controller направляет text parse в соответствующий worker и обрабатывает chunk_finished.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/http_transport.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/controller.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_source_http_first_chunking.py::test_chunk_can_complete_without_starting_browser",
+        "tests/test_source_http_first_chunking.py::test_controller_uses_http_first_chunk_worker"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "C-RULATE-003",
+      "feature_id": "RULATE-003",
+      "behavior": "Хорошая структура не требует переключения; подозрительная пробует второй режим или CKEditor source, но только при тождестве текста; обе плохие версии оставляют retryable ошибку. Учитывать br/div/обычные newlines, короткую заметку, длинный слитный абзац и задержку обновления DOM до reload.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/rulate/chapter_fetch.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/rulate/chapter_structure.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_rulate_editor_layout_recovery.py::test_correct_paragraphs_never_toggle_editor",
+        "tests/test_rulate_editor_layout_recovery.py::test_suspect_paragraphs_flip_whichever_mode_is_current",
+        "tests/test_rulate_editor_layout_recovery.py::test_same_visible_words_different_markup_is_a_safe_improvement",
+        "tests/test_rulate_editor_layout_recovery.py::test_different_chapter_words_are_not_automatically_selected",
+        "tests/test_rulate_editor_layout_recovery.py::test_ckeditor_source_can_recover_both_broken_modes",
+        "tests/test_rulate_editor_layout_recovery.py::test_both_modes_bad_without_recovery_stays_retryable",
+        "tests/test_rulate_editor_layout_recovery.py::test_actual_break_tags_and_div_blocks_count_as_paragraphs",
+        "tests/test_rulate_editor_layout_recovery.py::test_short_single_paragraph_is_not_automatically_broken",
+        "tests/test_rulate_editor_layout_recovery.py::test_suspect_long_run_even_when_other_short_paragraphs_exist",
+        "tests/test_rulate_editor_layout_recovery.py::test_plain_newlines_are_made_visible_in_html_preview",
+        "tests/test_rulate_editor_layout_recovery.py::test_real_html_paragraphs_keep_original_markup",
+        "tests/test_rulate_editor_layout_recovery.py::test_toggle_reload_does_not_depend_on_immediate_dom_flip"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "C-STATS-001",
+      "feature_id": "STATS-001",
+      "behavior": "Одна запись на проект/дату, обновление заменяет прошлую запись; агрегаты по периодам и аккаунту; full-history marker не сбрасывается временной ошибкой; один период на проект, сначала недостающие, затем старые данные.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/statistics/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/rulate/statistics.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_rulate_statistics.py::test_daily_stats_are_upserted_and_aggregated",
+        "tests/test_rulate_statistics.py::test_full_history_state_is_durable",
+        "tests/test_rulate_statistics.py::test_stat_url_matches_legacy_rulate_endpoint",
+        "tests/test_rulate_statistics.py::test_stats_sync_uses_only_one_period_per_project",
+        "tests/test_rulate_statistics.py::test_statistics_sync_prioritizes_missing_then_oldest_date"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "C-TRANS-006",
+      "feature_id": "TRANS-006",
+      "behavior": "Замена только видимого текста, не URL/атрибутов; literal/whole-word/regex и backreferences; локальное удаление не удаляет source row; массовая замена помечает edited и сбрасывает устаревшие QC/provenance; UI имеет текущую главу/всю книгу.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/text_replace.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/ui/editor/window.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_translation_editor_replace.py::test_visible_html_replace_preserves_markup_and_skips_attributes",
+        "tests/test_translation_editor_replace.py::test_replace_supports_case_whole_word_and_regex",
+        "tests/test_translation_editor_replace.py::test_editor_exposes_local_delete_scroll_advance_and_bulk_replace",
+        "tests/test_translation_editor_replace.py::test_project_store_has_translation_delete_and_bulk_replace_paths"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "C-TRANS-007",
+      "feature_id": "TRANS-007",
+      "behavior": "Нормализовать словесные русские номера, выбирать русский заголовок перевода, исправлять ошибочный номер по доказанному source index; QC сигнализирует mismatch; удалить только реально дублированный heading, сохранить обычный первый абзац, выделять строку QC в UI.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/chapter_titles.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/publishing/content.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/quality/service.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/ui/editor/window.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_translation_editor_russian_titles.py::test_old_parser_style_russian_ordinals_are_normalized",
+        "tests/test_translation_editor_russian_titles.py::test_editor_uses_russian_first_paragraph_title_instead_of_source_chinese",
+        "tests/test_translation_editor_russian_titles.py::test_source_number_safely_repairs_wrong_translated_number_for_display_and_publish",
+        "tests/test_translation_editor_russian_titles.py::test_qc_detects_word_number_mismatch_against_actual_chapter",
+        "tests/test_translation_editor_russian_titles.py::test_duplicate_heading_paragraph_is_removed_automatically",
+        "tests/test_translation_editor_russian_titles.py::test_nonduplicate_first_paragraph_is_not_removed",
+        "tests/test_translation_editor_russian_titles.py::test_editor_source_contract_uses_russian_titles_and_row_wide_qc_highlight"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "C-SOURCE-009",
+      "feature_id": "SOURCE-009",
+      "behavior": "Перестановка сохраняет stable ID, исходный/переведённый текст и связанную метаинформацию; видимый subset не двигает скрытые слоты; path-sensitive context, glossary map, size cache и генерации инвалидируются; UI drag/drop сохраняет порядок.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/project_manager.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/ui/editor/window.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_translation_editor_chapter_reorder.py::test_reorder_source_chapters_moves_identity_and_linked_metadata_atomically",
+        "tests/test_translation_editor_chapter_reorder.py::test_reorder_accepts_translated_visible_subset_without_moving_hidden_slots",
+        "tests/test_translation_editor_chapter_reorder.py::test_project_manager_invalidates_path_sensitive_artifacts_after_reorder",
+        "tests/test_translation_editor_chapter_reorder.py::test_translation_editor_exposes_internal_drag_drop_and_persistent_reorder_contract"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "C-TRANS-008",
+      "feature_id": "TRANS-008",
+      "behavior": "Failed status не перезаписывает готовый/manual перевод; retry ограничен точным контекстом неудачных сохранённых глав; fresh selection и неполное завершение предлагают только missing, автоматическая публикация при missing останавливается.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/lifecycle.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_translation_failed_retry.py::test_failed_retry_scope_excludes_durable_manual_and_unsaved_chapters",
+        "tests/test_translation_failed_retry.py::test_gemini_controller_persists_exact_retry_context_after_failure",
+        "tests/test_translation_failed_retry.py::test_manual_failure_dialog_restarts_only_failed_chapters_as_fresh_selection",
+        "tests/test_translation_failed_retry.py::test_partial_terminal_result_offers_missing_only_and_blocks_autopublish"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "C-STATS-002",
+      "feature_id": "STATS-002",
+      "behavior": "Сохранять начало, конец, порядок и всплески, не превышать целевой размер в проверенном сценарии; короткий ряд не изменять.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/statistics/charts.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_statistics_chart_utils.py::test_downsample_minmax_preserves_endpoints_and_spike",
+        "tests/test_statistics_chart_utils.py::test_downsample_minmax_returns_small_series_unchanged"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "C-ADS-001",
+      "feature_id": "ADS-001",
+      "behavior": "Графики строятся по сохранённой дневной статистике; цена учитывает возраст регистрации, кампании и пересечения сохраняются; ROI и прирост сравниваются с не рекламной базой с учётом наблюдаемых дней.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/statistics/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/rulate/advertising.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_statistics_charts_and_ads.py::test_chart_series_and_id_growth_use_persisted_daily_stats",
+        "tests/test_statistics_charts_and_ads.py::test_ad_price_and_campaign_overlap_are_durable",
+        "tests/test_statistics_charts_and_ads.py::test_ad_analytics_compare_campaign_with_non_ad_baseline"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "C-BOOSTY-004",
+      "feature_id": "BOOSTY-004",
+      "behavior": "Аккаунт ищется по creator slug, auth status сохраняется; uncertain и причина остаются в БД без увеличения retry_count.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/repository.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_boosty_queue_repository.py::test_boosty_account_lookup_and_auth_status",
+        "tests/test_boosty_queue_repository.py::test_boosty_uncertain_status_is_persisted_without_retry"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+    },
+    {
+      "id": "C-COMMON-002",
+      "feature_id": "COMMON-002",
+      "behavior": "Удалённый Qt worker считается завершённым; несвязанные RuntimeError не поглощаются; после модального окна заново проверяется актуальность worker, единый sink логов chunk parser.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/common/qt_lifecycle.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_runtime_worker_lifecycle_regressions.py::test_deleted_qt_worker_is_treated_as_finished",
+        "tests/test_runtime_worker_lifecycle_regressions.py::test_unrelated_runtime_error_is_not_swallowed",
+        "tests/test_runtime_worker_lifecycle_regressions.py::test_manual_chrome_expiry_revalidates_worker_after_modal_dialog",
+        "tests/test_runtime_worker_lifecycle_regressions.py::test_chunk_parser_has_single_console_log_sink"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
     }
   ]
 }

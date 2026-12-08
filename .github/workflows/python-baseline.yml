@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2022]
-        batch: [initial, batch3]
+        batch: [initial, batch3, batch4]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
@@ -45,6 +45,9 @@ jobs:
       - name: Validate registry links and produce full test ledger
         if: always()
         run: python tools/migration/check_registry.py --inventory baseline-evidence/inventory.json --out baseline-evidence
+      - name: Produce static review queue (no execution permission)
+        if: always()
+        run: python tools/migration/build_review_queue.py --inventory baseline-evidence/inventory.json --ledger baseline-evidence/test-ledger.json --out baseline-evidence/review-queue.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

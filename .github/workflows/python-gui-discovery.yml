@@ -5,6 +5,7 @@ on:
     paths:
       - 'tools/migration/gui_probe.py'
       - 'tools/migration/requirements-gui-candidate.txt'
+      - 'tools/migration/requirements-windows-gui.txt'
       - 'tools/migration/requirements-reviewed.txt'
       - '.github/workflows/python-gui-discovery.yml'
   workflow_dispatch:
@@ -25,7 +26,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force gui-evidence | Out-Null
-          python -m pip install -r tools/migration/requirements-gui-candidate.txt
+          python -m pip install -r tools/migration/requirements-windows-gui.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m pip freeze | Out-File -Encoding utf8 gui-evidence/pip-freeze.txt
           python -m pip check

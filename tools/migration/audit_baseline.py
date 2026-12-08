@@ -49,6 +49,27 @@ BATCH3 = (
     "test_source_missing_page_detection.py",
 )
 
+BATCH4 = (
+    "test_account_catalog_auto_archive.py",
+    "test_account_full_sync_persistence.py",
+    "test_incremental_qc_fingerprint.py",
+    "test_qc_persistence_batching.py",
+    "test_publisher_boundary.py",
+    "test_reimport_qc_unified.py",
+    "test_source_http_transport.py",
+    "test_source_http_first_chunking.py",
+    "test_rulate_editor_layout_recovery.py",
+    "test_rulate_statistics.py",
+    "test_translation_editor_replace.py",
+    "test_translation_editor_russian_titles.py",
+    "test_translation_editor_chapter_reorder.py",
+    "test_translation_failed_retry.py",
+    "test_statistics_chart_utils.py",
+    "test_statistics_charts_and_ads.py",
+    "test_boosty_queue_repository.py",
+    "test_runtime_worker_lifecycle_regressions.py",
+)
+
 def included(p):
     return "__pycache__" not in p.parts and p.suffix not in (".pyc", ".pyo")
 
@@ -126,7 +147,7 @@ def inventory():
             "syntax_errors": errors, "notes": "AST declarations are not pytest collected cases. Import candidates are not a dependency lock."}
 
 def run_reviewed(out, batch):
-    selected, expected = (REVIEWED, 68) if batch == 'initial' else (BATCH3, 67)
+    selected, expected = {'initial': (REVIEWED, 68), 'batch3': (BATCH3, 67), 'batch4': (BATCH4, 73)}[batch]
     # Disposable copy, no inherited API tokens or repository credentials; only reviewed tests.
     with tempfile.TemporaryDirectory(prefix="fuul-baseline-") as directory:
         root = Path(directory)
@@ -146,7 +167,7 @@ def run_reviewed(out, batch):
         (out / "architecture.txt").write_text(arch.stdout + arch.stderr, encoding="utf-8")
         findings = [line for line in arch.stdout.splitlines() if line.startswith(" - ")]
         assert arch.returncode == 1 and len(findings) == 19, "architecture baseline changed; investigate"
-        cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+        cmd = [sys.executable, str(ROOT / "tools/migration/offline_pytest.py"), "-q", "-p", "no:cacheprovider",
                "--basetemp", str(root / "pytest"), "--junitxml", str(out / "reviewed.xml"),
                *["tests/" + name for name in selected]]
         result = subprocess.run(cmd, cwd=root, env=env, capture_output=True, encoding="utf-8", timeout=180)
@@ -172,7 +193,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--run-reviewed", action="store_true")
-    parser.add_argument("--batch", choices=("initial", "batch3"), default="initial")
+    parser.add_argument("--batch", choices=("initial", "batch3", "batch4"), default="initial")
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)

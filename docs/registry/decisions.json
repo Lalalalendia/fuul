@@ -719,6 +719,415 @@
         "tests/test_rulate_paced_request_paths.py::test_cover_request_obeys_global_rate_and_429_stops_fallback"
       ],
       "decision": "Сохранить известное поведение; историческая причина требует подтверждения, если не доказана явно."
+    },
+    {
+      "id": "H-ACCOUNTS-002",
+      "title": "Архивация пропавших книг только по подтверждённому каталогу",
+      "scope": "historical_baseline",
+      "feature_id": "ACCOUNTS-002",
+      "status": "INFERRED",
+      "rationale": "Тесты защищают от массовой ложной архивации при неполном ответе сайта.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/rulate/account_books.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/projects/repository.py"
+        },
+        "tests/test_account_catalog_auto_archive.py::test_verified_account_catalog_archives_missing_projects_but_keeps_data_and_other_account",
+        "tests/test_account_catalog_auto_archive.py::test_incomplete_empty_invalid_or_duplicated_catalog_never_archives",
+        "tests/test_account_catalog_auto_archive.py::test_mass_missing_guard_prevents_archiving_on_partial_stats",
+        "tests/test_account_catalog_auto_archive.py::test_catalog_confidence_rejects_login_redirect_pagination_and_general_links",
+        "tests/test_account_catalog_auto_archive.py::test_account_catalog_reader_stable_full_list_is_authoritative"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-ACCOUNTS-003",
+      "title": "Продолжение полной синхронизации аккаунта после перезапуска",
+      "scope": "historical_baseline",
+      "feature_id": "ACCOUNTS-003",
+      "status": "INFERRED",
+      "rationale": "Локальная SQLite-проверка закрытия/повторного открытия.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/accounts/repository.py"
+        },
+        "tests/test_account_full_sync_persistence.py::test_account_full_sync_run_survives_restart"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-QC-002",
+      "title": "Инкрементальная проверка только изменившихся глав",
+      "scope": "historical_baseline",
+      "feature_id": "QC-002",
+      "status": "INFERRED",
+      "rationale": "Не заменять частичную проверку полным повтором без измерений.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/quality/fingerprint.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/quality/service.py"
+        },
+        "tests/test_incremental_qc_fingerprint.py::test_qc_fingerprint_changes_only_for_relevant_inputs",
+        "tests/test_incremental_qc_fingerprint.py::test_incremental_qc_rechecks_only_stale_chapter_local_detectors"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-QC-003",
+      "title": "Пакетная запись findings с проверкой принадлежности",
+      "scope": "historical_baseline",
+      "feature_id": "QC-003",
+      "status": "INFERRED",
+      "rationale": "Регрессионные утверждения фиксируют дедупликацию, целостность владения и стоимость SQL; точное число SELECT не обязано быть тем же на Rust, измерять результат.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/quality_store/findings.py"
+        },
+        "tests/test_qc_persistence_batching.py::test_add_findings_batches_ownership_dedup_and_insert",
+        "tests/test_qc_persistence_batching.py::test_add_findings_reuses_existing_and_deduplicates_input_batch",
+        "tests/test_qc_persistence_batching.py::test_add_findings_rejects_foreign_source_unit_before_batch_insert"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-PUB-002",
+      "title": "Долговечное состояние публикации и повтор с существующим remote ID",
+      "scope": "historical_baseline",
+      "feature_id": "PUB-002",
+      "status": "INFERRED",
+      "rationale": "Не потерять защиту от повторного создания главы при частичной публикации.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/publishing/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/publishing/content.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/publishing/chapter_upload.py"
+        },
+        "tests/test_publisher_boundary.py::test_publish_state_is_persisted_per_source_chapter",
+        "tests/test_publisher_boundary.py::test_publisher_uses_translated_heading_as_rulate_title",
+        "tests/test_publisher_boundary.py::test_visual_uploader_preserves_proven_rulate_browser_sequence",
+        "tests/test_publisher_boundary.py::test_remote_chapter_id_is_persisted_before_terminal_publish",
+        "tests/test_publisher_boundary.py::test_visual_uploader_retry_reuses_existing_remote_chapter_id"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-QC-004",
+      "title": "Единая проверка структурного мусора и вставок при переводе/реимпорте",
+      "scope": "historical_baseline",
+      "feature_id": "QC-004",
+      "status": "INFERRED",
+      "rationale": "Проверки предотвращают расхождение QC разных входных путей.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/quality/service.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/quality/structure.py"
+        },
+        "tests/test_reimport_qc_unified.py::test_fast_qc_includes_reimport_site_garbage_and_recap_detectors",
+        "tests/test_reimport_qc_unified.py::test_fast_qc_includes_reimport_broken_structure_detector"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-SOURCE-007",
+      "title": "HTTP и browser transport сохраняют разные режимы, общую очистку и границы навигации",
+      "scope": "historical_baseline",
+      "feature_id": "SOURCE-007",
+      "status": "INFERRED",
+      "rationale": "Исходные комментарии объясняют различие минимальной длины и недопустимой пустоты.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/http_transport.py"
+        },
+        "tests/test_source_http_transport.py::test_http_direct_and_browser_fetch_have_distinct_transport_modes",
+        "tests/test_source_http_transport.py::test_http_chapter_parser_reuses_content_and_remove_selectors",
+        "tests/test_source_http_transport.py::test_http_chapter_path_treats_min_length_as_warning_and_keeps_multipage_gate",
+        "tests/test_source_http_transport.py::test_http_chapter_path_still_rejects_empty_body"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-SOURCE-008",
+      "title": "HTTP-first сбор полного чанка без запуска браузера",
+      "scope": "historical_baseline",
+      "feature_id": "SOURCE-008",
+      "status": "INFERRED",
+      "rationale": "Mock transport и статическая проверка; экономию реального времени ещё измерять.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/http_transport.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/controller.py"
+        },
+        "tests/test_source_http_first_chunking.py::test_chunk_can_complete_without_starting_browser",
+        "tests/test_source_http_first_chunking.py::test_controller_uses_http_first_chunk_worker"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-RULATE-003",
+      "title": "Восстановление структуры главы без подмены слов",
+      "scope": "historical_baseline",
+      "feature_id": "RULATE-003",
+      "status": "INFERRED",
+      "rationale": "Регрессии против потери абзацев и подмены текста, обе настройки редактора могут быть корректны.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/rulate/chapter_fetch.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/rulate/chapter_structure.py"
+        },
+        "tests/test_rulate_editor_layout_recovery.py::test_correct_paragraphs_never_toggle_editor",
+        "tests/test_rulate_editor_layout_recovery.py::test_suspect_paragraphs_flip_whichever_mode_is_current",
+        "tests/test_rulate_editor_layout_recovery.py::test_same_visible_words_different_markup_is_a_safe_improvement",
+        "tests/test_rulate_editor_layout_recovery.py::test_different_chapter_words_are_not_automatically_selected",
+        "tests/test_rulate_editor_layout_recovery.py::test_ckeditor_source_can_recover_both_broken_modes",
+        "tests/test_rulate_editor_layout_recovery.py::test_both_modes_bad_without_recovery_stays_retryable",
+        "tests/test_rulate_editor_layout_recovery.py::test_actual_break_tags_and_div_blocks_count_as_paragraphs",
+        "tests/test_rulate_editor_layout_recovery.py::test_short_single_paragraph_is_not_automatically_broken",
+        "tests/test_rulate_editor_layout_recovery.py::test_suspect_long_run_even_when_other_short_paragraphs_exist",
+        "tests/test_rulate_editor_layout_recovery.py::test_plain_newlines_are_made_visible_in_html_preview",
+        "tests/test_rulate_editor_layout_recovery.py::test_real_html_paragraphs_keep_original_markup",
+        "tests/test_rulate_editor_layout_recovery.py::test_toggle_reload_does_not_depend_on_immediate_dom_flip"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-STATS-001",
+      "title": "Upsert статистики, состояние синхронизации и выбор периода",
+      "scope": "historical_baseline",
+      "feature_id": "STATS-001",
+      "status": "INFERRED",
+      "rationale": "Тесты фиксируют исходные агрегаты и очередь синхронизации.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/statistics/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/rulate/statistics.py"
+        },
+        "tests/test_rulate_statistics.py::test_daily_stats_are_upserted_and_aggregated",
+        "tests/test_rulate_statistics.py::test_full_history_state_is_durable",
+        "tests/test_rulate_statistics.py::test_stat_url_matches_legacy_rulate_endpoint",
+        "tests/test_rulate_statistics.py::test_stats_sync_uses_only_one_period_per_project",
+        "tests/test_rulate_statistics.py::test_statistics_sync_prioritizes_missing_then_oldest_date"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-TRANS-006",
+      "title": "Безопасная замена видимого HTML и локальное удаление перевода",
+      "scope": "historical_baseline",
+      "feature_id": "TRANS-006",
+      "status": "INFERRED",
+      "rationale": "Комментарии тестов фиксируют защиту разметки и исходных глав.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/text_replace.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/ui/editor/window.py"
+        },
+        "tests/test_translation_editor_replace.py::test_visible_html_replace_preserves_markup_and_skips_attributes",
+        "tests/test_translation_editor_replace.py::test_replace_supports_case_whole_word_and_regex",
+        "tests/test_translation_editor_replace.py::test_editor_exposes_local_delete_scroll_advance_and_bulk_replace",
+        "tests/test_translation_editor_replace.py::test_project_store_has_translation_delete_and_bulk_replace_paths"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-TRANS-007",
+      "title": "Русские названия глав и проверка дублированного заголовка",
+      "scope": "historical_baseline",
+      "feature_id": "TRANS-007",
+      "status": "INFERRED",
+      "rationale": "Проверки не допускают потери начала главы и ошибочного номера при публикации.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/chapter_titles.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/publishing/content.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/quality/service.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/ui/editor/window.py"
+        },
+        "tests/test_translation_editor_russian_titles.py::test_old_parser_style_russian_ordinals_are_normalized",
+        "tests/test_translation_editor_russian_titles.py::test_editor_uses_russian_first_paragraph_title_instead_of_source_chinese",
+        "tests/test_translation_editor_russian_titles.py::test_source_number_safely_repairs_wrong_translated_number_for_display_and_publish",
+        "tests/test_translation_editor_russian_titles.py::test_qc_detects_word_number_mismatch_against_actual_chapter",
+        "tests/test_translation_editor_russian_titles.py::test_duplicate_heading_paragraph_is_removed_automatically",
+        "tests/test_translation_editor_russian_titles.py::test_nonduplicate_first_paragraph_is_not_removed",
+        "tests/test_translation_editor_russian_titles.py::test_editor_source_contract_uses_russian_titles_and_row_wide_qc_highlight"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-SOURCE-009",
+      "title": "Перестановка глав с сохранением идентичности и зависимых артефактов",
+      "scope": "historical_baseline",
+      "feature_id": "SOURCE-009",
+      "status": "INFERRED",
+      "rationale": "Не реализовывать сортировку как перестановку одних индексов, оставляющую данные и кэши на старых местах.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/project_manager.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/ui/editor/window.py"
+        },
+        "tests/test_translation_editor_chapter_reorder.py::test_reorder_source_chapters_moves_identity_and_linked_metadata_atomically",
+        "tests/test_translation_editor_chapter_reorder.py::test_reorder_accepts_translated_visible_subset_without_moving_hidden_slots",
+        "tests/test_translation_editor_chapter_reorder.py::test_project_manager_invalidates_path_sensitive_artifacts_after_reorder",
+        "tests/test_translation_editor_chapter_reorder.py::test_translation_editor_exposes_internal_drag_drop_and_persistent_reorder_contract"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-TRANS-008",
+      "title": "Повтор только незавершённых переводов и блокировка автопубликации",
+      "scope": "historical_baseline",
+      "feature_id": "TRANS-008",
+      "status": "INFERRED",
+      "rationale": "Защита уже переведённых глав и границы автоматического режима.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/lifecycle.py"
+        },
+        "tests/test_translation_failed_retry.py::test_failed_retry_scope_excludes_durable_manual_and_unsaved_chapters",
+        "tests/test_translation_failed_retry.py::test_gemini_controller_persists_exact_retry_context_after_failure",
+        "tests/test_translation_failed_retry.py::test_manual_failure_dialog_restarts_only_failed_chapters_as_fresh_selection",
+        "tests/test_translation_failed_retry.py::test_partial_terminal_result_offers_missing_only_and_blocks_autopublish"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-STATS-002",
+      "title": "Сжатие графика без потери экстремума",
+      "scope": "historical_baseline",
+      "feature_id": "STATS-002",
+      "status": "INFERRED",
+      "rationale": "Обычное усреднение может скрыть пики; проверка фиксирует наблюдаемый результат.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/statistics/charts.py"
+        },
+        "tests/test_statistics_chart_utils.py::test_downsample_minmax_preserves_endpoints_and_spike",
+        "tests/test_statistics_chart_utils.py::test_downsample_minmax_returns_small_series_unchanged"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-ADS-001",
+      "title": "Цена, непересечение кампаний и аналитика окупаемости",
+      "scope": "historical_baseline",
+      "feature_id": "ADS-001",
+      "status": "INFERRED",
+      "rationale": "Исторические формулы и пороги следует извлечь отдельно, не считать данный пример их полной спецификацией.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/statistics/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/rulate/advertising.py"
+        },
+        "tests/test_statistics_charts_and_ads.py::test_chart_series_and_id_growth_use_persisted_daily_stats",
+        "tests/test_statistics_charts_and_ads.py::test_ad_price_and_campaign_overlap_are_durable",
+        "tests/test_statistics_charts_and_ads.py::test_ad_analytics_compare_campaign_with_non_ad_baseline"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-BOOSTY-004",
+      "title": "Состояние аккаунта и неопределённой публикации в хранилище",
+      "scope": "historical_baseline",
+      "feature_id": "BOOSTY-004",
+      "status": "INFERRED",
+      "rationale": "Связано с BOOSTY-001; отдельная проверка реального SQLite.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/boosty/repository.py"
+        },
+        "tests/test_boosty_queue_repository.py::test_boosty_account_lookup_and_auth_status",
+        "tests/test_boosty_queue_repository.py::test_boosty_uncertain_status_is_persisted_without_retry"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
+    },
+    {
+      "id": "H-COMMON-002",
+      "title": "Жизненный цикл Qt worker и обработка устаревших объектов",
+      "scope": "historical_baseline",
+      "feature_id": "COMMON-002",
+      "status": "INFERRED",
+      "rationale": "Тесты и source checks фиксируют вложенный event loop и последствия stale worker.",
+      "source_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/common/qt_lifecycle.py"
+        },
+        "tests/test_runtime_worker_lifecycle_regressions.py::test_deleted_qt_worker_is_treated_as_finished",
+        "tests/test_runtime_worker_lifecycle_regressions.py::test_unrelated_runtime_error_is_not_swallowed",
+        "tests/test_runtime_worker_lifecycle_regressions.py::test_manual_chrome_expiry_revalidates_worker_after_modal_dialog",
+        "tests/test_runtime_worker_lifecycle_regressions.py::test_chunk_parser_has_single_console_log_sink"
+      ],
+      "decision": "Сохранить поведение; историческую причину отделять от наблюдаемого контракта."
     }
   ]
 }

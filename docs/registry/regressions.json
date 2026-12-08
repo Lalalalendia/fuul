@@ -22,7 +22,8 @@
       "issue": "https://github.com/Lalalalendia/fuul/issues/4",
       "evidence_id": "E-M01-004",
       "reproduction": "CI Windows 48040701522/job/147388943850; os.replace at backup.py:412; WinError 5",
-      "notes": "with sqlite3.connect manages transactions, does not close connection. Hypothesis: test retains open connection. Separate diagnostic with explicit close required; no baseline test modification."
+      "notes": "with sqlite3.connect manages transactions, does not close connection. Hypothesis: test retains open connection. Separate diagnostic with explicit close required; no baseline test modification. Windows explicit-close and held-open diagnostics now distinguish the handle condition; injected mixed generation observed on both platforms. Real production startup recovery and approved transactional semantics remain open.",
+      "followup_evidence_id": "E-M01-014"
     },
     {
       "id": "BASE-RESTORE-002",
@@ -34,7 +35,8 @@
       "issue": "https://github.com/Lalalalendia/fuul/issues/4",
       "evidence_id": "E-M01-006",
       "reproduction": "tools/migration/probe_restore.py: inject failure replacing second synthetic database; first restored, second changed, marker retained; retry succeeds.",
-      "notes": "Observed on Linux with injected failure, not a reported real-world incident. Do not copy partial restore as an intentional contract; define approved recovery semantics later."
+      "notes": "Observed on Linux with injected failure, not a reported real-world incident. Do not copy partial restore as an intentional contract; define approved recovery semantics later. Windows explicit-close and held-open diagnostics now distinguish the handle condition; injected mixed generation observed on both platforms. Real production startup recovery and approved transactional semantics remain open.",
+      "followup_evidence_id": "E-M01-014"
     }
   ]
 }

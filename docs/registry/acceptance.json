@@ -87,6 +87,60 @@
       "evidence": "docs/acceptance/M01-batch3.md",
       "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48041790818",
       "limits": "requests absent on both platforms; tests did not collect. Linux restore probe observed nonatomic behavior; Windows injection did not fire."
+    },
+    {
+      "id": "E-M01-010",
+      "scope": "M01 fourth reviewed batch Linux local",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "environment": "CPython 3.13.5 Linux; isolated HOME/data; pytest 9.0.2; Python audit-hook denies network/external processes",
+      "evidence": "docs/acceptance/M01-batch4.md",
+      "limits": "73 cases / 71 AST declarations; 18 files; no real browser/GUI/Rust."
+    },
+    {
+      "id": "E-M01-011",
+      "scope": "M01 initial expanded 68 cases Linux CI",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48045606167/job/147405848215",
+      "evidence": "docs/acceptance/M01-batch4.md",
+      "limits": "68 cases; not full suite"
+    },
+    {
+      "id": "E-M01-012",
+      "scope": "M01 initial expanded 68 cases Windows CI",
+      "status": "FAIL",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48045606167/job/147405848197",
+      "evidence": "docs/acceptance/M01-batch4.md",
+      "limits": "67 PASS, original restore test WinError 5"
+    },
+    {
+      "id": "E-M01-013",
+      "scope": "M01 Windows Qt empty startup and five Rulate pacing tests",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48045606483/job/147405848701",
+      "evidence": "docs/acceptance/M01-batch4.md",
+      "limits": "Real Qt main window, empty profile, no full GUI flow or live service; 5 mocked pacing tests"
+    },
+    {
+      "id": "E-M01-014",
+      "scope": "M01 Windows and Linux restore characterization",
+      "status": "OBSERVED",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48045606167",
+      "evidence": "docs/acceptance/M01-batch4.md",
+      "limits": "Windows explicit close restores; held handle reproduces failure and retry after close passes. Injected failure at second DB leaves mixed generation on both platforms; not an approved contract."
+    },
+    {
+      "id": "E-M01-015",
+      "scope": "M01 batch3 CI dependency discovery",
+      "status": "BLOCKED",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48045606167",
+      "evidence": "docs/acceptance/M01-batch4.md",
+      "limits": "Both jobs failed collection because pytz not installed; no batch3 PASS inferred."
     }
   ]
 }
