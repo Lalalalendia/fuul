@@ -187,3 +187,5 @@ mod tests {
 pub mod backup_policy;
 pub mod project_store;
 pub mod restore;
+pub mod rpd_ledger;
+mod rpd_pool;
