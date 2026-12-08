@@ -18,3 +18,4 @@
 - [M04 — извлечение номера из исходного заголовка](M04-title-number.md).
 - [M06 — совместимое чтение SQLite](M06-readonly.md).
 - [M06 — изолированные SQLite-снимки](M06-snapshot.md).
+- [M06 — native ZIP и политика резервирования](M06-archive-policy.md).

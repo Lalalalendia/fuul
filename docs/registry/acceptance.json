@@ -381,6 +381,26 @@
       "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48059653491",
       "evidence": "docs/acceptance/M06-snapshot.md",
       "limits": "13 checks on each OS, 8 logical database snapshots per set, committed WAL preserved, uncommitted excluded; Python test packaging, no native ZIP, retention, restore, production lifecycle or real user data."
+    },
+    {
+      "id": "E-M06-003",
+      "scope": "M06 pure automatic skip and retention decisions",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "rust_sha": "68227f1c1cdef01c70a2621d613e742e60ca72f7",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48062747019",
+      "evidence": "docs/acceptance/M06-archive-policy.md",
+      "limits": "845 cases, 6245 metadata records per OS, original Python prune with mocked unlink. No actual pruning/inventory/lifecycle."
+    },
+    {
+      "id": "E-M06-004",
+      "scope": "M06 native ZIP v1 cross-platform compatibility",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "rust_sha": "80dcbfa19127779383a630aa3fc65b072d41eee6",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48063255451",
+      "evidence": "docs/acceptance/M06-archive-policy.md",
+      "limits": "22 checks each OS, 8 database payloads, Python verifies and restores native ZIP into disposable profile; Rust verifies Python ZIP. Native restore, filesystem coverage, automatic lifecycle and power-loss excluded."
     }
   ]
 }

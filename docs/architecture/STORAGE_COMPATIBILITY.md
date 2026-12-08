@@ -29,3 +29,5 @@ Candidate branch migration/storage-archive, discovery pending. ZIP v1 format, ex
 Discovery 48061716079 failed on both OS before compilation: zopfli 0.8.4 requires rustc 1.88. Keep toolchain 1.85.1 and select zip deflate-flate2 + explicit flate2 rust_backend instead of the aggregate deflate feature. This changes backend selection, not the ZIP DEFLATE format. New discovery required; no acceptance claimed.
 
 Discovery follow-up: 48062462315 failed due to malformed inline TOML in the backend patch (fixed). 48062941465 Linux resolved Cargo.lock (72 packages, no zopfli, previous checksums retained), compiled dependencies with Rust 1.85.1, then failed E0505 in archive manifest ownership. Fixed by cloning the small signature JSON at assignment; database payloads are not cloned. Lock committed from that Linux resolver output; regular locked CI on both OS required, no successful archive test claimed.
+
+Native ZIP PR #9 merged ec96d9f after 22/22 checks per OS. Pure policy PR #8 merged 632a00a after 845/845 cases per OS. [Evidence](../acceptance/M06-archive-policy.md). Combined post-merge CI required; no native restore or actual pruning claim.

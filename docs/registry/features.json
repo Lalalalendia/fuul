@@ -108,18 +108,22 @@
         "E-M01-004",
         "E-M01-006",
         "E-M01-014",
-        "E-M06-002"
+        "E-M06-002",
+        "E-M06-003",
+        "E-M06-004"
       ],
       "blockers": [
         "BASE-WIN-001: Windows restore with open connection fails; classify before acceptance.",
         "BASE-RESTORE-002: multi-database interrupted restore is non-atomic; characterize and decide.",
-        "Native ZIP publication, automatic skip, retention, restoration and startup integration NOT RUN; snapshot step-budget load acceptance pending."
+        "Native restore, archive lifecycle integration and filesystem/power-loss acceptance NOT RUN; snapshot step-budget load acceptance pending."
       ],
-      "notes": "WAL и restore исполнены на Linux; исключения профилей зафиксированы из кода, отдельные тесты ещё не сопоставлены. PR #7 merged; SQLite snapshot staging passed 13 checks per OS, including Python verification of test-packaged Rust payloads.",
-      "candidate_status": "SNAPSHOT_STAGING_PARITY_PASS",
+      "notes": "WAL и restore исполнены на Linux; исключения профилей зафиксированы из кода, отдельные тесты ещё не сопоставлены. PR #7 merged; SQLite snapshot staging passed 13 checks per OS, including Python verification of test-packaged Rust payloads. PR #8 and #9 merged after cross-platform locked CI. Limited acceptance, not full feature stage.",
+      "candidate_status": "ARCHIVE_AND_SNAPSHOT_PARITY_PASS",
       "candidate_refs": [
         "rust/crates/storage-core/src/snapshot.rs",
-        "tools/migration/parity/run_storage_snapshot.py"
+        "tools/migration/parity/run_storage_snapshot.py",
+        "rust/crates/storage-core/src/backup_policy.rs",
+        "rust/crates/storage-core/src/archive.rs"
       ]
     },
     {
@@ -156,12 +160,17 @@
         "L7"
       ],
       "evidence_ids": [
-        "E-M01-001"
+        "E-M01-001",
+        "E-M06-003"
       ],
       "blockers": [
-        "Rust implementation and comparative acceptance NOT RUN"
+        "Actual inventory, pinned marker resolution and safe deletion/startup lifecycle NOT RUN."
       ],
-      "notes": "Синтетические SQLite и ZIP; происхождение числа семь неизвестно."
+      "notes": "Синтетические SQLite и ZIP; происхождение числа семь неизвестно. PR #8 and #9 merged after cross-platform locked CI. Limited acceptance, not full feature stage.",
+      "candidate_refs": [
+        "rust/crates/storage-core/src/backup_policy.rs"
+      ],
+      "candidate_status": "RETENTION_DECISION_PARITY_PASS"
     },
     {
       "id": "STORAGE-004",
@@ -211,12 +220,19 @@
         "L8"
       ],
       "evidence_ids": [
-        "E-M01-001"
+        "E-M01-001",
+        "E-M06-003",
+        "E-M06-004"
       ],
       "blockers": [
-        "Rust implementation and comparative acceptance NOT RUN"
+        "Activity gating, UI, background jobs, actual skip and retention integration NOT RUN."
       ],
-      "notes": "Четыре проверки исходника; реальный GUI, время ответа и конкурентность не проверены."
+      "notes": "Четыре проверки исходника; реальный GUI, время ответа и конкурентность не проверены. PR #8 and #9 merged after cross-platform locked CI. Limited acceptance, not full feature stage.",
+      "candidate_refs": [
+        "rust/crates/storage-core/src/backup_policy.rs",
+        "rust/crates/storage-core/src/archive.rs"
+      ],
+      "candidate_status": "COMPRESSION_AND_SKIP_PARITY_PASS"
     },
     {
       "id": "UI-001",
