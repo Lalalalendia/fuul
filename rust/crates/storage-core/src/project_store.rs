@@ -1,53 +1,14 @@
 //! Existing-schema repository. A single connection owns writes. No implicit
 //! migrations or schema creation. The application must own the offline profile.
-use crate::{sqlite_value, Result};
-use rusqlite::{params, Connection, OpenFlags, OptionalExtension, Params, TransactionBehavior};
-use serde_json::{json, Map, Value};
+use crate::Result;
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension, TransactionBehavior};
+use serde_json::{json, Value};
 use std::{collections::HashSet, path::Path, time::Duration};
 
-pub struct ProjectStore {
-    conn: Connection,
-}
+mod base;
+pub use base::ProjectStore;
+use base::{changed, clean, one, query, require_id};
 
-fn clean(s: &str) -> &str {
-    s.trim_matches(|c: char| c.is_whitespace() || ('\u{001c}'..='\u{001f}').contains(&c))
-}
-fn require_id(id: i64) -> Result<()> {
-    if id <= 0 {
-        return Err("Некорректный идентификатор".into());
-    }
-    Ok(())
-}
-fn changed(n: usize, message: &str) -> Result<()> {
-    if n != 1 {
-        return Err(message.to_owned().into());
-    }
-    Ok(())
-}
-fn query<P: Params>(conn: &Connection, sql: &str, params: P) -> Result<Vec<Value>> {
-    let mut stmt = conn.prepare(sql)?;
-    let names = stmt
-        .column_names()
-        .iter()
-        .map(|n| n.to_string())
-        .collect::<Vec<_>>();
-    let mut rows = stmt.query(params)?;
-    let mut result = Vec::new();
-    while let Some(row) = rows.next()? {
-        let mut item = Map::new();
-        for (i, name) in names.iter().enumerate() {
-            item.insert(name.clone(), sqlite_value(row.get_ref(i)?)?);
-        }
-        result.push(Value::Object(item));
-    }
-    Ok(result)
-}
-fn one<P: Params>(conn: &Connection, sql: &str, params: P) -> Result<Value> {
-    Ok(query(conn, sql, params)?
-        .into_iter()
-        .next()
-        .unwrap_or(Value::Null))
-}
 impl ProjectStore {
     pub fn open_existing(path: &Path) -> Result<Self> {
         let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
@@ -282,4 +243,10 @@ mod automation_ops;
 
 mod exchange_ops;
 
+mod catalog_export;
+mod catalog_funnel;
+mod catalog_links;
+mod catalog_model;
 pub mod catalog_ops;
+mod catalog_portfolio;
+mod catalog_read;
