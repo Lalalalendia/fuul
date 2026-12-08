@@ -154,6 +154,15 @@ pub fn verify_archive(path: &Path) -> Result<Value> {
     if items.is_empty() || manifest["database_count"].as_u64() != Some(items.len() as u64) {
         return Err("invalid database count".into());
     }
+    verify_database_members(&mut archive, &manifest, items, names)?;
+    Ok(manifest)
+}
+fn verify_database_members(
+    archive: &mut ZipArchive<File>,
+    manifest: &Value,
+    items: &[Value],
+    names: BTreeSet<String>,
+) -> Result<()> {
     let mut expected = BTreeSet::from(["manifest.json".to_owned()]);
     let mut folded = BTreeSet::new();
     let mut total = 0u64;
@@ -182,8 +191,9 @@ pub fn verify_archive(path: &Path) -> Result<Value> {
     if names != expected || manifest["total_bytes"].as_u64() != Some(total) {
         return Err("unexpected ZIP members or total size mismatch".into());
     }
-    Ok(manifest)
+    Ok(())
 }
+
 fn pack_stage(file: File, stage: &Path, manifest: &Value) -> Result<()> {
     let mut writer = ZipWriter::new(file);
     let options = SimpleFileOptions::default()
@@ -237,6 +247,35 @@ fn archive_destination(data_dir: &Path, destination: &Path) -> Result<PathBuf> {
     Ok(parent.join(name))
 }
 
+fn publish_archive(stage: &Path, tmp: &Path, destination: &Path, manifest: Value) -> Result<Value> {
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(tmp)?;
+    let packed = (|| -> Result<()> {
+        pack_stage(file, stage, &manifest)?;
+        if verify_archive(tmp)? != manifest {
+            return Err("archive manifest round-trip mismatch".into());
+        }
+        fs::hard_link(tmp, destination)?;
+        Ok(())
+    })();
+    let cleanup = fs::remove_file(tmp);
+    if let Err(error) = packed {
+        if let Err(cleanup_error) = cleanup {
+            return Err(
+                format!("{error}; temporary archive cleanup failed: {cleanup_error}").into(),
+            );
+        }
+        return Err(error);
+    }
+    let warning = cleanup
+        .err()
+        .map(|e| format!("temporary archive cleanup failed: {e}"));
+    Ok(json!({"manifest":manifest,"cleanup_warning":warning}))
+}
+
 /// Caller owns the clock, unique archive name, private stage parent and lifecycle
 /// serialization. Publish a new ZIP using a same-directory hard link, never
 /// overwriting an existing archive. Unsupported filesystems fail closed.
@@ -288,32 +327,7 @@ pub fn create_backup(
         manifest["created_at_local"] = json!(created_at_local);
         manifest["reason"] = json!(if reason.is_empty() { "manual" } else { reason });
         manifest["source_signature"] = signature.clone();
-        let file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create_new(true)
-            .open(&tmp)?;
-        let packed = (|| -> Result<()> {
-            pack_stage(file, stage, &manifest)?;
-            if verify_archive(&tmp)? != manifest {
-                return Err("archive manifest round-trip mismatch".into());
-            }
-            fs::hard_link(&tmp, &destination)?;
-            Ok(())
-        })();
-        let cleanup = fs::remove_file(&tmp);
-        if let Err(error) = packed {
-            if let Err(cleanup_error) = cleanup {
-                return Err(
-                    format!("{error}; temporary archive cleanup failed: {cleanup_error}").into(),
-                );
-            }
-            return Err(error);
-        }
-        let warning = cleanup
-            .err()
-            .map(|e| format!("temporary archive cleanup failed: {e}"));
-        Ok(json!({"manifest":manifest,"cleanup_warning":warning}))
+        publish_archive(stage, &tmp, &destination, manifest)
     })();
     let cleanup = fs::remove_dir_all(stage);
     match (result, cleanup) {
