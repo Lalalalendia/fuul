@@ -2,10 +2,12 @@ name: Transport lock bootstrap (temporary)
 on:
   push:
     branches: [migration/gemini-http-transport]
+  pull_request:
 permissions:
   contents: read
 jobs:
   resolve:
+    if: github.event_name == 'push' || github.head_ref == 'migration/gemini-http-transport'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:

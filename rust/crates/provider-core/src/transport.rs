@@ -6,15 +6,27 @@ use crate::{
     text,
     transport_body::Body,
     transport_config::Config,
-    Result,
 };
 use reqwest::{
     header::{HeaderMap, HeaderValue, CONTENT_TYPE},
     Client, Response,
 };
 use serde_json::{json, Value};
-use std::error::Error;
+use std::{error::Error, fmt};
 use tokio::{sync::watch, time};
+
+#[derive(Debug)]
+pub struct TransportError(&'static str);
+
+impl fmt::Display for TransportError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.0)
+    }
+}
+
+impl Error for TransportError {}
+
+pub type TransportResult<T> = std::result::Result<T, TransportError>;
 
 #[derive(Clone)]
 pub struct Cancellation {
@@ -67,10 +79,10 @@ pub struct GeminiClient {
 impl GeminiClient {
     /// Reuse this client for the same provider/proxy configuration. Rebuild
     /// on config changes; never reuse an old direct connection for a new proxy.
-    pub fn new(provider: &Value, proxy: &Value) -> Result<Self> {
-        let config = Config::new(provider)?;
+    pub fn new(provider: &Value, proxy: &Value) -> TransportResult<Self> {
+        let config = Config::new(provider).map_err(|_| TransportError("invalid provider timeouts"))?;
         Ok(Self {
-            client: config.client(proxy)?,
+            client: config.client(proxy).map_err(|_| TransportError("invalid proxy or HTTP/TLS configuration"))?,
             config,
             provider: provider.clone(),
         })
@@ -84,9 +96,9 @@ impl GeminiClient {
         settings: &Value,
         api_key: &str,
         cancel: &Cancellation,
-        observer: &mut dyn FnMut(Value),
-    ) -> Result<Attempt> {
-        let req = request::build(model,&self.provider,settings,api_key)?;
+        observer: &mut (dyn FnMut(Value) + Send),
+    ) -> TransportResult<Attempt> {
+        let req = request::build(model,&self.provider,settings,api_key).map_err(|_| TransportError("invalid Gemini request configuration"))?;
         let stream = settings["stream"].as_bool().unwrap_or(true);
         self.execute(req,text(&model["id"]),stream,cancel,observer).await
     }
@@ -97,8 +109,8 @@ impl GeminiClient {
         model: &str,
         stream: bool,
         cancel: &Cancellation,
-        observer: &mut dyn FnMut(Value),
-    ) -> Result<Attempt> {
+        observer: &mut (dyn FnMut(Value) + Send),
+    ) -> TransportResult<Attempt> {
         if cancel.is_cancelled() {
             return Ok(cancelled(None));
         }
@@ -129,7 +141,7 @@ impl GeminiClient {
         model: &str,
         stream: bool,
         cancel: &Cancellation,
-        observer: &mut dyn FnMut(Value),
+        observer: &mut (dyn FnMut(Value) + Send),
     ) -> Attempt {
         let status = response.status().as_u16();
         let mut body = Body::new(status,model,stream,response.content_length());
@@ -164,14 +176,20 @@ impl GeminiClient {
                 Ok(Err(_)) => break End::NetworkError,
             }
         };
-        observer(json!({"stage":"API_FINISHED","counts":body.progress()}));
-        Attempt::new(Some(status),body.finish(end))
+        let counts = body.progress();
+        let mut outcome = body.finish(end);
+        if end == End::Stalled {
+            outcome["availability_scope"] = json!("unknown");
+        }
+        let stage = if outcome["status"] == "ok" { "API_FINISHED" } else { "API_FAILED" };
+        observer(json!({"stage":stage,"counts":counts}));
+        Attempt::new(Some(status),outcome)
     }
 }
 
-fn headers(req: &Request) -> Result<HeaderMap> {
+fn headers(req: &Request) -> TransportResult<HeaderMap> {
     let mut key = HeaderValue::from_str(text(&req.headers["x-goog-api-key"]))
-        .map_err(|_| "invalid API-key header")?;
+        .map_err(|_| TransportError("invalid API-key header"))?;
     key.set_sensitive(true);
     let mut headers = HeaderMap::new();
     headers.insert(CONTENT_TYPE,HeaderValue::from_static("application/json"));

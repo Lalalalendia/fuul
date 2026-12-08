@@ -78,10 +78,15 @@ async fn call(
     let attempt = time::timeout(Duration::from_secs(8),
         client.execute(req,"gemini-test",stream,&cancel,&mut |event|events.push(event)))
         .await.unwrap().unwrap();
-    if !task.is_finished() {
+    if task.is_finished() {
+        task.await.unwrap();
+    } else {
         task.abort();
+        let result = task.await;
+        if let Err(error) = result {
+            assert!(error.is_cancelled(), "loopback task failed");
+        }
     }
-    let _ = task.await;
     assert!(!serde_json::to_string(&events).unwrap().contains(KEY));
     (attempt,events)
 }
@@ -161,4 +166,15 @@ async fn invalid_proxy_and_pre_cancelled_call_fail_closed() {
     let result = client.generate(&json!({"id":"gemini-test"}),&json!({}),KEY,&cancel,&mut |_|panic!("cancelled before request")).await.unwrap();
     assert_eq!(result.outcome["kind"],"CANCEL");
     assert!(result.http_status.is_none());
+}
+
+#[tokio::test]
+async fn transport_future_can_be_scheduled_on_worker_threads() {
+    fn assert_send<T: Send>(_: T) {}
+    let client = GeminiClient::new(&json!({}), &json!({})).unwrap();
+    let model = json!({"id":"gemini-test"});
+    let settings = json!({});
+    let cancel = Cancellation::default();
+    let mut observer = |_| {};
+    assert_send(client.generate(&model, &settings, KEY, &cancel, &mut observer));
 }
