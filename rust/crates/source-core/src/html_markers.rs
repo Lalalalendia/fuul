@@ -1,5 +1,9 @@
 //! Provider markers and source-owned text replacement.
-use crate::{book_text::{trim, Result}, html_dom::{Fragment, Kind, Node}};
+use crate::{
+    book_text::{trim, Result},
+    html_dom::{Fragment, Kind, Node},
+    html_slots::visible_slots,
+};
 use regex::Regex;
 use serde_json::json;
 use std::sync::OnceLock;
@@ -10,7 +14,7 @@ pub(crate) fn provider_mark(raw: &str) -> (String, Vec<serde_json::Value>) {
         return (String::new(), Vec::new());
     }
     let mut f = Fragment::new(raw);
-    let slots = f.visible_slots(0);
+    let slots = visible_slots(&f, 0);
     let mut units = Vec::new();
     for (domain, slot) in slots.into_iter().enumerate() {
         let parent = f.nodes[slot.id].parent.expect("visible slot parent");

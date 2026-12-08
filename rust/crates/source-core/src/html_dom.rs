@@ -155,7 +155,14 @@ impl Fragment {
         }
         f
     }
-    fn append_text(&mut self, parent: usize, stack: &[usize], bytes: &[u8], raw: &str, marked: bool) {
+    fn append_text(
+        &mut self,
+        parent: usize,
+        stack: &[usize],
+        bytes: &[u8],
+        raw: &str,
+        marked: bool,
+    ) {
         let mut s = String::from_utf8_lossy(bytes).into_owned();
         if !s.is_empty()
             && s.chars()
@@ -173,8 +180,7 @@ impl Fragment {
         if marked && name(&self.nodes[parent].kind) == "title" {
             static TITLE_MARKERS: OnceLock<Regex> = OnceLock::new();
             let re = TITLE_MARKERS.get_or_init(|| {
-                Regex::new(r"<!--(\s*(?:TSEG_\d{6}|TSRC_[0-9a-fA-F]{12})\s*)-->")
-                    .unwrap()
+                Regex::new(r"<!--(\s*(?:TSEG_\d{6}|TSRC_[0-9a-fA-F]{12})\s*)-->").unwrap()
             });
             let mut last = 0;
             for m in re.captures_iter(&s) {

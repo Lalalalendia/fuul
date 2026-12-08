@@ -1,5 +1,8 @@
 //! Provider media/link maps and positional recovery on the shared DOM.
-use crate::{book_text::trim, html_dom::{name, raw_slot, tag_name, Fragment, Kind}};
+use crate::{
+    book_text::trim,
+    html_dom::{name, raw_slot, tag_name, Fragment, Kind},
+};
 use serde_json::{json, Value};
 
 fn field<'a>(v: &'a Value, k: &str) -> &'a str {
@@ -152,7 +155,13 @@ fn restore_links(target: &mut Fragment, links: Option<&serde_json::Map<String, V
     }
 }
 
-fn relative_node(original: &Fragment, original_order: &[usize], marker_index: usize, total_orig: usize, target: &Fragment) -> Option<usize> {
+fn relative_node(
+    original: &Fragment,
+    original_order: &[usize],
+    marker_index: usize,
+    total_orig: usize,
+    target: &Fragment,
+) -> Option<usize> {
     let text_nodes = target
         .order(0)
         .into_iter()
@@ -183,7 +192,12 @@ fn relative_node(original: &Fragment, original_order: &[usize], marker_index: us
     node
 }
 
-fn select_anchor(target: &Fragment, node: Option<usize>, expected: &str, rel: &str) -> (Option<usize>, Option<usize>) {
+fn select_anchor(
+    target: &Fragment,
+    node: Option<usize>,
+    expected: &str,
+    rel: &str,
+) -> (Option<usize>, Option<usize>) {
     let block = node.and_then(|id| {
         target.parent_named(id, |n| {
             matches!(
@@ -232,7 +246,13 @@ fn select_anchor(target: &Fragment, node: Option<usize>, expected: &str, rel: &s
     (block, anchor)
 }
 
-fn insertion_position(target: &Fragment, anchor: usize, block: Option<usize>, node: Option<usize>, rel: &str) -> (usize, usize) {
+fn insertion_position(
+    target: &Fragment,
+    anchor: usize,
+    block: Option<usize>,
+    node: Option<usize>,
+    rel: &str,
+) -> (usize, usize) {
     let mut parent = anchor;
     let mut pos = target.nodes[anchor].children.len();
     if matches!(rel, "START" | "SOLO") {
