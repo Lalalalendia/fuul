@@ -14,7 +14,7 @@ def normalize(value):
     # Timestamps may differ by seconds across independent processes. Preserve
     # empty/nonempty state and all other data.
     if isinstance(value,dict):
-        return {k: ("<timestamp>" if v else v) if k in {"created_at","updated_at","edited_at","translated_at","translation_edited_at","normalized_at"} else normalize(v) for k,v in value.items()}
+        return {k: ("<timestamp>" if v else v) if k in {"created_at","updated_at","edited_at","translated_at","translation_edited_at","normalized_at"} else json.loads(v) if k=="plan_json" and isinstance(v,str) else normalize(v) for k,v in value.items()}
     if isinstance(value,list):return [normalize(v) for v in value]
     return value
 def run_python(store,v):
@@ -45,6 +45,27 @@ def run_python(store,v):
     if op=="translated_texts":return store.list_translated_chapter_texts(v["source"])
     if op=="mark_failed":return store.mark_translation_failed(project_source_id=v["source"],chapter_indexes=v["indexes"],error=v["error"])
     if op=="retryable":return store.list_retryable_failed_translation_indexes(v["source"],v["indexes"])
+    if op in {"normalize_url","url_identity"}:
+        from full_cycle_app.sources.urls import normalize_source_url,source_url_identity
+        return (normalize_source_url if op=="normalize_url" else source_url_identity)(v["url"])
+    if op=="bind_source":return store.add_or_update_source(project_id=v["project"],source_book_id=v["book"],source_url=v["url"],domain=v["domain"],external_book_id=v["external_id"],toc_count=v["toc"])
+    if op=="get_source":return store.get_project_source(v["source"])
+    if op=="due_sources":return store.list_due_source_checks(now_utc=v["now"],limit=v["limit"])
+    if op=="check_success":return store.mark_source_check_success(project_source_id=v["source"],source_book_id=v["book"],toc_count=v["toc"],toc_hash=v["hash"],new_chapters=v["new"],checked_at=v["checked"],next_check_at=v["next"])
+    if op=="check_failure":return store.mark_source_check_failure(project_source_id=v["source"],error=v["error"],checked_at=v["checked"],next_check_at=v["next"],consecutive_errors=v["count"])
+    if op=="import_snapshots":return store.import_source_chapter_snapshots(project_source_id=v["source"],chapters=v["items"])
+    if op=="auto_state":return store.get_automation_project_state(v["project"])
+    if op=="auto_cursor":return store.set_automation_cursor(v["project"],v["index"],rulate_chapter_id=v["rulate"])
+    if op=="auto_create":return store.create_automation_run(v["plan"])
+    if op=="auto_run":return store.get_automation_run(v["run"])
+    if op=="auto_active":return store.get_active_automation_run()
+    if op=="auto_runs":return store.list_automation_runs(limit=v["limit"])
+    if op=="auto_status":return store.get_automation_run_status(v["run"])
+    if op=="auto_update":return store.update_automation_run(v["run"],**v["patch"])
+    if op=="auto_finish":return store.finish_automation_run(v["run"],cancelled=v["cancelled"])
+    if op=="auto_event":return store.append_automation_event(v["run"],project_id=v["project"],stage=v["stage"],chapter_index=v["index"],level=v["level"],message=v["message"])
+    if op=="auto_events":
+        return store.list_automation_events_after(v["run"],v["after"],limit=v["limit"]) if "after" in v else store.list_automation_events(v["run"],limit=v["limit"])
     raise AssertionError(op)
 def main():
     parser=argparse.ArgumentParser()
@@ -130,10 +151,51 @@ def main():
             {"op":"clear_translation","source":source,"index":999},
             {"op":"chapters","source":source},
         ])
+        commands.extend([
+            {"op":"normalize_url","url":"HTTP://www.ixdzs8.com:80/read/345/12.html#anchor"},
+            {"op":"url_identity","url":"https://www.example.test:8080/book//12/?q=1#x"},
+            {"op":"normalize_url","url":"file:///C:/books//book%20one.epub?x=1"},
+            {"op":"normalize_url","url":"file://server/share//book.txt"},
+            {"op":"bind_source","project":project,"book":10,"url":"http://www.example.test/book/10/#fragment","domain":" EXAMPLE.TEST ","external_id":"10","toc":6},
+            {"op":"get_source","source":source},
+            {"op":"bind_source","project":project,"book":11,"url":"file:///C:/books/new.epub","domain":"local","external_id":"fixture","toc":0},
+            {"op":"sources","project":project},
+            {"op":"bind_source","project":project,"book":10,"url":"https://example.test/book/10","domain":"example.test","external_id":"10","toc":6},
+            {"op":"lifecycle","project":project,"value":"active"},
+            {"op":"due_sources","now":"2026-12-08T12:00:00+00:00","limit":3},
+            {"op":"check_failure","source":source,"error":" 失败 ","checked":"2026-12-08T12:00:00+00:00","next":"2026-12-08T12:05:00+00:00","count":2},
+            {"op":"check_success","source":source,"book":0,"toc":8,"hash":"toc8","new":2,"checked":"2026-12-08T12:05:00+00:00","next":"2026-12-08T13:00:00+00:00"},
+            {"op":"get_source","source":source},
+            {"op":"import_snapshots","source":source,"items":[{"chapter_index":3,"source_text":"原文 revised","normalized_source_text":"normalized","edited_source_text":"手动改","normalization_status":"done"},{"chapter_index":8,"chapter_title":"第八章","source_text":"第八章正文"}]},
+            {"op":"chapter","source":source,"index":3},
+            {"op":"import_snapshots","source":source,"items":[{"chapter_index":9,"source_text":"valid"},{"chapter_index":9,"source_text":"duplicate"}]},
+            {"op":"get_source","source":source},
+            {"op":"auto_state","project":project},
+            {"op":"auto_cursor","project":project,"index":5,"rulate":102},
+            {"op":"auto_cursor","project":project,"index":3,"rulate":99},
+            {"op":"auto_state","project":project},
+            {"op":"auto_cursor","project":project,"index":5,"rulate":103},
+            {"op":"auto_create","plan":[{"project_id":project,"source_id":source,"start":6,"end":8}]},
+            {"op":"auto_create","plan":[{"project_id":2}]},
+            {"op":"auto_update","run":1,"patch":{"current_project_id":project,"current_stage":"translate","current_chapter":6,"status":"paused","last_error":"quota"}},
+            {"op":"auto_status","run":1},
+            {"op":"auto_active"},
+            {"op":"auto_event","run":1,"project":project,"stage":" translate ","index":6,"level":" WARN ","message":" quota "},
+            {"op":"auto_event","run":1,"project":project,"stage":"translate","index":6,"level":"info","message":" "},
+            {"op":"auto_event","run":1,"project":project,"stage":"publish","index":7,"level":"info","message":"published"},
+            {"op":"auto_events","run":1,"limit":1},
+            {"op":"auto_events","run":1,"after":1,"limit":1000},
+            {"op":"auto_finish","run":1,"cancelled":False},
+            {"op":"auto_active"},
+            {"op":"auto_create","plan":[{"project_id":2}]},
+            {"op":"auto_finish","run":2,"cancelled":True},
+            {"op":"auto_runs","limit":50},
+            {"op":"auto_run","run":1},
+        ])
         expected=[];store=ProjectStore(py)
         for command in commands:
             try:expected.append({"ok":True,"value":normalize(run_python(store,command))})
-            except (ValueError,sqlite3.IntegrityError):
+            except (ValueError,RuntimeError,sqlite3.IntegrityError):
                 store._conn.rollback()
                 expected.append({"ok":False})
         store.close()
@@ -153,17 +215,22 @@ def main():
         assert check.get_project_translation_prompt(2)=={"name":"","text":""}
         assert check.get_source_chapter(source,3)["translated_text"]=="Повторный перевод"
         assert check.get_source_chapter(source,5)["translation_status"]=="stale"
+        assert check.get_source_chapter(source,3)["translation_status"]=="stale"
+        assert check.get_source_chapter(source,3)["edited_source_text"]=="手动改"
+        assert check.get_automation_project_state(project)["last_auto_chapter_index"]==5
+        assert check.get_automation_run(1)["status"]=="completed"
         assert check.get_source_chapter(source,7) is None
         check.close()
-        tables=("rulate_accounts","projects","project_sources","source_chapters","project_glossary")
+        tables=("rulate_accounts","projects","project_sources","source_chapters","project_glossary","automation_project_state","automation_runs","automation_run_events")
         with closing(sqlite3.connect(py)) as a,closing(sqlite3.connect(rs)) as b:
             a.row_factory=b.row_factory=sqlite3.Row
             for table in tables:
-                left=normalize([dict(r) for r in a.execute(f"SELECT * FROM {table} ORDER BY id")])
-                right=normalize([dict(r) for r in b.execute(f"SELECT * FROM {table} ORDER BY id")])
+                order="project_id" if table=="automation_project_state" else "id"
+                left=normalize([dict(r) for r in a.execute(f"SELECT * FROM {table} ORDER BY {order}")])
+                right=normalize([dict(r) for r in b.execute(f"SELECT * FROM {table} ORDER BY {order}")])
                 assert left==right,table
             assert b.execute("PRAGMA quick_check").fetchone()[0]=="ok"
-        report={"status":"PASS","operations":len(commands),"errors_checked":sum(not r["ok"] for r in expected),"tables_compared":list(tables),"scope":"existing current Python schema, single-owner CRUD and chapter persistence, prepared target HTML/text only; no migrations, full source URL identity, HTML cleanup or GUI"}
+        report={"status":"PASS","operations":len(commands),"errors_checked":sum(not r["ok"] for r in expected),"tables_compared":list(tables),"scope":"existing current Python schema, prepared chapter snapshots, standard URL identity and durable automation journal; no full file parser, live automation, HTML cleanup or GUI"}
     (args.out/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
     print(json.dumps(report))
     return 0

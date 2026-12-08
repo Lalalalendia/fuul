@@ -421,6 +421,16 @@
       "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48065863947",
       "evidence": "docs/acceptance/M07-project-store.md",
       "limits": "36 operations, 4 errors, five tables, both OS; full source identity, HTML cleanup and schema initialization open."
+    },
+    {
+      "id": "E-M07-002",
+      "scope": "Chapter and prepared translation persistence",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "rust_sha": "3a3e8c7a0d2fe1d0f31e3e8a68a841919fb83691",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48066877756",
+      "evidence": "docs/acceptance/M07-chapter-store.md",
+      "limits": "58 operations including 7 validation errors, 5 tables, 32 Rust tests per OS; prepared target only."
     }
   ]
 }

@@ -1250,17 +1250,18 @@
       ],
       "evidence_ids": [
         "E-M01-007",
-        "E-M07-001"
+        "E-M07-001",
+        "E-M07-002"
       ],
       "blockers": [
         "Rust parity NOT RUN"
       ],
-      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence. Project-store package candidate; CI pending. Full feature stage unchanged. PR #11 merged, 36-operation workflow PASS on both OS; chapter persistence expansion pending.",
+      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence. Project-store package candidate; CI pending. Full feature stage unchanged. PR #11 merged, 36-operation workflow PASS on both OS; chapter persistence expansion pending. PR #12 accepted on both OS; prepared payload, not raw HTML or provider flow.",
       "candidate_refs": [
         "rust/crates/storage-core/src/project_store.rs",
         "rust/crates/storage-core/src/project_store/chapter_ops.rs"
       ],
-      "candidate_status": "PARTIAL_PROJECT_STORE_PARITY_PASS"
+      "candidate_status": "CHAPTER_PERSISTENCE_PARITY_PASS"
     },
     {
       "id": "PUB-001",
@@ -1951,12 +1952,17 @@
         "L7"
       ],
       "evidence_ids": [
-        "E-M01-010"
+        "E-M01-010",
+        "E-M07-002"
       ],
       "blockers": [
         "Rust parity NOT RUN; level applicability needs review"
       ],
-      "notes": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+      "notes": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied. PR #12 accepted on both OS; prepared payload, not raw HTML or provider flow.",
+      "candidate_status": "CHAPTER_PERSISTENCE_PARITY_PASS",
+      "candidate_refs": [
+        "rust/crates/storage-core/src/project_store/chapter_ops.rs"
+      ]
     },
     {
       "id": "TRANS-007",
@@ -2107,12 +2113,17 @@
         "L7"
       ],
       "evidence_ids": [
-        "E-M01-010"
+        "E-M01-010",
+        "E-M07-002"
       ],
       "blockers": [
         "Rust parity NOT RUN; level applicability needs review"
       ],
-      "notes": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied."
+      "notes": "Linux local reviewed batch with audit-hook denied external networking and process launches. Includes source-contract/mocked checks; live, actual GUI and Rust not implied. PR #12 accepted on both OS; prepared payload, not raw HTML or provider flow.",
+      "candidate_status": "CHAPTER_PERSISTENCE_PARITY_PASS",
+      "candidate_refs": [
+        "rust/crates/storage-core/src/project_store/chapter_ops.rs"
+      ]
     },
     {
       "id": "STATS-002",
@@ -2435,14 +2446,15 @@
       "evidence_ids": [
         "E-M01-016",
         "E-M06-001",
-        "E-M07-001"
+        "E-M07-001",
+        "E-M07-002"
       ],
       "blockers": [
         "Rust parity NOT RUN; applicable levels require review",
         "Read-only row comparison PASS; all write/transaction/retranslation protections remain NOT RUN in Rust."
       ],
-      "notes": "Local isolated tests; mock/source/SQLite where applicable; no actual live/GUI/Rust evidence. PR #6 merged a30f207 after locked CI PASS on both OS; read-only scope only. Project-store package candidate; CI pending. Full feature stage unchanged. PR #11 merged, 36-operation workflow PASS on both OS; chapter persistence expansion pending.",
-      "candidate_status": "PARTIAL_PROJECT_STORE_PARITY_PASS",
+      "notes": "Local isolated tests; mock/source/SQLite where applicable; no actual live/GUI/Rust evidence. PR #6 merged a30f207 after locked CI PASS on both OS; read-only scope only. Project-store package candidate; CI pending. Full feature stage unchanged. PR #11 merged, 36-operation workflow PASS on both OS; chapter persistence expansion pending. PR #12 accepted on both OS; prepared payload, not raw HTML or provider flow.",
+      "candidate_status": "CHAPTER_PERSISTENCE_PARITY_PASS",
       "candidate_refs": [
         "rust/crates/storage-core/src/lib.rs",
         "tools/migration/parity/run_storage_readonly.py",

@@ -21,3 +21,4 @@
 - [M06 — native ZIP и политика резервирования](M06-archive-policy.md).
 - [M06 — offline restore](M06-restore.md).
 - [M07 — project store](M07-project-store.md).
+- [M07 — chapter store](M07-chapter-store.md).
