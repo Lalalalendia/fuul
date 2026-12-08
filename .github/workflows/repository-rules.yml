@@ -29,18 +29,13 @@ jobs:
       - name: Check formatting, limits, ownership and monotone debt
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || '5648214f43e4ee9f271a00bb69cfd2c29e9323b4' }}
-          BRANCH: ${{ github.head_ref }}
         run: |
           set -euo pipefail
           if ! git cat-file -e "$BASE^{commit}"; then
             echo "Invalid base commit: $BASE" >&2
             exit 1
           fi
-          flags=()
-          # One-time handoff of the formatted sources to the migration branch.
-          # Never skip or downgrade the architecture gate.
-          if [ "$BRANCH" = "migration/repository-rules" ]; then flags+=(--emit-formatted); fi
-          python tools/architecture/check_rust.py --scanner rust/target/debug/fuul-repository-audit --base "$BASE" --out architecture-evidence "${flags[@]}"
+          python tools/architecture/check_rust.py --scanner rust/target/debug/fuul-repository-audit --base "$BASE" --out architecture-evidence
       - name: Clippy correctness and lint report
         if: always()
         run: |

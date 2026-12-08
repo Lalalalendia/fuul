@@ -253,7 +253,7 @@ def frozen_check(policy, base):
     changed = git("diff", "--name-only", ref, "HEAD", "--", "src", "tests", "scripts", "full_cycle_app99.zip")
     if changed:
         errors.append("immutable Python reference changed: " + changed.decode("utf-8", "replace"))
-    migrations = git("diff", "--name-only", "--diff-filter=MD", base, "HEAD", "--", "rust").decode().splitlines()
+    migrations = git("diff", "--no-renames", "--name-only", "--diff-filter=MD", base, "HEAD", "--", "rust").decode().splitlines()
     errors.extend(f"existing migration modified/deleted: {p}" for p in migrations if "/migrations/" in p and p.endswith(".sql"))
     return errors
 
@@ -263,7 +263,6 @@ def main():
     parser.add_argument("--scanner", required=True, type=Path)
     parser.add_argument("--base", required=True)
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--emit-formatted", action="store_true", help="one-time read-only formatting handoff")
     args = parser.parse_args()
     policy = tomllib.loads(POLICY.read_text(encoding="utf-8"))
     args.out.mkdir(parents=True, exist_ok=True)
@@ -286,15 +285,10 @@ def main():
             if label == "current":
                 original = raw
                 formatted_current = formatted
-        # The base is the actual PR base, not an editable allowlist.
-        old = snapshots[args.base][1]
-        format_errors = sorted(k for k, value in original.items() if value != formatted_current[k] and (old.get(k) != value))
+        # All existing Rust files have been formatted in the mechanical commit.
+        # Do not let either untouched or newly changed files drift afterwards.
         drift = sorted(k for k, value in original.items() if value != formatted_current[k])
-        if args.emit_formatted:
-            for k in drift:
-                content = formatted_current[k].decode("utf-8")
-                for i in range(0, len(content), 6000):
-                    print("ARCHFMT " + json.dumps({"path": k, "offset": i, "text": content[i:i + 6000]}, ensure_ascii=True))
+        format_errors = drift
         current = reports["current"]["violations"]
         blocking = {
             label: regressions(current, reports[label]["violations"])
@@ -315,6 +309,8 @@ def main():
             "errors": errors,
             "top_files": sorted(reports["current"]["files"].items(), key=lambda p: -p[1]["lines"])[:10],
             "debt_by_rule": dict(Counter(k.split(":", 1)[0] for k in current)),
+            "cycle_edges": sorted(k.removeprefix("cycle:") for k in current if k.startswith("cycle:")),
+            "fanout_violations": {k.removeprefix("fanout:"): v for k, v in current.items() if k.startswith("fanout:")},
         }
         print("ARCHSUMMARY " + json.dumps(summary, ensure_ascii=True))
         return int(bool(format_errors or errors or any(blocking.values())))

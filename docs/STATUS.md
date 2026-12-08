@@ -65,3 +65,5 @@ M01/M02: 7 партий, дальнейшая классификация тес�
 - M07 quality/pipeline PR #24 merged: 230/230 per OS, CI 48106718203; structural QC, publication gate and connected recorded-response chapter workflow. No paid calls, database commit or GUI; terminology morphology, semantic preflight ledger, provider adapters and persistent executor remain open.
 
 - Architecture rollout: TOR-style Rust file/function/fan-out/complexity/dependency budgets, AST-based module graph, owner boundaries and monotone existing-debt gate against accepted main 5648214f and PR base. Candidate CI pending. Mechanical rustfmt and targeted decomposition are separate from behavior ports; original Python frozen.
+
+- Initial repository audit 48109267808: 60 Rust files, 57 existing hard violations (28 complexity, 12 function lines, 6 cyclic edges, 5 file lines, 4 module boundaries, 1 fan-out, 1 wildcard), 142 warnings, zero new violations. Scanner tests and Clippy correctness passed. Mechanical pinned-rustfmt output for 59 files committed as 6fc13397. Strict all-file formatting gate and full parity rerun pending; no Python changes.
