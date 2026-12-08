@@ -11,6 +11,8 @@ on:
       - 'src/full_cycle_app/sources/parsers/domain_health.py'
       - 'src/full_cycle_app/sources/chapter_order.py'
       - 'src/full_cycle_app/sources/chapter_titles.py'
+      - 'src/full_cycle_app/storage/**'
+      - 'src/full_cycle_app/sources/repository.py'
       - 'tools/migration/requirements-reviewed.txt'
       - 'full_cycle_app99.zip'
   pull_request:
@@ -23,6 +25,8 @@ on:
       - 'src/full_cycle_app/sources/parsers/domain_health.py'
       - 'src/full_cycle_app/sources/chapter_order.py'
       - 'src/full_cycle_app/sources/chapter_titles.py'
+      - 'src/full_cycle_app/storage/**'
+      - 'src/full_cycle_app/sources/repository.py'
       - 'tools/migration/requirements-reviewed.txt'
       - 'full_cycle_app99.zip'
   workflow_dispatch:
@@ -65,6 +69,7 @@ jobs:
           python tools/migration/parity/run_watchdog_markers.py --candidate "rust/target/debug/watchdog-markers${suffix}" --out core-evidence/watchdog
           python tools/migration/parity/run_chapter_order.py --candidate "rust/target/debug/chapter-order${suffix}" --out core-evidence/chapter-order
           python tools/migration/parity/run_title_number.py --candidate "rust/target/debug/title-number${suffix}" --out core-evidence/title-number
+          python tools/migration/parity/run_storage_readonly.py --candidate "rust/target/debug/storage-probe${suffix}" --out core-evidence/storage-readonly
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

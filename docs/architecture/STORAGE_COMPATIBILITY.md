@@ -1,8 +1,8 @@
 # M06 — безопасная совместимость существующих данных (candidate)
 
-Эталон Python `1d137e2da8e8ede685e4194e6a45670ecd29a3a5`. Кандидат в отдельной ветке. Не принят; CI discovery pending.
+Эталон Python `1d137e2da8e8ede685e4194e6a45670ecd29a3a5`. Кандидат в отдельной ветке. Не принят; Linux discovery PASS, Windows discovery и штатный locked CI pending.
 
-Rust начинает с read-only SQLite, а не с новой схемы. `fuul-storage-core` использует rusqlite 0.32.1 bundled, sha2 0.10.8, serde_json 1.0.140 (прямые версии закреплены, transitive lock подлежит проверке). Открытие без CREATE/WRITE; query_only. Проверяются точные schema_version и SHA-256 DDL по формату Python StartupBackupGuard, все четыре основные базы, совместимость обычных JSON-маркеров Python, причины необходимости backup. Build identity передаётся явно; Rust не записывает Python marker. Неканонические типы в core_schema могут консервативно требовать backup. Отсутствие файла не создаёт БД. Повреждённая БД — ошибка, а не пустой результат.
+Rust начинает с read-only SQLite, а не с новой схемы. `fuul-storage-core` использует rusqlite 0.32.1 bundled, sha2 0.10.8, serde_json 1.0.140 (прямые версии закреплены, Cargo.lock разрешён в Linux CI и закоммичен; прежние registry package checksums неизменны). Открытие без CREATE/WRITE; query_only. Проверяются точные schema_version и SHA-256 DDL по формату Python StartupBackupGuard, все четыре основные базы, совместимость обычных JSON-маркеров Python, причины необходимости backup. Build identity передаётся явно; Rust не записывает Python marker. Неканонические типы в core_schema могут консервативно требовать backup. Отсутствие файла не создаёт БД. Повреждённая БД — ошибка, а не пустой результат.
 
 Реальные строки source_chapters читаются из базы, созданной оригинальным ProjectStore; все колонки и NULL сохраняются, сортировка chapter_index, фильтр source ID. Неизвестные BLOB/невалидный UTF-8/непредставимые числа не маскируются. Проверяются две независимые source identities, машинный перевод, ручная редакция, пустой результат, Unicode, DML против DDL, committed WAL и ошибки. Сравнение хешей существующих DB/WAL/marker контролирует неизменность содержимого; SQLite read-only WAL может работать с координационными sidecar, это не обещание неизменности всего каталога.
 
@@ -15,3 +15,6 @@ Rust начинает с read-only SQLite, а не с новой схемы. `fu
 6. Затем writer serialization, bounded readers, WAL и crash/restart tests; real storage lifecycle integration.
 
 Никакие данные реального пользователя не использованы. Чтение отдельной таблицы и schema guard не означают принятый M06 или возможность безопасной замены Python.
+
+## Linux discovery evidence
+[CI 48055710185/job/147440550775](https://github.com/Lalalalendia/fuul/actions/runs/48055710185/job/147440550775), candidate e7d04108238437583f1d2419e400a83fca171b24: 17 read-only SQLite scenarios PASS, 3 storage unit tests PASS, existing 17 source-core unit tests PASS. Python SQLite 3.45.1. Candidate SHA256 b73abf8bbda43e71a2ec0335757f5ae3c781c7fc4fead895c380269dab0020d5. Cargo.lock 57 package entries including workspace; all previously locked registry package version/checksum tuples retained. Windows discovery was not completed at the time of this record; regular locked CI now includes storage scenario. No write-path acceptance.
