@@ -18,8 +18,8 @@ def main():
     parser.add_argument("--out",required=True,type=Path)
     args=parser.parse_args();args.out.mkdir(parents=True,exist_ok=True)
     cases=[]
-    def add(op,expected,**kw):
-        cases.append((dict(op=op,**kw),dict(ok=True,data=json.loads(json.dumps(expected,ensure_ascii=False)))))
+    def add(op,expected_result,**kw):
+        cases.append((dict(op=op,**kw),dict(ok=True,data=json.loads(json.dumps(expected_result,ensure_ascii=False)))))
     def err(op,**kw):cases.append((dict(op=op,**kw),dict(ok=False)))
     compact=lambda v:json.dumps(v,ensure_ascii=False,separators=(",",":"))
     for source,text in [
