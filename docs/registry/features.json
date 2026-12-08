@@ -53,18 +53,18 @@
         "L10"
       ],
       "evidence_ids": [
-        "E-M01-001"
+        "E-M01-001",
+        "E-M06-001"
       ],
       "blockers": [
-        "Rust implementation and comparative acceptance NOT RUN",
-        "Storage read-only CI pending; marker writing, runtime build identity, backup creation and restoration not ported."
+        "Runtime build identity, marker writing, pre-migration snapshot, fail-closed startup lifecycle and restore not ported."
       ],
-      "notes": "Реальные SQLite и ZIP; два сценария запуска используют Qt-заглушки, один — проверку исходника. M06 read-only candidate branch migration/storage-readonly, commit e7d04108238437583f1d2419e400a83fca171b24; not merged or accepted.",
+      "notes": "Реальные SQLite и ZIP; два сценария запуска используют Qt-заглушки, один — проверку исходника. M06 read-only candidate branch migration/storage-readonly, commit e7d04108238437583f1d2419e400a83fca171b24; not merged or accepted. PR #6 merged a30f207 after locked CI PASS on both OS; read-only scope only.",
       "candidate_refs": [
         "rust/crates/storage-core/src/lib.rs",
         "tools/migration/parity/run_storage_readonly.py"
       ],
-      "candidate_status": "READ_ONLY_BRANCH_CI_PENDING"
+      "candidate_status": "READ_ONLY_PARITY_PASS"
     },
     {
       "id": "STORAGE-002",
@@ -2399,12 +2399,19 @@
         "L7"
       ],
       "evidence_ids": [
-        "E-M01-016"
+        "E-M01-016",
+        "E-M06-001"
       ],
       "blockers": [
-        "Rust parity NOT RUN; applicable levels require review"
+        "Rust parity NOT RUN; applicable levels require review",
+        "Read-only row comparison PASS; all write/transaction/retranslation protections remain NOT RUN in Rust."
       ],
-      "notes": "Local isolated tests; mock/source/SQLite where applicable; no actual live/GUI/Rust evidence."
+      "notes": "Local isolated tests; mock/source/SQLite where applicable; no actual live/GUI/Rust evidence. PR #6 merged a30f207 after locked CI PASS on both OS; read-only scope only.",
+      "candidate_status": "READ_ONLY_PARITY_PASS",
+      "candidate_refs": [
+        "rust/crates/storage-core/src/lib.rs",
+        "tools/migration/parity/run_storage_readonly.py"
+      ]
     },
     {
       "id": "GLOSSARY-001",

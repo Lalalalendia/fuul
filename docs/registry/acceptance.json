@@ -361,6 +361,16 @@
       "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48055115559/job/147438545807",
       "evidence": "docs/acceptance/M01-batch8.md",
       "limits": "Real Qt environment. Original test supplies SimpleNamespace lacking build_timotxt_normalization_mapping, AttributeError before provenance assertions. Other five Rulate pacing tests PASS. Does not demonstrate product defect or successful provenance assertions."
+    },
+    {
+      "id": "E-M06-001",
+      "scope": "M06 readonly SQLite library locked cross-platform acceptance",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "rust_sha": "d9162bdc307d05ccb563aa0edca84be8c70e2f50",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48056110610",
+      "evidence": "docs/acceptance/M06-readonly.md",
+      "limits": "17 SQLite scenarios, 3 new storage unit tests plus 17 source-core tests and 39399 source comparisons per OS; synthetic ProjectStore DB and canonical markers only, not write, backup, restore, or full feature acceptance"
     }
   ]
 }
