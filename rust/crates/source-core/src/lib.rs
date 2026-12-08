@@ -13,6 +13,10 @@ pub mod chapter_exchange;
 pub mod epub_update;
 pub mod txt_markers;
 pub mod publish_text;
+pub mod glossary_discovery;
+pub mod glossary_enforcement;
+pub mod translation_prompt;
+mod translation_unicode;
 
 use std::collections::HashMap;
 
