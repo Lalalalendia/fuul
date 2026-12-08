@@ -1709,16 +1709,19 @@
       "id": "ADR-0003",
       "title": "Первый переиспользуемый Rust core без I/O",
       "scope": "M04/M05 prototype",
-      "status": "PROPOSED",
+      "status": "ADOPTED_LIMITED_SCOPE",
       "source_refs": [
         "src/full_cycle_app/sources/parsers/domain_health.py",
         "docs/acceptance/M04-lab.md"
       ],
       "rationale": "Лабораторные реализации прошли дифференциальные проверки; общий код библиотеки позволит проверять тот же код, который будет импортировать приложение.",
-      "decision": "Раздельные pure library и test-only parity-runner, без выбора GUI, сети, storage или async runtime. Приёмка после Cargo CI; production integration отдельно.",
+      "decision": "Раздельные pure library и test-only parity-runner, без выбора GUI, сети, storage или async runtime. Приёмка после Cargo CI; production integration отдельно. Cross-platform CI confirmed; limited library boundary accepted for further development, not whole production architecture.",
       "alternatives": [
         "оставить дубликаты лабораторных алгоритмов",
         "сразу выбирать архитектуру всего приложения"
+      ],
+      "evidence_ids": [
+        "E-M04-003"
       ]
     }
   ]

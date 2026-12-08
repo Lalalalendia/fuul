@@ -1,6 +1,8 @@
 //! Pure SOURCE-002 candidate. No I/O, browser, clock, globals, or persistent state.
 //! The caller owns a batch-local health registry and supplies timestamps and fingerprints.
 
+pub mod chapter_order;
+
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

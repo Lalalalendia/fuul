@@ -224,6 +224,34 @@
       "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48048346303",
       "evidence": "docs/acceptance/M04-lab.md",
       "limits": "14049 watchdog states +692 marker results per OS; finite times/typed fingerprints/selected UTF-8 markers; repeats and negative controls pass; production and real browser integration not proven"
+    },
+    {
+      "id": "E-M04-003",
+      "scope": "M04 reusable source-core library cross-platform acceptance",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "rust_sha": "63a1f20e23bd751e07276ab534de1999841cf784",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48050574848",
+      "evidence": "docs/acceptance/M04-core.md",
+      "limits": "6 Rust unit tests per OS; 8650+14049+692 comparisons per OS, no mismatches. Typed finite/selected inputs only. No real browser integration."
+    },
+    {
+      "id": "E-M01-023",
+      "scope": "M01 batch6 source parser CI Linux",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48050575008/job/147422933797",
+      "evidence": "docs/acceptance/M04-core.md",
+      "limits": "105 PASS, no live source actions"
+    },
+    {
+      "id": "E-M01-024",
+      "scope": "M01 batch6 source parser CI Windows",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48050575008/job/147422933435",
+      "evidence": "docs/acceptance/M04-core.md",
+      "limits": "105 PASS, no live source actions"
     }
   ]
 }

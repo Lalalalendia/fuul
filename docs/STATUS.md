@@ -28,15 +28,15 @@
 | CI партия 67 | Linux/Windows 67 PASS |
 | CI партия 73 | Linux/Windows 73 PASS |
 | CI партия 42 | Linux/Windows 42 PASS |
-| CI партия 105 | Локальный PASS; CI повтор ожидается |
+| CI партия 105 | Linux/Windows 105 PASS |
 | Qt startup | Windows PASS дважды: empty-profile Qt 6.12.1; 5 pacing tests PASS |
 | Риск восстановления SQLite | [#4](https://github.com/Lalalalendia/fuul/issues/4): Windows open handle / неатомарность набора БД |
 | Исходный архитектурный checker | FAIL: 19 замечаний |
 | Изучено / реализовано / принято функций | Не рассчитывается до фиксации реестра |
-| Подтверждённый Rust-паритет | M04 lab: 8650 domain states + 14049 watchdog states + 692 marker results на ОС, 4/4 CI PASS; production-функции не приняты; reusable candidate создан, CI ожидается |
+| Подтверждённый Rust-паритет | M04 lab: 8650 domain states + 14049 watchdog states + 692 marker results на ОС, 4/4 CI PASS; reusable core 2/2 PASS; 6 unit tests + 23391 comparisons per OS; SOURCE-001 typed order candidate CI_PENDING; production-функции не приняты |
 | Автообновление FUUL | Не реализовано |
 
 ## Следующее действие
-M01/M02: 5 партий, дальнейшая классификация тестов и optional runtime dependencies; #4 остаётся открытым. M04: обе лаборатории PASS на обеих ОС; создан переиспользуемый Rust core (CI NOT RUN), [границы](architecture/RUST_CORE.md); интеграция не начата. [Пакет 6](acceptance/M01-batch6.md). Не выдавать статический анализ за исполнение тестов. Исходные дефекты и ограничения окружения фиксировать отдельно.
+M01/M02: 5 партий, дальнейшая классификация тестов и optional runtime dependencies; #4 остаётся открытым. M04: обе лаборатории PASS на обеих ОС; переиспользуемый Rust core PASS ([приёмка](acceptance/M04-core.md)); добавлен SOURCE-001 typed order candidate, [границы](architecture/RUST_CORE.md); интеграция не начата. [Пакет 6](acceptance/M01-batch6.md). Не выдавать статический анализ за исполнение тестов. Исходные дефекты и ограничения окружения фиксировать отдельно.
 
 Обновление статуса: в том же PR, который изменяет проверяемый этап или реестр. Состояние исполнения CI берётся из CI, не из предположений.
