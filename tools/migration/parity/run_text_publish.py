@@ -41,7 +41,7 @@ def main():
     a=parser.parse_args();a.out.mkdir(parents=True,exist_ok=True)
     env=oracle()
     cases=[]
-    def add(op,expected_result,**kw):cases.append((dict(op=op,**kw),{"ok":True,"data":expected_result}))
+    def add(op,expected_result,**kw):cases.append((dict(op=op,**kw),{"ok":True,"data":json.loads(json.dumps(expected_result,ensure_ascii=False))}))
     def err(op,**kw):cases.append((dict(op=op,**kw),{"ok":False}))
     titles=["Глава 301. Имя","Chapter 009","Chapter IX","Chapter Twenty One","第十二章","第302章","제5장","章12","卷 5","第七次","2024-01-12","12:34","https://example.com/12","50%","Chapter ４２","Пролог","001","第 一百二十 回","Глава четырнадцатая","Chapter １２: hi"]
     for title in titles:

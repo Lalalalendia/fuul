@@ -110,7 +110,17 @@ impl Fragment{
         }
     }
     fn body(&self,root:usize)->String{
-        let mut out=String::new();for &id in &self.nodes[root].children{self.render(id,&mut out,false);}trim(&out).to_owned()
+        let mut out=String::new();
+        // BeautifulSoup's original publisher joins str(node) for direct children:
+        // Comment/Doctype are NavigableString here, while nested comments retain markup.
+        for &id in &self.nodes[root].children{
+            if self.nodes[id].removed{continue;}
+            match &self.nodes[id].kind{
+                Kind::Comment(s)|Kind::Doctype(s)=>out.push_str(s),
+                _=>self.render(id,&mut out,false)
+            }
+        }
+        trim(&out).to_owned()
     }
     fn html(&self)->String{let mut out=String::new();self.render(0,&mut out,false);out}
 }
