@@ -1,0 +1,10 @@
+# M07: source-owned translation render and media restoration
+
+Candidate, CI pending. Original Python reference remains unchanged. This branch is stacked on the corrected PR #22 head until that package is accepted.
+
+- Port original difflib SequenceMatcher ratio (including popular-character autojunk and stable longest-match tie behavior), original source-aware duplicate/short-spillover thresholds and adjacency checks. Preserve genuine source repetitions and original scope of recovery debts.
+- Port source-owned render plan: match TSEG and optional TSRC companions, retain DOM and source whitespace, escape provider text, produce exact original alignment/completeness debts, do not emit rendered HTML if coverage is missing or debt remains.
+- Port PromptBuilder media/link placeholder maps, parent and relative position, original link token-saving threshold, restoration of original attributes with translated anchor text, no automatic reinsertion of missing links, and ResponseParser position-based lost media restoration. Map-only and mutating paths are distinct, as in Python.
+- Run actual original translation_units functions and the original PromptBuilder/ResponseParser methods extracted headlessly; compare exact HTML, maps, debt objects, and decisions. Include historical contamination regression strings from the original test file. No network, no paid calls, no credentials. No new dependencies.
+- Limitations: existing tokenizer's ordinary well-formed HTML fragment scope, not full BeautifulSoup malformed HTML or browser repair. Unusual XML/SVG case handling, processing instructions, and original serialization quirks outside tested cases are not accepted. No claim of all final publication gates or cross-job coordinator integration. Prepared cache, semantic preflight and provider executor are separate.
+- Python is the reference: if CI identifies a behavioral difference, correct Rust or document a proposed behavior deviation for owner review; never change the Python reference to make a port pass.
