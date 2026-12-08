@@ -1,0 +1,1 @@
+"""Translated chapter editor components."""
