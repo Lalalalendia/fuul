@@ -168,6 +168,43 @@ impl Salvage {
 pub fn salvage(original: &str, source: &str) -> Salvage {
     let p = p();
     let mut reasons = Vec::new();
+    let (mut current, removed, decoded) = clean_html(original, source, &mut reasons);
+    current = clean_markdown(current, source, &mut reasons);
+    let normalized = current
+        .replace('\u{a0}', " ")
+        .replace(['\u{200b}', '\u{feff}'], "");
+    let normalized = p.nl_space.replace_all(&normalized, "\n");
+    let normalized = p.nls.replace_all(&normalized, "\n\n");
+    let normalized = p.spaces.replace_all(&normalized, " ");
+    let normalized = trim(&normalized).to_owned();
+    if normalized != current {
+        reasons.push("whitespace");
+    }
+    current = normalized;
+    let mut safe = leaks(&current, source).is_empty();
+    if !safe {
+        reasons.push("markup_leak");
+    }
+    if !trim(source).is_empty() && trim(&current).is_empty() {
+        safe = false;
+        reasons.push("empty_after_salvage");
+    }
+    Salvage {
+        changed: current != original,
+        text: current,
+        safe,
+        reasons,
+        removed_markup_count: removed,
+        decoded_entity_count: decoded,
+    }
+}
+
+fn clean_html(
+    original: &str,
+    source: &str,
+    reasons: &mut Vec<&'static str>,
+) -> (String, usize, usize) {
+    let p = p();
     let mut tags = budget(&p.tag, source, tag_key);
     let mut removed = 0usize;
     let mut current = p
@@ -212,6 +249,11 @@ pub fn salvage(original: &str, source: &str) -> Salvage {
     if decoded > 0 {
         reasons.push("html_entity");
     }
+    (current, removed, decoded)
+}
+
+fn clean_markdown(mut current: String, source: &str, reasons: &mut Vec<&'static str>) -> String {
+    let p = p();
     let before = current.clone();
     if !source.contains("![") {
         current = p.image.replace_all(&current, "").into_owned();
@@ -246,31 +288,5 @@ pub fn salvage(original: &str, source: &str) -> Salvage {
     if current != before {
         reasons.push("markdown");
     }
-    let normalized = current
-        .replace('\u{a0}', " ")
-        .replace(['\u{200b}', '\u{feff}'], "");
-    let normalized = p.nl_space.replace_all(&normalized, "\n");
-    let normalized = p.nls.replace_all(&normalized, "\n\n");
-    let normalized = p.spaces.replace_all(&normalized, " ");
-    let normalized = trim(&normalized).to_owned();
-    if normalized != current {
-        reasons.push("whitespace");
-    }
-    current = normalized;
-    let mut safe = leaks(&current, source).is_empty();
-    if !safe {
-        reasons.push("markup_leak");
-    }
-    if !trim(source).is_empty() && trim(&current).is_empty() {
-        safe = false;
-        reasons.push("empty_after_salvage");
-    }
-    Salvage {
-        changed: current != original,
-        text: current,
-        safe,
-        reasons,
-        removed_markup_count: removed,
-        decoded_entity_count: decoded,
-    }
+    current
 }

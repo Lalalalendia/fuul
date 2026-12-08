@@ -14,12 +14,7 @@ use zip::ZipArchive;
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const WORD: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 pub(crate) const MAX_MEMBER: u64 = 128 * 1024 * 1024;
-pub(crate) fn py_space(c: char) -> bool {
-    c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
-}
-pub(crate) fn trim(s: &str) -> &str {
-    s.trim_matches(py_space)
-}
+pub(crate) use crate::text_whitespace::{py_space, trim};
 pub(crate) fn lf(s: &str) -> String {
     s.replace("\r\n", "\n").replace('\r', "\n")
 }

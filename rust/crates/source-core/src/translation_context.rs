@@ -87,58 +87,62 @@ pub fn apply_versioning(
                 base["note"] = note.clone();
             }
         } else {
-            let variant = |v: &Value| -> (String, String) {
-                let rus = v.get("rus").unwrap_or(&base["rus"]);
-                let note = v.get("note").unwrap_or(&base["note"]);
-                (
-                    trim(&c::string(rus)).to_owned(),
-                    trim(&c::string(note)).to_owned(),
-                )
-            };
-            let mut variants = applicable.iter().map(|v| variant(v)).collect::<Vec<_>>();
-            if !full {
-                variants.push((
-                    trim(&c::field(base, "rus")).to_owned(),
-                    trim(&c::field(base, "note")).to_owned(),
-                ));
-            }
-            let mut seen = HashSet::new();
-            variants.retain(|v| seen.insert(v.clone()));
-            let multiple = variants
-                .iter()
-                .map(|(rus, _)| rus)
-                .collect::<HashSet<_>>()
-                .len()
-                > 1;
-            let formatted = variants
-                .into_iter()
-                .filter_map(|(rus, note)| {
-                    if multiple {
-                        Some(if note.is_empty() {
-                            rus
-                        } else {
-                            format!("{rus} ({note})")
-                        })
-                    } else if !note.is_empty() {
-                        Some(note)
-                    } else {
-                        None
-                    }
-                })
-                .collect::<Vec<_>>();
-            if !formatted.is_empty() {
-                let suffix = format!(" [VARIANTS]: {}", formatted.join(" || "));
-                let note = c::field(base, "note");
-                base["note"] = json!(if note.is_empty() {
-                    trim(&suffix).to_owned()
-                } else {
-                    note + &suffix
-                });
-            }
+            apply_variant_notes(base, &applicable, full);
         }
     }
     Ok(effective)
 }
+fn apply_variant_notes(base: &mut Value, applicable: &[&Value], full: bool) {
+    let variant = |v: &Value| -> (String, String) {
+        let rus = v.get("rus").unwrap_or(&base["rus"]);
+        let note = v.get("note").unwrap_or(&base["note"]);
+        (
+            trim(&c::string(rus)).to_owned(),
+            trim(&c::string(note)).to_owned(),
+        )
+    };
+    let mut variants = applicable.iter().map(|v| variant(v)).collect::<Vec<_>>();
+    if !full {
+        variants.push((
+            trim(&c::field(base, "rus")).to_owned(),
+            trim(&c::field(base, "note")).to_owned(),
+        ));
+    }
+    let mut seen = HashSet::new();
+    variants.retain(|v| seen.insert(v.clone()));
+    let multiple = variants
+        .iter()
+        .map(|(rus, _)| rus)
+        .collect::<HashSet<_>>()
+        .len()
+        > 1;
+    let formatted = variants
+        .into_iter()
+        .filter_map(|(rus, note)| {
+            if multiple {
+                Some(if note.is_empty() {
+                    rus
+                } else {
+                    format!("{rus} ({note})")
+                })
+            } else if !note.is_empty() {
+                Some(note)
+            } else {
+                None
+            }
+        })
+        .collect::<Vec<_>>();
+    if !formatted.is_empty() {
+        let suffix = format!(" [VARIANTS]: {}", formatted.join(" || "));
+        let note = c::field(base, "note");
+        base["note"] = json!(if note.is_empty() {
+            trim(&suffix).to_owned()
+        } else {
+            note + &suffix
+        });
+    }
+}
+
 fn entity(note: &str) -> bool {
     let note = casefold(note);
     [
@@ -377,23 +381,7 @@ pub fn format(compiled: &Value) -> Result<String> {
             c::or_string(&compiled["authority_status"], "EMPTY_EXPECTED")
         ));
     }
-    if !required.is_empty() {
-        let exception = required.iter().any(|e| {
-            let s = c::field(e, "s");
-            entity(&c::field(e, "i"))
-                && trim(&s).chars().count() == 1
-                && s.chars().any(language_cjk)
-        });
-        lines.push(if exception {
-            format!("{REQUIRED}{EXCEPTION}")
-        } else {
-            REQUIRED.into()
-        });
-        json_block(
-            &mut lines,
-            &json!({"REQUIRED_BINDINGS":required.iter().map(prompt_entry).collect::<Vec<_>>()}),
-        )?;
-    }
+    format_required(&mut lines, required)?;
     for (items, instruction, key) in [
         (session, SESSION, "SESSION_BINDINGS"),
         (advisory, ADVISORY, "ADVISORY_BINDINGS"),
@@ -426,4 +414,25 @@ pub fn format(compiled: &Value) -> Result<String> {
         json_block(&mut lines, &json!({"CHAPTER_CONTEXTS":model}))?;
     }
     Ok(lines.join("\n"))
+}
+
+fn format_required(lines: &mut Vec<String>, required: &[Value]) -> Result<()> {
+    if !required.is_empty() {
+        let exception = required.iter().any(|e| {
+            let s = c::field(e, "s");
+            entity(&c::field(e, "i"))
+                && trim(&s).chars().count() == 1
+                && s.chars().any(language_cjk)
+        });
+        lines.push(if exception {
+            format!("{REQUIRED}{EXCEPTION}")
+        } else {
+            REQUIRED.into()
+        });
+        json_block(
+            lines,
+            &json!({"REQUIRED_BINDINGS":required.iter().map(prompt_entry).collect::<Vec<_>>()}),
+        )?;
+    }
+    Ok(())
 }
