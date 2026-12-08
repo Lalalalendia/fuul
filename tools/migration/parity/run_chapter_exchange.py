@@ -1,5 +1,6 @@
 """Actual Python DOCX/ZIP export -> Rust import and Rust export -> Python import."""
 import argparse
+from contextlib import closing
 import json
 from pathlib import Path
 import shutil
@@ -37,7 +38,7 @@ def main():
         check(result["ok"]==ok,(op,result))
         return result.get("data")
     def table(path):
-        with sqlite3.connect(path) as con:
+        with closing(sqlite3.connect(path)) as con:
             con.row_factory=sqlite3.Row
             result={}
             for name in ["source_chapters","project_sources"]:
@@ -131,7 +132,8 @@ def main():
             # Cross-source guard intentionally requires explicit caller confirmation.
             other_db=root/(py_path.stem+"-other.sqlite3")
             shutil.copyfile(base,other_db)
-            with sqlite3.connect(other_db) as con:con.execute("UPDATE project_sources SET external_book_id='other'")
+            with closing(sqlite3.connect(other_db)) as con:
+                with con:con.execute("UPDATE project_sources SET external_book_id='other'")
             before=table(other_db)
             call("import",ok=False,db=str(other_db),source_id=sid,docx=docx,path=str(py_path))
             check(before==table(other_db),"cross source guard leaves DB unchanged")
