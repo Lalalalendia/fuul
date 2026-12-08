@@ -184,6 +184,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "fuul-provider-core"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "fuul-repository-audit"
 version = "0.1.0"
 dependencies = [
