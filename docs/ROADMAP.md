@@ -11,7 +11,7 @@
 | M04 | Воспроизводимый стенд Python/Rust, fixtures, CI | M01, M02–M03 | ACTIVE | [#3](https://github.com/Lalalalendia/fuul/issues/3) |
 | M05 | Архитектура Rust с обоснованными альтернативами | M02–M04 | PLANNED | ADR и приёмка архитектуры |
 | M06 | Хранение данных, настройки, резервные копии | M04–M05 | ACTIVE (prototype only) | [Read-only candidate](https://github.com/Lalalalendia/fuul/tree/migration/storage-readonly) |
-| M07 | Основные бизнес-подсистемы | M04–M06 | PLANNED | Паритет по функциям |
+| M07 | Основные бизнес-подсистемы | M04–M06 | ACTIVE | Паритет по функциям |
 | M08 | Интерфейс и пользовательские сценарии | M05–M07 | PLANNED | Реальные GUI-тесты |
 | M09 | Сквозная и внешняя интеграционная приёмка | M06–M08 | PLANNED | E2E и контролируемые live-проверки |
 | M10 | Подписанное автообновление по модели Akula | M06, M08 | PLANNED | Установка двух версий, проверка подписей, восстановление |

@@ -3,6 +3,9 @@
 
 pub mod chapter_order;
 pub mod chapter_numbers;
+pub mod book_text;
+pub mod epub_import;
+pub mod ready_translation;
 
 use std::collections::HashMap;
 
