@@ -23,7 +23,10 @@ fn cjk_digit(c: char) -> Option<i64> {
     match c {
         '〇' => Some(0),
         '两' | '兩' => Some(2),
-        _ => "零一二三四五六七八九".chars().position(|v| v == c).map(|i| i as i64),
+        _ => "零一二三四五六七八九"
+            .chars()
+            .position(|v| v == c)
+            .map(|i| i as i64),
     }
 }
 
