@@ -54,7 +54,9 @@ impl Config {
             builder = builder.proxy(explicit_proxy(proxy)?);
         }
         // Do not surface reqwest builder messages: they may contain proxy credentials.
-        builder.build().map_err(|_| "failed to initialize HTTP/TLS client".into())
+        builder
+            .build()
+            .map_err(|_| "failed to initialize HTTP/TLS client".into())
     }
 }
 
@@ -77,8 +79,8 @@ fn explicit_proxy(config: &Value) -> Result<Proxy> {
         .and_then(|n| u16::try_from(n).ok())
         .filter(|n| *n > 0)
         .ok_or("invalid proxy port")?;
-    let mut url = Url::parse(&format!("{scheme}://localhost"))
-        .map_err(|_| "invalid proxy scheme")?;
+    let mut url =
+        Url::parse(&format!("{scheme}://localhost")).map_err(|_| "invalid proxy scheme")?;
     url.set_host(Some(host)).map_err(|_| "invalid proxy host")?;
     url.set_port(Some(port)).map_err(|_| "invalid proxy port")?;
     let mut proxy = Proxy::all(url).map_err(|_| "invalid proxy settings")?;

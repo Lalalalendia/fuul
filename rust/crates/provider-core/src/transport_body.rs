@@ -1,8 +1,7 @@
 //! Incremental response consumption. Timeouts are ambiguous availability,
 //! never proof of a local connection failure.
 use crate::{
-    failure,
-    nonstream_response,
+    failure, nonstream_response,
     response::{End, Failure, Response},
     stream_response::Decoder,
 };
@@ -48,7 +47,11 @@ impl Body {
     /// False means terminal decoder error or bounded-response limit.
     pub(crate) fn push(&mut self, data: &[u8]) -> bool {
         self.bytes = self.bytes.saturating_add(data.len());
-        let limit = if self.status == 200 { MAX_RESPONSE } else { MAX_ERROR };
+        let limit = if self.status == 200 {
+            MAX_RESPONSE
+        } else {
+            MAX_ERROR
+        };
         if self.bytes > limit {
             self.limited = true;
             return false;
@@ -75,17 +78,18 @@ impl Body {
         }
         match self.payload {
             Payload::Stream(decoder) => decoder.finish(end).data(),
-            Payload::Full(bytes) => nonstream_response::decode(&bytes,end,self.length).data(),
+            Payload::Full(bytes) => nonstream_response::decode(&bytes, end, self.length).data(),
             Payload::HttpError(bytes) => {
                 if end != End::Eof {
                     let failure = if end == End::Stalled {
-                        Failure::network(10.0,Some("RESPONSE_BODY"))
+                        Failure::network(10.0, Some("RESPONSE_BODY"))
                     } else {
-                        Failure::network(30.0,None)
+                        Failure::network(30.0, None)
                     };
                     return Response::Failed(failure).data();
                 }
-                let mut data = failure::classify(self.status,&String::from_utf8_lossy(&bytes),&self.model);
+                let mut data =
+                    failure::classify(self.status, &String::from_utf8_lossy(&bytes), &self.model);
                 data["status"] = json!("error");
                 data
             }
