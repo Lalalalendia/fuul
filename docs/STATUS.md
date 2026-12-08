@@ -62,4 +62,6 @@ M01/M02: 7 партий, дальнейшая классификация тес�
 
 - M07 translation-render PR #23 merged: 216/216 per OS, CI 48105547668; source-owned DOM render, original SequenceMatcher-compatible contamination and media recovery. Full quality gates, cross-job coordinator integration, prepared cache and semantic preflight remain open. Python remains the reference; tests execute original functions.
 
-- M07 quality/pipeline candidate: original chapter/project structural QC, incremental fingerprint and cached-QC merge, final publication marker/noise/quoted-boundary gate, and connected single-chapter prepare/reconcile/repair/render/restore/finalize/QC using recorded provider responses. No paid calls, database commit or GUI. CI pending; terminology morphology, semantic preflight ledger, provider adapters and persistent executor remain open.
+- M07 quality/pipeline PR #24 merged: 230/230 per OS, CI 48106718203; structural QC, publication gate and connected recorded-response chapter workflow. No paid calls, database commit or GUI; terminology morphology, semantic preflight ledger, provider adapters and persistent executor remain open.
+
+- Architecture rollout: TOR-style Rust file/function/fan-out/complexity/dependency budgets, AST-based module graph, owner boundaries and monotone existing-debt gate against accepted main 5648214f and PR base. Candidate CI pending. Mechanical rustfmt and targeted decomposition are separate from behavior ports; original Python frozen.
