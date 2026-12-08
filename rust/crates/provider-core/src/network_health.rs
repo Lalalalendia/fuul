@@ -42,7 +42,9 @@ impl Config {
         self.rolling_window = self.rolling_window.max(4);
         self.health_min_samples = self.health_min_samples.max(2);
         self.degraded_error_ratio = self.degraded_error_ratio.clamp(0.0, 1.0);
-        self.circuit_error_ratio = self.circuit_error_ratio.clamp(self.degraded_error_ratio, 1.0);
+        self.circuit_error_ratio = self
+            .circuit_error_ratio
+            .clamp(self.degraded_error_ratio, 1.0);
         self
     }
 }
@@ -153,11 +155,14 @@ impl Health {
     }
 
     pub(crate) fn label(&self, now: f64) -> &'static str {
-        let provider = self.scope.unwrap_or(if self.provider_streak > self.network_streak {
-            Scope::Provider
-        } else {
-            Scope::Network
-        }) == Scope::Provider;
+        let provider = self
+            .scope
+            .unwrap_or(if self.provider_streak > self.network_streak {
+                Scope::Provider
+            } else {
+                Scope::Network
+            })
+            == Scope::Provider;
         match (self.state(now), provider, self.success_streak > 0) {
             (State::Open, true, _) => "PROVIDER_UNAVAILABLE",
             (State::Open, false, _) => "OFFLINE",
@@ -198,8 +203,14 @@ impl Health {
         };
         self.success_streak = 0;
         self.max_inflight = (self.max_inflight / 2).max(1);
-        let next = if self.interval > 0.0 { self.interval * 1.7 } else { 0.25 };
-        self.interval = next.max(self.config.start_interval).min(self.config.start_interval.max(2.0));
+        let next = if self.interval > 0.0 {
+            self.interval * 1.7
+        } else {
+            0.25
+        };
+        self.interval = next
+            .max(self.config.start_interval)
+            .min(self.config.start_interval.max(2.0));
         if streak >= self.config.circuit_threshold
             || (self.sampled() && self.ratio() >= self.config.circuit_error_ratio)
         {
@@ -210,9 +221,11 @@ impl Health {
     fn trip(&mut self, now: f64, scope: Scope, retry_after: f64, jitter: impl FnOnce(f64) -> f64) {
         self.trip_count += 1;
         let exponent = self.trip_count.saturating_sub(1).min(1023) as i32;
-        let raw = (self.config.circuit_base_delay * 2.0f64.powi(exponent)).min(self.config.max_circuit_delay);
+        let raw = (self.config.circuit_base_delay * 2.0f64.powi(exponent))
+            .min(self.config.max_circuit_delay);
         let raw = if scope == Scope::Provider {
-            raw.max(retry_after.max(0.0)).min(self.config.max_circuit_delay)
+            raw.max(retry_after.max(0.0))
+                .min(self.config.max_circuit_delay)
         } else {
             raw
         };

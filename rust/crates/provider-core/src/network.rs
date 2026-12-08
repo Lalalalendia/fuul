@@ -62,9 +62,15 @@ impl Controller {
     pub fn enqueue(&mut self, now: f64, role: &str) -> u64 {
         let ticket = self.next_ticket;
         self.next_ticket += 1;
-        self.waiters.insert(ticket, Waiter {
-            ticket, role: role.to_owned(), priority: priority(role), created: now,
-        });
+        self.waiters.insert(
+            ticket,
+            Waiter {
+                ticket,
+                role: role.to_owned(),
+                priority: priority(role),
+                created: now,
+            },
+        );
         ticket
     }
 
@@ -74,10 +80,17 @@ impl Controller {
 
     pub fn winner(&self, now: f64) -> Option<u64> {
         let aging = self.health.interval.max(1.0);
-        self.waiters.values().min_by(|a,b| {
-            let aged = |w: &Waiter| (w.priority - ((now-w.created).max(0.0)/aging) as i64).max(0);
-            aged(a).cmp(&aged(b)).then_with(|| a.created.total_cmp(&b.created)).then_with(|| a.ticket.cmp(&b.ticket))
-        }).map(|w| w.ticket)
+        self.waiters
+            .values()
+            .min_by(|a, b| {
+                let aged =
+                    |w: &Waiter| (w.priority - ((now - w.created).max(0.0) / aging) as i64).max(0);
+                aged(a)
+                    .cmp(&aged(b))
+                    .then_with(|| a.created.total_cmp(&b.created))
+                    .then_with(|| a.ticket.cmp(&b.ticket))
+            })
+            .map(|w| w.ticket)
     }
 
     pub fn poll(&mut self, now: f64, ticket: u64) -> Result<Admission> {
@@ -85,20 +98,31 @@ impl Controller {
             return Err("unknown network ticket".into());
         }
         let state = self.health.state(now);
-        let spacing = self.last_start.filter(|_| self.health.interval > 0.0)
-            .map(|last| last+self.health.interval).unwrap_or(0.0);
-        let max = if state == State::HalfOpen { 1 } else { self.health.max_inflight };
+        let spacing = self
+            .last_start
+            .filter(|_| self.health.interval > 0.0)
+            .map(|last| last + self.health.interval)
+            .unwrap_or(0.0);
+        let max = if state == State::HalfOpen {
+            1
+        } else {
+            self.health.max_inflight
+        };
         let winner = self.winner(now) == Some(ticket);
         let probe_blocked = state == State::HalfOpen && self.probe_inflight;
-        let ready = state != State::Open && !probe_blocked && self.active.len() < max && now >= spacing;
+        let ready =
+            state != State::Open && !probe_blocked && self.active.len() < max && now >= spacing;
         if winner && ready {
-            let waiter = self.waiters.remove(&ticket).ok_or("missing network waiter")?;
+            let waiter = self
+                .waiters
+                .remove(&ticket)
+                .ok_or("missing network waiter")?;
             return Ok(Admission::Granted(self.grant(now, waiter, state, max)));
         }
         let delay = if state == State::Open {
-            (self.health.open_until-now).max(0.01)
+            (self.health.open_until - now).max(0.01)
         } else if winner && now < spacing {
-            (spacing-now).max(0.01)
+            (spacing - now).max(0.01)
         } else {
             0.05
         };
@@ -138,7 +162,8 @@ impl Controller {
             }
             self.health.finish(now, outcome, probe, retry_after, jitter);
         }
-        let changed = self.health.state(now) != previous || self.health.label(now) != previous_label;
+        let changed =
+            self.health.state(now) != previous || self.health.label(now) != previous_label;
         self.snapshot_with(now, Some(previous.name()), changed, Some(previous_label))
     }
 
