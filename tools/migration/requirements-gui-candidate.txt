@@ -1,0 +1,16 @@
+# Candidate discovery environment, NOT a proven original runtime lock.
+# Optional recognizers and browser binaries are not required for empty startup.
+-r requirements-reviewed.txt
+PyQt6
+playwright==1.57.0
+playwright-stealth==1.0.6
+aiohttp==3.13.3
+httpx==0.28.1
+websockets
+selectolax
+PySocks
+aiohttp-socks
+fastapi==0.128.2
+uvicorn==0.48.0
+jieba
+pytz

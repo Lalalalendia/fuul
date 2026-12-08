@@ -1367,6 +1367,1518 @@
       "rust_test": null,
       "rust_status": "NOT_RUN",
       "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-005",
+      "python_test": "tests/test_runtime_data_location.py::test_frozen_default_migrates_live_state_but_skips_history",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-005",
+      "python_test": "tests/test_runtime_data_location.py::test_frozen_dist_build_reuses_repository_data_in_place",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-005",
+      "python_test": "tests/test_runtime_data_location.py::test_frozen_dist_without_live_repo_data_still_uses_user_storage",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-005",
+      "python_test": "tests/test_runtime_data_location.py::test_insufficient_space_skips_copy_and_uses_legacy_in_place",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-005",
+      "python_test": "tests/test_runtime_data_location.py::test_stale_migration_stage_is_removed_before_copy",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-005",
+      "python_test": "tests/test_runtime_data_location.py::test_portable_flag_keeps_data_beside_executable",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-005",
+      "python_test": "tests/test_runtime_data_location.py::test_explicit_data_dir_wins_over_portable_flag",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-005",
+      "python_test": "tests/test_runtime_data_location.py::test_explicit_data_dir_rejects_ambiguous_non_data_folder",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-005",
+      "python_test": "tests/test_runtime_data_location.py::test_manual_import_finds_data_when_user_selects_old_program_folder",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-005",
+      "python_test": "tests/test_runtime_data_location.py::test_manual_import_can_find_data_inside_wrapped_old_release",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-005",
+      "python_test": "tests/test_runtime_data_location.py::test_manual_import_is_staged_and_applied_only_on_next_prepare",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-005",
+      "python_test": "tests/test_runtime_data_location.py::test_manual_import_rejects_current_data_folder",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "STORAGE-005",
+      "python_test": "tests/test_runtime_data_location.py::test_automatic_migration_no_longer_guesses_arbitrary_sibling_release",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "COMMON-001",
+      "python_test": "tests/test_activity_registry.py::test_activity_registry_counts_parallel_operations",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "COMMON-001",
+      "python_test": "tests/test_activity_registry.py::test_activity_registry_boolean_signal_is_idempotent",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "AUTO-001",
+      "python_test": "tests/test_automation_run_persistence.py::test_automation_cursor_only_moves_forward",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "AUTO-001",
+      "python_test": "tests/test_automation_run_persistence.py::test_automation_run_survives_restart_and_can_resume",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "AUTO-001",
+      "python_test": "tests/test_automation_run_persistence.py::test_glossary_chapter_coverage_is_durable_per_project_source",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "AUTO-001",
+      "python_test": "tests/test_automation_run_persistence.py::test_automation_event_journal_survives_completed_run",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "AUTO-001",
+      "python_test": "tests/test_automation_run_persistence.py::test_automation_ui_contracts_are_present",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-003",
+      "python_test": "tests/test_api_key_bulk_parser.py::test_gemini_key_validator_rejects_arbitrary_text_and_wrong_length",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-003",
+      "python_test": "tests/test_api_key_bulk_parser.py::test_bulk_parser_extracts_only_valid_keys_from_arbitrary_paste",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-003",
+      "python_test": "tests/test_api_key_bulk_parser.py::test_bulk_parser_supports_whitespace_commas_env_and_deduplicates",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-003",
+      "python_test": "tests/test_api_key_bulk_parser.py::test_provider_filter_rejects_malformed_gemini_keys_at_storage_boundary",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-003",
+      "python_test": "tests/test_api_key_bulk_parser.py::test_non_gemini_provider_filter_preserves_nonempty_tokens",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-003",
+      "python_test": "tests/test_api_key_bulk_parser.py::test_bulk_parser_finds_keys_glued_inside_arbitrary_junk_without_boundaries",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-003",
+      "python_test": "tests/test_api_key_bulk_parser.py::test_bulk_parser_extracts_fixed_39_char_window_even_when_suffix_is_urlsafe",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-003",
+      "python_test": "tests/test_api_key_bulk_parser.py::test_bulk_parser_still_reports_short_aiza_fragments_as_invalid",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-003",
+      "python_test": "tests/test_api_key_bulk_parser.py::test_authorization_key_format_is_supported_without_assuming_legacy_length",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-003",
+      "python_test": "tests/test_api_key_bulk_parser.py::test_bulk_parser_extracts_aq_authorization_keys_from_json_env_and_logs",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-003",
+      "python_test": "tests/test_api_key_bulk_parser.py::test_bulk_parser_reports_short_aq_candidate_as_invalid",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-004",
+      "python_test": "tests/test_api_key_storage_validation.py::test_settings_store_refuses_garbage_even_when_called_without_ui",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-004",
+      "python_test": "tests/test_api_key_storage_validation.py::test_runtime_key_getter_filters_legacy_garbage_already_present_in_settings",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-004",
+      "python_test": "tests/test_api_key_storage_validation.py::test_settings_store_accepts_new_aq_authorization_key",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-004",
+      "python_test": "tests/test_api_key_storage_validation.py::test_provider_auth_rejection_is_persistent_but_not_quota_exhaustion",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-005",
+      "python_test": "tests/test_legacy_gemini_key_import.py::test_legacy_gemini_settings_path_matches_old_application_contract",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-005",
+      "python_test": "tests/test_legacy_gemini_key_import.py::test_old_key_reader_supports_status_and_legacy_formats_without_other_providers",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-005",
+      "python_test": "tests/test_legacy_gemini_key_import.py::test_old_key_reader_falls_back_to_plain_api_keys_list",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-005",
+      "python_test": "tests/test_legacy_gemini_key_import.py::test_legacy_key_import_adds_only_missing_keys",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-003",
+      "python_test": "tests/test_source_identity_dedup.py::test_ixdzs_source_url_identity_collapses_www_scheme_slash_and_chapter_url",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-003",
+      "python_test": "tests/test_source_identity_dedup.py::test_project_sources_hide_legacy_duplicate_and_keep_populated_toc_row",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-003",
+      "python_test": "tests/test_source_identity_dedup.py::test_add_or_update_source_reuses_equivalent_ixdzs_row",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-003",
+      "python_test": "tests/test_source_identity_dedup.py::test_file_source_url_is_valid_and_has_stable_identity",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-003",
+      "python_test": "tests/test_source_identity_dedup.py::test_add_or_update_source_accepts_local_file_uri",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-004",
+      "python_test": "tests/test_source_chapter_title_dedup.py::test_parser_removes_exact_title_repeated_as_first_body_line",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-004",
+      "python_test": "tests/test_source_chapter_title_dedup.py::test_parser_title_dedup_normalizes_unicode_case_and_whitespace",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-004",
+      "python_test": "tests/test_source_chapter_title_dedup.py::test_parser_does_not_remove_similar_first_sentence",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-005",
+      "python_test": "tests/test_source_chapter_storage.py::test_unpack_page_separates_title_and_body",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-005",
+      "python_test": "tests/test_source_chapter_storage.py::test_map_parse_pages_to_toc_keeps_chapter_identity",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-005",
+      "python_test": "tests/test_source_chapter_storage.py::test_project_store_upserts_source_chapters",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-005",
+      "python_test": "tests/test_source_chapter_storage.py::test_source_chapter_edit_preserves_parser_original",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PUB-001",
+      "python_test": "tests/test_publish_continuity_warning.py::test_failed_translation_warns_but_does_not_remove_later_selected_chapter",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PUB-001",
+      "python_test": "tests/test_publish_continuity_warning.py::test_technical_source_chapter_can_be_explicitly_skipped_after_warning",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PUB-001",
+      "python_test": "tests/test_publish_continuity_warning.py::test_unchecked_ready_chapter_is_reported_as_current_publish_gap",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PUB-001",
+      "python_test": "tests/test_publish_continuity_warning.py::test_published_later_chapter_advances_frontier_past_old_intentional_gap",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PUB-001",
+      "python_test": "tests/test_publish_continuity_warning.py::test_stopping_current_publish_at_earlier_chapter_is_not_a_gap",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "RULATE-001",
+      "python_test": "tests/test_rulate_rate_control.py::test_all_requests_are_spaced_even_across_books",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "RULATE-001",
+      "python_test": "tests/test_rulate_rate_control.py::test_429_five_percent_and_no_immediate_hammer",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "RULATE-001",
+      "python_test": "tests/test_rulate_rate_control.py::test_second_throttle_slows_another_five_percent_and_doubles_quiet_period",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "RULATE-001",
+      "python_test": "tests/test_rulate_rate_control.py::test_successes_only_recover_slowly_after_stability",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "RULATE-001",
+      "python_test": "tests/test_rulate_rate_control.py::test_retry_after_date_and_invalid_values",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "RULATE-001",
+      "python_test": "tests/test_rulate_rate_control.py::test_persisted_speed_and_cooldown_survive_restart",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "RULATE-001",
+      "python_test": "tests/test_rulate_rate_control.py::test_stop_during_a_long_cooldown_is_immediate_and_safe",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "RULATE-001",
+      "python_test": "tests/test_rulate_rate_control.py::test_503_honors_retry_after_even_without_429",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "RULATE-001",
+      "python_test": "tests/test_rulate_rate_control.py::test_does_not_speed_up_on_403",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-006",
+      "python_test": "tests/test_source_missing_page_detection.py::test_numeric_book_id_containing_404_is_not_a_missing_page",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-006",
+      "python_test": "tests/test_source_missing_page_detection.py::test_standalone_404_status_is_still_missing",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-007",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-007"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "RULATE-002",
+      "python_test": "tests/test_rulate_paced_request_paths.py::test_paced_goto_sees_429_and_blocks_next_page",
+      "python_status": "BLOCKED_LOCAL_COLLECTION",
+      "python_evidence_id": "E-M01-008",
+      "platform_results": {
+        "linux_local": {
+          "status": "BLOCKED",
+          "evidence_id": "E-M01-008"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "RULATE-002",
+      "python_test": "tests/test_rulate_paced_request_paths.py::test_first_chapter_preflight_is_not_downloaded_twice",
+      "python_status": "BLOCKED_LOCAL_COLLECTION",
+      "python_evidence_id": "E-M01-008",
+      "platform_results": {
+        "linux_local": {
+          "status": "BLOCKED",
+          "evidence_id": "E-M01-008"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "RULATE-002",
+      "python_test": "tests/test_rulate_paced_request_paths.py::test_fragment_fetch_uses_same_rate_clock",
+      "python_status": "BLOCKED_LOCAL_COLLECTION",
+      "python_evidence_id": "E-M01-008",
+      "platform_results": {
+        "linux_local": {
+          "status": "BLOCKED",
+          "evidence_id": "E-M01-008"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "RULATE-002",
+      "python_test": "tests/test_rulate_paced_request_paths.py::test_fragment_http_429_is_not_saved_as_html",
+      "python_status": "BLOCKED_LOCAL_COLLECTION",
+      "python_evidence_id": "E-M01-008",
+      "platform_results": {
+        "linux_local": {
+          "status": "BLOCKED",
+          "evidence_id": "E-M01-008"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "RULATE-002",
+      "python_test": "tests/test_rulate_paced_request_paths.py::test_cover_request_obeys_global_rate_and_429_stops_fallback",
+      "python_status": "BLOCKED_LOCAL_COLLECTION",
+      "python_evidence_id": "E-M01-008",
+      "platform_results": {
+        "linux_local": {
+          "status": "BLOCKED",
+          "evidence_id": "E-M01-008"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
     }
   ]
 }

@@ -34,6 +34,21 @@ REVIEWED = (
     "test_source_domain_circuit_breaker.py",
 )
 
+BATCH3 = (
+    "test_runtime_data_location.py",
+    "test_activity_registry.py",
+    "test_automation_run_persistence.py",
+    "test_api_key_bulk_parser.py",
+    "test_api_key_storage_validation.py",
+    "test_legacy_gemini_key_import.py",
+    "test_source_identity_dedup.py",
+    "test_source_chapter_title_dedup.py",
+    "test_source_chapter_storage.py",
+    "test_publish_continuity_warning.py",
+    "test_rulate_rate_control.py",
+    "test_source_missing_page_detection.py",
+)
+
 def included(p):
     return "__pycache__" not in p.parts and p.suffix not in (".pyc", ".pyo")
 
@@ -110,7 +125,8 @@ def inventory():
             "nonstdlib_import_candidates": {k: sorted(v) for k, v in sorted(imports.items())},
             "syntax_errors": errors, "notes": "AST declarations are not pytest collected cases. Import candidates are not a dependency lock."}
 
-def run_reviewed(out):
+def run_reviewed(out, batch):
+    selected, expected = (REVIEWED, 68) if batch == 'initial' else (BATCH3, 67)
     # Disposable copy, no inherited API tokens or repository credentials; only reviewed tests.
     with tempfile.TemporaryDirectory(prefix="fuul-baseline-") as directory:
         root = Path(directory)
@@ -132,7 +148,7 @@ def run_reviewed(out):
         assert arch.returncode == 1 and len(findings) == 19, "architecture baseline changed; investigate"
         cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
                "--basetemp", str(root / "pytest"), "--junitxml", str(out / "reviewed.xml"),
-               *["tests/" + name for name in REVIEWED]]
+               *["tests/" + name for name in selected]]
         result = subprocess.run(cmd, cwd=root, env=env, capture_output=True, encoding="utf-8", timeout=180)
         (out / "reviewed.txt").write_text(result.stdout + result.stderr, encoding="utf-8")
         print(result.stdout, result.stderr)
@@ -140,7 +156,7 @@ def run_reviewed(out):
         xml = ET.parse(out / "reviewed.xml")
         cases = list(xml.iter("testcase"))
         passed = sum(not any(c.find(tag) is not None for tag in ("failure", "error", "skipped")) for c in cases)
-        summary = {"selected": list(REVIEWED), "count": len(cases), "passed": passed,
+        summary = {"selected": list(selected), "count": len(cases), "passed": passed,
                    "exit_code": result.returncode, "architecture_findings": len(findings),
                    "architecture_exit_code": arch.returncode}
         (out / "reviewed-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
@@ -150,12 +166,13 @@ def run_reviewed(out):
         (out / "restore-probe.json").write_text(probe.stdout, encoding="utf-8")
         (out / "restore-probe-stderr.txt").write_text(probe.stderr, encoding="utf-8")
         print(probe.stdout, probe.stderr)
-        return 0 if result.returncode == 0 and len(cases) == passed == 68 and probe.returncode == 0 else 1
+        return 0 if result.returncode == 0 and len(cases) == passed == expected and probe.returncode == 0 else 1
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--run-reviewed", action="store_true")
+    parser.add_argument("--batch", choices=("initial", "batch3"), default="initial")
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -165,7 +182,7 @@ def main():
     (out / "inventory.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     (out / "environment.json").write_text(json.dumps(env, ensure_ascii=False, indent=2), encoding="utf-8")
     print("FUUL_BASELINE files=828 python=814 test_declarations=1421 syntax_errors=0")
-    return run_reviewed(out) if args.run_reviewed else 0
+    return run_reviewed(out, args.batch) if args.run_reviewed else 0
 
 if __name__ == "__main__":
     raise SystemExit(main())

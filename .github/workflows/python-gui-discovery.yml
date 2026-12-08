@@ -1,0 +1,74 @@
+name: Python GUI environment discovery
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/migration/gui_probe.py'
+      - 'tools/migration/requirements-gui-candidate.txt'
+      - 'tools/migration/requirements-reviewed.txt'
+      - '.github/workflows/python-gui-discovery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  discover-windows:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
+      - name: Resolve candidate dependencies and record actual versions
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force gui-evidence | Out-Null
+          python -m pip install -r tools/migration/requirements-gui-candidate.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip freeze | Out-File -Encoding utf8 gui-evidence/pip-freeze.txt
+          python -m pip check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Empty-profile offline startup and Qt-dependent tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP ('fuul-gui-' + [guid]::NewGuid().ToString())
+          New-Item -ItemType Directory -Force "$root/home" | Out-Null
+          Copy-Item src "$root/src" -Recurse
+          Copy-Item tests "$root/tests" -Recurse
+          $python = (Get-Command python).Source
+          $env:PYTHONPATH = "$root/src;$root/tests"
+          $env:FULL_CYCLE_DATA_DIR = "$root/data"
+          $env:HOME = "$root/home"
+          $env:USERPROFILE = "$root/home"
+          $env:APPDATA = "$root/home/roaming"
+          $env:LOCALAPPDATA = "$root/home/local"
+          $env:PYTHONUTF8 = '1'
+          $env:PYTHONDONTWRITEBYTECODE = '1'
+          $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = '1'
+          $env:GITHUB_TOKEN = ''
+          $env:GH_TOKEN = ''
+          $rule = 'FUUL offline GUI ' + [guid]::NewGuid().ToString()
+          New-NetFirewallRule -DisplayName $rule -Direction Outbound -Program $python -Action Block -Profile Any | Out-Null
+          try {
+            $out = (Resolve-Path gui-evidence).Path
+            Push-Location $root
+            try {
+              & $python "$env:GITHUB_WORKSPACE/tools/migration/gui_probe.py" $out
+              $guiExit = $LASTEXITCODE
+              & $python -m pytest -q -p no:cacheprovider --basetemp "$root/pytest" --junitxml "$out/rulate-pacing.xml" tests/test_rulate_paced_request_paths.py
+              $testExit = $LASTEXITCODE
+            } finally { Pop-Location }
+            if ($guiExit -ne 0 -or $testExit -ne 0) { exit 1 }
+          } finally {
+            Remove-NetFirewallRule -DisplayName $rule
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: python-gui-discovery
+          path: gui-evidence/
+          if-no-files-found: warn
+          retention-days: 30

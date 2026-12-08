@@ -30,6 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2022]
+        batch: [initial, batch3]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
@@ -40,14 +41,14 @@ jobs:
         with:
           python-version: '3.13.5'
       - run: python -m pip install -r tools/migration/requirements-reviewed.txt
-      - run: python tools/migration/audit_baseline.py --out baseline-evidence --run-reviewed
+      - run: python tools/migration/audit_baseline.py --out baseline-evidence --run-reviewed --batch ${{ matrix.batch }}
       - name: Validate registry links and produce full test ledger
         if: always()
         run: python tools/migration/check_registry.py --inventory baseline-evidence/inventory.json --out baseline-evidence
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: python-baseline-${{ matrix.os }}
+          name: python-baseline-${{ matrix.os }}-${{ matrix.batch }}
           path: baseline-evidence/
           if-no-files-found: warn
           retention-days: 30

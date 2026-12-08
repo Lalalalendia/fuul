@@ -86,7 +86,7 @@ def interrupted_multiple_databases(root):
     import os
     replace = os.replace
     def fail_second(src, dst, *args, **kwargs):
-        if Path(src).name == "projects.sqlite3.restoretmp" and Path(dst) == second:
+        if Path(src).name == "projects.sqlite3.restoretmp" and Path(dst).resolve() == second.resolve():
             raise PermissionError("injected second database replacement failure")
         return replace(src, dst, *args, **kwargs)
     with patch("full_cycle_app.storage.backup.os.replace", side_effect=fail_second):
@@ -106,7 +106,7 @@ def interrupted_multiple_databases(root):
 
 def main():
     with tempfile.TemporaryDirectory(prefix="fuul-restore-probe-") as temp:
-        root = Path(temp)
+        root = Path(temp).resolve()
         report = {"platform": platform.system(), "sqlite": sqlite3.sqlite_version,
                   "closed_connection": closed_connection(root / "closed"),
                   "open_connection": open_connection_windows(root / "open"),

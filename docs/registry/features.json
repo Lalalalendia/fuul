@@ -790,6 +790,598 @@
         "Rust implementation and comparative acceptance NOT RUN"
       ],
       "notes": "Чистые алгоритмы и синтетические timestamps, без реального browser outage."
+    },
+    {
+      "id": "STORAGE-005",
+      "subsystem": "storage",
+      "title": "Выбор пользовательского каталога и безопасная миграция старых данных",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/config/paths.py",
+          "symbol": "prepare_runtime_environment"
+        }
+      ],
+      "scenarios": [
+        "Явный data-каталог имеет приоритет; portable хранит данные рядом с EXE; frozen использует пользовательский каталог, dist-development переиспользует живые данные репозитория. Перенос копирует активные данные, исключает исторические артефакты, сохраняет старый каталог, при нехватке места оставляет исходные данные в работе; ручной импорт по явному выбору staging и применению при перезапуске."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-STORAGE-005"
+      ],
+      "decision_ids": [
+        "H-STORAGE-005"
+      ],
+      "test_refs": [
+        "tests/test_runtime_data_location.py::test_frozen_default_migrates_live_state_but_skips_history",
+        "tests/test_runtime_data_location.py::test_frozen_dist_build_reuses_repository_data_in_place",
+        "tests/test_runtime_data_location.py::test_frozen_dist_without_live_repo_data_still_uses_user_storage",
+        "tests/test_runtime_data_location.py::test_insufficient_space_skips_copy_and_uses_legacy_in_place",
+        "tests/test_runtime_data_location.py::test_stale_migration_stage_is_removed_before_copy",
+        "tests/test_runtime_data_location.py::test_portable_flag_keeps_data_beside_executable",
+        "tests/test_runtime_data_location.py::test_explicit_data_dir_wins_over_portable_flag",
+        "tests/test_runtime_data_location.py::test_explicit_data_dir_rejects_ambiguous_non_data_folder",
+        "tests/test_runtime_data_location.py::test_manual_import_finds_data_when_user_selects_old_program_folder",
+        "tests/test_runtime_data_location.py::test_manual_import_can_find_data_inside_wrapped_old_release",
+        "tests/test_runtime_data_location.py::test_manual_import_is_staged_and_applied_only_on_next_prepare",
+        "tests/test_runtime_data_location.py::test_manual_import_rejects_current_data_folder",
+        "tests/test_runtime_data_location.py::test_automatic_migration_no_longer_guesses_arbitrary_sibling_release"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-007"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN"
+      ],
+      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence."
+    },
+    {
+      "id": "COMMON-001",
+      "subsystem": "common",
+      "title": "Учёт параллельной активности",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/common/activity.py",
+          "symbol": "ActivityRegistry"
+        }
+      ],
+      "scenarios": [
+        "Учитывать несколько параллельных операций одного вида; повторный булев сигнал идемпотентен."
+      ],
+      "criticality": "P1",
+      "contract_ids": [
+        "C-COMMON-001"
+      ],
+      "decision_ids": [
+        "H-COMMON-001"
+      ],
+      "test_refs": [
+        "tests/test_activity_registry.py::test_activity_registry_counts_parallel_operations",
+        "tests/test_activity_registry.py::test_activity_registry_boolean_signal_is_idempotent"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-007"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN"
+      ],
+      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence."
+    },
+    {
+      "id": "AUTO-001",
+      "subsystem": "automation",
+      "title": "Сохранение прогресса автоматического режима",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/automation/repository.py",
+          "symbol": "AutomationRepositoryMixin"
+        }
+      ],
+      "scenarios": [
+        "Курсор только возрастает; план, текущий этап, глава и ошибка переживают перезапуск; учёт глоссария уникален по project/source/chapter; журнал сохраняется после завершения; UI допускает осознанное продолжение без глоссария."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-AUTO-001"
+      ],
+      "decision_ids": [
+        "H-AUTO-001"
+      ],
+      "test_refs": [
+        "tests/test_automation_run_persistence.py::test_automation_cursor_only_moves_forward",
+        "tests/test_automation_run_persistence.py::test_automation_run_survives_restart_and_can_resume",
+        "tests/test_automation_run_persistence.py::test_glossary_chapter_coverage_is_durable_per_project_source",
+        "tests/test_automation_run_persistence.py::test_automation_event_journal_survives_completed_run",
+        "tests/test_automation_run_persistence.py::test_automation_ui_contracts_are_present"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-007"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN"
+      ],
+      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence."
+    },
+    {
+      "id": "TRANS-003",
+      "subsystem": "translation",
+      "title": "Разбор массового ввода и валидация API-ключей",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/api_keys.py",
+          "symbol": "parse_gemini_api_key_text"
+        }
+      ],
+      "scenarios": [
+        "Извлекать валидные AIza и AQ из произвольного текста, сохранять поддержку склеенных ключей и фиксированного окна AIza; дедуплицировать; отклонять мусор и короткие фрагменты; не применять Gemini-фильтр к другим провайдерам."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-TRANS-003"
+      ],
+      "decision_ids": [
+        "H-TRANS-003"
+      ],
+      "test_refs": [
+        "tests/test_api_key_bulk_parser.py::test_gemini_key_validator_rejects_arbitrary_text_and_wrong_length",
+        "tests/test_api_key_bulk_parser.py::test_bulk_parser_extracts_only_valid_keys_from_arbitrary_paste",
+        "tests/test_api_key_bulk_parser.py::test_bulk_parser_supports_whitespace_commas_env_and_deduplicates",
+        "tests/test_api_key_bulk_parser.py::test_provider_filter_rejects_malformed_gemini_keys_at_storage_boundary",
+        "tests/test_api_key_bulk_parser.py::test_non_gemini_provider_filter_preserves_nonempty_tokens",
+        "tests/test_api_key_bulk_parser.py::test_bulk_parser_finds_keys_glued_inside_arbitrary_junk_without_boundaries",
+        "tests/test_api_key_bulk_parser.py::test_bulk_parser_extracts_fixed_39_char_window_even_when_suffix_is_urlsafe",
+        "tests/test_api_key_bulk_parser.py::test_bulk_parser_still_reports_short_aiza_fragments_as_invalid",
+        "tests/test_api_key_bulk_parser.py::test_authorization_key_format_is_supported_without_assuming_legacy_length",
+        "tests/test_api_key_bulk_parser.py::test_bulk_parser_extracts_aq_authorization_keys_from_json_env_and_logs",
+        "tests/test_api_key_bulk_parser.py::test_bulk_parser_reports_short_aq_candidate_as_invalid"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-007"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN"
+      ],
+      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence."
+    },
+    {
+      "id": "TRANS-004",
+      "subsystem": "translation",
+      "title": "Валидация ключей на границе хранилища и состояние отказа",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/settings_store/keys.py",
+          "symbol": "KeysOperations"
+        }
+      ],
+      "scenarios": [
+        "Хранилище отвергает мусор без UI; чтение фильтрует старые плохие значения; AQ допускается; отказ авторизации сохраняется отдельно от временного исчерпания квоты."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-TRANS-004"
+      ],
+      "decision_ids": [
+        "H-TRANS-004"
+      ],
+      "test_refs": [
+        "tests/test_api_key_storage_validation.py::test_settings_store_refuses_garbage_even_when_called_without_ui",
+        "tests/test_api_key_storage_validation.py::test_runtime_key_getter_filters_legacy_garbage_already_present_in_settings",
+        "tests/test_api_key_storage_validation.py::test_settings_store_accepts_new_aq_authorization_key",
+        "tests/test_api_key_storage_validation.py::test_provider_auth_rejection_is_persistent_but_not_quota_exhaustion"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-007"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN"
+      ],
+      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence."
+    },
+    {
+      "id": "TRANS-005",
+      "subsystem": "translation",
+      "title": "Совместимый импорт старых ключей Gemini",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/legacy_keys.py",
+          "symbol": "read_legacy_gemini_keys"
+        }
+      ],
+      "scenarios": [
+        "Распознавать старый путь и структуры хранения, извлекать только Gemini, поддерживать fallback api_keys, добавлять только отсутствующие."
+      ],
+      "criticality": "P1",
+      "contract_ids": [
+        "C-TRANS-005"
+      ],
+      "decision_ids": [
+        "H-TRANS-005"
+      ],
+      "test_refs": [
+        "tests/test_legacy_gemini_key_import.py::test_legacy_gemini_settings_path_matches_old_application_contract",
+        "tests/test_legacy_gemini_key_import.py::test_old_key_reader_supports_status_and_legacy_formats_without_other_providers",
+        "tests/test_legacy_gemini_key_import.py::test_old_key_reader_falls_back_to_plain_api_keys_list",
+        "tests/test_legacy_gemini_key_import.py::test_legacy_key_import_adds_only_missing_keys"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-007"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN"
+      ],
+      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence."
+    },
+    {
+      "id": "SOURCE-003",
+      "subsystem": "sources",
+      "title": "Устойчивое тождество и дедупликация источников",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/urls.py",
+          "symbol": "source_url_identity"
+        }
+      ],
+      "scenarios": [
+        "Эквивалентные URL ixDZs (схема, www, slash, chapter URL) имеют один identity; существующий TOC сохраняется; поддерживать file URI и его стабильный identity."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-003"
+      ],
+      "decision_ids": [
+        "H-SOURCE-003"
+      ],
+      "test_refs": [
+        "tests/test_source_identity_dedup.py::test_ixdzs_source_url_identity_collapses_www_scheme_slash_and_chapter_url",
+        "tests/test_source_identity_dedup.py::test_project_sources_hide_legacy_duplicate_and_keep_populated_toc_row",
+        "tests/test_source_identity_dedup.py::test_add_or_update_source_reuses_equivalent_ixdzs_row",
+        "tests/test_source_identity_dedup.py::test_file_source_url_is_valid_and_has_stable_identity",
+        "tests/test_source_identity_dedup.py::test_add_or_update_source_accepts_local_file_uri"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-007"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN"
+      ],
+      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence."
+    },
+    {
+      "id": "SOURCE-004",
+      "subsystem": "sources",
+      "title": "Удаление только дублированного заголовка из текста главы",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/chapter_storage.py",
+          "symbol": "unpack_page"
+        }
+      ],
+      "scenarios": [
+        "Удалять повтор заголовка только при доказанном совпадении после Unicode/case/whitespace-нормализации; похожее первое предложение сохранять."
+      ],
+      "criticality": "P1",
+      "contract_ids": [
+        "C-SOURCE-004"
+      ],
+      "decision_ids": [
+        "H-SOURCE-004"
+      ],
+      "test_refs": [
+        "tests/test_source_chapter_title_dedup.py::test_parser_removes_exact_title_repeated_as_first_body_line",
+        "tests/test_source_chapter_title_dedup.py::test_parser_title_dedup_normalizes_unicode_case_and_whitespace",
+        "tests/test_source_chapter_title_dedup.py::test_parser_does_not_remove_similar_first_sentence"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-007"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN"
+      ],
+      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence."
+    },
+    {
+      "id": "SOURCE-005",
+      "subsystem": "sources",
+      "title": "Сохранение идентичности, исходного и отредактированного текста глав",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/repository.py",
+          "symbol": "save_source_chapters"
+        }
+      ],
+      "scenarios": [
+        "Разделять заголовок/тело, сопоставлять результат по TOC, upsert глав и хранить оригинал при пользовательском редактировании."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-005"
+      ],
+      "decision_ids": [
+        "H-SOURCE-005"
+      ],
+      "test_refs": [
+        "tests/test_source_chapter_storage.py::test_unpack_page_separates_title_and_body",
+        "tests/test_source_chapter_storage.py::test_map_parse_pages_to_toc_keeps_chapter_identity",
+        "tests/test_source_chapter_storage.py::test_project_store_upserts_source_chapters",
+        "tests/test_source_chapter_storage.py::test_source_chapter_edit_preserves_parser_original"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-007"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN"
+      ],
+      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence."
+    },
+    {
+      "id": "PUB-001",
+      "subsystem": "publishing",
+      "title": "Предупреждение о пропусках при выборе глав",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/publishing/continuity.py",
+          "symbol": "analyze_publish_selection"
+        }
+      ],
+      "scenarios": [
+        "Предупреждать о пропусках между последней опубликованной и последней выбранной главой; учитывать статус и технические главы, не удалять более поздние выбранные главы автоматически; старый осознанный пропуск за frontier не блокирует новую публикацию."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-PUB-001"
+      ],
+      "decision_ids": [
+        "H-PUB-001"
+      ],
+      "test_refs": [
+        "tests/test_publish_continuity_warning.py::test_failed_translation_warns_but_does_not_remove_later_selected_chapter",
+        "tests/test_publish_continuity_warning.py::test_technical_source_chapter_can_be_explicitly_skipped_after_warning",
+        "tests/test_publish_continuity_warning.py::test_unchecked_ready_chapter_is_reported_as_current_publish_gap",
+        "tests/test_publish_continuity_warning.py::test_published_later_chapter_advances_frontier_past_old_intentional_gap",
+        "tests/test_publish_continuity_warning.py::test_stopping_current_publish_at_earlier_chapter_is_not_a_gap"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-007"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN"
+      ],
+      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence."
+    },
+    {
+      "id": "RULATE-001",
+      "subsystem": "rulate",
+      "title": "Единый адаптивный ограничитель запросов и cooldown",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/rulate/rate_control.py",
+          "symbol": "RulateAdaptivePacer"
+        }
+      ],
+      "scenarios": [
+        "Единые интервалы от 1,5 с; 429/503 увеличивают интервал на 5%, удваивают cooldown и учитывают Retry-After; после 60 успехов и 5 минут стабильности восстановление только 1%; состояние переживает restart; отмена проверяется короткими шагами; 403 не ускоряет."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-RULATE-001"
+      ],
+      "decision_ids": [
+        "H-RULATE-001"
+      ],
+      "test_refs": [
+        "tests/test_rulate_rate_control.py::test_all_requests_are_spaced_even_across_books",
+        "tests/test_rulate_rate_control.py::test_429_five_percent_and_no_immediate_hammer",
+        "tests/test_rulate_rate_control.py::test_second_throttle_slows_another_five_percent_and_doubles_quiet_period",
+        "tests/test_rulate_rate_control.py::test_successes_only_recover_slowly_after_stability",
+        "tests/test_rulate_rate_control.py::test_retry_after_date_and_invalid_values",
+        "tests/test_rulate_rate_control.py::test_persisted_speed_and_cooldown_survive_restart",
+        "tests/test_rulate_rate_control.py::test_stop_during_a_long_cooldown_is_immediate_and_safe",
+        "tests/test_rulate_rate_control.py::test_503_honors_retry_after_even_without_429",
+        "tests/test_rulate_rate_control.py::test_does_not_speed_up_on_403"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-007"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN"
+      ],
+      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence."
+    },
+    {
+      "id": "SOURCE-006",
+      "subsystem": "sources",
+      "title": "Распознавание отсутствующей страницы без ложного 404 в ID",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/china/service.py",
+          "symbol": "page_looks_missing"
+        }
+      ],
+      "scenarios": [
+        "Число 404 внутри ID книги не является признаком отсутствия страницы; самостоятельный статус 404 остаётся ошибкой."
+      ],
+      "criticality": "P1",
+      "contract_ids": [
+        "C-SOURCE-006"
+      ],
+      "decision_ids": [
+        "H-SOURCE-006"
+      ],
+      "test_refs": [
+        "tests/test_source_missing_page_detection.py::test_numeric_book_id_containing_404_is_not_a_missing_page",
+        "tests/test_source_missing_page_detection.py::test_standalone_404_status_is_still_missing"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-007"
+      ],
+      "blockers": [
+        "Rust parity NOT RUN"
+      ],
+      "notes": "Local reviewed batch; isolated data, mocks/source checks where applicable. No live/GUI/Rust evidence."
+    },
+    {
+      "id": "RULATE-002",
+      "subsystem": "rulate",
+      "title": "Применение общего pacer на сетевых границах",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/rulate/chapter_sync.py",
+          "symbol": "RulateChapterSyncWorker"
+        }
+      ],
+      "scenarios": [
+        "Общий pacer для навигации, фрагментов и обложки; 429 не сохранять как HTML и не повторять запрос через fallback; первая проверенная глава не скачивается повторно."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-RULATE-002"
+      ],
+      "decision_ids": [
+        "H-RULATE-002"
+      ],
+      "test_refs": [
+        "tests/test_rulate_paced_request_paths.py::test_paced_goto_sees_429_and_blocks_next_page",
+        "tests/test_rulate_paced_request_paths.py::test_first_chapter_preflight_is_not_downloaded_twice",
+        "tests/test_rulate_paced_request_paths.py::test_fragment_fetch_uses_same_rate_clock",
+        "tests/test_rulate_paced_request_paths.py::test_fragment_http_429_is_not_saved_as_html",
+        "tests/test_rulate_paced_request_paths.py::test_cover_request_obeys_global_rate_and_429_stops_fallback"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7"
+      ],
+      "evidence_ids": [
+        "E-M01-008"
+      ],
+      "blockers": [
+        "PyQt6 unavailable; test execution pending"
+      ],
+      "notes": "Module skipped during collection: PyQt6.QtCore unavailable; no case executed."
     }
   ]
 }

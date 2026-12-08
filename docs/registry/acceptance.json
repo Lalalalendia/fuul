@@ -61,6 +61,32 @@
       "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
       "evidence": "docs/acceptance/M01-expansion.md",
       "limits": "Synthetic closed-handle restore PASS; injected second-replace failure reproduces mixed DB generation, pending marker preserved, retry PASS. Windows open-handle probe NOT RUN."
+    },
+    {
+      "id": "E-M01-007",
+      "scope": "M01 third reviewed batch Linux local",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "environment": "CPython 3.13.5 Linux; isolated HOME and data; pytest 9.0.2",
+      "evidence": "docs/acceptance/M01-batch3.md",
+      "limits": "67 PASS in separate batch; one collection skip excluded from pass; prior 68 were a separate invocation."
+    },
+    {
+      "id": "E-M01-008",
+      "scope": "M01 PyQt-dependent Rulate test module",
+      "status": "BLOCKED",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "evidence": "docs/acceptance/M01-batch3.md",
+      "limits": "5 AST declarations, entire module skipped at importorskip PyQt6.QtCore; zero executed."
+    },
+    {
+      "id": "E-M01-009",
+      "scope": "M01 expanded CI 48041790818",
+      "status": "FAIL",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "evidence": "docs/acceptance/M01-batch3.md",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48041790818",
+      "limits": "requests absent on both platforms; tests did not collect. Linux restore probe observed nonatomic behavior; Windows injection did not fire."
     }
   ]
 }
