@@ -4,7 +4,8 @@ use crate::{
     book_text::{py_space, trim, Result},
     chapter_context::{field, list, sha},
     chapter_numbers::parse_digits,
-    publish_text::{provider_mark, snapshot_dom, strip_source_slots},
+    html_markers::provider_mark,
+    html_slots::{snapshot_dom, strip_source_slots, DomSlot},
     translation_unicode::{casefold, nfkc},
 };
 use html5gum::{Token, Tokenizer};
@@ -251,56 +252,14 @@ pub fn classify_text(text: &str) -> Value {
     };
     json!({"kind":kind,"reason":reason})
 }
-/// Exact Python Unicode-code-point split including its separator priority
-/// and hard length bound. Every code point remains in its original order.
-pub fn split(text: &str, cap: usize) -> Result<Vec<String>> {
-    if cap == 0 {
-        return Err("max_chars must be positive".into());
-    }
-    let chars = text.chars().collect::<Vec<_>>();
-    if chars.len() <= cap {
-        return Ok(vec![text.to_owned()]);
-    }
-    let separators = [
-        "\n\n", ". ", "! ", "? ", "… ", "。", "！", "？", "; ", ", ", " ",
-    ]
-    .map(|s| s.chars().collect::<Vec<_>>());
-    let mut start = 0;
-    let mut out = Vec::new();
-    while chars.len() - start > cap {
-        let min = start + (cap / 2).max(1);
-        let max = start + cap;
-        let search_end = (max + 1).min(chars.len());
-        let mut boundary = 0;
-        for sep in &separators {
-            if search_end < sep.len() || min > search_end - sep.len() {
-                continue;
-            }
-            if let Some(pos) = (min..=search_end - sep.len())
-                .rev()
-                .find(|&i| chars[i..i + sep.len()] == sep[..])
-            {
-                let candidate = pos + sep.len();
-                if candidate <= max {
-                    boundary = boundary.max(candidate);
-                }
-            }
-        }
-        if boundary <= start {
-            boundary = max;
-        }
-        out.push(chars[start..boundary].iter().collect());
-        start = boundary;
-    }
-    out.push(chars[start..].iter().collect());
-    Ok(out)
-}
+pub use crate::text_units::split;
+
 fn analyze(
     raw: &str,
     path: &str,
     title: &str,
     next: &str,
-) -> (String, Vec<crate::publish_text::DomSlot>, Vec<Value>) {
+) -> (String, Vec<DomSlot>, Vec<Value>) {
     let (derived, slots) = snapshot_dom(raw);
     let title = if title.is_empty() {
         derived

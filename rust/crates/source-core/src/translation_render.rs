@@ -3,7 +3,8 @@
 use crate::{
     book_text::{trim, Result},
     chapter_context::{field, list, string},
-    publish_text::{prepare_placeholders, render_marked_source, restore_placeholders},
+    html_markers::render_marked_source,
+    html_media::{prepare_placeholders, restore_placeholders},
     translation_atoms::domain_rows,
     translation_salvage::{leaks, salvage},
 };
