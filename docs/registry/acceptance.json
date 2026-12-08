@@ -187,6 +187,43 @@
       "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48046733886",
       "evidence": "docs/acceptance/M04-lab.md",
       "limits": "8650 equal states per OS, ASCII integer-threshold pilot, repeated outputs and negative controls; no production parity"
+    },
+    {
+      "id": "E-M01-020",
+      "scope": "M01 sixth reviewed batch: site profiles and text normalization Linux local",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "environment": "CPython 3.13.5 Linux; pytest 9.0.2; isolated HOME/data; Python audit-hook denies network/external processes",
+      "evidence": "docs/acceptance/M01-batch6.md",
+      "limits": "105 PASS, 15 files, 105 AST declarations; synthetic/mocked/temporary SQLite; no live service/GUI/Rust"
+    },
+    {
+      "id": "E-M01-021",
+      "scope": "M01 four reviewed batches Linux CI",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48048346211",
+      "evidence": "docs/acceptance/M01-batch6.md",
+      "limits": "68+67+73+42=250 PASS in separate jobs"
+    },
+    {
+      "id": "E-M01-022",
+      "scope": "M01 four reviewed batches Windows CI",
+      "status": "FAIL",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48048346211",
+      "evidence": "docs/acceptance/M01-batch6.md",
+      "limits": "249 PASS, one known open-handle restore failure; no other failure"
+    },
+    {
+      "id": "E-M04-002",
+      "scope": "M04 watchdog and Chromium marker laboratory",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "rust_sha": "2e3964deee011fea6bd95bf3c4aa49eda261cde4",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48048346303",
+      "evidence": "docs/acceptance/M04-lab.md",
+      "limits": "14049 watchdog states +692 marker results per OS; finite times/typed fingerprints/selected UTF-8 markers; repeats and negative controls pass; production and real browser integration not proven"
     }
   ]
 }

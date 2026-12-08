@@ -81,6 +81,24 @@ BATCH5 = (
     "test_translation_cost_authority.py",
 )
 
+BATCH6 = (
+    "test_101kanshu_source_parser.py",
+    "test_101kks_source_cleanup.py",
+    "test_ffxs8_source_profile.py",
+    "test_fictionzone_source_profile.py",
+    "test_greatlyname_source_profile.py",
+    "test_ixdzs8_source_parser.py",
+    "test_ixdzs_tw_source_parser.py",
+    "test_nana00_source_parser.py",
+    "test_qidiy_source_parser.py",
+    "test_ttks_site_profile.py",
+    "test_twbook_site_profile.py",
+    "test_twkan_source_parser.py",
+    "test_xqishuta_source_parser.py",
+    "test_timotxt_source_normalization.py",
+    "test_source_common_reader_cleanup.py",
+)
+
 def included(p):
     return "__pycache__" not in p.parts and p.suffix not in (".pyc", ".pyo")
 
@@ -158,7 +176,7 @@ def inventory():
             "syntax_errors": errors, "notes": "AST declarations are not pytest collected cases. Import candidates are not a dependency lock."}
 
 def run_reviewed(out, batch):
-    selected, expected = {'initial': (REVIEWED, 68), 'batch3': (BATCH3, 67), 'batch4': (BATCH4, 73), 'batch5': (BATCH5, 42)}[batch]
+    selected, expected = {'initial': (REVIEWED, 68), 'batch3': (BATCH3, 67), 'batch4': (BATCH4, 73), 'batch5': (BATCH5, 42), 'batch6': (BATCH6, 105)}[batch]
     # Disposable copy, no inherited API tokens or repository credentials; only reviewed tests.
     with tempfile.TemporaryDirectory(prefix="fuul-baseline-") as directory:
         root = Path(directory)
@@ -204,7 +222,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--run-reviewed", action="store_true")
-    parser.add_argument("--batch", choices=("initial", "batch3", "batch4", "batch5"), default="initial")
+    parser.add_argument("--batch", choices=("initial", "batch3", "batch4", "batch5", "batch6"), default="initial")
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)

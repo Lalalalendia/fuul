@@ -3,7 +3,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'tools/migration/**'
+      - 'tools/migration/*.py'
+      - 'tools/migration/requirements-reviewed.txt'
       - 'docs/registry/**'
       - '.gitattributes'
       - '.github/workflows/python-baseline.yml'
@@ -13,7 +14,8 @@ on:
       - 'full_cycle_app99.zip'
   pull_request:
     paths:
-      - 'tools/migration/**'
+      - 'tools/migration/*.py'
+      - 'tools/migration/requirements-reviewed.txt'
       - 'docs/registry/**'
       - '.gitattributes'
       - '.github/workflows/python-baseline.yml'
@@ -30,7 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2022]
-        batch: [initial, batch3, batch4, batch5]
+        batch: [initial, batch3, batch4, batch5, batch6]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:

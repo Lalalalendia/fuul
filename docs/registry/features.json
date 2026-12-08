@@ -786,12 +786,13 @@
       ],
       "evidence_ids": [
         "E-M01-005",
-        "E-M04-001"
+        "E-M04-001",
+        "E-M04-002"
       ],
       "blockers": [
-        "Production Rust module NOT RUN; watchdog, marker classification and Unicode comparison not yet verified; integration NOT RUN"
+        "Production Rust module NOT RUN; arbitrary Unicode/Python object semantics not exhaustively covered; real browser integration NOT RUN"
       ],
-      "notes": "Чистые алгоритмы и синтетические timestamps, без реального browser outage. M04 lab passed 8650 ASCII DomainOpenHealth states on Linux and Windows; does not execute production Rust, watchdog or browser marker code."
+      "notes": "Чистые алгоритмы и синтетические timestamps, без реального browser outage. M04 lab passed 8650 ASCII DomainOpenHealth states on Linux and Windows; does not execute production Rust, watchdog or browser marker code. M04 extended lab PASS both OS: 14049 watchdog states, 692 marker results; source algorithm only."
     },
     {
       "id": "STORAGE-005",
@@ -2616,6 +2617,759 @@
         "Rust parity NOT RUN; applicable levels require review"
       ],
       "notes": "Static source-contract checks only; execution and latency unverified."
+    },
+    {
+      "id": "SOURCE-012",
+      "subsystem": "sources",
+      "title": "101kanshu: каталог AJAX и выбор только глав",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/builtin_sites/site_101kanshu_com.py"
+        }
+      ],
+      "scenarios": [
+        "Активный встроенный профиль, корректный URL книги, каталог семейства AJAX; сохранять только TXT-главы, проверку готовности строить по содержимому. Не принимать служебные ссылки за главы."
+      ],
+      "criticality": "P1",
+      "contract_ids": [
+        "C-SOURCE-012"
+      ],
+      "decision_ids": [
+        "H-SOURCE-012"
+      ],
+      "test_refs": [
+        "tests/test_101kanshu_source_parser.py::test_101kanshu_is_active_builtin_not_legacy",
+        "tests/test_101kanshu_source_parser.py::test_101kanshu_profile_matches_ajax_family_contract",
+        "tests/test_101kanshu_source_parser.py::test_101kanshu_request_is_accepted",
+        "tests/test_101kanshu_source_parser.py::test_101kanshu_ajax_toc_keeps_only_txt_chapters",
+        "tests/test_101kanshu_source_parser.py::test_101kanshu_uses_content_first_verification_logic"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7",
+        "L9"
+      ],
+      "evidence_ids": [
+        "E-M01-020"
+      ],
+      "blockers": [
+        "Rust implementation and live integration NOT RUN; refine applicability before acceptance"
+      ],
+      "notes": "Local Linux, offline audit-hook, synthetic HTML/mocked transports or temporary SQLite. No live service or browser integration, no Rust. Historical cause inferred unless directly documented."
+    },
+    {
+      "id": "SOURCE-013",
+      "subsystem": "sources",
+      "title": "101kks: очистка служебных вставок без повреждения других источников",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/builtin_sites/site_101kks_com.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/cleanup.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/repository.py"
+        }
+      ],
+      "scenarios": [
+        "Удалять timestamp, автора и полосу тегов 101kks, в том числе timestamp и автор в одной строке; применять правила только к этому источнику. Очистка DOM и текста, однократное исправление старых записей, новые главы очищаются до хранения; сохранять TOC-first."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-013"
+      ],
+      "decision_ids": [
+        "H-SOURCE-013"
+      ],
+      "test_refs": [
+        "tests/test_101kks_source_cleanup.py::test_101kks_cleanup_removes_timestamp_author_and_tag_bar",
+        "tests/test_101kks_source_cleanup.py::test_101kks_cleanup_supports_timestamp_and_author_on_one_line",
+        "tests/test_101kks_source_cleanup.py::test_source_cleanup_is_scoped_to_101kks_only",
+        "tests/test_101kks_source_cleanup.py::test_101kks_builtin_profile_owns_site_boilerplate_selectors",
+        "tests/test_101kks_source_cleanup.py::test_http_parser_drops_101kks_dom_metadata_and_tags",
+        "tests/test_101kks_source_cleanup.py::test_project_store_migrates_existing_101kks_source_text_once",
+        "tests/test_101kks_source_cleanup.py::test_new_101kks_chapter_is_cleaned_before_storage",
+        "tests/test_101kks_source_cleanup.py::test_101kks_uses_toc_first_flow"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7",
+        "L9"
+      ],
+      "evidence_ids": [
+        "E-M01-020"
+      ],
+      "blockers": [
+        "Rust implementation and live integration NOT RUN; refine applicability before acceptance"
+      ],
+      "notes": "Local Linux, offline audit-hook, synthetic HTML/mocked transports or temporary SQLite. No live service or browser integration, no Rust. Historical cause inferred unless directly documented."
+    },
+    {
+      "id": "SOURCE-014",
+      "subsystem": "sources",
+      "title": "FFXS8: восстановление логических глав из физических секций",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/builtin_sites/site_ffxs8_com.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/chapter_pipeline.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/http_transport.py"
+        }
+      ],
+      "scenarios": [
+        "Различать логическое количество глав и физические секции, исключать чужие книги, сортировать секции; собирать главу через хвост секции до следующего заголовка; поддерживать несколько глав в одной секции. Служебные счётчики страниц не удаляют обычные числа. Пустой shell и реальная страница проверки не принимаются; безвредное упоминание Cloudflare не является проверкой. Браузерный сбор физического каталога использует ограниченные batches."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-014"
+      ],
+      "decision_ids": [
+        "H-SOURCE-014"
+      ],
+      "test_refs": [
+        "tests/test_ffxs8_source_profile.py::test_ffxs8_book_url_is_recognized_by_single_book_flow",
+        "tests/test_ffxs8_source_profile.py::test_ffxs8_normal_book_page_with_benign_cloudflare_text_is_not_verification",
+        "tests/test_ffxs8_source_profile.py::test_ffxs8_real_cloudflare_challenge_is_still_detected",
+        "tests/test_ffxs8_source_profile.py::test_ffxs8_real_chapter_content_wins_over_benign_verification_words",
+        "tests/test_ffxs8_source_profile.py::test_ffxs8_physical_toc_filters_other_books_and_sorts_sections",
+        "tests/test_ffxs8_source_profile.py::test_ffxs8_collect_toc_reconstructs_logical_chapters_from_physical_slices",
+        "tests/test_ffxs8_source_profile.py::test_ffxs8_logical_chapter_stitches_slice_tail_and_stops_before_next_heading",
+        "tests/test_ffxs8_source_profile.py::test_ffxs8_two_logical_chapters_can_start_in_same_physical_slice",
+        "tests/test_ffxs8_source_profile.py::test_ffxs8_ebook_page_counters_are_removed_but_normal_numbers_remain",
+        "tests/test_ffxs8_source_profile.py::test_ffxs8_chapter_shell_without_content_is_not_usable",
+        "tests/test_ffxs8_source_profile.py::test_ffxs8_http_transport_returns_one_logical_chapter_not_physical_sections",
+        "tests/test_ffxs8_source_profile.py::test_ffxs8_browser_toc_scans_physical_slices_in_bounded_fetch_batches_without_navigation"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7",
+        "L9"
+      ],
+      "evidence_ids": [
+        "E-M01-020"
+      ],
+      "blockers": [
+        "Rust implementation and live integration NOT RUN; refine applicability before acceptance"
+      ],
+      "notes": "Local Linux, offline audit-hook, synthetic HTML/mocked transports or temporary SQLite. No live service or browser integration, no Rust. Historical cause inferred unless directly documented."
+    },
+    {
+      "id": "SOURCE-015",
+      "subsystem": "sources",
+      "title": "FictionZone: каталог Nuxt и обязательные границы доступа",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/builtin_sites/site_fictionzone_net.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/toc.py"
+        }
+      ],
+      "scenarios": [
+        "Использовать браузерную навигацию; ожидать ручного прохождения проверки пользователем, не пытаться обходить её. Не принимать усечённый login preview за полную главу. Извлекать полный индексированный Nuxt-каталог (239 записей в fixture) без DOM-ссылок; при неполном каталоге не угадывать главы по последней ссылке. Сохранять границы абзацев доступного текста."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-015"
+      ],
+      "decision_ids": [
+        "H-SOURCE-015"
+      ],
+      "test_refs": [
+        "tests/test_fictionzone_source_profile.py::test_fictionzone_requires_real_browser_for_catalog_and_chapters",
+        "tests/test_fictionzone_source_profile.py::test_nuxt_catalogue_exposes_all_239_chapters_without_dom_links",
+        "tests/test_fictionzone_source_profile.py::test_fictionzone_challenge_must_be_cleared_by_user",
+        "tests/test_fictionzone_source_profile.py::test_fictionzone_rejects_truncated_login_preview",
+        "tests/test_fictionzone_source_profile.py::test_fictionzone_extracts_paragraphs_after_user_has_access",
+        "tests/test_fictionzone_source_profile.py::test_fictionzone_incomplete_nuxt_catalog_is_not_guessed_from_latest_link",
+        "tests/test_fictionzone_source_profile.py::test_manual_toc_collector_respects_navigation_only_policy",
+        "tests/test_fictionzone_source_profile.py::test_source_request_chooses_browser_for_fictionzone_slug"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7",
+        "L9"
+      ],
+      "evidence_ids": [
+        "E-M01-020"
+      ],
+      "blockers": [
+        "Rust implementation and live integration NOT RUN; refine applicability before acceptance"
+      ],
+      "notes": "Local Linux, offline audit-hook, synthetic HTML/mocked transports or temporary SQLite. No live service or browser integration, no Rust. Historical cause inferred unless directly documented."
+    },
+    {
+      "id": "SOURCE-016",
+      "subsystem": "sources",
+      "title": "Greatlyname: полный TOC и границы пагинации главы",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/builtin_sites/site_greatlyname_com.py"
+        }
+      ],
+      "scenarios": [
+        "Точный ID и canonical URL книги; исключать дубли latest, сохранять порядок полного каталога; склеивать только следующую страницу той же главы, не следующую главу; shell книги и навигация не являются готовым текстом."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-016"
+      ],
+      "decision_ids": [
+        "H-SOURCE-016"
+      ],
+      "test_refs": [
+        "tests/test_greatlyname_source_profile.py::test_greatlyname_profile_uses_real_book_url_and_numeric_id",
+        "tests/test_greatlyname_source_profile.py::test_greatlyname_toc_discards_latest_block_duplicates_and_keeps_full_order",
+        "tests/test_greatlyname_source_profile.py::test_greatlyname_chapter_joins_only_next_page_not_next_chapter",
+        "tests/test_greatlyname_source_profile.py::test_greatlyname_content_readiness_does_not_accept_book_or_nav_shell"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7",
+        "L9"
+      ],
+      "evidence_ids": [
+        "E-M01-020"
+      ],
+      "blockers": [
+        "Rust implementation and live integration NOT RUN; refine applicability before acceptance"
+      ],
+      "notes": "Local Linux, offline audit-hook, synthetic HTML/mocked transports or temporary SQLite. No live service or browser integration, no Rust. Historical cause inferred unless directly documented."
+    },
+    {
+      "id": "SOURCE-017",
+      "subsystem": "sources",
+      "title": "ixdzs8: упорядоченный полный каталог и точная область главы",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/builtin_sites/site_ixdzs8_com.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/ixdzs8.py"
+        }
+      ],
+      "scenarios": [
+        "Сохранять read-book URL; фильтровать ссылки на книгу, восстанавливать исходный порядок; разные URL с одинаковым заголовком не объединять. Read-now не должен подменять первую главу; использовать section content; после открытия полного каталога ждать ожидаемого количества глав."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-017"
+      ],
+      "decision_ids": [
+        "H-SOURCE-017"
+      ],
+      "test_refs": [
+        "tests/test_ixdzs8_source_parser.py::test_ixdzs8_request_keeps_read_book_url",
+        "tests/test_ixdzs8_source_parser.py::test_ixdzs8_toc_filters_book_links_and_restores_source_order",
+        "tests/test_ixdzs8_source_parser.py::test_ixdzs8_toc_html_keeps_distinct_pages_with_same_title",
+        "tests/test_ixdzs8_source_parser.py::test_ixdzs8_text_config_targets_page_content",
+        "tests/test_ixdzs8_source_parser.py::test_ixdzs8_service_read_now_link_does_not_steal_first_chapter",
+        "tests/test_ixdzs8_source_parser.py::test_ixdzs8_normal_chapter_fixture_uses_section_content",
+        "tests/test_ixdzs8_source_parser.py::test_ixdzs8_full_catalog_click_waits_for_expected_chapter_count"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7",
+        "L9"
+      ],
+      "evidence_ids": [
+        "E-M01-020"
+      ],
+      "blockers": [
+        "Rust implementation and live integration NOT RUN; refine applicability before acceptance"
+      ],
+      "notes": "Local Linux, offline audit-hook, synthetic HTML/mocked transports or temporary SQLite. No live service or browser integration, no Rust. Historical cause inferred unless directly documented."
+    },
+    {
+      "id": "SOURCE-018",
+      "subsystem": "sources",
+      "title": "ixdzs.tw: исключение рекомендаций и append-only обновление",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/builtin_sites/site_ixdzs_tw.py"
+        }
+      ],
+      "scenarios": [
+        "Узкий selector каталога исключает рекомендации и другие книги; distinct URL с одинаковыми заголовками сохраняются; next chapter не является пагинацией текущей главы; fallback section без пагинации. Ждать ожидаемого полного каталога, обновление snapshot добавляет доказанный новый суффикс."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-018"
+      ],
+      "decision_ids": [
+        "H-SOURCE-018"
+      ],
+      "test_refs": [
+        "tests/test_ixdzs_tw_source_parser.py::test_ixdzs_profile_no_longer_uses_broad_catalog_anchor_selector",
+        "tests/test_ixdzs_tw_source_parser.py::test_ixdzs_next_chapter_link_is_not_treated_as_same_chapter_pagination",
+        "tests/test_ixdzs_tw_source_parser.py::test_ixdzs_toc_filters_author_recommendations_and_other_books",
+        "tests/test_ixdzs_tw_source_parser.py::test_ixdzs_rendered_book_page_regression_does_not_parse_other_works_as_toc",
+        "tests/test_ixdzs_tw_source_parser.py::test_ixdzs_toc_keeps_distinct_pages_with_same_title",
+        "tests/test_ixdzs_tw_source_parser.py::test_ixdzs_legacy_chapter_config_has_section_fallback_and_no_pagination",
+        "tests/test_ixdzs_tw_source_parser.py::test_ixdzs_full_catalog_click_waits_for_expected_chapter_count",
+        "tests/test_ixdzs_tw_source_parser.py::test_ixdzs_update_snapshot_is_append_only_and_detects_new_suffix"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7",
+        "L9"
+      ],
+      "evidence_ids": [
+        "E-M01-020"
+      ],
+      "blockers": [
+        "Rust implementation and live integration NOT RUN; refine applicability before acceptance"
+      ],
+      "notes": "Local Linux, offline audit-hook, synthetic HTML/mocked transports or temporary SQLite. No live service or browser integration, no Rust. Historical cause inferred unless directly documented."
+    },
+    {
+      "id": "SOURCE-019",
+      "subsystem": "sources",
+      "title": "Nana00: выбор основной секции и безопасный fallback",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/builtin_sites/site_nana00_com.py"
+        }
+      ],
+      "scenarios": [
+        "Извлекать xs token; выбирать zhengwen, а не latest; fallback сортирует числовые файлы глав, исключая продолжения; next-page не следует за next-chapter. Удалять навигацию, page marker и reader footer; h1 fallback при неизвестном wrapper."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-019"
+      ],
+      "decision_ids": [
+        "H-SOURCE-019"
+      ],
+      "test_refs": [
+        "tests/test_nana00_source_parser.py::test_nana00_profile_extracts_xs_book_token_and_preserves_canonical_url",
+        "tests/test_nana00_source_parser.py::test_nana00_toc_uses_zhengwen_section_not_latest_chapter_block",
+        "tests/test_nana00_source_parser.py::test_nana00_toc_fallback_sorts_numeric_chapter_files_and_ignores_continuations",
+        "tests/test_nana00_source_parser.py::test_nana00_next_page_hook_never_follows_next_chapter",
+        "tests/test_nana00_source_parser.py::test_nana00_chapter_extraction_strips_page_marker_navigation_and_reader_footer",
+        "tests/test_nana00_source_parser.py::test_nana00_h1_fallback_works_without_known_content_wrapper"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7",
+        "L9"
+      ],
+      "evidence_ids": [
+        "E-M01-020"
+      ],
+      "blockers": [
+        "Rust implementation and live integration NOT RUN; refine applicability before acceptance"
+      ],
+      "notes": "Local Linux, offline audit-hook, synthetic HTML/mocked transports or temporary SQLite. No live service or browser integration, no Rust. Historical cause inferred unless directly documented."
+    },
+    {
+      "id": "SOURCE-020",
+      "subsystem": "sources",
+      "title": "Qidiy: полный многостраничный каталог и склейка страниц",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/builtin_sites/site_qidiy_com.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/qidiy.py"
+        }
+      ],
+      "scenarios": [
+        "Разрешать paginated catalog в canonical URL и ID книги; брать название романа, не логотип сайта; собирать все объявленные страницы каталога с фильтрацией записей; соединять страницы одной главы без перехода к следующей главе."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-020"
+      ],
+      "decision_ids": [
+        "H-SOURCE-020"
+      ],
+      "test_refs": [
+        "tests/test_qidiy_source_parser.py::test_qidiy_paginated_catalog_url_resolves_book_id_and_canonical_url",
+        "tests/test_qidiy_source_parser.py::test_qidiy_book_page_uses_novel_title_not_site_logo",
+        "tests/test_qidiy_source_parser.py::test_qidiy_profile_exposes_catalog_and_chapter_selectors",
+        "tests/test_qidiy_source_parser.py::test_qidiy_catalog_collects_all_advertised_pages_and_only_body_entries",
+        "tests/test_qidiy_source_parser.py::test_qidiy_static_chapter_pages_are_joined_without_following_next_chapter"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7",
+        "L9"
+      ],
+      "evidence_ids": [
+        "E-M01-020"
+      ],
+      "blockers": [
+        "Rust implementation and live integration NOT RUN; refine applicability before acceptance"
+      ],
+      "notes": "Local Linux, offline audit-hook, synthetic HTML/mocked transports or temporary SQLite. No live service or browser integration, no Rust. Historical cause inferred unless directly documented."
+    },
+    {
+      "id": "SOURCE-021",
+      "subsystem": "sources",
+      "title": "TTKS: порядок оглавления и точечная очистка промо",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/builtin_sites/site_ttks_tw.py"
+        }
+      ],
+      "scenarios": [
+        "Slug book URL; DOM-порядок полного каталога с ненумерованной вставкой, fallback сохраняет последние позиции дублей без сортировки заголовков. Выбирать reader body; не принимать shell, index, 404 или challenge; настоящее prose с остаточным маркером допустимо. Удалять известный промо-суффикс и отдельные промо-вставки без потери прозы."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-021"
+      ],
+      "decision_ids": [
+        "H-SOURCE-021"
+      ],
+      "test_refs": [
+        "tests/test_ttks_site_profile.py::test_ttks_profile_accepts_slug_book_url_and_disables_false_pagination",
+        "tests/test_ttks_site_profile.py::test_ttks_toc_uses_full_catalogue_dom_order_and_keeps_unnumbered_insert",
+        "tests/test_ttks_site_profile.py::test_ttks_toc_fallback_keeps_last_duplicate_positions_without_sorting_titles",
+        "tests/test_ttks_site_profile.py::test_ttks_chapter_extractor_chooses_reader_body_and_drops_navigation",
+        "tests/test_ttks_site_profile.py::test_ttks_chapter_shell_or_index_is_not_accepted_as_reader_text",
+        "tests/test_ttks_site_profile.py::test_ttks_verification_or_404_shell_is_not_usable",
+        "tests/test_ttks_site_profile.py::test_ttks_runtime_owns_custom_toc_and_chapter_extractors",
+        "tests/test_ttks_site_profile.py::test_ttks_browser_readiness_does_not_expose_broad_content_wrapper",
+        "tests/test_ttks_site_profile.py::test_ttks_current_paragraph_reader_accepts_real_prose_with_residual_cloudflare_marker",
+        "tests/test_ttks_site_profile.py::test_ttks_cloudflare_content_paragraph_is_not_chapter_readiness",
+        "tests/test_ttks_site_profile.py::test_ttks_inline_current_promo_suffix_is_removed_without_losing_prose",
+        "tests/test_ttks_site_profile.py::test_ttks_standalone_current_promo_variants_are_removed"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7",
+        "L9"
+      ],
+      "evidence_ids": [
+        "E-M01-020"
+      ],
+      "blockers": [
+        "Rust implementation and live integration NOT RUN; refine applicability before acceptance"
+      ],
+      "notes": "Local Linux, offline audit-hook, synthetic HTML/mocked transports or temporary SQLite. No live service or browser integration, no Rust. Historical cause inferred unless directly documented."
+    },
+    {
+      "id": "SOURCE-022",
+      "subsystem": "sources",
+      "title": "TWBook: полный каталог и отбрасывание страниц-заглушек",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/builtin_sites/site_twbook_cc.py"
+        }
+      ],
+      "scenarios": [
+        "Полный dir и отсутствие пагинации главы; исключение latest-дублей и посторонних ссылок; проверка URL главы; HTTP 200 с repair placeholder не считается пригодным текстом; удаление известного служебного хвоста."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-022"
+      ],
+      "decision_ids": [
+        "H-SOURCE-022"
+      ],
+      "test_refs": [
+        "tests/test_twbook_site_profile.py::test_twbook_profile_uses_complete_dir_and_no_chapter_pagination",
+        "tests/test_twbook_site_profile.py::test_twbook_toc_ignores_latest_duplicates_and_other_links",
+        "tests/test_twbook_site_profile.py::test_twbook_chapter_url_contract",
+        "tests/test_twbook_site_profile.py::test_twbook_http_200_repair_placeholder_is_not_usable",
+        "tests/test_twbook_site_profile.py::test_twbook_cleanup_drops_site_notice_tail"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7",
+        "L9"
+      ],
+      "evidence_ids": [
+        "E-M01-020"
+      ],
+      "blockers": [
+        "Rust implementation and live integration NOT RUN; refine applicability before acceptance"
+      ],
+      "notes": "Local Linux, offline audit-hook, synthetic HTML/mocked transports or temporary SQLite. No live service or browser integration, no Rust. Historical cause inferred unless directly documented."
+    },
+    {
+      "id": "SOURCE-023",
+      "subsystem": "sources",
+      "title": "TWKan: совместимый профиль AJAX и текущий reader",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/builtin_sites/site_twkan_com.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/site_profiles.py"
+        }
+      ],
+      "scenarios": [
+        "Исправлять старый сохранённый профиль при загрузке, сохранять URL книги; AJAX-каталог принимает только ссылки глав, текст читается из текущего контейнера, HTTP-first выбирает правильный endpoint."
+      ],
+      "criticality": "P1",
+      "contract_ids": [
+        "C-SOURCE-023"
+      ],
+      "decision_ids": [
+        "H-SOURCE-023"
+      ],
+      "test_refs": [
+        "tests/test_twkan_source_parser.py::test_twkan_profile_uses_ajax_catalog_and_static_chapter_pages",
+        "tests/test_twkan_source_parser.py::test_twkan_old_saved_profile_is_repaired_at_runtime",
+        "tests/test_twkan_source_parser.py::test_twkan_request_keeps_book_url_but_scanner_uses_profile",
+        "tests/test_twkan_source_parser.py::test_twkan_ajax_catalog_extractor_keeps_only_chapter_links",
+        "tests/test_twkan_source_parser.py::test_twkan_chapter_parser_accepts_current_content_container",
+        "tests/test_twkan_source_parser.py::test_twkan_http_first_catalog_fetches_ajax_endpoint"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7",
+        "L9"
+      ],
+      "evidence_ids": [
+        "E-M01-020"
+      ],
+      "blockers": [
+        "Rust implementation and live integration NOT RUN; refine applicability before acceptance"
+      ],
+      "notes": "Local Linux, offline audit-hook, synthetic HTML/mocked transports or temporary SQLite. No live service or browser integration, no Rust. Historical cause inferred unless directly documented."
+    },
+    {
+      "id": "SOURCE-024",
+      "subsystem": "sources",
+      "title": "Xqishuta: mobile ID, полный каталог и строгая пагинация",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/builtin_sites/site_xqishuta_net.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/builtin_sites/site_m_xqishuta_net.py"
+        }
+      ],
+      "scenarios": [
+        "Мобильная ссылка разрешается в активный профиль с точным ID; название из h3, каталог сохраняет DOM-порядок и href. Проходить option-pages или next-link, дедуплицируя границы; извлекать novelcontent и точечно удалять chrome. Запрет next-chapter и cross-host как продолжения главы."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-024"
+      ],
+      "decision_ids": [
+        "H-SOURCE-024"
+      ],
+      "test_refs": [
+        "tests/test_xqishuta_source_parser.py::test_xqishuta_mobile_url_resolves_active_builtin_and_exact_book_id",
+        "tests/test_xqishuta_source_parser.py::test_xqishuta_book_metadata_uses_mobile_h3_title",
+        "tests/test_xqishuta_source_parser.py::test_xqishuta_toc_preserves_dom_order_and_physical_hrefs",
+        "tests/test_xqishuta_source_parser.py::test_xqishuta_walks_option_catalog_pages_and_dedupes_boundary_rows",
+        "tests/test_xqishuta_source_parser.py::test_xqishuta_walks_next_link_when_no_option_pager_exists",
+        "tests/test_xqishuta_source_parser.py::test_xqishuta_chapter_extracts_novelcontent_and_surgically_drops_reader_chrome",
+        "tests/test_xqishuta_source_parser.py::test_xqishuta_chapter_pagination_rejects_next_chapter_and_cross_host"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7",
+        "L9"
+      ],
+      "evidence_ids": [
+        "E-M01-020"
+      ],
+      "blockers": [
+        "Rust implementation and live integration NOT RUN; refine applicability before acceptance"
+      ],
+      "notes": "Local Linux, offline audit-hook, synthetic HTML/mocked transports or temporary SQLite. No live service or browser integration, no Rust. Historical cause inferred unless directly documented."
+    },
+    {
+      "id": "SOURCE-025",
+      "subsystem": "sources",
+      "title": "Timotxt: восстановление повреждённых символов только по доказательствам",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/normalization.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/repository.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/epub_bridge.py"
+        }
+      ],
+      "scenarios": [
+        "Учить замену Hangul→Han только по точным параллельным данным; противоречивые соответствия не применять, неизвестные символы сохранять. Одинаковые target-термины объединять, конфликты сохранять. Неизменяемый raw, отдельный derived normalized layer, ручная правка выше normalized; изменение raw инвалидирует производный слой, snapshot и история доказательств сохраняются."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-025"
+      ],
+      "decision_ids": [
+        "H-SOURCE-025"
+      ],
+      "test_refs": [
+        "tests/test_timotxt_source_normalization.py::test_mapping_is_learned_only_from_exact_parallel_evidence",
+        "tests/test_timotxt_source_normalization.py::test_conflicting_codepoint_evidence_fails_closed",
+        "tests/test_timotxt_source_normalization.py::test_apply_mapping_preserves_unresolved_hangul",
+        "tests/test_timotxt_source_normalization.py::test_glossary_normalization_merges_same_target_and_preserves_conflict",
+        "tests/test_timotxt_source_normalization.py::test_repository_keeps_raw_source_and_uses_derived_normalized_working_text",
+        "tests/test_timotxt_source_normalization.py::test_manual_source_edit_remains_above_normalized_layer",
+        "tests/test_timotxt_source_normalization.py::test_parser_source_change_invalidates_old_normalized_layer",
+        "tests/test_timotxt_source_normalization.py::test_source_snapshot_round_trip_preserves_normalized_as_derived_layer",
+        "tests/test_timotxt_source_normalization.py::test_applied_mapping_becomes_durable_repository_evidence"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7",
+        "L9"
+      ],
+      "evidence_ids": [
+        "E-M01-020"
+      ],
+      "blockers": [
+        "Rust implementation and live integration NOT RUN; refine applicability before acceptance"
+      ],
+      "notes": "Local Linux, offline audit-hook, synthetic HTML/mocked transports or temporary SQLite. No live service or browser integration, no Rust. Historical cause inferred unless directly documented."
+    },
+    {
+      "id": "SOURCE-026",
+      "subsystem": "sources",
+      "title": "Общая очистка reader: только доказанный служебный мусор",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/cleanup.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/chapter_pipeline.py"
+        }
+      ],
+      "scenarios": [
+        "Общий безопасный DOM-first набор ad selectors сохраняет приоритет профиля; текстовая очистка удаляет только сильные признаки навигации и промо. Общая DOM/text очистка применяется даже при пустом profile remove_css."
+      ],
+      "criticality": "P0",
+      "contract_ids": [
+        "C-SOURCE-026"
+      ],
+      "decision_ids": [
+        "H-SOURCE-026"
+      ],
+      "test_refs": [
+        "tests/test_source_common_reader_cleanup.py::test_common_remove_css_uses_safe_dom_first_ad_subset_and_preserves_profile_order",
+        "tests/test_source_common_reader_cleanup.py::test_common_reader_text_removes_only_strong_navigation_and_site_promo_signatures",
+        "tests/test_source_common_reader_cleanup.py::test_generic_chapter_pipeline_applies_common_dom_and_text_cleanup_even_when_profile_remove_is_empty"
+      ],
+      "stage": "S2",
+      "applicable_levels": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L7",
+        "L9"
+      ],
+      "evidence_ids": [
+        "E-M01-020"
+      ],
+      "blockers": [
+        "Rust implementation and live integration NOT RUN; refine applicability before acceptance"
+      ],
+      "notes": "Local Linux, offline audit-hook, synthetic HTML/mocked transports or temporary SQLite. No live service or browser integration, no Rust. Historical cause inferred unless directly documented."
     }
   ]
 }
