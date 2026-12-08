@@ -133,12 +133,7 @@ fn check_basic(b: &str, r: &Rules, out: &mut Report) {
         );
     }
     if let Some(m) = r.han.find(b) {
-        issue(
-            out,
-            "cn",
-            "Найден китайский текст",
-            Some(pos(b, m.start())),
-        );
+        issue(out, "cn", "Найден китайский текст", Some(pos(b, m.start())));
     }
     if let Some(m) = r.en.find(b) {
         issue(
@@ -155,11 +150,11 @@ fn check_author_notes(unified: &str, r: &Rules, out: &mut Report) {
     let mut raw_lines = Vec::new();
     let mut start = 0;
     for m in r.linebreak.find_iter(unified) {
-        raw_lines.push((start, unified[start..m.end()]));
+        raw_lines.push((start, &unified[start..m.end()]));
         start = m.end();
     }
     if start < unified.len() {
-        raw_lines.push((start, unified[start..]));
+        raw_lines.push((start, &unified[start..]));
     }
     let nonempty = raw_lines
         .iter()

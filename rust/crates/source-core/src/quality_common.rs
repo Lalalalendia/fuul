@@ -45,7 +45,14 @@ pub(crate) struct Report {
     pub(crate) metrics: serde_json::Map<String, Value>,
 }
 impl Report {
-    pub(crate) fn add(&mut self, flag: &str, key: &str, hit: &str, pos: Option<usize>, extra: Value) {
+    pub(crate) fn add(
+        &mut self,
+        flag: &str,
+        key: &str,
+        hit: &str,
+        pos: Option<usize>,
+        extra: Value,
+    ) {
         if !self.flags.iter().any(|f| f == flag) {
             self.flags.push(json!(flag));
         }

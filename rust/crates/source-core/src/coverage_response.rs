@@ -2,14 +2,20 @@
 use crate::{
     book_text::{trim, Result},
     chapter_context::field,
-    coverage_model::{contract, covered, index, issue, segment, source_scope, sources, strings, validate_atoms, Coverage},
+    coverage_model::{
+        contract, covered, index, issue, segment, source_scope, sources, strings, validate_atoms,
+        Coverage,
+    },
     coverage_wire::json_items,
     translation_atoms::meaningful_target,
     translation_salvage::{leaks, salvage},
 };
 use regex::Regex;
 use serde_json::{json, Value};
-use std::{collections::{HashMap, HashSet}, sync::OnceLock};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::OnceLock,
+};
 
 fn normalize_covers(v: &Value, indices: &HashMap<String, usize>) -> Option<Vec<String>> {
     let values = if let Some(s) = v.as_str() {
@@ -244,7 +250,9 @@ fn validate_claim(
         return false;
     }
     if enforce && !rows.iter().any(|row| row == ids) {
-        result.invalid.push(json!({"reason":"render_domain_contract_mismatch","covers":ids,"expected_rows":rows}));
+        result.invalid.push(
+            json!({"reason":"render_domain_contract_mismatch","covers":ids,"expected_rows":rows}),
+        );
         return false;
     }
     true
