@@ -194,7 +194,7 @@ pub fn create_backup(
         manifest["created_at"] = json!(created_at);
         manifest["created_at_local"] = json!(created_at_local);
         manifest["reason"] = json!(if reason.is_empty() { "manual" } else { reason });
-        manifest["source_signature"] = signature;
+        manifest["source_signature"] = signature.clone();
         let file = OpenOptions::new().read(true).write(true).create_new(true).open(&tmp)?;
         let packed = (|| -> Result<()> {
             pack_stage(file, stage, &manifest)?;
