@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "id": "E-M00-001",
+      "scope": "M00",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48036249129",
+      "evidence": "docs/acceptance/M00.md",
+      "limits": "import only"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "id": "ADR-0001",
+      "title": "Зафиксированный Python-эталон и отдельная Rust-реализация",
+      "status": "ADOPTED",
+      "scope": "migration_process",
+      "rationale": "Сохранить воспроизводимость и отличать ошибки переноса от исходных дефектов",
+      "source_refs": [
+        "https://github.com/Lalalalendia/fuul/commit/1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+        "docs/MIGRATION_POLICY.md"
+      ],
+      "alternatives": [
+        "перезаписать Python",
+        "переместить исходники до восстановления запуска"
+      ],
+      "decision": "Сохранить исходные пути и SHA; Rust разрабатывать в rust/; изменения поведения согласовывать отдельно."
+    },
+    {
+      "id": "ADR-0002",
+      "title": "Учёт проекта в Git и GitHub Issues",
+      "status": "ADOPTED",
+      "scope": "project_management",
+      "rationale": "Версионирование требований вместе с кодом и отсутствие двойного источника статусов",
+      "source_refs": [
+        "docs/ROADMAP.md",
+        "docs/STATUS.md"
+      ],
+      "decision": "Реестры и roadmap в Git; рабочие задачи в Issues; доказательства в CI и Git."
+    }
+  ]
+}
