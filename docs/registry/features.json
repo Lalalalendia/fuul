@@ -790,9 +790,14 @@
         "E-M04-002"
       ],
       "blockers": [
-        "Production Rust module NOT RUN; arbitrary Unicode/Python object semantics not exhaustively covered; real browser integration NOT RUN"
+        "Reusable Rust candidate CI NOT RUN; browser-worker integration NOT RUN; Unicode and type-boundary semantics not exhaustive"
       ],
-      "notes": "Чистые алгоритмы и синтетические timestamps, без реального browser outage. M04 lab passed 8650 ASCII DomainOpenHealth states on Linux and Windows; does not execute production Rust, watchdog or browser marker code. M04 extended lab PASS both OS: 14049 watchdog states, 692 marker results; source algorithm only."
+      "notes": "Чистые алгоритмы и синтетические timestamps, без реального browser outage. M04 lab passed 8650 ASCII DomainOpenHealth states on Linux and Windows; does not execute production Rust, watchdog or browser marker code. M04 extended lab PASS both OS: 14049 watchdog states, 692 marker results; source algorithm only. Reusable library candidate created; stage unchanged pending evidence.",
+      "candidate_refs": [
+        "rust/crates/source-core/src/lib.rs",
+        "rust/crates/parity-runner/src/bin/domain_health.rs",
+        "rust/crates/parity-runner/src/bin/watchdog_markers.rs"
+      ]
     },
     {
       "id": "STORAGE-005",

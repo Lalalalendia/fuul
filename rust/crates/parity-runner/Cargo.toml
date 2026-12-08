@@ -1,0 +1,16 @@
+[package]
+name = "fuul-parity-runner"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+fuul-source-core = { path = "../source-core" }
+
+[[bin]]
+name = "domain-health"
+path = "src/bin/domain_health.rs"
+
+[[bin]]
+name = "watchdog-markers"
+path = "src/bin/watchdog_markers.rs"

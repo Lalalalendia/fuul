@@ -1704,6 +1704,22 @@
         "tests/test_source_common_reader_cleanup.py::test_generic_chapter_pipeline_applies_common_dom_and_text_cleanup_even_when_profile_remove_is_empty"
       ],
       "decision": "Сохранить поведение; любое изменение правил обработки источников требует отдельного решения и безопасного теста."
+    },
+    {
+      "id": "ADR-0003",
+      "title": "Первый переиспользуемый Rust core без I/O",
+      "scope": "M04/M05 prototype",
+      "status": "PROPOSED",
+      "source_refs": [
+        "src/full_cycle_app/sources/parsers/domain_health.py",
+        "docs/acceptance/M04-lab.md"
+      ],
+      "rationale": "Лабораторные реализации прошли дифференциальные проверки; общий код библиотеки позволит проверять тот же код, который будет импортировать приложение.",
+      "decision": "Раздельные pure library и test-only parity-runner, без выбора GUI, сети, storage или async runtime. Приёмка после Cargo CI; production integration отдельно.",
+      "alternatives": [
+        "оставить дубликаты лабораторных алгоритмов",
+        "сразу выбирать архитектуру всего приложения"
+      ]
     }
   ]
 }

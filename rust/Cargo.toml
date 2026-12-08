@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/source-core", "crates/parity-runner"]
+resolver = "2"

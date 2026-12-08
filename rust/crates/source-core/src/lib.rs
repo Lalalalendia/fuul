@@ -1,0 +1,193 @@
+//! Pure SOURCE-002 candidate. No I/O, browser, clock, globals, or persistent state.
+//! The caller owns a batch-local health registry and supplies timestamps and fingerprints.
+
+use std::collections::HashMap;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DomainOpenState {
+    pub consecutive_failures: u64,
+    pub successes: u64,
+    pub blocked: bool,
+}
+
+#[derive(Debug)]
+pub struct DomainOpenHealth {
+    threshold: u64,
+    states: HashMap<String, DomainOpenState>,
+}
+
+impl Default for DomainOpenHealth {
+    fn default() -> Self {
+        Self::new(5)
+    }
+}
+
+impl DomainOpenHealth {
+    pub fn new(threshold: i64) -> Self {
+        let threshold = if threshold == 0 { 5 } else { threshold.max(1) };
+        Self {
+            threshold: threshold as u64,
+            states: HashMap::new(),
+        }
+    }
+
+    /// Python str.strip also includes the four information separators.
+    /// Remove one www. prefix, not every prefix; no URL parsing or IDNA conversion.
+    pub fn normalize_domain(domain: &str) -> String {
+        let lower = domain
+            .trim_matches(|ch: char| ch.is_whitespace() || ('\u{001c}'..='\u{001f}').contains(&ch))
+            .to_lowercase();
+        lower.strip_prefix("www.").unwrap_or(&lower).to_owned()
+    }
+
+    fn state_mut(&mut self, domain: &str) -> &mut DomainOpenState {
+        self.states.entry(Self::normalize_domain(domain)).or_default()
+    }
+
+    pub fn state(&mut self, domain: &str) -> DomainOpenState {
+        *self.state_mut(domain)
+    }
+
+    pub fn is_blocked(&mut self, domain: &str) -> bool {
+        self.state(domain).blocked
+    }
+
+    pub fn record_success(&mut self, domain: &str) -> DomainOpenState {
+        let st = self.state_mut(domain);
+        st.successes = st.successes.checked_add(1).expect("success counter overflow");
+        st.consecutive_failures = 0;
+        st.blocked = false;
+        *st
+    }
+
+    pub fn record_open_failure(&mut self, domain: &str) -> DomainOpenState {
+        let threshold = self.threshold;
+        let st = self.state_mut(domain);
+        st.consecutive_failures = st.consecutive_failures.checked_add(1).expect("failure counter overflow");
+        if st.consecutive_failures >= threshold {
+            st.blocked = true;
+        }
+        *st
+    }
+}
+
+const NETWORK_ERROR_MARKERS: &[&str] = &[
+    "chrome-error://chromewebdata",
+    "err_name_not_resolved",
+    "dns_probe_finished_nxdomain",
+    "err_connection_timed_out",
+    "err_connection_refused",
+    "err_connection_reset",
+    "err_address_unreachable",
+    "err_internet_disconnected",
+    "err_proxy_connection_failed",
+    "err_network_changed",
+    "err_tunnel_connection_failed",
+];
+
+/// Order is part of the Python contract. URL and HTML are separated by a newline.
+pub fn detect_browser_network_error(page_url: &str, html_text: &str) -> &'static str {
+    let haystack = format!("{page_url}\n{html_text}").to_lowercase();
+    NETWORK_ERROR_MARKERS
+        .iter()
+        .copied()
+        .find(|marker| haystack.contains(marker))
+        .unwrap_or("")
+}
+
+#[derive(Debug)]
+pub struct PageActivityWatchdog<T> {
+    stall_timeout_sec: f64,
+    last: Option<(T, f64)>,
+}
+
+impl<T: PartialEq> PageActivityWatchdog<T> {
+    pub fn new(stall_timeout_sec: f64) -> Self {
+        let timeout = if stall_timeout_sec == 0.0 { 10.0 } else { stall_timeout_sec };
+        Self {
+            stall_timeout_sec: timeout.max(1.0),
+            last: None,
+        }
+    }
+
+    /// Return whether the same signature has persisted for at least the timeout.
+    /// Backward time is not silently rewritten; the caller owns the time source.
+    pub fn observe(&mut self, signature: T, now: f64) -> bool {
+        if let Some((previous, changed_at)) = &self.last {
+            if previous == &signature {
+                return now - changed_at >= self.stall_timeout_sec;
+            }
+        }
+        self.last = Some((signature, now));
+        false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn threshold_boundary_alias_and_success_reset() {
+        let mut h = DomainOpenHealth::default();
+        for n in 1..5 {
+            let state = h.record_open_failure(" WWW.EXAMPLE.test ");
+            assert_eq!(state.consecutive_failures, n);
+            assert!(!state.blocked);
+        }
+        assert!(h.record_open_failure("example.test").blocked);
+        assert!(h.is_blocked("www.example.test"));
+        assert!(!h.is_blocked("another.test"));
+        assert_eq!(
+            h.record_success("EXAMPLE.TEST"),
+            DomainOpenState {
+                consecutive_failures: 0,
+                successes: 1,
+                blocked: false
+            }
+        );
+        assert!(!h.record_open_failure("example.test").blocked);
+    }
+
+    #[test]
+    fn separate_instances_do_not_share_domain_state() {
+        let mut old = DomainOpenHealth::new(1);
+        assert!(old.record_open_failure("example.test").blocked);
+        assert!(!DomainOpenHealth::new(1).is_blocked("example.test"));
+    }
+
+    #[test]
+    fn threshold_zero_defaults_and_negative_floors() {
+        assert!(!DomainOpenHealth::new(0).record_open_failure("example.test").blocked);
+        assert!(DomainOpenHealth::new(-1).record_open_failure("example.test").blocked);
+    }
+
+    #[test]
+    fn domain_normalization_keeps_one_prefix_rule() {
+        assert_eq!(DomainOpenHealth::normalize_domain("www.www.Example.test"), "www.example.test");
+        assert_eq!(DomainOpenHealth::normalize_domain("\u{001c}WWW.Example.test\u{001f}"), "example.test");
+        assert_eq!(DomainOpenHealth::normalize_domain(" www. "), "");
+    }
+
+    #[test]
+    fn watchdog_boundary_reset_and_none_signature() {
+        let mut w = PageActivityWatchdog::new(10.0);
+        assert!(!w.observe(None::<u32>, 0.0));
+        assert!(!w.observe(None, 9.99));
+        assert!(w.observe(None, 10.0));
+        assert!(!w.observe(Some(42), 10.0));
+        assert!(!w.observe(Some(42), 19.99));
+        assert!(w.observe(Some(42), 20.0));
+        assert!(!w.observe(Some(42), 5.0));
+    }
+
+    #[test]
+    fn marker_priority_case_and_url_html_boundary() {
+        assert_eq!(
+            detect_browser_network_error("ERR_CONNECTION_REFUSED", "Ошибка ERR_NAME_NOT_RESOLVED"),
+            "err_name_not_resolved"
+        );
+        assert_eq!(detect_browser_network_error("err_name_not_", "resolved"), "");
+        assert_eq!(detect_browser_network_error("https://example.test", "Обычная страница"), "");
+    }
+}

@@ -1,0 +1,63 @@
+name: Rust reusable core
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'rust/**'
+      - 'tools/migration/parity/run_*.py'
+      - 'tools/migration/audit_baseline.py'
+      - '.github/workflows/rust-core.yml'
+      - '.gitattributes'
+      - 'src/full_cycle_app/sources/parsers/domain_health.py'
+      - 'full_cycle_app99.zip'
+  pull_request:
+    paths:
+      - 'rust/**'
+      - 'tools/migration/parity/run_*.py'
+      - 'tools/migration/audit_baseline.py'
+      - '.github/workflows/rust-core.yml'
+      - '.gitattributes'
+      - 'src/full_cycle_app/sources/parsers/domain_health.py'
+      - 'full_cycle_app99.zip'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-core:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
+      - name: Verify unchanged Python source
+        run: python tools/migration/audit_baseline.py --out core-evidence
+      - name: Test and compile library and adapters
+        shell: bash
+        run: |
+          set -o pipefail
+          rustup toolchain install 1.85.1 --profile minimal
+          rustc +1.85.1 --version --verbose > core-evidence/rust-version.txt
+          cargo +1.85.1 test --manifest-path rust/Cargo.toml --workspace --locked --offline 2>&1 | tee core-evidence/cargo-test.txt
+          cargo +1.85.1 build --manifest-path rust/Cargo.toml --workspace --bins --locked --offline
+      - name: Compare exact library code to Python
+        shell: bash
+        run: |
+          suffix=""
+          if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
+          python tools/migration/parity/run_domain_health.py --candidate "rust/target/debug/domain-health${suffix}" --out core-evidence/domain
+          python tools/migration/parity/run_watchdog_markers.py --candidate "rust/target/debug/watchdog-markers${suffix}" --out core-evidence/watchdog
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: reusable-core-${{ matrix.os }}
+          path: core-evidence/
+          if-no-files-found: warn
+          retention-days: 30

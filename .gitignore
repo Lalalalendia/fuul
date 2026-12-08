@@ -13,3 +13,10 @@ venv/
 *.sqlite3
 *.db
 *.log
+
+# Rust and generated test evidence
+/rust/target/
+/baseline-evidence/
+/core-evidence/
+/parity-evidence/
+/gui-evidence/
