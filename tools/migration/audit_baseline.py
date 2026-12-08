@@ -260,6 +260,10 @@ def run_reviewed(out, batch):
         return 0 if result.returncode == 0 and len(cases) == expected and passed + len(skipped_cases) == expected and valid_skips and probe.returncode == 0 else 1
 
 def main():
+    # The outer runner must preserve Unicode even when Windows CI redirects stdout to cp1252.
+    # Raw UTF-8 test logs/JUnit are saved before printing; never suppress test failures.
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--run-reviewed", action="store_true")

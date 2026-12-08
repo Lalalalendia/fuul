@@ -306,6 +306,24 @@
       "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48051851042/job/147427306662",
       "evidence": "docs/acceptance/M01-batch8.md",
       "limits": "67 PASS, no live actions"
+    },
+    {
+      "id": "E-M01-030",
+      "scope": "M01 batch8 Linux CI",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48053138637/job/147431706306",
+      "evidence": "docs/acceptance/M01-batch8.md",
+      "limits": "120 PASS, 1 exact missing Qt SKIP (not included as pass); 537 registry mappings verified"
+    },
+    {
+      "id": "E-M01-031",
+      "scope": "M01 batch8 Windows reporting failure",
+      "status": "BLOCKED",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48053138637/job/147431706455",
+      "evidence": "docs/acceptance/M01-batch8.md",
+      "limits": "Audit runner captured pytest output and then raised UnicodeEncodeError cp1252 printing result.stdout/result.stderr before parsing JUnit; Windows outcomes not independently verified."
     }
   ]
 }

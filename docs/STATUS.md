@@ -30,7 +30,7 @@
 | CI партия 42 | Linux/Windows 42 PASS |
 | CI партия 105 | Linux/Windows 105 PASS |
 | CI партия 67 (Boosty/orchestration) | Linux/Windows 67 PASS |
-| CI партия 121 (translation/glossary/exchange) | 120 PASS local, 1 Qt-dependent SKIP; CI повтор ожидается |
+| CI партия 121 (translation/glossary/exchange) | Linux CI 120 PASS + 1 Qt-dependent SKIP; Windows reporting BLOCKED (UnicodeEncodeError), повтор после исправления |
 | Qt startup | Windows PASS дважды: empty-profile Qt 6.12.1; 5 pacing tests PASS |
 | Риск восстановления SQLite | [#4](https://github.com/Lalalalendia/fuul/issues/4): Windows open handle / неатомарность набора БД |
 | Исходный архитектурный checker | FAIL: 19 замечаний |
