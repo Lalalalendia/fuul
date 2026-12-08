@@ -92,7 +92,7 @@ pub fn imported_translation_identity(db:&Path,pid:i64)->Result<Value>{
     Ok(json!({"domain":"file","external_book_id":format!("prepared-translations-project-{pid}"),"source_url":uri(&path)?,"display_title":"Готовые переводы"}))
 }
 /// Stage in the destination directory. On error the prior target remains unchanged.
-pub(crate) fn atomic_output<F>(path:&Path,write:F)->Result<()> where F:FnOnce(fs::File)->Result<()>{
+pub fn atomic_output<F>(path:&Path,write:F)->Result<()> where F:FnOnce(fs::File)->Result<()>{
     let parent=path.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or_else(||Path::new("."));
     let name=path.file_name().ok_or("missing output file name")?.to_string_lossy();
     let mut n=0u32;

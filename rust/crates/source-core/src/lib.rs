@@ -10,6 +10,7 @@ pub mod file_identity;
 pub mod txt_structure;
 pub mod epub_export;
 pub mod chapter_exchange;
+pub mod epub_update;
 
 use std::collections::HashMap;
 

@@ -77,6 +77,7 @@ jobs:
           python tools/migration/parity/run_book_text.py --candidate "rust/target/debug/book_text_probe${suffix}" --out core-evidence/book-text
           python tools/migration/parity/run_file_export.py --candidate "rust/target/debug/file_export_probe${suffix}" --out core-evidence/file-export
           python tools/migration/parity/run_chapter_exchange.py --candidate "rust/target/debug/chapter_exchange_probe${suffix}" --out core-evidence/chapter-exchange
+          python tools/migration/parity/run_catalog_epub.py --candidate "rust/target/debug/catalog_epub_probe${suffix}" --out core-evidence/catalog-epub
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

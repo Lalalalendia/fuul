@@ -146,3 +146,5 @@ pub use source_ops::{SourceBinding,normalize_source_url,source_url_identity};
 mod automation_ops;
 
 mod exchange_ops;
+
+pub mod catalog_ops;
