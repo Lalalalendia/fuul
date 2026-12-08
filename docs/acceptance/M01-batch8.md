@@ -1,0 +1,27 @@
+# M01/M02 — восьмой пакет: перевод, глоссарий и обмен главами
+
+2026-12-08. Python `1d137e2da8e8ede685e4194e6a45670ecd29a3a5`. Свежая распаковка 828 исходных файлов ZIP SHA-256 5fe66f6431d9c321590cecf4203f0009caed8f50a57f8cb4cf1d7ce7517df5fa. CPython 3.13.5 Linux, отдельные HOME, FULL_CYCLE_DATA_DIR, PYTHONPATH=src:tests, PYTEST_DISABLE_PLUGIN_AUTOLOAD=1, PYTHONDONTWRITEBYTECODE=1, PYTHONUTF8=1, временный pytest basetemp. Audit hook блокирует Python socket/process calls; не native sandbox. Фактический результат: **120 passed, 1 skipped in 1.77s**, 16 файлов /121 AST declaration.
+
+| Модуль | PASS | SKIP |
+|---|---:|---:|
+| test_special_chapter_titles.py | 7 | 0 |
+| test_publish_picker_russian_title_status.py | 4 | 0 |
+| test_chapter_exchange.py | 11 | 0 |
+| test_translation_compact_atom_protocol.py | 6 | 0 |
+| test_translation_contamination_guards.py | 9 | 0 |
+| test_translation_debt_scope_isolation.py | 8 | 0 |
+| test_translation_pack_scope_isolation.py | 7 | 0 |
+| test_translation_recovery_false_positive_regression.py | 15 | 0 |
+| test_translation_r1516_cleanup.py | 6 | 0 |
+| test_translation_r1517_source_reflow.py | 5 | 0 |
+| test_translation_r1519_publication_boundary.py | 5 | 0 |
+| test_glossary_multi_evidence.py | 2 | 0 |
+| test_glossary_runtime_quality_contracts.py | 25 | 1 |
+| test_glossary_generation_contract.py | 5 | 0 |
+| test_translation_epub_bridge.py | 3 | 0 |
+| test_translation_packing_telemetry.py | 2 | 0 |
+| Всего | 120 | 1 |
+
+Пропуск: `tests/test_glossary_runtime_quality_contracts.py::test_effective_glossary_preserves_scope_authority_and_available_provenance`, причина PyQt6 отсутствует. Не считать PASS; CI reviewed (без Qt) разрешает исключительно этот конкретный skip с исходной причиной, иначе job FAIL. Повтор с полной Qt-средой требуется отдельно. Воспроизведение: `python tools/migration/audit_baseline.py --out baseline-evidence --run-reviewed --batch batch8`. На момент записи новый CI не подтверждён.
+
+Предыдущий [CI 48051851042](https://github.com/Lalalalendia/fuul/actions/runs/48051851042): Linux 422 PASS; Windows 421 PASS и один прежний restore FAIL #4; batch7 67 PASS на обеих ОС. [Rust CI 48051851085](https://github.com/Lalalalendia/fuul/actions/runs/48051851085) 2/2 SUCCESS. Суммарно 542 локальных PASS по семи раздельным прогонам, одна новая декларация BLOCKED; 103 записи S2, 537 сопоставленных деклараций из 1421, 884 остаются. Не процент функционального паритета. Исходники и тесты не изменены.

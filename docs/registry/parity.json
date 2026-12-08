@@ -8179,7 +8179,7 @@
     {
       "feature_id": "BOOSTY-005",
       "python_test": "tests/test_boosty_chapter_counts.py::test_boosty_book_chapter_count_matches_main_table_across_rulate_accounts",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8187,10 +8187,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8201,7 +8203,7 @@
     {
       "feature_id": "BOOSTY-005",
       "python_test": "tests/test_boosty_chapter_counts.py::test_boosty_ui_replaces_account_column_not_account_filter",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8209,10 +8211,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8223,7 +8227,7 @@
     {
       "feature_id": "BOOSTY-006",
       "python_test": "tests/test_boosty_file_books.py::test_cached_ad_cards_are_removed_and_prologue_title_is_not_duplicated",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8231,10 +8235,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8245,7 +8251,7 @@
     {
       "feature_id": "BOOSTY-006",
       "python_test": "tests/test_boosty_file_books.py::test_file_created_book_without_source_builds_persistent_queue_from_rulate",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8253,10 +8259,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8267,7 +8275,7 @@
     {
       "feature_id": "BOOSTY-006",
       "python_test": "tests/test_boosty_file_books.py::test_missing_text_has_actionable_error_and_does_not_invent_translations",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8275,10 +8283,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8289,7 +8299,7 @@
     {
       "feature_id": "BOOSTY-006",
       "python_test": "tests/test_boosty_file_books.py::test_repeated_cached_chapter_numbers_are_rejected",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8297,10 +8307,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8311,7 +8323,7 @@
     {
       "feature_id": "BOOSTY-006",
       "python_test": "tests/test_boosty_file_books.py::test_rulate_fallback_keeps_existing_primary_source",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8319,10 +8331,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8333,7 +8347,7 @@
     {
       "feature_id": "BOOSTY-006",
       "python_test": "tests/test_boosty_file_books.py::test_secondary_ready_file_source_outranks_untranslated_primary",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8341,10 +8355,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8355,7 +8371,7 @@
     {
       "feature_id": "BOOSTY-007",
       "python_test": "tests/test_boosty_manager.py::test_book_inventory_initially_all_chapters_missing",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8363,10 +8379,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8377,7 +8395,7 @@
     {
       "feature_id": "BOOSTY-007",
       "python_test": "tests/test_boosty_manager.py::test_merge_is_append_only_idempotent_and_retains_published_row",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8385,10 +8403,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8399,7 +8419,7 @@
     {
       "feature_id": "BOOSTY-007",
       "python_test": "tests/test_boosty_manager.py::test_planning_rejects_gaps_in_ready_chapter_numbers",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8407,10 +8427,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8421,7 +8443,7 @@
     {
       "feature_id": "BOOSTY-007",
       "python_test": "tests/test_boosty_manager.py::test_planning_uses_ready_text_from_secondary_source_without_silent_loss",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8429,10 +8451,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8443,7 +8467,7 @@
     {
       "feature_id": "BOOSTY-007",
       "python_test": "tests/test_boosty_manager.py::test_schema_upgrades_preexisting_boosty_posts_without_deletion",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8451,10 +8475,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8465,7 +8491,7 @@
     {
       "feature_id": "BOOSTY-008",
       "python_test": "tests/test_boosty_manager.py::test_crash_during_upload_never_blind_retries",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8473,10 +8499,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8487,7 +8515,7 @@
     {
       "feature_id": "BOOSTY-008",
       "python_test": "tests/test_boosty_manager.py::test_export_books_and_links_csv_preserves_unverified_status",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8495,10 +8523,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8509,7 +8539,7 @@
     {
       "feature_id": "BOOSTY-008",
       "python_test": "tests/test_boosty_manager.py::test_historical_external_links_require_explicit_confirmation",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8517,10 +8547,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8531,7 +8563,7 @@
     {
       "feature_id": "BOOSTY-008",
       "python_test": "tests/test_boosty_manager.py::test_link_planned_post_without_confirmation_remains_uncertain",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8539,10 +8571,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8553,7 +8587,7 @@
     {
       "feature_id": "BOOSTY-008",
       "python_test": "tests/test_boosty_manager.py::test_previous_version_published_row_is_not_automatically_trusted",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8561,10 +8595,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8575,7 +8611,7 @@
     {
       "feature_id": "BOOSTY-009",
       "python_test": "tests/test_boosty_manager.py::test_browser_real_post_url_with_title_counts_as_redirect_evidence",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8583,10 +8619,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8597,7 +8635,7 @@
     {
       "feature_id": "BOOSTY-009",
       "python_test": "tests/test_boosty_manager.py::test_browser_redirect_to_login_never_counts_as_success",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8605,10 +8643,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8619,7 +8659,7 @@
     {
       "feature_id": "BOOSTY-009",
       "python_test": "tests/test_boosty_manager.py::test_url_rejects_redirects_foreign_hosts_and_wrong_creator",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8627,10 +8667,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8641,7 +8683,7 @@
     {
       "feature_id": "BOOSTY-010",
       "python_test": "tests/test_boosty_manager.py::test_calendar_never_falls_back_to_instant_post_when_date_stale",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8649,10 +8691,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8663,7 +8707,7 @@
     {
       "feature_id": "BOOSTY-010",
       "python_test": "tests/test_boosty_manager.py::test_retry_requires_manual_review_and_future_schedule",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8671,10 +8715,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8685,7 +8731,7 @@
     {
       "feature_id": "BOOSTY-011",
       "python_test": "tests/test_boosty_optional_tag.py::test_optional_tag_does_not_repeatedly_search_for_chip_after_commit",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8693,10 +8739,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8707,7 +8755,7 @@
     {
       "feature_id": "BOOSTY-011",
       "python_test": "tests/test_boosty_optional_tag.py::test_optional_tag_failure_keeps_full_post_and_submits_without_tag",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8715,10 +8763,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 3,
@@ -8729,7 +8779,7 @@
     {
       "feature_id": "BOOSTY-011",
       "python_test": "tests/test_boosty_optional_tag.py::test_optional_tag_missing_field_skips_without_blocking",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8737,10 +8787,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8751,7 +8803,7 @@
     {
       "feature_id": "BOOSTY-011",
       "python_test": "tests/test_boosty_optional_tag.py::test_tag_longer_than_boosty_limit_is_truncated_even_if_attribute_larger",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8759,10 +8811,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8773,7 +8827,7 @@
     {
       "feature_id": "BOOSTY-011",
       "python_test": "tests/test_boosty_optional_tag.py::test_validate_form_does_not_reject_post_for_missing_tag",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8781,10 +8835,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8795,7 +8851,7 @@
     {
       "feature_id": "BOOSTY-011",
       "python_test": "tests/test_boosty_optional_tag.py::test_validate_form_still_blocks_corrupted_title",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8803,10 +8859,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8817,7 +8875,7 @@
     {
       "feature_id": "BOOSTY-012",
       "python_test": "tests/test_boosty_planning.py::test_boosty_builder_falls_back_to_html_title_when_plain_text_has_no_title",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8825,10 +8883,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8839,7 +8899,7 @@
     {
       "feature_id": "BOOSTY-012",
       "python_test": "tests/test_boosty_planning.py::test_build_post_plan_uses_manual_part_number_and_cadence",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8847,10 +8907,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8861,7 +8923,7 @@
     {
       "feature_id": "BOOSTY-012",
       "python_test": "tests/test_boosty_planning.py::test_pack_chapters_never_splits_chapter_and_respects_limit",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8869,10 +8931,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8883,7 +8947,7 @@
     {
       "feature_id": "BOOSTY-013",
       "python_test": "tests/test_boosty_repository.py::test_boosty_schema_levels_settings_and_plan_persistence",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8891,10 +8955,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8905,7 +8971,7 @@
     {
       "feature_id": "BOOSTY-014",
       "python_test": "tests/test_boosty_run_journal_v3.py::test_log_filters_unknown_fields_to_prevent_accidental_text_dump",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8913,10 +8979,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8927,7 +8995,7 @@
     {
       "feature_id": "BOOSTY-014",
       "python_test": "tests/test_boosty_run_journal_v3.py::test_operation_log_is_append_only_sanitized_and_without_chapter_text",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8935,10 +9003,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8949,7 +9019,7 @@
     {
       "feature_id": "BOOSTY-015",
       "python_test": "tests/test_boosty_shared_rulate_accounts.py::test_legacy_boosty_binding_does_not_block_the_shared_publisher",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8957,10 +9027,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8971,7 +9043,7 @@
     {
       "feature_id": "BOOSTY-015",
       "python_test": "tests/test_boosty_shared_rulate_accounts.py::test_one_boosty_for_two_rulate_accounts_without_binding",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -8979,10 +9051,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -8993,7 +9067,7 @@
     {
       "feature_id": "BOOSTY-016",
       "python_test": "tests/test_boosty_single_post_controller_v3.py::test_bulk_queue_rejects_outdated_part_while_single_can_send_other",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9001,10 +9075,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9015,7 +9091,7 @@
     {
       "feature_id": "BOOSTY-016",
       "python_test": "tests/test_boosty_single_post_controller_v3.py::test_invalid_or_wrong_account_post_cannot_start",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9023,10 +9099,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9037,7 +9115,7 @@
     {
       "feature_id": "BOOSTY-016",
       "python_test": "tests/test_boosty_single_post_controller_v3.py::test_single_post_selection_ignores_other_posts_and_outdated_dates",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9045,10 +9123,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9059,7 +9139,7 @@
     {
       "feature_id": "BOOSTY-017",
       "python_test": "tests/test_boosty_txt_export.py::test_atomic_on_failure_after_first_file",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9067,10 +9147,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9081,7 +9163,7 @@
     {
       "feature_id": "BOOSTY-017",
       "python_test": "tests/test_boosty_txt_export.py::test_bulk_422_parts_offline_and_exact",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9089,10 +9171,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9103,7 +9187,7 @@
     {
       "feature_id": "BOOSTY-017",
       "python_test": "tests/test_boosty_txt_export.py::test_dataclass_preview_exports_without_saving_db",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9111,10 +9195,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9125,7 +9211,7 @@
     {
       "feature_id": "BOOSTY-017",
       "python_test": "tests/test_boosty_txt_export.py::test_export_does_not_mutate_input_or_touch_boosty",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9133,10 +9219,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9147,7 +9235,7 @@
     {
       "feature_id": "BOOSTY-017",
       "python_test": "tests/test_boosty_txt_export.py::test_export_exact_text_separate_titles_dates_and_utf8_notepad",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9155,10 +9243,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9169,7 +9259,7 @@
     {
       "feature_id": "BOOSTY-017",
       "python_test": "tests/test_boosty_txt_export.py::test_export_is_collision_safe_and_does_not_overwrite",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9177,10 +9267,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9191,7 +9283,7 @@
     {
       "feature_id": "BOOSTY-017",
       "python_test": "tests/test_boosty_txt_export.py::test_filename_safe_for_windows_reserved_names",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9199,10 +9291,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9213,7 +9307,7 @@
     {
       "feature_id": "BOOSTY-017",
       "python_test": "tests/test_boosty_txt_export.py::test_manager_and_preview_are_wired_without_silent_upload",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9221,10 +9315,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9235,7 +9331,7 @@
     {
       "feature_id": "BOOSTY-017",
       "python_test": "tests/test_boosty_txt_export.py::test_rejects_broken_duplicate_cross_book_and_cross_account",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9243,10 +9339,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9257,7 +9355,7 @@
     {
       "feature_id": "BOOSTY-017",
       "python_test": "tests/test_boosty_txt_export.py::test_store_export_uses_saved_text_and_leaves_sqlite_unchanged",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9265,10 +9363,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9279,7 +9379,7 @@
     {
       "feature_id": "SOURCE-027",
       "python_test": "tests/test_source_catalog_invariants.py::test_empty_toc_can_never_be_persisted_as_ok",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9287,10 +9387,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9301,7 +9403,7 @@
     {
       "feature_id": "SOURCE-027",
       "python_test": "tests/test_source_catalog_invariants.py::test_parse_success_rejects_blocked_errors_and_zero_completed_chunks",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9309,10 +9411,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9323,7 +9427,7 @@
     {
       "feature_id": "SOURCE-027",
       "python_test": "tests/test_source_catalog_invariants.py::test_verified_toc_count_matches_rows_and_repairs_metadata_count",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9331,10 +9435,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9345,7 +9451,7 @@
     {
       "feature_id": "SOURCE-028",
       "python_test": "tests/test_source_catalog_invariants.py::test_builtin_profile_without_url_does_not_invent_index_path",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9353,10 +9459,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9367,7 +9475,7 @@
     {
       "feature_id": "SOURCE-028",
       "python_test": "tests/test_source_catalog_invariants.py::test_problematic_builtin_profiles_use_real_book_page_templates",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9375,10 +9483,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9389,7 +9499,7 @@
     {
       "feature_id": "SOURCE-028",
       "python_test": "tests/test_source_catalog_invariants.py::test_single_book_request_supports_slug_and_alphanumeric_ids",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9397,10 +9507,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9411,7 +9523,7 @@
     {
       "feature_id": "SOURCE-028",
       "python_test": "tests/test_source_catalog_invariants.py::test_stale_and_legacy_sources_are_not_active",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9419,10 +9531,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9433,7 +9547,7 @@
     {
       "feature_id": "SOURCE-028",
       "python_test": "tests/test_source_catalog_invariants.py::test_xqishuta_mobile_and_root_domains_are_active",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9441,10 +9555,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9455,7 +9571,7 @@
     {
       "feature_id": "SOURCE-029",
       "python_test": "tests/test_source_catalog_invariants.py::test_cloudflare_failure_does_not_stop_next_batch_job",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9463,10 +9579,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9477,7 +9595,7 @@
     {
       "feature_id": "SOURCE-029",
       "python_test": "tests/test_source_catalog_invariants.py::test_transport_classifier_preserves_browser_fetch_403_reason",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9485,10 +9603,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9499,7 +9619,7 @@
     {
       "feature_id": "SOURCE-029",
       "python_test": "tests/test_source_chunk_soft_errors.py::test_soft_chapter_errors_do_not_stop_later_chunks",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9507,10 +9627,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9521,7 +9643,7 @@
     {
       "feature_id": "SOURCE-030",
       "python_test": "tests/test_source_http_first_catalog.py::test_catalog_transport_cascades_without_eager_chrome",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9529,10 +9651,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9543,7 +9667,7 @@
     {
       "feature_id": "SOURCE-030",
       "python_test": "tests/test_source_http_first_catalog.py::test_single_catalog_uses_same_http_first_transport",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9551,10 +9675,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9565,7 +9691,7 @@
     {
       "feature_id": "SOURCE-031",
       "python_test": "tests/test_source_parser_structure.py::test_source_parser_config_path_points_to_packaged_resource",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
@@ -9573,10 +9699,12 @@
           "evidence_id": "E-M01-025"
         },
         "linux_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
         },
         "windows_ci": {
-          "status": "NOT_RUN"
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
         }
       },
       "parameterized_cases_observed": 1,
@@ -9587,12 +9715,36 @@
     {
       "feature_id": "SOURCE-031",
       "python_test": "tests/test_source_parser_structure.py::test_source_parser_is_integrated_into_application_package",
-      "python_status": "PASS_LOCAL",
+      "python_status": "PASS_REVIEWED_PLATFORMS",
       "python_evidence_id": "E-M01-025",
       "platform_results": {
         "linux_local": {
           "status": "PASS",
           "evidence_id": "E-M01-025"
+        },
+        "linux_ci": {
+          "status": "PASS",
+          "evidence_id": "E-M01-028"
+        },
+        "windows_ci": {
+          "status": "PASS",
+          "evidence_id": "E-M01-029"
+        }
+      },
+      "parameterized_cases_observed": 1,
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-032",
+      "python_test": "tests/test_special_chapter_titles.py::test_real_bonus_examples_are_classified_on_both_languages",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
         },
         "linux_ci": {
           "status": "NOT_RUN"
@@ -9601,7 +9753,2526 @@
           "status": "NOT_RUN"
         }
       },
-      "parameterized_cases_observed": 1,
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-032",
+      "python_test": "tests/test_special_chapter_titles.py::test_side_story_is_not_mixed_with_extra_update",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-032",
+      "python_test": "tests/test_special_chapter_titles.py::test_bracketed_marker_has_high_confidence",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-032",
+      "python_test": "tests/test_special_chapter_titles.py::test_source_target_comparison_detects_lost_added_and_confirmed_marker",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-032",
+      "python_test": "tests/test_special_chapter_titles.py::test_translated_heading_is_extracted_without_body_text",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-032",
+      "python_test": "tests/test_special_chapter_titles.py::test_title_rules_are_editable_and_survive_site_profile_save",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "SOURCE-032",
+      "python_test": "tests/test_special_chapter_titles.py::test_publish_gap_summary_explains_detected_special_chapter",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PUB-003",
+      "python_test": "tests/test_publish_picker_russian_title_status.py::test_publish_picker_has_separate_source_translation_and_editor_status_columns",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PUB-003",
+      "python_test": "tests/test_publish_picker_russian_title_status.py::test_publish_picker_uses_same_russian_title_helper_as_editor",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PUB-003",
+      "python_test": "tests/test_publish_picker_russian_title_status.py::test_publish_picker_keeps_paid_and_delayed_columns_after_status_insert",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PUB-003",
+      "python_test": "tests/test_publish_picker_russian_title_status.py::test_publish_picker_refreshes_only_editor_title_and_status_fields_from_store",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PROJECT-002",
+      "python_test": "tests/test_chapter_exchange.py::test_source_archive_roundtrip_preserves_original_and_edited_copy",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PROJECT-002",
+      "python_test": "tests/test_chapter_exchange.py::test_source_archive_external_txt_edit_becomes_edited_copy",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PROJECT-002",
+      "python_test": "tests/test_chapter_exchange.py::test_translation_archive_reimports_after_translation_was_cleared",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PROJECT-002",
+      "python_test": "tests/test_chapter_exchange.py::test_translation_external_txt_edit_regenerates_html_instead_of_using_stale_html",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PROJECT-002",
+      "python_test": "tests/test_chapter_exchange.py::test_archive_manifest_detects_source_mismatch",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PROJECT-002",
+      "python_test": "tests/test_chapter_exchange.py::test_project_card_exposes_bulk_exchange_controls",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PROJECT-002",
+      "python_test": "tests/test_chapter_exchange.py::test_source_docx_is_word_friendly_and_reimports_as_edited_copy",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PROJECT-002",
+      "python_test": "tests/test_chapter_exchange.py::test_translation_docx_edit_reimports_as_edited_and_rebuilds_html",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PROJECT-002",
+      "python_test": "tests/test_chapter_exchange.py::test_unchanged_translation_docx_preserves_translation_metadata",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PROJECT-002",
+      "python_test": "tests/test_chapter_exchange.py::test_docx_source_fingerprint_detects_wrong_selected_book",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "PROJECT-002",
+      "python_test": "tests/test_chapter_exchange.py::test_project_card_prefers_docx_but_keeps_zip_backup_and_reimport",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-013",
+      "python_test": "tests/test_translation_compact_atom_protocol.py::test_single_job_source_atoms_use_columnar_rows_without_repeated_job_id",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-013",
+      "python_test": "tests/test_translation_compact_atom_protocol.py::test_multi_job_source_atoms_keep_request_local_ownership_in_one_column",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-013",
+      "python_test": "tests/test_translation_compact_atom_protocol.py::test_single_job_translation_pack_omits_job_column_but_keeps_output_identity",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-013",
+      "python_test": "tests/test_translation_compact_atom_protocol.py::test_multi_job_translation_pack_includes_job_column_once_in_schema",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-013",
+      "python_test": "tests/test_translation_compact_atom_protocol.py::test_columnar_protocol_materially_reduces_atom_envelope_without_dropping_fields",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-013",
+      "python_test": "tests/test_translation_compact_atom_protocol.py::test_semantic_groups_never_cross_render_domain_boundary",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-014",
+      "python_test": "tests/test_translation_contamination_guards.py::test_screenshot_like_paraphrased_duplicate_is_detected",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-014",
+      "python_test": "tests/test_translation_contamination_guards.py::test_short_dialogue_and_repeated_source_are_not_false_positives",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-014",
+      "python_test": "tests/test_translation_contamination_guards.py::test_shared_character_names_without_meaning_overlap_are_not_flagged",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-014",
+      "python_test": "tests/test_translation_contamination_guards.py::test_adjacent_translation_duplicate_creates_pair_completeness_debt",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-014",
+      "python_test": "tests/test_translation_contamination_guards.py::test_debt_batch_requeues_only_later_contaminated_item",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-014",
+      "python_test": "tests/test_translation_contamination_guards.py::test_translation_pack_marks_only_later_contaminated_scope_missing_without_extra_request",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-014",
+      "python_test": "tests/test_translation_contamination_guards.py::test_contamination_repair_is_limited_to_one_requeue",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-014",
+      "python_test": "tests/test_translation_contamination_guards.py::test_later_overlapping_cover_does_not_erase_first_proven_segment",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-014",
+      "python_test": "tests/test_translation_contamination_guards.py::test_post_repair_gate_rejects_new_adjacent_duplicate_but_allows_existing_repetition",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-015",
+      "python_test": "tests/test_translation_debt_scope_isolation.py::test_debt_scope_hash_is_stable_across_mutable_target_context",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-015",
+      "python_test": "tests/test_translation_debt_scope_isolation.py::test_legacy_debt_gets_in_memory_scope_hash_without_breaking_resume",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-015",
+      "python_test": "tests/test_translation_debt_scope_isolation.py::test_tampered_durable_debt_scope_fails_before_provider_call",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-015",
+      "python_test": "tests/test_translation_debt_scope_isolation.py::test_cross_chapter_debts_keep_one_shared_provider_pack",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-015",
+      "python_test": "tests/test_translation_debt_scope_isolation.py::test_debt_prompt_uses_only_debt_id_as_transport_identity",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-015",
+      "python_test": "tests/test_translation_debt_scope_isolation.py::test_debt_result_carries_local_scope_hash_for_commit_guard",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-015",
+      "python_test": "tests/test_translation_debt_scope_isolation.py::test_task_manager_commits_scope_mismatch_as_terminal_failure",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-015",
+      "python_test": "tests/test_translation_debt_scope_isolation.py::test_fair_worker_claim_limit_preserves_short_queue_for_all_selected_keys",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-016",
+      "python_test": "tests/test_translation_pack_scope_isolation.py::test_multi_job_prompt_uses_request_local_ids_and_never_literal_multi_job",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-016",
+      "python_test": "tests/test_translation_pack_scope_isolation.py::test_empty_translation_pack_fails_before_provider_call",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-016",
+      "python_test": "tests/test_translation_pack_scope_isolation.py::test_duplicate_request_local_id_fails_before_provider_call",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-016",
+      "python_test": "tests/test_translation_pack_scope_isolation.py::test_two_chapters_with_local_j0_share_one_request_but_keep_coverage_owned",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-016",
+      "python_test": "tests/test_translation_pack_scope_isolation.py::test_scope_gate_rejects_foreign_coverage_before_render_or_debt",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-016",
+      "python_test": "tests/test_translation_pack_scope_isolation.py::test_partial_pack_salvages_only_completed_transport_item",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-016",
+      "python_test": "tests/test_translation_pack_scope_isolation.py::test_translation_pack_rebinds_diagnostics_to_explicit_pack_scope",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-017",
+      "python_test": "tests/test_translation_recovery_false_positive_regression.py::test_debt_repair_pair_is_rechecked_for_source_incompatible_contamination",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-017",
+      "python_test": "tests/test_translation_recovery_false_positive_regression.py::test_identical_target_is_allowed_when_source_repetition_is_identical",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-017",
+      "python_test": "tests/test_translation_recovery_false_positive_regression.py::test_short_exact_duplicate_from_distinct_source_is_detected",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-017",
+      "python_test": "tests/test_translation_recovery_false_positive_regression.py::test_short_attribution_word_order_spillover_is_detected",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-017",
+      "python_test": "tests/test_translation_recovery_false_positive_regression.py::test_missing_repair_rejects_punctuation_only_translation",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-017",
+      "python_test": "tests/test_translation_recovery_false_positive_regression.py::test_punctuation_only_source_accepts_punctuation_only_repair",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-017",
+      "python_test": "tests/test_translation_recovery_false_positive_regression.py::test_debt_parser_salvages_adjacent_json_objects_without_newline",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-017",
+      "python_test": "tests/test_translation_recovery_false_positive_regression.py::test_completeness_debt_uses_bounded_neighbor_stabilization_window",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-017",
+      "python_test": "tests/test_translation_recovery_false_positive_regression.py::test_recovery_parser_rejects_cross_render_domain_merge",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-017",
+      "python_test": "tests/test_translation_recovery_false_positive_regression.py::test_detected_adjacent_contamination_expands_to_outer_neighbor_segments",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-017",
+      "python_test": "tests/test_translation_recovery_false_positive_regression.py::test_missing_repair_rejects_short_attribution_already_in_left_neighbor",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-017",
+      "python_test": "tests/test_translation_recovery_false_positive_regression.py::test_nearby_structural_debts_coalesce_into_one_phase_shift_window",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-017",
+      "python_test": "tests/test_translation_recovery_false_positive_regression.py::test_cross_debt_guard_rejects_short_duplicate_from_distinct_sources",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-017",
+      "python_test": "tests/test_translation_recovery_false_positive_regression.py::test_structural_phase_shift_window_does_not_bridge_large_gap_or_atom_cap",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-017",
+      "python_test": "tests/test_translation_recovery_false_positive_regression.py::test_structural_phase_shift_window_respects_atom_cap",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-018",
+      "python_test": "tests/test_translation_r1516_cleanup.py::test_diagnostics4_ch5_ten_token_boundary_prefix_is_detected",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-018",
+      "python_test": "tests/test_translation_r1516_cleanup.py::test_diagnostics4_ch5_repair_is_rejected_before_commit",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-018",
+      "python_test": "tests/test_translation_r1516_cleanup.py::test_repair_echo_uses_exact_segment_source_not_entire_window",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-018",
+      "python_test": "tests/test_translation_r1516_cleanup.py::test_translation_marker_comments_do_not_block_lowercase_paragraph_reflow",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-018",
+      "python_test": "tests/test_translation_r1516_cleanup.py::test_translation_marker_comments_do_not_block_second_real_boundary",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-018",
+      "python_test": "tests/test_translation_r1516_cleanup.py::test_tail_warm_hint_is_removed_but_mid_chapter_phrase_is_preserved",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-019",
+      "python_test": "tests/test_translation_r1517_source_reflow.py::test_source_without_terminal_punctuation_overrides_target_inserted_period_before_lowercase_continuation",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-019",
+      "python_test": "tests/test_translation_r1517_source_reflow.py::test_source_terminal_punctuation_blocks_source_aware_merge",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-019",
+      "python_test": "tests/test_translation_r1517_source_reflow.py::test_source_aware_reflow_is_fail_closed_when_paragraph_shapes_do_not_match",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-019",
+      "python_test": "tests/test_translation_r1517_source_reflow.py::test_runtime_render_domain_contract_groups_exact_source_owned_runs",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-019",
+      "python_test": "tests/test_translation_r1517_source_reflow.py::test_empty_render_domain_atoms_remain_independent_contract_rows",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-020",
+      "python_test": "tests/test_translation_r1519_publication_boundary.py::test_publication_fallback_repairs_diagnostics6_quoted_period_lowercase_continuation",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-020",
+      "python_test": "tests/test_translation_r1519_publication_boundary.py::test_publication_fallback_is_active_even_without_optional_prettify",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-020",
+      "python_test": "tests/test_translation_r1519_publication_boundary.py::test_publication_fallback_does_not_touch_valid_quoted_sentence_boundary",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-020",
+      "python_test": "tests/test_translation_r1519_publication_boundary.py::test_publication_fallback_does_not_touch_lowercase_after_normal_period_outside_quote",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-020",
+      "python_test": "tests/test_translation_r1519_publication_boundary.py::test_publication_fallback_does_not_cross_non_whitespace_container_boundary",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-002",
+      "python_test": "tests/test_glossary_multi_evidence.py::test_build_canonization_target_keeps_primary_and_adds_two_contexts",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-002",
+      "python_test": "tests/test_glossary_multi_evidence.py::test_global_dedupe_keeps_earliest_candidate_and_prefers_other_chapters_for_evidence",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_russian_inflections_from_chapter_206_do_not_raise_required_missing",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_cross_project_term_is_advisory_and_not_a_qa_requirement",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_glossary_authority_reports_required_and_advisory_counts_separately",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_cross_project_advisory_does_not_block_local_glossary_discovery_or_canonization",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_longest_exact_source_match_suppresses_embedded_known_subterm",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_person_name_can_use_coreference_after_canonical_name_is_established",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_wrong_project_local_character_is_reported_as_entity_substitution",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_effective_glossary_preserves_scope_authority_and_available_provenance",
+      "python_status": "BLOCKED_LOCAL_DEPENDENCY",
+      "python_evidence_id": "E-M01-027",
+      "platform_results": {
+        "linux_local": {
+          "status": "BLOCKED",
+          "evidence_id": "E-M01-027"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_translation_attempt_persists_compact_glossary_bindings_with_provenance",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_irregular_palace_inflection_does_not_raise_required_missing",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_embedded_required_subterm_is_suppressed_by_longest_source_match",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_established_multiword_canonical_allows_literary_short_form_without_high_missing",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_unestablished_short_form_still_reports_required_missing",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_diagnostics5_irregular_people_inflection_is_not_missing",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_diagnostics5_adamantium_noun_iy_inflection_is_not_missing",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_diagnostics5_established_mutant_allows_feminine_and_anti_adjective_family_forms",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_diagnostics5_unestablished_mutant_family_form_still_reports_missing",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_diagnostics5_adjacent_established_fear_points_allows_head_anaphora",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_diagnostics5_adjacent_location_allows_tam_coreference_only_after_canonical",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_diagnostics5_location_coreference_without_adjacent_canonical_stays_missing",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_real_run_material_adjective_counts_as_same_lexical_family",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_real_run_technique_noun_to_adjective_counts_as_same_lexical_family",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_one_evidence_generic_semantic_term_is_flexible_and_does_not_force_literal_synonym",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_named_group_missing_is_blocking_and_localizable_for_deterministic_repair",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_material_omission_is_blocking_but_adjective_form_is_not",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-003",
+      "python_test": "tests/test_glossary_runtime_quality_contracts.py::test_semantic_person_note_alias_drift_is_blocking_but_pronoun_coreference_is_not",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-004",
+      "python_test": "tests/test_glossary_generation_contract.py::test_glossary_tab_has_hard_stop_wired_to_translation_controller",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-004",
+      "python_test": "tests/test_glossary_generation_contract.py::test_parallel_glossary_setup_matches_old_generation_dialog_contract",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-004",
+      "python_test": "tests/test_glossary_generation_contract.py::test_glossary_prompt_and_term_limit_follow_old_generation_dialog",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-004",
+      "python_test": "tests/test_glossary_generation_contract.py::test_generation_map_only_advances_from_terminal_donor_runtime_state",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "GLOSSARY-004",
+      "python_test": "tests/test_glossary_generation_contract.py::test_stopped_glossary_has_own_project_status_and_does_not_apply_partial_result",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-021",
+      "python_test": "tests/test_translation_epub_bridge.py::test_epub_bridge_prefers_saved_edited_source_copy",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-021",
+      "python_test": "tests/test_translation_epub_bridge.py::test_epub_bridge_keeps_stable_db_chapter_identity",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-021",
+      "python_test": "tests/test_translation_epub_bridge.py::test_recovery_bridge_reuses_exact_epub_and_rejects_changed_source",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-022",
+      "python_test": "tests/test_translation_packing_telemetry.py::test_quality_guard_telemetry_counts_transport_savings_and_quality_rejections",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
+      "rust_test": null,
+      "rust_status": "NOT_RUN",
+      "parity_status": "NOT_RUN"
+    },
+    {
+      "feature_id": "TRANS-022",
+      "python_test": "tests/test_translation_packing_telemetry.py::test_summary_exposes_quality_guard_telemetry_next_to_existing_packing_metrics",
+      "python_status": "PASS_LOCAL",
+      "python_evidence_id": "E-M01-026",
+      "platform_results": {
+        "linux_local": {
+          "status": "PASS",
+          "evidence_id": "E-M01-026"
+        },
+        "linux_ci": {
+          "status": "NOT_RUN"
+        },
+        "windows_ci": {
+          "status": "NOT_RUN"
+        }
+      },
       "rust_test": null,
       "rust_status": "NOT_RUN",
       "parity_status": "NOT_RUN"

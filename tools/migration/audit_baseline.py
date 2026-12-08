@@ -116,6 +116,25 @@ BATCH7 = (
     "test_source_parser_structure.py",
 )
 
+BATCH8 = (
+    "test_special_chapter_titles.py",
+    "test_publish_picker_russian_title_status.py",
+    "test_chapter_exchange.py",
+    "test_translation_compact_atom_protocol.py",
+    "test_translation_contamination_guards.py",
+    "test_translation_debt_scope_isolation.py",
+    "test_translation_pack_scope_isolation.py",
+    "test_translation_recovery_false_positive_regression.py",
+    "test_translation_r1516_cleanup.py",
+    "test_translation_r1517_source_reflow.py",
+    "test_translation_r1519_publication_boundary.py",
+    "test_glossary_multi_evidence.py",
+    "test_glossary_runtime_quality_contracts.py",
+    "test_glossary_generation_contract.py",
+    "test_translation_epub_bridge.py",
+    "test_translation_packing_telemetry.py",
+)
+
 def included(p):
     return "__pycache__" not in p.parts and p.suffix not in (".pyc", ".pyo")
 
@@ -193,7 +212,7 @@ def inventory():
             "syntax_errors": errors, "notes": "AST declarations are not pytest collected cases. Import candidates are not a dependency lock."}
 
 def run_reviewed(out, batch):
-    selected, expected = {'initial': (REVIEWED, 68), 'batch3': (BATCH3, 67), 'batch4': (BATCH4, 73), 'batch5': (BATCH5, 42), 'batch6': (BATCH6, 105), 'batch7': (BATCH7, 67)}[batch]
+    selected, expected = {'initial': (REVIEWED, 68), 'batch3': (BATCH3, 67), 'batch4': (BATCH4, 73), 'batch5': (BATCH5, 42), 'batch6': (BATCH6, 105), 'batch7': (BATCH7, 67), 'batch8': (BATCH8, 121)}[batch]
     # Disposable copy, no inherited API tokens or repository credentials; only reviewed tests.
     with tempfile.TemporaryDirectory(prefix="fuul-baseline-") as directory:
         root = Path(directory)
@@ -223,7 +242,12 @@ def run_reviewed(out, batch):
         xml = ET.parse(out / "reviewed.xml")
         cases = list(xml.iter("testcase"))
         passed = sum(not any(c.find(tag) is not None for tag in ("failure", "error", "skipped")) for c in cases)
-        summary = {"selected": list(selected), "count": len(cases), "passed": passed,
+        skipped_cases = [c.attrib["classname"] + "::" + c.attrib["name"] for c in cases if c.find("skipped") is not None]
+        # No blanket xfail: only the precisely documented absent-Qt case may skip in batch8.
+        allowed_skip = "tests.test_glossary_runtime_quality_contracts::test_effective_glossary_preserves_scope_authority_and_available_provenance"
+        valid_skips = not skipped_cases or (batch == "batch8" and skipped_cases == [allowed_skip]
+            and any(c.find("skipped") is not None and "No module named 'PyQt6'" in c.find("skipped").attrib.get("message", "") for c in cases))
+        summary = {"selected": list(selected), "count": len(cases), "passed": passed, "skipped": skipped_cases,
                    "exit_code": result.returncode, "architecture_findings": len(findings),
                    "architecture_exit_code": arch.returncode}
         (out / "reviewed-summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
@@ -233,13 +257,13 @@ def run_reviewed(out, batch):
         (out / "restore-probe.json").write_text(probe.stdout, encoding="utf-8")
         (out / "restore-probe-stderr.txt").write_text(probe.stderr, encoding="utf-8")
         print(probe.stdout, probe.stderr)
-        return 0 if result.returncode == 0 and len(cases) == passed == expected and probe.returncode == 0 else 1
+        return 0 if result.returncode == 0 and len(cases) == expected and passed + len(skipped_cases) == expected and valid_skips and probe.returncode == 0 else 1
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--run-reviewed", action="store_true")
-    parser.add_argument("--batch", choices=("initial", "batch3", "batch4", "batch5", "batch6", "batch7"), default="initial")
+    parser.add_argument("--batch", choices=("initial", "batch3", "batch4", "batch5", "batch6", "batch7", "batch8"), default="initial")
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)

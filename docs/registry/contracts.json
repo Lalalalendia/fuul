@@ -2111,6 +2111,451 @@
       ],
       "status": "BASELINE_PARTIALLY_VERIFIED",
       "limits": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+    },
+    {
+      "id": "C-SOURCE-032",
+      "feature_id": "SOURCE-032",
+      "behavior": "Двуязычные редактируемые правила различают бонус, поддержку, side story, дополнительную главу; маркер в скобках даёт высокую уверенность, скобки сами не являются маркером. Source/target сравниваются по заголовкам, отдельно marker_lost/added/confirmed; warning о пропуске не блокирует автоматически.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/chapter_titles.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/publishing/continuity.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/parsers/site_profiles.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_special_chapter_titles.py::test_real_bonus_examples_are_classified_on_both_languages",
+        "tests/test_special_chapter_titles.py::test_side_story_is_not_mixed_with_extra_update",
+        "tests/test_special_chapter_titles.py::test_bracketed_marker_has_high_confidence",
+        "tests/test_special_chapter_titles.py::test_source_target_comparison_detects_lost_added_and_confirmed_marker",
+        "tests/test_special_chapter_titles.py::test_translated_heading_is_extracted_without_body_text",
+        "tests/test_special_chapter_titles.py::test_title_rules_are_editable_and_survive_site_profile_save",
+        "tests/test_special_chapter_titles.py::test_publish_gap_summary_explains_detected_special_chapter"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression."
+    },
+    {
+      "id": "C-PUB-003",
+      "feature_id": "PUB-003",
+      "behavior": "Раздельные колонки source title, русский heading и статус редактора; общий helper с редактором; обновление этих полей не заменяет остальные TOC/publish настройки, флаги оплаты и отложки сохраняются. Часть проверок статическая.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/sources/chapter_titles.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/publishing/content.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_publish_picker_russian_title_status.py::test_publish_picker_has_separate_source_translation_and_editor_status_columns",
+        "tests/test_publish_picker_russian_title_status.py::test_publish_picker_uses_same_russian_title_helper_as_editor",
+        "tests/test_publish_picker_russian_title_status.py::test_publish_picker_keeps_paid_and_delayed_columns_after_status_insert",
+        "tests/test_publish_picker_russian_title_status.py::test_publish_picker_refreshes_only_editor_title_and_status_fields_from_store"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression."
+    },
+    {
+      "id": "C-PROJECT-002",
+      "feature_id": "PROJECT-002",
+      "behavior": "Экспорт и reimport оригинала/перевода, ZIP/DOCX; внешний edit хранится отдельно от parser original, HTML пересоздаётся при изменении plain text, неизменённый DOCX сохраняет метаданные. Manifest/fingerprint исключает импорт в чужую книгу; сохранение совместимости ZIP при предпочтении DOCX в UI.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/projects/chapter_exchange.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/storage/store.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_chapter_exchange.py::test_source_archive_roundtrip_preserves_original_and_edited_copy",
+        "tests/test_chapter_exchange.py::test_source_archive_external_txt_edit_becomes_edited_copy",
+        "tests/test_chapter_exchange.py::test_translation_archive_reimports_after_translation_was_cleared",
+        "tests/test_chapter_exchange.py::test_translation_external_txt_edit_regenerates_html_instead_of_using_stale_html",
+        "tests/test_chapter_exchange.py::test_archive_manifest_detects_source_mismatch",
+        "tests/test_chapter_exchange.py::test_project_card_exposes_bulk_exchange_controls",
+        "tests/test_chapter_exchange.py::test_source_docx_is_word_friendly_and_reimports_as_edited_copy",
+        "tests/test_chapter_exchange.py::test_translation_docx_edit_reimports_as_edited_and_rebuilds_html",
+        "tests/test_chapter_exchange.py::test_unchanged_translation_docx_preserves_translation_metadata",
+        "tests/test_chapter_exchange.py::test_docx_source_fingerprint_detects_wrong_selected_book",
+        "tests/test_chapter_exchange.py::test_project_card_prefers_docx_but_keeps_zip_backup_and_reimport"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression."
+    },
+    {
+      "id": "C-TRANS-013",
+      "feature_id": "TRANS-013",
+      "behavior": "Columnar source protocol сохраняет поля и идентичность; single-job не повторяет job_id в каждой строке, multi-job хранит request-local ownership одной колонкой; semantic groups не переходят render domain. Экономия проверена в исходных fixtures, реальный RPD не измерен.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/translation_units.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/worker_helpers/prompt_builder.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_translation_compact_atom_protocol.py::test_single_job_source_atoms_use_columnar_rows_without_repeated_job_id",
+        "tests/test_translation_compact_atom_protocol.py::test_multi_job_source_atoms_keep_request_local_ownership_in_one_column",
+        "tests/test_translation_compact_atom_protocol.py::test_single_job_translation_pack_omits_job_column_but_keeps_output_identity",
+        "tests/test_translation_compact_atom_protocol.py::test_multi_job_translation_pack_includes_job_column_once_in_schema",
+        "tests/test_translation_compact_atom_protocol.py::test_columnar_protocol_materially_reduces_atom_envelope_without_dropping_fields",
+        "tests/test_translation_compact_atom_protocol.py::test_semantic_groups_never_cross_render_domain_boundary"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression."
+    },
+    {
+      "id": "C-TRANS-014",
+      "feature_id": "TRANS-014",
+      "behavior": "Определять смысловые парафразированные дубли, но не обычный короткий диалог, повтор source или общие имена. Смежный дубль образует pair debt, доказанный первый сегмент сохраняется; cross-debt contamination отклоняет только поздний item; один requeue, затем terminal; post-repair не создаёт новый дубль.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/translation_units.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/request_packing.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_translation_contamination_guards.py::test_screenshot_like_paraphrased_duplicate_is_detected",
+        "tests/test_translation_contamination_guards.py::test_short_dialogue_and_repeated_source_are_not_false_positives",
+        "tests/test_translation_contamination_guards.py::test_shared_character_names_without_meaning_overlap_are_not_flagged",
+        "tests/test_translation_contamination_guards.py::test_adjacent_translation_duplicate_creates_pair_completeness_debt",
+        "tests/test_translation_contamination_guards.py::test_debt_batch_requeues_only_later_contaminated_item",
+        "tests/test_translation_contamination_guards.py::test_translation_pack_marks_only_later_contaminated_scope_missing_without_extra_request",
+        "tests/test_translation_contamination_guards.py::test_contamination_repair_is_limited_to_one_requeue",
+        "tests/test_translation_contamination_guards.py::test_later_overlapping_cover_does_not_erase_first_proven_segment",
+        "tests/test_translation_contamination_guards.py::test_post_repair_gate_rejects_new_adjacent_duplicate_but_allows_existing_repetition"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression."
+    },
+    {
+      "id": "C-TRANS-015",
+      "feature_id": "TRANS-015",
+      "behavior": "Scope hash основан на owner/source, не меняется от target repair; legacy получает hash в памяти, подменённый snapshot отклоняется до API. Независимые главы могут делить pack, но transport identity debt_id; accepted result использует локальный hash. Scope mismatch — terminal, не платный retry; fair claim сохраняет доступность задач ключам.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/request_packing.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/task_manager.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_translation_debt_scope_isolation.py::test_debt_scope_hash_is_stable_across_mutable_target_context",
+        "tests/test_translation_debt_scope_isolation.py::test_legacy_debt_gets_in_memory_scope_hash_without_breaking_resume",
+        "tests/test_translation_debt_scope_isolation.py::test_tampered_durable_debt_scope_fails_before_provider_call",
+        "tests/test_translation_debt_scope_isolation.py::test_cross_chapter_debts_keep_one_shared_provider_pack",
+        "tests/test_translation_debt_scope_isolation.py::test_debt_prompt_uses_only_debt_id_as_transport_identity",
+        "tests/test_translation_debt_scope_isolation.py::test_debt_result_carries_local_scope_hash_for_commit_guard",
+        "tests/test_translation_debt_scope_isolation.py::test_task_manager_commits_scope_mismatch_as_terminal_failure",
+        "tests/test_translation_debt_scope_isolation.py::test_fair_worker_claim_limit_preserves_short_queue_for_all_selected_keys"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression."
+    },
+    {
+      "id": "C-TRANS-016",
+      "feature_id": "TRANS-016",
+      "behavior": "Уникальный request-local ID вместо literal MULTI_JOB; пустые/colliding pack отклоняются до вызова. Даже два local j0 сохраняют ownership; чужой CoverageMap блокируется до render/debt, partial streaming salvages только завершённый transport item. Диагностика привязывается к явной pack scope.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/request_packing.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/translation_units.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/worker_helpers/prompt_builder.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_translation_pack_scope_isolation.py::test_multi_job_prompt_uses_request_local_ids_and_never_literal_multi_job",
+        "tests/test_translation_pack_scope_isolation.py::test_empty_translation_pack_fails_before_provider_call",
+        "tests/test_translation_pack_scope_isolation.py::test_duplicate_request_local_id_fails_before_provider_call",
+        "tests/test_translation_pack_scope_isolation.py::test_two_chapters_with_local_j0_share_one_request_but_keep_coverage_owned",
+        "tests/test_translation_pack_scope_isolation.py::test_scope_gate_rejects_foreign_coverage_before_render_or_debt",
+        "tests/test_translation_pack_scope_isolation.py::test_partial_pack_salvages_only_completed_transport_item",
+        "tests/test_translation_pack_scope_isolation.py::test_translation_pack_rebinds_diagnostics_to_explicit_pack_scope"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression."
+    },
+    {
+      "id": "C-TRANS-017",
+      "feature_id": "TRANS-017",
+      "behavior": "Повторно проверять совместимость repair↔repair, короткий дубль/attribution, сохранять авторское повторение и пунктуационный source. Пунктуация не закрывает обычный missing. Salvage JSON не смешивает owners; соседние structural debts объединяются только в bounded window и не переходят render domain, большие gaps или atom cap.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/translation_units.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/request_packing.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/worker_helpers/taskers/epub_chunk/coverage.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_translation_recovery_false_positive_regression.py::test_debt_repair_pair_is_rechecked_for_source_incompatible_contamination",
+        "tests/test_translation_recovery_false_positive_regression.py::test_identical_target_is_allowed_when_source_repetition_is_identical",
+        "tests/test_translation_recovery_false_positive_regression.py::test_short_exact_duplicate_from_distinct_source_is_detected",
+        "tests/test_translation_recovery_false_positive_regression.py::test_short_attribution_word_order_spillover_is_detected",
+        "tests/test_translation_recovery_false_positive_regression.py::test_missing_repair_rejects_punctuation_only_translation",
+        "tests/test_translation_recovery_false_positive_regression.py::test_punctuation_only_source_accepts_punctuation_only_repair",
+        "tests/test_translation_recovery_false_positive_regression.py::test_debt_parser_salvages_adjacent_json_objects_without_newline",
+        "tests/test_translation_recovery_false_positive_regression.py::test_completeness_debt_uses_bounded_neighbor_stabilization_window",
+        "tests/test_translation_recovery_false_positive_regression.py::test_recovery_parser_rejects_cross_render_domain_merge",
+        "tests/test_translation_recovery_false_positive_regression.py::test_detected_adjacent_contamination_expands_to_outer_neighbor_segments",
+        "tests/test_translation_recovery_false_positive_regression.py::test_missing_repair_rejects_short_attribution_already_in_left_neighbor",
+        "tests/test_translation_recovery_false_positive_regression.py::test_nearby_structural_debts_coalesce_into_one_phase_shift_window",
+        "tests/test_translation_recovery_false_positive_regression.py::test_cross_debt_guard_rejects_short_duplicate_from_distinct_sources",
+        "tests/test_translation_recovery_false_positive_regression.py::test_structural_phase_shift_window_does_not_bridge_large_gap_or_atom_cap",
+        "tests/test_translation_recovery_false_positive_regression.py::test_structural_phase_shift_window_respects_atom_cap"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression."
+    },
+    {
+      "id": "C-TRANS-018",
+      "feature_id": "TRANS-018",
+      "behavior": "Обнаруживать доказанный boundary prefix, отклонять его до commit, сравнивать exact segment source вместо whole window. Marker comments не блокируют допустимое соединение lowercase continuation; удаляется конкретная хвостовая служебная фраза, но не её появление внутри главы.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/request_packing.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/translation_units.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/worker_helpers/translation_completeness.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/text.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_translation_r1516_cleanup.py::test_diagnostics4_ch5_ten_token_boundary_prefix_is_detected",
+        "tests/test_translation_r1516_cleanup.py::test_diagnostics4_ch5_repair_is_rejected_before_commit",
+        "tests/test_translation_r1516_cleanup.py::test_repair_echo_uses_exact_segment_source_not_entire_window",
+        "tests/test_translation_r1516_cleanup.py::test_translation_marker_comments_do_not_block_lowercase_paragraph_reflow",
+        "tests/test_translation_r1516_cleanup.py::test_translation_marker_comments_do_not_block_second_real_boundary",
+        "tests/test_translation_r1516_cleanup.py::test_tail_warm_hint_is_removed_but_mid_chapter_phrase_is_preserved"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression."
+    },
+    {
+      "id": "C-TRANS-019",
+      "feature_id": "TRANS-019",
+      "behavior": "При доказанной source-continuation допускается исправление вставленной точки в переводе; terminal punctuation исходника и несовпадающая структура блокируют merge. Render-domain группирует только точные owned runs, пустые domain остаются отдельными rows.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/worker_helpers/prompt_builder.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/text.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_translation_r1517_source_reflow.py::test_source_without_terminal_punctuation_overrides_target_inserted_period_before_lowercase_continuation",
+        "tests/test_translation_r1517_source_reflow.py::test_source_terminal_punctuation_blocks_source_aware_merge",
+        "tests/test_translation_r1517_source_reflow.py::test_source_aware_reflow_is_fail_closed_when_paragraph_shapes_do_not_match",
+        "tests/test_translation_r1517_source_reflow.py::test_runtime_render_domain_contract_groups_exact_source_owned_runs",
+        "tests/test_translation_r1517_source_reflow.py::test_empty_render_domain_atoms_remain_independent_contract_rows"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression."
+    },
+    {
+      "id": "C-TRANS-020",
+      "feature_id": "TRANS-020",
+      "behavior": "Finalization исправляет известную невозможную quoted-period/lowercase границу даже без optional prettify; не меняет валидные quoted sentence boundary, обычную точку вне кавычек, не пересекает non-whitespace container boundary.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/worker_helpers/translation_completeness.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_translation_r1519_publication_boundary.py::test_publication_fallback_repairs_diagnostics6_quoted_period_lowercase_continuation",
+        "tests/test_translation_r1519_publication_boundary.py::test_publication_fallback_is_active_even_without_optional_prettify",
+        "tests/test_translation_r1519_publication_boundary.py::test_publication_fallback_does_not_touch_valid_quoted_sentence_boundary",
+        "tests/test_translation_r1519_publication_boundary.py::test_publication_fallback_does_not_touch_lowercase_after_normal_period_outside_quote",
+        "tests/test_translation_r1519_publication_boundary.py::test_publication_fallback_does_not_cross_non_whitespace_container_boundary"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression."
+    },
+    {
+      "id": "C-GLOSSARY-002",
+      "feature_id": "GLOSSARY-002",
+      "behavior": "Сохранять раннего primary candidate, добавлять два дополнительных контекста; global dedupe предпочитает доказательства из других глав, не теряет исходную provenance.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/glossary_discovery.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/queue/glossary.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_glossary_multi_evidence.py::test_build_canonization_target_keeps_primary_and_adds_two_contexts",
+        "tests/test_glossary_multi_evidence.py::test_global_dedupe_keeps_earliest_candidate_and_prefers_other_chapters_for_evidence"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression."
+    },
+    {
+      "id": "C-GLOSSARY-003",
+      "feature_id": "GLOSSARY-003",
+      "behavior": "Project-required отличается от cross-project advisory и имеет отдельные счётчики; advisory не блокирует local discovery. Longest source match подавляет embedded subterm. Допустимые склонения, семейства слов и доказанная coreference/short form не создают false missing; неподтверждённое сокращение, подмена персонажа, omission обязательного материала/группы и alias drift блокируют. Compact glossary bindings сохраняют provenance; агрегация scope/provenance требует Qt, исходный тест SKIPPED.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/glossary_discovery.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/translation_context.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/translation_gates.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/session_preflight.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/targeted_repair.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_glossary_runtime_quality_contracts.py::test_russian_inflections_from_chapter_206_do_not_raise_required_missing",
+        "tests/test_glossary_runtime_quality_contracts.py::test_cross_project_term_is_advisory_and_not_a_qa_requirement",
+        "tests/test_glossary_runtime_quality_contracts.py::test_glossary_authority_reports_required_and_advisory_counts_separately",
+        "tests/test_glossary_runtime_quality_contracts.py::test_cross_project_advisory_does_not_block_local_glossary_discovery_or_canonization",
+        "tests/test_glossary_runtime_quality_contracts.py::test_longest_exact_source_match_suppresses_embedded_known_subterm",
+        "tests/test_glossary_runtime_quality_contracts.py::test_person_name_can_use_coreference_after_canonical_name_is_established",
+        "tests/test_glossary_runtime_quality_contracts.py::test_wrong_project_local_character_is_reported_as_entity_substitution",
+        "tests/test_glossary_runtime_quality_contracts.py::test_effective_glossary_preserves_scope_authority_and_available_provenance",
+        "tests/test_glossary_runtime_quality_contracts.py::test_translation_attempt_persists_compact_glossary_bindings_with_provenance",
+        "tests/test_glossary_runtime_quality_contracts.py::test_irregular_palace_inflection_does_not_raise_required_missing",
+        "tests/test_glossary_runtime_quality_contracts.py::test_embedded_required_subterm_is_suppressed_by_longest_source_match",
+        "tests/test_glossary_runtime_quality_contracts.py::test_established_multiword_canonical_allows_literary_short_form_without_high_missing",
+        "tests/test_glossary_runtime_quality_contracts.py::test_unestablished_short_form_still_reports_required_missing",
+        "tests/test_glossary_runtime_quality_contracts.py::test_diagnostics5_irregular_people_inflection_is_not_missing",
+        "tests/test_glossary_runtime_quality_contracts.py::test_diagnostics5_adamantium_noun_iy_inflection_is_not_missing",
+        "tests/test_glossary_runtime_quality_contracts.py::test_diagnostics5_established_mutant_allows_feminine_and_anti_adjective_family_forms",
+        "tests/test_glossary_runtime_quality_contracts.py::test_diagnostics5_unestablished_mutant_family_form_still_reports_missing",
+        "tests/test_glossary_runtime_quality_contracts.py::test_diagnostics5_adjacent_established_fear_points_allows_head_anaphora",
+        "tests/test_glossary_runtime_quality_contracts.py::test_diagnostics5_adjacent_location_allows_tam_coreference_only_after_canonical",
+        "tests/test_glossary_runtime_quality_contracts.py::test_diagnostics5_location_coreference_without_adjacent_canonical_stays_missing",
+        "tests/test_glossary_runtime_quality_contracts.py::test_real_run_material_adjective_counts_as_same_lexical_family",
+        "tests/test_glossary_runtime_quality_contracts.py::test_real_run_technique_noun_to_adjective_counts_as_same_lexical_family",
+        "tests/test_glossary_runtime_quality_contracts.py::test_one_evidence_generic_semantic_term_is_flexible_and_does_not_force_literal_synonym",
+        "tests/test_glossary_runtime_quality_contracts.py::test_named_group_missing_is_blocking_and_localizable_for_deterministic_repair",
+        "tests/test_glossary_runtime_quality_contracts.py::test_material_omission_is_blocking_but_adjective_form_is_not",
+        "tests/test_glossary_runtime_quality_contracts.py::test_semantic_person_note_alias_drift_is_blocking_but_pronoun_coreference_is_not"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression."
+    },
+    {
+      "id": "C-GLOSSARY-004",
+      "feature_id": "GLOSSARY-004",
+      "behavior": "Явный hard stop через общий runtime manual_stop; сохранение donor parallel settings, старого prompt fallback и language-aware auto-limit; generation map продвигается только по terminal donor state, stopped имеет отдельный статус и partial результат не применяется. Исходные проверки статические.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/core/queue/glossary.py"
+        },
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/lifecycle.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_glossary_generation_contract.py::test_glossary_tab_has_hard_stop_wired_to_translation_controller",
+        "tests/test_glossary_generation_contract.py::test_parallel_glossary_setup_matches_old_generation_dialog_contract",
+        "tests/test_glossary_generation_contract.py::test_glossary_prompt_and_term_limit_follow_old_generation_dialog",
+        "tests/test_glossary_generation_contract.py::test_generation_map_only_advances_from_terminal_donor_runtime_state",
+        "tests/test_glossary_generation_contract.py::test_stopped_glossary_has_own_project_status_and_does_not_apply_partial_result"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression."
+    },
+    {
+      "id": "C-TRANS-021",
+      "feature_id": "TRANS-021",
+      "behavior": "Использовать сохранённый edited source вместо parser original; deterministic internal paths, chapter_index/source_hash сохраняют identity; recovery переиспользует точный checkpoint EPUB только если исходная БД не изменилась.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/epub_bridge.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_translation_epub_bridge.py::test_epub_bridge_prefers_saved_edited_source_copy",
+        "tests/test_translation_epub_bridge.py::test_epub_bridge_keeps_stable_db_chapter_identity",
+        "tests/test_translation_epub_bridge.py::test_recovery_bridge_reuses_exact_epub_and_rejects_changed_source"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression."
+    },
+    {
+      "id": "C-TRANS-022",
+      "feature_id": "TRANS-022",
+      "behavior": "Считать physical packs, items, transport savings, quality rejections и scope/contamination события; summary рядом с прежними packing metrics, не создавать отдельную очередь или API-вызов.",
+      "python_refs": [
+        {
+          "sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+          "path": "src/full_cycle_app/translation/gemini/utils/run_diagnostics.py"
+        }
+      ],
+      "test_refs": [
+        "tests/test_translation_packing_telemetry.py::test_quality_guard_telemetry_counts_transport_savings_and_quality_rejections",
+        "tests/test_translation_packing_telemetry.py::test_summary_exposes_quality_guard_telemetry_next_to_existing_packing_metrics"
+      ],
+      "status": "BASELINE_PARTIALLY_VERIFIED",
+      "limits": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression."
     }
   ]
 }

@@ -32,7 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2022]
-        batch: [initial, batch3, batch4, batch5, batch6, batch7]
+        batch: [initial, batch3, batch4, batch5, batch6, batch7, batch8]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:

@@ -7,7 +7,7 @@
 - Эталонный коммит: `1d137e2da8e8ede685e4194e6a45670ecd29a3a5`.
 - CI импорта: [48036249129](https://github.com/Lalalalendia/fuul/actions/runs/48036249129), success.
 - M01: локальные 25/25 reviewed tests PASS; 19 исходных замечаний checker (FAIL). [Доказательства](acceptance/M01-initial.md).
-- M02/M03: 87 записей S2 и 416 сопоставленных деклараций; знаменатель не утверждён. [Карта](PYTHON_BASELINE.md).
+- M02/M03: 103 записи S2 и 537 сопоставленных деклараций; знаменатель не утверждён. [Карта](PYTHON_BASELINE.md).
 
 ## В работе
 - [#1 / M01](https://github.com/Lalalalendia/fuul/issues/1): восстановление воспроизводимой среды и запуск тестов.
@@ -20,16 +20,17 @@
 | Импорт исходников | 828/828 |
 | Принятые этапы | 1/13 |
 | Полный прогон Python | NOT RUN / не подтверждён |
-| Количество функций | 87 записей S2 (включая внутренние контракты); полный объём неизвестен |
-| Локальные reviewed tests | 422 PASS (68 + 67 + 73 + 42 + 105 + 67, отдельные прогоны); 5 дополнительных Qt PASS на Windows |
-| Несопоставленные декларации | 1005 (требуют изучения) |
+| Количество функций | 103 записи S2 (включая внутренние контракты); полный объём неизвестен |
+| Локальные reviewed tests | 542 PASS (68 + 67 + 73 + 42 + 105 + 67 + 120, отдельные прогоны); 1 Qt-dependent BLOCKED; 5 дополнительных Qt PASS на Windows |
+| Несопоставленные декларации | 884 (требуют изучения) |
 | CI исходные 25 случаев | Ubuntu 25 PASS, Windows 24 PASS / 1 FAIL |
 | CI расширенные 68 случаев | Linux 68 PASS, Windows 67 PASS / 1 известный FAIL |
 | CI партия 67 | Linux/Windows 67 PASS |
 | CI партия 73 | Linux/Windows 73 PASS |
 | CI партия 42 | Linux/Windows 42 PASS |
 | CI партия 105 | Linux/Windows 105 PASS |
-| CI партия 67 (Boosty/orchestration) | Локальный PASS; CI повтор ожидается |
+| CI партия 67 (Boosty/orchestration) | Linux/Windows 67 PASS |
+| CI партия 121 (translation/glossary/exchange) | 120 PASS local, 1 Qt-dependent SKIP; CI повтор ожидается |
 | Qt startup | Windows PASS дважды: empty-profile Qt 6.12.1; 5 pacing tests PASS |
 | Риск восстановления SQLite | [#4](https://github.com/Lalalalendia/fuul/issues/4): Windows open handle / неатомарность набора БД |
 | Исходный архитектурный checker | FAIL: 19 замечаний |
@@ -38,6 +39,6 @@
 | Автообновление FUUL | Не реализовано |
 
 ## Следующее действие
-M01/M02: 6 партий, дальнейшая классификация тестов и optional runtime dependencies; #4 остаётся открытым. M04: обе лаборатории PASS на обеих ОС; переиспользуемый Rust core PASS ([приёмка](acceptance/M04-core.md)); SOURCE-001 typed order policy PASS ([приёмка](acceptance/M04-chapter-order.md)), [границы](architecture/RUST_CORE.md); интеграция не начата. [Пакет 7](acceptance/M01-batch7.md). Не выдавать статический анализ за исполнение тестов. Исходные дефекты и ограничения окружения фиксировать отдельно.
+M01/M02: 7 партий, дальнейшая классификация тестов и optional runtime dependencies; #4 остаётся открытым. M04: обе лаборатории PASS на обеих ОС; переиспользуемый Rust core PASS ([приёмка](acceptance/M04-core.md)); SOURCE-001 typed order policy PASS ([приёмка](acceptance/M04-chapter-order.md)), [границы](architecture/RUST_CORE.md); интеграция не начата. [Пакет 8](acceptance/M01-batch8.md). Не выдавать статический анализ за исполнение тестов. Исходные дефекты и ограничения окружения фиксировать отдельно.
 
 Обновление статуса: в том же PR, который изменяет проверяемый этап или реестр. Состояние исполнения CI берётся из CI, не из предположений.

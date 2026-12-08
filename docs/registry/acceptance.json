@@ -271,6 +271,41 @@
       "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48051418727",
       "evidence": "docs/acceptance/M04-chapter-order.md",
       "limits": "13 Rust unit tests per OS (7 new); 7654 chapter scenarios /60691 rows per OS, no mismatch. Rust title parsing, real TOC/EPUB/SQLite and lifecycle integration excluded."
+    },
+    {
+      "id": "E-M01-026",
+      "scope": "M01 batch8 translation, glossary and chapter exchange Linux local",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "environment": "CPython 3.13.5 Linux; isolated fresh extraction; pytest; network/process audit hook",
+      "evidence": "docs/acceptance/M01-batch8.md",
+      "limits": "120 PASS, 1 SKIPPED separately, 121 AST declarations /16 files; no live/GUI/Rust."
+    },
+    {
+      "id": "E-M01-027",
+      "scope": "M01 batch8 Qt-dependent glossary provenance",
+      "status": "BLOCKED",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "evidence": "docs/acceptance/M01-batch8.md",
+      "limits": "PyQt6 missing; 1 skipped, not PASS."
+    },
+    {
+      "id": "E-M01-028",
+      "scope": "M01 batch7 Linux CI",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48051851042/job/147427306204",
+      "evidence": "docs/acceptance/M01-batch8.md",
+      "limits": "67 PASS, no live actions"
+    },
+    {
+      "id": "E-M01-029",
+      "scope": "M01 batch7 Windows CI",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48051851042/job/147427306662",
+      "evidence": "docs/acceptance/M01-batch8.md",
+      "limits": "67 PASS, no live actions"
     }
   ]
 }
