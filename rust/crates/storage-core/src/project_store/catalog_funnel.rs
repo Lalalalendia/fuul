@@ -4,7 +4,10 @@ use crate::Result;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-pub(super) fn set_funnel(row: &mut Value, choices: &BTreeMap<(String, String, i64), Value>) -> Result<()> {
+pub(super) fn set_funnel(
+    row: &mut Value,
+    choices: &BTreeMap<(String, String, i64), Value>,
+) -> Result<()> {
     let pid = num(row, "project_id");
     let bid = num(row, "china_book_id");
     let selection = if pid > 0 {

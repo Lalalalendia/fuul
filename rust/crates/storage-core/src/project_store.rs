@@ -6,8 +6,8 @@ use serde_json::{json, Value};
 use std::{collections::HashSet, path::Path, time::Duration};
 
 mod base;
-use base::{changed, clean, one, query, require_id};
 pub use base::ProjectStore;
+use base::{changed, clean, one, query, require_id};
 
 impl ProjectStore {
     pub fn open_existing(path: &Path) -> Result<Self> {

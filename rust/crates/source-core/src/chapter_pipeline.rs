@@ -5,8 +5,7 @@ use crate::{
     book_text::Result,
     chapter_context::{field, list, sha},
     chapter_postprocess::finalize_target,
-    source_snapshot, translation_atoms, translation_coverage,
-    translation_render,
+    source_snapshot, translation_atoms, translation_coverage, translation_render,
 };
 use serde_json::{json, Value};
 /// Mirrors preparation order: source-policy cleanup, TSEG/TSRC, placeholders,
@@ -71,7 +70,14 @@ pub fn finish(
             json!({"status":"NEEDS_REPAIR","checkpoint":cp,"debts":debts,"coverage":coverage.json(),"html":null}),
         );
     };
-    let mut target = finalize_target(source, path, html, &prepared["prepared"], chapter_no, glossary)?;
+    let mut target = finalize_target(
+        source,
+        path,
+        html,
+        &prepared["prepared"],
+        chapter_no,
+        glossary,
+    )?;
     let provenance = translation_coverage::provenance(&coverage, document, None)?;
     target["status"] = json!("READY_FOR_REVIEW");
     target["checkpoint"] = cp;

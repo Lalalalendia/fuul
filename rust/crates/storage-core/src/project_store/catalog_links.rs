@@ -2,7 +2,10 @@
 use super::catalog_model::{field, num, rulate_id, source_identity, Books, Key, Projects};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-pub(super) fn links(china: &Books, projects: &Projects) -> (BTreeMap<i64, Key>, BTreeSet<i64>, BTreeSet<Key>) {
+pub(super) fn links(
+    china: &Books,
+    projects: &Projects,
+) -> (BTreeMap<i64, Key>, BTreeSet<i64>, BTreeSet<Key>) {
     let mut remote: HashMap<i64, BTreeSet<Key>> = HashMap::new();
     for (key, b) in china {
         let rid = rulate_id(field(b, "rulate_url"));
@@ -14,7 +17,15 @@ pub(super) fn links(china: &Books, projects: &Projects) -> (BTreeMap<i64, Key>, 
     let mut ambiguous_b = BTreeSet::new();
     let explicit = explicit_links(china, projects, &mut ambiguous_p, &mut ambiguous_b);
     let reserved = explicit.values().cloned().collect::<BTreeSet<_>>();
-    let candidates = candidate_links(china, projects, &remote, &explicit, &reserved, &mut ambiguous_p, &mut ambiguous_b);
+    let candidates = candidate_links(
+        china,
+        projects,
+        &remote,
+        &explicit,
+        &reserved,
+        &mut ambiguous_p,
+        &mut ambiguous_b,
+    );
     let mut counts = BTreeMap::<Key, usize>::new();
     for c in candidates.values() {
         for k in c {

@@ -1,8 +1,7 @@
 //! Final target materialization and review QC. No database or publication side effects.
 use crate::{
-    book_text::Result,
-    chapter_context::field,
-    publication_gate, quality, source_snapshot, translation_render,
+    book_text::Result, chapter_context::field, publication_gate, quality, source_snapshot,
+    translation_render,
 };
 use serde_json::{json, Value};
 

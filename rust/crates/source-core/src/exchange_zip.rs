@@ -1,12 +1,19 @@
 //! ZIP v1 codec and source/translation import plan.
 use crate::{
     book_text::{read_member, trim, Result},
-    exchange_common::{archive_matches, chosen_rows, domain, fallback, field, flag, num, plan, put, sha, validate_index, validate_kind, working, ZIP_FORMAT},
+    exchange_common::{
+        archive_matches, chosen_rows, domain, fallback, field, flag, num, plan, put, sha,
+        validate_index, validate_kind, working, ZIP_FORMAT,
+    },
     file_identity::atomic_output,
     ready_translation::text_to_html,
 };
 use serde_json::{json, Value};
-use std::{collections::HashSet, fs::{self, File}, path::Path};
+use std::{
+    collections::HashSet,
+    fs::{self, File},
+    path::Path,
+};
 use zip::{ZipArchive, ZipWriter};
 
 const README_SOURCE:&str="full_cycle_app — экспорт собранных исходников\n\nchapters/*.txt  — рабочая версия главы. Эти файлы можно редактировать перед реимпортом.\noriginal/*.txt  — parser-original, сохранённый отдельно для точного восстановления.\nmanifest.json   — привязка файлов к номерам глав и источнику. Не переименовывайте файлы без правки manifest.\n\nЕсли chapters/*.txt был изменён, при реимпорте он станет edited-копией, а существующий перевод главы будет помечен stale.\n";

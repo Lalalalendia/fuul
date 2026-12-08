@@ -36,7 +36,7 @@ jobs:
           rustup toolchain install 1.100.1 --profile minimal
           mkdir -p parity-evidence
           rustc +1.100.1 --version --verbose > parity-evidence/rust-version.txt
-          rustc +1.100.1 --edition 2021 tools/migration/parity/${{ matrix.algorithm }}.rs -o parity-evidence/candidate.exe
+          rustc +1.100.1 --edition 2024 tools/migration/parity/${{ matrix.algorithm }}.rs -o parity-evidence/candidate.exe
       - name: Differential comparison and negative controls
         shell: bash
         run: |

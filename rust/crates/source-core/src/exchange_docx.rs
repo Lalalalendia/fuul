@@ -1,12 +1,19 @@
 //! DOCX v1 codec: original immutable bookmarks and source fingerprint.
 use crate::{
     book_text::{lf, read_member, trim, xml_string, Result},
-    exchange_common::{chosen_rows, domain, fallback, field, num, put, source_hash, validate_index, validate_kind, working, DOCX_FORMAT},
+    exchange_common::{
+        chosen_rows, domain, fallback, field, num, put, source_hash, validate_index, validate_kind,
+        working, DOCX_FORMAT,
+    },
     file_identity::atomic_output,
 };
 use roxmltree::{Document, Node};
 use serde_json::{json, Value};
-use std::{collections::HashSet, fs::{self, File}, path::Path};
+use std::{
+    collections::HashSet,
+    fs::{self, File},
+    path::Path,
+};
 use zip::{ZipArchive, ZipWriter};
 
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
