@@ -71,6 +71,7 @@ jobs:
           python tools/migration/parity/run_title_number.py --candidate "rust/target/debug/title-number${suffix}" --out core-evidence/title-number
           python tools/migration/parity/run_storage_readonly.py --candidate "rust/target/debug/storage-probe${suffix}" --out core-evidence/storage-readonly
           python tools/migration/parity/run_storage_snapshot.py --candidate "rust/target/debug/storage-probe${suffix}" --out core-evidence/storage-snapshot
+          python tools/migration/parity/run_storage_archive.py --candidate "rust/target/debug/storage-probe${suffix}" --out core-evidence/storage-archive
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
