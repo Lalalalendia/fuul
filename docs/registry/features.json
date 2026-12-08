@@ -56,9 +56,15 @@
         "E-M01-001"
       ],
       "blockers": [
-        "Rust implementation and comparative acceptance NOT RUN"
+        "Rust implementation and comparative acceptance NOT RUN",
+        "Storage read-only CI pending; marker writing, runtime build identity, backup creation and restoration not ported."
       ],
-      "notes": "Реальные SQLite и ZIP; два сценария запуска используют Qt-заглушки, один — проверку исходника."
+      "notes": "Реальные SQLite и ZIP; два сценария запуска используют Qt-заглушки, один — проверку исходника. M06 read-only candidate branch migration/storage-readonly, commit e7d04108238437583f1d2419e400a83fca171b24; not merged or accepted.",
+      "candidate_refs": [
+        "rust/crates/storage-core/src/lib.rs",
+        "tools/migration/parity/run_storage_readonly.py"
+      ],
+      "candidate_status": "READ_ONLY_BRANCH_CI_PENDING"
     },
     {
       "id": "STORAGE-002",
@@ -4945,13 +4951,14 @@
       ],
       "evidence_ids": [
         "E-M01-026",
-        "E-M01-027"
+        "E-M01-027",
+        "E-M01-034"
       ],
       "blockers": [
         "Rust implementation/comparison NOT RUN; applicable levels require review",
-        "One Qt-dependent test BLOCKED on local environment"
+        "Original Qt-enabled provenance test FAIL: incomplete fake SettingsManager; add independent real-object characterization, do not edit baseline."
       ],
-      "notes": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression."
+      "notes": "Reviewed local Linux tests: temporary SQLite/documents, synthetic inputs, fake providers, and source checks where applicable. No live API, real GUI or Rust. Historical cause inferred unless source comments explicitly document regression. Qt-dependent test executed and failed before assertions; see BASE-GLOSSARY-001."
     },
     {
       "id": "GLOSSARY-004",

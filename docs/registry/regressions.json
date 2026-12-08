@@ -37,6 +37,17 @@
       "reproduction": "tools/migration/probe_restore.py: inject failure replacing second synthetic database; first restored, second changed, marker retained; retry succeeds.",
       "notes": "Observed on Linux with injected failure, not a reported real-world incident. Do not copy partial restore as an intentional contract; define approved recovery semantics later. Windows explicit-close and held-open diagnostics now distinguish the handle condition; injected mixed generation observed on both platforms. Real production startup recovery and approved transactional semantics remain open.",
       "followup_evidence_id": "E-M01-014"
+    },
+    {
+      "id": "BASE-GLOSSARY-001",
+      "feature_id": "GLOSSARY-003",
+      "title": "Qt-enabled glossary test uses stale incomplete SettingsManager fake",
+      "kind": "baseline_test_fixture_failure",
+      "status": "OPEN_REVIEW",
+      "source": "tests/test_glossary_runtime_quality_contracts.py::test_effective_glossary_preserves_scope_authority_and_available_provenance",
+      "evidence_id": "E-M01-034",
+      "reproduction": "Run single original test with pinned Qt environment; SettingsManager.build_effective_glossary_context calls missing fake.build_timotxt_normalization_mapping (projects.py:190).",
+      "notes": "Preserve original FAIL. Add independent characterization using a complete fixture or actual SettingsManager and prove global advisory vs local required provenance; don't infer product failure from stale mock."
     }
   ]
 }

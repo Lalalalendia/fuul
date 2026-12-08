@@ -21,7 +21,7 @@
 | Принятые этапы | 1/13 |
 | Полный прогон Python | NOT RUN / не подтверждён |
 | Количество функций | 103 записи S2 (включая внутренние контракты); полный объём неизвестен |
-| Локальные reviewed tests | 542 PASS (68 + 67 + 73 + 42 + 105 + 67 + 120, отдельные прогоны); 1 Qt-dependent BLOCKED; 5 дополнительных Qt PASS на Windows |
+| Локальные reviewed tests | 542 PASS (68 + 67 + 73 + 42 + 105 + 67 + 120, отдельные прогоны); 1 Qt-dependent skipped locally (fails in Qt CI on incomplete fixture); 5 дополнительных Qt PASS на Windows |
 | Несопоставленные декларации | 884 (требуют изучения) |
 | CI исходные 25 случаев | Ubuntu 25 PASS, Windows 24 PASS / 1 FAIL |
 | CI расширенные 68 случаев | Linux 68 PASS, Windows 67 PASS / 1 известный FAIL |
@@ -30,15 +30,17 @@
 | CI партия 42 | Linux/Windows 42 PASS |
 | CI партия 105 | Linux/Windows 105 PASS |
 | CI партия 67 (Boosty/orchestration) | Linux/Windows 67 PASS |
-| CI партия 121 (translation/glossary/exchange) | Linux CI 120 PASS + 1 Qt-dependent SKIP; Windows 116 PASS + 4 harness-blocked + 1 Qt SKIP; narrow asyncio socketpair fix pending |
-| Qt startup | Windows PASS дважды: empty-profile Qt 6.12.1; 5 pacing tests PASS |
+| CI партия 121 (translation/glossary/exchange) | Linux CI 120 PASS + 1 Qt-dependent SKIP; Windows/Linux 120 PASS + 1 Qt SKIP each; Qt-enabled original test FAIL (incomplete fake) |
+| Qt startup | Windows empty-profile startup and 5 pacing tests PASS; separate glossary provenance fixture FAIL |
 | Риск восстановления SQLite | [#4](https://github.com/Lalalalendia/fuul/issues/4): Windows open handle / неатомарность набора БД |
 | Исходный архитектурный checker | FAIL: 19 замечаний |
 | Изучено / реализовано / принято функций | Не рассчитывается до фиксации реестра |
 | Подтверждённый Rust-паритет | M04 lab: 8650 domain states + 14049 watchdog states + 692 marker results на ОС, 4/4 CI PASS; reusable core 2/2 PASS; 6 unit tests + 23391 comparisons per OS; SOURCE-001 typed order + title extraction PASS; PR #5 merged; 17 unit tests and 39399 comparisons per OS; production-функции не приняты |
 | Автообновление FUUL | Не реализовано |
 
+| M06 storage candidate | Separate branch read-only guard / chapter rows; [discovery CI](https://github.com/Lalalalendia/fuul/actions/runs/48055710185), NOT ACCEPTED |
+
 ## Следующее действие
-M01/M02: 7 партий, дальнейшая классификация тестов и optional runtime dependencies; #4 остаётся открытым. M04: обе лаборатории PASS на обеих ОС; переиспользуемый Rust core PASS ([приёмка](acceptance/M04-core.md)); SOURCE-001 typed order/title PASS ([приёмка](acceptance/M04-title-number.md)), [границы](architecture/RUST_CORE.md); интеграция не начата. [Пакет 8](acceptance/M01-batch8.md). Не выдавать статический анализ за исполнение тестов. Исходные дефекты и ограничения окружения фиксировать отдельно.
+M01/M02: 7 партий, дальнейшая классификация тестов и optional runtime dependencies; #4 остаётся открытым. M04: обе лаборатории PASS на обеих ОС; переиспользуемый Rust core PASS ([приёмка](acceptance/M04-core.md)); SOURCE-001 typed order/title PASS ([приёмка](acceptance/M04-title-number.md)), [границы](architecture/RUST_CORE.md); интеграция не начата. [Пакет 8](acceptance/M01-batch8.md). M06: validate read-only SQLite on original Python-generated synthetic databases before any writes. [Candidate design](https://github.com/Lalalalendia/fuul/blob/migration/storage-readonly/docs/architecture/STORAGE_COMPATIBILITY.md). Не выдавать статический анализ за исполнение тестов. Исходные дефекты и ограничения окружения фиксировать отдельно.
 
 Обновление статуса: в том же PR, который изменяет проверяемый этап или реестр. Состояние исполнения CI берётся из CI, не из предположений.

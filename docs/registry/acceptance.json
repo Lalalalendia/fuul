@@ -343,6 +343,24 @@
       "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48053750293/job/147433808778",
       "evidence": "docs/acceptance/M01-batch8.md",
       "limits": "116 passed, 4 failed at CPython asyncio socketpair creation blocked by offline audit hook, 1 skipped Qt. Four are harness-blocked, not accepted application failures."
+    },
+    {
+      "id": "E-M01-033",
+      "scope": "M01 Windows batch8 after socketpair fix",
+      "status": "PASS",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48055114209/job/147438539676",
+      "evidence": "docs/acceptance/M01-batch8.md",
+      "limits": "120 PASS, 1 exact missing Qt SKIP; offline guard self-test PASS. All reviewed Windows batches total 541 PASS + one original SQLite restore FAIL + one Qt SKIP."
+    },
+    {
+      "id": "E-M01-034",
+      "scope": "M01 Qt-enabled glossary provenance baseline test",
+      "status": "FAIL",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48055115559/job/147438545807",
+      "evidence": "docs/acceptance/M01-batch8.md",
+      "limits": "Real Qt environment. Original test supplies SimpleNamespace lacking build_timotxt_normalization_mapping, AttributeError before provenance assertions. Other five Rulate pacing tests PASS. Does not demonstrate product defect or successful provenance assertions."
     }
   ]
 }
