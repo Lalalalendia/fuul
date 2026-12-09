@@ -1,7 +1,13 @@
 //! Shared Python-shaped QA findings and evidence identifiers.
 use serde_json::{json, Value};
 
-pub(super) fn finding(code: &str, severity: &str, blocking: bool, message: String, evidence: Value) -> Value {
+pub(super) fn finding(
+    code: &str,
+    severity: &str,
+    blocking: bool,
+    message: String,
+    evidence: Value,
+) -> Value {
     json!({"code":code,"severity":severity,"blocking":blocking,"message":message,"evidence":evidence})
 }
 

@@ -175,9 +175,11 @@ fn substitution_finding(obs: &Observations, base: &Value) -> Option<Value> {
     }
     let mut evidence = base.clone();
     evidence["target_slot_ids"] = json!(indexed(&obs.substitutions));
-    evidence["substitutions"] = json!(
-        obs.substitutions.iter().map(|(_, row)| row).collect::<Vec<_>>()
-    );
+    evidence["substitutions"] = json!(obs
+        .substitutions
+        .iter()
+        .map(|(_, row)| row)
+        .collect::<Vec<_>>());
     Some(finding(
         "TERM_ENTITY_SUBSTITUTION",
         "high",
