@@ -9,8 +9,7 @@ use fuul_storage_core::queue::Queue;
 use serde_json::{json, Value};
 
 mod attempt;
-mod batch;
-pub use batch::BatchChapter;
+pub(crate) mod batch;
 pub(crate) mod emergency;
 mod response;
 mod scope;

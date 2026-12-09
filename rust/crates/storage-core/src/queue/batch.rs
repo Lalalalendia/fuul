@@ -79,8 +79,7 @@ impl Queue {
         if values[3].is_null() {
             values[3] = json!({});
         }
-        values[3]["recovery_checkpoint"] =
-            json!({"mode":"batch_html_v1","source_hashes":source.hashes(),"raw_response":raw,"attempt":attempt});
+        values[3]["recovery_checkpoint"] = json!({"mode":"batch_html_v1","source_hashes":source.hashes(),"raw_response":raw,"attempt":attempt});
         self.write(|tx| {
             if view(tx, expected.parent(), &expected.worker)?.as_ref() != Some(expected) {
                 return Ok(false);

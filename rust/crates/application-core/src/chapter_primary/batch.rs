@@ -54,9 +54,7 @@ pub(super) async fn run(
     if !checkpoint.is_null() {
         return resume(queue, &owned, &source, input.worker);
     }
-    if !(metadata.is_null() || metadata.is_object())
-        || !metadata["partial_translation"].is_null()
-    {
+    if !(metadata.is_null() || metadata.is_object()) || !metadata["partial_translation"].is_null() {
         return Ok(json!({"status":"UNSUPPORTED_CHECKPOINT"}));
     }
     send_fresh(lease, queue, input, sender, &owned, &source).await
@@ -90,12 +88,19 @@ fn resume(
     }
     match extracted {
         Ok(bodies) => {
-            let chapters = source.chapters.iter().zip(bodies).map(|((path, _), body)| {
-                json!({"path":path,"candidate_html":body})
-            }).collect::<Vec<_>>();
-            Ok(json!({"status":"BATCH_CANDIDATES","chapters":chapters,"attempt":checkpoint["attempt"]}))
+            let chapters = source
+                .chapters
+                .iter()
+                .zip(bodies)
+                .map(|((path, _), body)| json!({"path":path,"candidate_html":body}))
+                .collect::<Vec<_>>();
+            Ok(
+                json!({"status":"BATCH_CANDIDATES","chapters":chapters,"attempt":checkpoint["attempt"]}),
+            )
         }
-        Err(error) => Ok(json!({"status":"BATCH_BOUNDARIES_INVALID","reason":error.to_string(),"attempt":checkpoint["attempt"]})),
+        Err(error) => Ok(
+            json!({"status":"BATCH_BOUNDARIES_INVALID","reason":error.to_string(),"attempt":checkpoint["attempt"]}),
+        ),
     }
 }
 
@@ -141,7 +146,8 @@ fn settings(input: &BatchChapter<'_>, source: &BatchSource) -> Result<Value> {
     if !input.request.settings.is_object() {
         return Err(Error::InvalidConfiguration);
     }
-    let prepared = epub_batch::prepare(&source.chapters).map_err(|_| Error::InvalidConfiguration)?;
+    let prepared =
+        epub_batch::prepare(&source.chapters).map_err(|_| Error::InvalidConfiguration)?;
     let combined = epub_batch::combined(&prepared).map_err(|_| Error::InvalidConfiguration)?;
     let prompt = epub_batch::build_prompt(&combined, input.custom_prompt, input.glossary_context)
         .map_err(|_| Error::InvalidConfiguration)?;

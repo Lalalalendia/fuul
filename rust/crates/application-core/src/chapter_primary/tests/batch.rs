@@ -1,4 +1,7 @@
-use super::super::{batch::run, BatchChapter, Sender};
+use super::super::{
+    batch::{run, BatchChapter},
+    Sender,
+};
 use super::fixture::Fixture;
 use crate::{types::Result, Execution, KeyLease, Request};
 use fuul_provider_core::transport::Attempt;
@@ -54,7 +57,14 @@ fn batch_book(fixture: &Fixture) -> (Queue, PathBuf) {
     )
     .unwrap();
     let queue = Queue::new().unwrap();
-    queue.add("batch", &json!(["epub_batch",epub,["OEBPS/one.xhtml","OEBPS/two.xhtml"]]), 0, 0.0).unwrap();
+    queue
+        .add(
+            "batch",
+            &json!(["epub_batch", epub, ["OEBPS/one.xhtml", "OEBPS/two.xhtml"]]),
+            0,
+            0.0,
+        )
+        .unwrap();
     queue.claim("worker").unwrap().unwrap();
     (queue, epub)
 }
@@ -72,41 +82,79 @@ fn input<'a>(fixture: &'a Fixture, worker: &'a str) -> BatchChapter<'a> {
 #[tokio::test]
 async fn paid_partial_batch_reopens_without_provider_replay() {
     let fixture = Fixture::new();
-    let lease = fixture.session.as_ref().unwrap().lease_key().unwrap().unwrap();
+    let lease = fixture
+        .session
+        .as_ref()
+        .unwrap()
+        .lease_key()
+        .unwrap()
+        .unwrap();
     let (queue, epub) = batch_book(&fixture);
     let mut sender = RecordedBatch(Some(json!({"status":"error","kind":"PARTIAL_GENERATION",
         "reason":"MAX_TOKENS","partial_text":"<!-- 0 --><body><p>Первая глава.</p></body><!-- 1 -->"})));
-    let result = run(&lease, &queue, input(&fixture, "worker"), &mut sender).await.unwrap();
+    let result = run(&lease, &queue, input(&fixture, "worker"), &mut sender)
+        .await
+        .unwrap();
     assert_eq!(result["status"], "BATCH_PAID");
     assert_eq!(fixture.count(), 1);
     let snapshot = fixture.root.join("batch-recovery.sqlite");
     queue.save_for_epub(&snapshot, &epub).unwrap();
     let recovered = Queue::restore_for_epub(&snapshot, &epub, 100.0).unwrap();
     recovered.claim("new-worker").unwrap().unwrap();
-    let result = run(&lease, &recovered, input(&fixture, "new-worker"), &mut sender).await.unwrap();
+    let result = run(
+        &lease,
+        &recovered,
+        input(&fixture, "new-worker"),
+        &mut sender,
+    )
+    .await
+    .unwrap();
     assert_eq!(result["status"], "BATCH_CANDIDATES");
     assert_eq!(result["attempt"]["kind"], "PARTIAL_GENERATION");
-    assert_eq!(result["chapters"][0]["candidate_html"], "<body><p>Первая глава.</p></body>");
+    assert_eq!(
+        result["chapters"][0]["candidate_html"],
+        "<body><p>Первая глава.</p></body>"
+    );
     assert!(result["chapters"][1]["candidate_html"].is_null());
     assert_eq!(fixture.count(), 1);
-    assert!(recovered.finalization_view("batch", "new-worker").unwrap().is_some());
+    assert!(recovered
+        .finalization_view("batch", "new-worker")
+        .unwrap()
+        .is_some());
 }
 
 #[tokio::test]
 async fn batch_provider_stop_and_ambiguous_boundaries_do_not_complete_tasks() {
     let fixture = Fixture::new();
-    let lease = fixture.session.as_ref().unwrap().lease_key().unwrap().unwrap();
+    let lease = fixture
+        .session
+        .as_ref()
+        .unwrap()
+        .lease_key()
+        .unwrap()
+        .unwrap();
     let (queue, _) = batch_book(&fixture);
-    let mut sender = RecordedBatch(Some(json!({"status":"error","kind":"PROVIDER_UNAVAILABLE","reason":"HTTP 503"})));
-    let result = run(&lease, &queue, input(&fixture, "worker"), &mut sender).await.unwrap();
+    let mut sender = RecordedBatch(Some(
+        json!({"status":"error","kind":"PROVIDER_UNAVAILABLE","reason":"HTTP 503"}),
+    ));
+    let result = run(&lease, &queue, input(&fixture, "worker"), &mut sender)
+        .await
+        .unwrap();
     assert_eq!(result["status"], "PROVIDER_STOP");
     let owned = queue.finalization_view("batch", "worker").unwrap().unwrap();
     assert!(owned.payload()[3]["recovery_checkpoint"].is_null());
     sender.0 = Some(json!({"status":"ok","text":"<!-- 0 -->A<!-- 0 -->B<!-- 2 -->"}));
-    let result = run(&lease, &queue, input(&fixture, "worker"), &mut sender).await.unwrap();
+    let result = run(&lease, &queue, input(&fixture, "worker"), &mut sender)
+        .await
+        .unwrap();
     assert_eq!(result["status"], "BATCH_PAID");
-    let result = run(&lease, &queue, input(&fixture, "worker"), &mut sender).await.unwrap();
+    let result = run(&lease, &queue, input(&fixture, "worker"), &mut sender)
+        .await
+        .unwrap();
     assert_eq!(result["status"], "BATCH_BOUNDARIES_INVALID");
     assert_eq!(fixture.count(), 2);
-    assert!(queue.finalization_view("batch", "worker").unwrap().is_some());
+    assert!(queue
+        .finalization_view("batch", "worker")
+        .unwrap()
+        .is_some());
 }
