@@ -28,6 +28,94 @@ def methods(file,cls,names):
     exec(compile(ast.Module(body=[obj],type_ignores=[]),str(path),"exec"),env)
     return env[cls]
 
+
+def semantic_cases(add, err):
+    from full_cycle_app.translation.gemini.utils import semantic_auditor as sem
+    source = "<body><p>李明没有开门。</p><p>她离开了。</p></body>"
+    html = "<body><p>Ли Мин открыл дверь.</p><p>Она ушла.</p></body>"
+    doc = "audit-fixture"
+    base = sem.build_semantic_audit_payload(source, html, doc)
+    units = base["source_units"]
+    edges = [dict(source_unit_id=u["source_unit_id"],source_text=u["source_text"],
+                  target_slot_id=f"S{i}",target_fragment_id=f"F{i}",translated_text=t)
+             for i,(u,t) in enumerate(zip(units,["Ли Мин открыл дверь.","Она ушла."]))]
+    split = [dict(edges[0],target_slot_id="S0a",target_fragment_id="F0a",translated_text="Ли Мин"),
+             dict(edges[0],target_slot_id="S0b",target_fragment_id="F0b",translated_text="открыл дверь."),
+             edges[1]]
+    merged = [dict(e,target_slot_id="M",target_fragment_id="FM",translated_text="Общий текст") for e in edges]
+    authority = dict(status="HAS_CANONICAL_BINDINGS",required=[{"s":"李明","t":"Ли Мин"}],
+                     book_confirmed=[{"source_key":"她","fact":"женщина"}])
+    for original,target,document,provenance,auth in [
+        (source,html,doc,[],None),(source,html,"",[],None),
+        (source,"<p>Одна строка.</p>",doc,[],{}),
+        (source,html,doc,edges,authority),(source,html,doc,split,authority),
+        (source,html,doc,merged,None),
+        ("<body><p>"+"甲"*520+"</p></body>","<body><p>Перевод.</p></body>",doc,[],None),
+        ("<body><img src='a'/></body>","<body><img src='a'/></body>",doc,[],None),
+    ]:
+        expected = sem.build_semantic_audit_payload(original,target,document or None,provenance,auth)
+        add("semantic_payload",expected,source=original,html=target,document=document,provenance=provenance,authority=auth)
+    for bad in [edges[:-1], edges+[edges[0]], [dict(edges[0],source_text="wrong"),edges[1]],
+                [dict(edges[0],source_unit_id="foreign"),edges[1]],
+                [edges[0],dict(edges[1],target_slot_id="S0")],
+                [edges[0],dict(edges[1],target_fragment_id="F0")],
+                [dict(edges[0],translated_text=" "),edges[1]]]:
+        err("semantic_payload",source=source,html=html,document=doc,provenance=bad,authority=authority)
+    payload = sem.build_semantic_audit_payload(source,html,doc,edges,authority)
+    prompt,_ = sem.build_semantic_audit_prompt(source,html,doc,edges,authority)
+    add("semantic_prompt",normalize_semantic_prompt(prompt),payload=payload)
+    payload = sem.build_semantic_audit_payload(source,html,doc,edges)
+    finding = dict(source_unit_id=units[0]["source_unit_id"],target_slot_id="S0",
+        category="NEGATION",severity="high",confidence=0.98,uncertain=False,
+        evidence_basis="SOURCE_EXPLICIT",source_excerpt="没有",translation_excerpt="открыл дверь",
+        message="Потеряно отрицание.")
+    variants = [
+        {},dict(category="negation",severity="HIGH"),dict(confidence="0.98"),dict(confidence=True),
+        dict(confidence=0.75),dict(confidence=0.749),dict(confidence=1.01),dict(confidence=-0.1),
+        dict(confidence="invalid"),dict(confidence=None),dict(uncertain=True),
+        dict(source_unit_id="foreign"),dict(target_slot_id="S1"),dict(target_slot_id=None),
+        dict(category="STYLE"),dict(severity="low"),dict(source_excerpt="не исходник"),
+        dict(translation_excerpt="не перевод"),dict(translation_excerpt=""),
+        dict(category="OMISSION",translation_excerpt=""),dict(message=" "),
+        dict(evidence_basis="INVALID"),dict(evidence_basis="GLOSSARY_BINDING"),
+        dict(evidence_basis="BOOK_CONFIRMED"),dict(evidence_basis="INFERENCE"),
+        dict(evidence_basis="EXTERNAL_KNOWLEDGE"),
+        dict(message="Возможно, отрицание потеряно."),
+        dict(message="Это канон произведения."),
+        dict(message="Пол персонажа передан неверно."),
+        dict(message="Это отсылка к JoJo."),
+        dict(message="This might be a role swap."),
+        dict(source_excerpt="李明",message="Это отсылка к JoJo."),
+        dict(source_excerpt="李明",message="Это отсылка к JoJo.",evidence_basis="GLOSSARY_BINDING"),
+        dict(source_excerpt="李明",message="Канон указывает на ошибку.",evidence_basis="GLOSSARY_BINDING"),
+    ]
+    for patch in variants:
+        for auth in [None,authority]:
+            scoped = dict(payload,authority=auth or {"required":[]})
+            raw = json.dumps({"findings":[dict(finding,**patch)]},ensure_ascii=False)
+            add("semantic_parse",sem.parse_semantic_audit_response(raw,scoped),raw=raw,payload=scoped)
+    split_payload = sem.build_semantic_audit_payload(source,html,doc,split,authority)
+    for slot in ["S0a","S0b",None,"S1"]:
+        row=dict(finding,target_slot_id=slot,translation_excerpt="открыл",source_excerpt="李明")
+        raw=json.dumps({"findings":[row]},ensure_ascii=False)
+        add("semantic_parse",sem.parse_semantic_audit_response(raw,split_payload),raw=raw,payload=split_payload)
+    for raw in ["{\"findings\":[]}", " \n"+chr(96)*3+"JSON\n"+json.dumps({"findings":[finding]},ensure_ascii=False)+"\n"+chr(96)*3,
+                json.dumps({"findings":[finding,None,[],42]},ensure_ascii=False)]:
+        add("semantic_parse",sem.parse_semantic_audit_response(raw,payload),raw=raw,payload=payload)
+    for raw in ["", "{", "[]", "{}", '{"findings":{}}', '{"findings":[']:
+        err("semantic_parse",raw=raw,payload=payload)
+    for error in [ValueError("bad audit JSON"), RuntimeError("provider unavailable")]:
+        add("semantic_unavailable",sem._unavailable_audit(error),error_type=type(error).__name__,error=str(error))
+
+def normalize_semantic_prompt(prompt):
+    # Object order is not authority; retain all prompt prose and values.
+    sections = ["CANON_AUTHORITY:\n", "\n\nSOURCE_UNITS:\n", "\n\nTARGET_SLOTS:\n"]
+    prefix, data = prompt.split(sections[0],1)
+    authority, data = data.split(sections[1],1)
+    source, target = data.split(sections[2],1)
+    return [prefix,json.loads(authority),json.loads(source),json.loads(target)]
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
@@ -167,12 +255,15 @@ def main():
         repair=dict(atom_ids=rows[-1],segments=[dict(response[-1],segment_id="repair")])
         add("finish",finish("",state["checkpoint"],[repair]),raw="",checkpoint=state["checkpoint"],repairs=[repair],**kw)
         err("finish",raw=raw,**dict(kw,source_hash="changed"))
+    semantic_cases(add,err)
     payload="".join(json.dumps(case,ensure_ascii=False)+"\n" for case,_ in cases)
     run=subprocess.run([str(args.candidate.resolve())],input=payload,encoding="utf-8",capture_output=True,check=True)
     actual=[json.loads(line) for line in run.stdout.splitlines()]
     if len(actual)!=len(cases):raise AssertionError((len(actual),len(cases)))
     failures=[]
     for (case,expected),received in zip(cases,actual):
+        if case["op"]=="semantic_prompt" and received["ok"]:
+            received["data"]=normalize_semantic_prompt(received["data"])
         if received==expected or (not expected["ok"] and not received["ok"]):continue
         failures.append({"case":case,"expected":expected,"actual":received})
     report={"status":"FAIL" if failures else "PASS","cases":len(cases),"expected_errors":sum(not r["ok"] for _,r in cases),"failures":failures,"scope":"original chapter/project QC and fingerprints, publication gate, connected recorded-provider chapter prepare/repair/render/finalize/QC"}

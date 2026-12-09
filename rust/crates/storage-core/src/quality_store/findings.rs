@@ -108,3 +108,52 @@ impl QualityStore {
         Ok(changed)
     }
 }
+
+impl QualityStore {
+    /// Original audit persistence contract: keep existing unresolved findings
+    /// in the status decision, not just this auditor's latest response.
+    pub fn persist_semantic_audit(
+        &mut self,
+        revision: i64,
+        audit: &Value,
+        now: f64,
+    ) -> Result<Vec<i64>> {
+        if audit.is_null() || audit.as_object().is_some_and(|o| o.is_empty()) {
+            return Ok(Vec::new());
+        }
+        let mut findings = Vec::new();
+        for item in audit["findings"]
+            .as_array()
+            .ok_or("invalid audit findings")?
+        {
+            let mut item = item.clone();
+            let mut evidence = item["evidence"].as_object().cloned().unwrap_or_default();
+            if audit["auditor"].as_object().is_some_and(|o| !o.is_empty()) {
+                evidence.insert("auditor".into(), audit["auditor"].clone());
+            }
+            item["evidence"] = Value::Object(evidence);
+            findings.push(item);
+        }
+        let ids = self.add_findings(revision, &findings, now)?;
+        let status = if audit["completed"] != true {
+            "audit_unavailable"
+        } else {
+            let unresolved = self.findings(revision, true)?;
+            if unresolved
+                .iter()
+                .any(|f| matches!(f["severity"].as_str(), Some("high" | "critical")))
+            {
+                "rejected"
+            } else if unresolved
+                .iter()
+                .any(|f| matches!(f["severity"].as_str(), Some("warning" | "medium")))
+            {
+                "review_required"
+            } else {
+                "accepted"
+            }
+        };
+        self.set_quality_status(revision, status)?;
+        Ok(ids)
+    }
+}

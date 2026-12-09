@@ -47,6 +47,7 @@ fn run(store: &mut QualityStore, input: &Value) -> Result<Value> {
             store.set_quality_status(revision, text(input, "status"))?;
             Value::Null
         }
+        "semantic_audit" => json!(store.persist_semantic_audit(revision, &input["audit"], now)?),
         "add_findings" => json!(store.add_findings(revision, list(input, "findings"), now)?),
         "findings" => json!(store.findings(revision, input["unresolved"] == true)?),
         "resolve" => {
