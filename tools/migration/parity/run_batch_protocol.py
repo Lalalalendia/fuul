@@ -342,6 +342,52 @@ def structure_cases(add):
         add("restore_document", str(BeautifulSoup(expected, "html.parser")), source=original, raw=target)
 
 
+
+def provenance_cases(add):
+    import hashlib
+    document = "canonical-document"
+    def source(texts):
+        return "<body>" + "".join(
+            f"<p><!-- TSEG_{i:06d} --><!-- TSRC_{hashlib.sha256(text.encode()).hexdigest()[:12]} -->{text}</p>"
+            for i, text in enumerate(texts)
+        ) + "</body>"
+    def target(ids, texts, hashes=None):
+        hashes = hashes or [None] * len(ids)
+        return "<body>" + "".join(
+            f"<p><!-- TSEG_{i:06d} -->"
+            + (f"<!-- TSRC_{h} -->" if h else "")
+            + t + "</p>"
+            for i, t, h in zip(ids, texts, hashes)
+        ) + "</body>"
+    texts = ["甲原文", "乙原文", "丙原文", "丁原文"]
+    translated = ["Первая часть.", "Вторая часть.", "Третья часть.", "Четвёртая часть."]
+    hashes = [hashlib.sha256(text.encode()).hexdigest()[:12] for text in texts]
+    ids = list(range(4))
+    units = [dict(source_unit_id=f"{document}:{i+1:06d}",document_id=document,
+        translation_order=i,source_text=text,source_text_hash=hashlib.sha256(text.encode()).hexdigest())
+        for i,text in enumerate(texts)]
+    # Canonical IDs intentionally differ from local zero-based marker IDs.
+    source_ids = [u["source_unit_id"] for u in units]
+    original = source(texts)
+    cases = [
+        target(ids, translated, hashes),
+        target(ids, translated),
+        target([0,77,2,3], translated),
+        target([0,11,12,13], translated),
+        target([7,8,9,10], translated, hashes),
+        target([0,2,1,3], translated, [hashes[0],hashes[2],hashes[1],hashes[3]]),
+        target([0,0,0,3], translated),
+        target([0,1,2], translated[:3], hashes[:3]),
+        target(ids, ["Первый <em>выделенный</em> фрагмент.", *translated[1:]], hashes),
+        "<html><head><title>原文</title></head>" + target(ids,translated,hashes) + "</html>",
+        target(ids, ["Первый<script>hidden</script> фрагмент.",*translated[1:]], hashes),
+        target(ids, ["", *translated[1:]], hashes),
+    ]
+    for html in cases:
+        expected = comp.build_translation_provenance(original, html, document, source_unit_ids=source_ids)
+        add("provenance", expected, source=original, raw=html, document=document, units=units)
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--candidate",required=True,type=Path)
@@ -356,6 +402,7 @@ def main():
     entity_cases(add)
     scoped_context_cases(add)
     structure_cases(add)
+    provenance_cases(add)
     o=oracle()
     for raw,last in [
         ("",3),("<!-- 0 -->a<!-- 1 -->b<!-- 2 -->",2),

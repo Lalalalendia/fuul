@@ -6,6 +6,7 @@ mod completeness;
 mod context;
 mod preparation;
 mod prompt;
+mod provenance;
 mod qa;
 
 pub use assessment::{assess, restore_document, restore_documents, validate_structure};
@@ -14,6 +15,7 @@ pub use completeness::validate_completeness;
 pub use context::BatchGlossary;
 pub use preparation::{combined, prepare};
 pub use prompt::build_prompt;
+pub use provenance::{build_provenance, finalize_marked};
 pub use qa::{lexical_gates, lexical_probe};
 
 #[cfg(test)]

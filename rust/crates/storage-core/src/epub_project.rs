@@ -11,6 +11,18 @@ use std::path::Path;
 mod paths;
 mod split;
 
+/// One locally owned project output target for an entire paid EPUB batch.
+/// IDs are supplied by the manager in the original chapter order.
+pub struct BatchPublication<'a> {
+    pub project: &'a Path,
+    pub output_directory: &'a Path,
+    pub suffix: &'a str,
+    pub provider: Option<&'a str>,
+    pub overwrite: bool,
+    pub now: f64,
+    pub completed_ids: &'a [String],
+}
+
 pub struct ProjectChapter<'a> {
     pub project: &'a Path,
     /// Relative to the project folder, e.g. "translated".
@@ -73,7 +85,7 @@ pub(crate) fn persist_emergency(input: ProjectChapter<'_>) -> Result<Value> {
     persist_with(input, |_| Ok(Vec::new()))
 }
 
-fn persist_with(
+pub(crate) fn persist_with(
     input: ProjectChapter<'_>,
     provenance: impl FnOnce(&SourceSnapshot) -> Result<Vec<Value>>,
 ) -> Result<Value> {
