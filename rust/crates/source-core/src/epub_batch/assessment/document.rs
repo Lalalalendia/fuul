@@ -20,8 +20,9 @@ fn bodies(raw: &str) -> usize {
 pub fn restore_document(original: &str, translated: &str) -> Result<String> {
     match bodies(original) {
         0 => Ok(translated.to_owned()),
-        1 if bodies(translated) == 1 => replace_body(original, translated)
-            .ok_or_else(|| "Ошибка парсинга body".into()),
+        1 if bodies(translated) == 1 => {
+            replace_body(original, translated).ok_or_else(|| "Ошибка парсинга body".into())
+        }
         _ => Err("Ошибка парсинга body".into()),
     }
 }
@@ -42,7 +43,9 @@ pub fn restore_documents(chapters: &[(String, String)], candidates: &mut [Value]
             candidate["document"] = json!({"status":"NOT_READY"});
             continue;
         }
-        let body = candidate["restored_body"].as_str().ok_or("missing restored body")?;
+        let body = candidate["restored_body"]
+            .as_str()
+            .ok_or("missing restored body")?;
         candidate["document"] = match restore_document(source, body) {
             Ok(html) => json!({"status":"MARKED_CANDIDATE","html":html}),
             Err(error) => json!({"status":"INVALID_BODY","reason":error.to_string()}),

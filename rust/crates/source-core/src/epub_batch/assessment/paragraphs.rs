@@ -88,7 +88,14 @@ fn fix_orphan(raw: &str) -> String {
         |last| format!("<p{}>", last.get(1).map_or("", |v| v.as_str())),
     );
     // The following boundary is a lookahead in Python; keep it unchanged.
-    format!("{}{}{}{}{}", &raw[..body.start()], opening, body.as_str(), "</p>", &raw[body.end()..])
+    format!(
+        "{}{}{}{}{}",
+        &raw[..body.start()],
+        opening,
+        body.as_str(),
+        "</p>",
+        &raw[body.end()..]
+    )
 }
 
 pub(super) fn repair(raw: &str) -> String {

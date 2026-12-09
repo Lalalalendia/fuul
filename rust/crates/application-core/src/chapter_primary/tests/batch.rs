@@ -235,7 +235,10 @@ async fn scoped_batch_reuses_paid_response_and_blocks_only_wrong_chapter() {
     assert_eq!(result["chapters"][1]["terminology"]["status"], "CHECKED");
     assert!(result["chapters"][1]["restored_body"].is_string());
     assert_eq!(result["chapters"][0]["document"]["status"], "NOT_READY");
-    assert_eq!(result["chapters"][1]["document"]["status"], "MARKED_CANDIDATE");
+    assert_eq!(
+        result["chapters"][1]["document"]["status"],
+        "MARKED_CANDIDATE"
+    );
     let html = result["chapters"][1]["document"]["html"].as_str().unwrap();
     assert!(html.contains("<html"));
     assert!(html.contains("Она открыла окно."));

@@ -29,25 +29,37 @@ pub fn assess(prepared: &[Value], bodies: Vec<Option<String>>) -> Result<Vec<Val
 
 fn assess_one(chapter: &Value, body: Option<String>) -> Result<Value> {
     let path = chapter["path"].as_str().ok_or("missing chapter path")?;
-    let marked = chapter["marked_source"].as_str().ok_or("missing marked source")?;
-    let source_hash = chapter["source_hash"].as_str().ok_or("missing source identity")?;
+    let marked = chapter["marked_source"]
+        .as_str()
+        .ok_or("missing marked source")?;
+    let source_hash = chapter["source_hash"]
+        .as_str()
+        .ok_or("missing source identity")?;
     let Some(body) = body else {
-        return Ok(json!({"path":path,"source_hash":source_hash,"candidate_html":null,
+        return Ok(
+            json!({"path":path,"source_hash":source_hash,"candidate_html":null,
             "structure":{"ok":false,"reason":"Маркеры не найдены или пустой контент"},
             "completeness":{"ok":false,"reason":"Маркеры не найдены или пустой контент"},
-            "validated_body":null,"restored_body":null,"cjk_findings":[]}));
+            "validated_body":null,"restored_body":null,"cjk_findings":[]}),
+        );
     };
-    let cleaned = chapter["cleaned_body"].as_str().ok_or("missing cleaned source body")?;
+    let cleaned = chapter["cleaned_body"]
+        .as_str()
+        .ok_or("missing cleaned source body")?;
     let source_media = prepare_media(cleaned, false);
-    let source = source_media["content_with_placeholders"].as_str().ok_or("missing source placeholders")?;
+    let source = source_media["content_with_placeholders"]
+        .as_str()
+        .ok_or("missing source placeholders")?;
     let (structural, structural_reason, validated) = validate_structure(source, &body);
     let (complete, reason) = validate_completeness(marked, &validated);
     let cjk = cjk_only(&validated);
     let restored = (structural && complete).then(|| restore_media(&validated, &chapter["media"]));
-    Ok(json!({"path":path,"source_hash":source_hash,"candidate_html":body,
+    Ok(
+        json!({"path":path,"source_hash":source_hash,"candidate_html":body,
         "structure":{"ok":structural,"reason":structural_reason},
         "completeness":{"ok":complete,"reason":reason},"validated_body":validated,
-        "restored_body":restored,"cjk_findings":cjk}))
+        "restored_body":restored,"cjk_findings":cjk}),
+    )
 }
 
 #[cfg(test)]
@@ -76,10 +88,17 @@ mod tests {
 
     #[test]
     fn paragraph_repair_is_bounded_and_structure_is_independent() {
-        let (valid, _, repaired) = validate_structure("<body><p>原文</p></body>", "<body><p>Перевод</body>");
+        let (valid, _, repaired) =
+            validate_structure("<body><p>原文</p></body>", "<body><p>Перевод</body>");
         assert!(valid);
         assert_eq!(repaired, "<body><p>Перевод</p></body>");
         assert!(!validate_structure("<body><h2>原文</h2></body>", "<body><p>Перевод</p></body>").0);
-        assert!(!validate_structure("<body><p><a href='x'>原文</a></p></body>", "<body><p>Перевод</p></body>").0);
+        assert!(
+            !validate_structure(
+                "<body><p><a href='x'>原文</a></p></body>",
+                "<body><p>Перевод</p></body>"
+            )
+            .0
+        );
     }
 }

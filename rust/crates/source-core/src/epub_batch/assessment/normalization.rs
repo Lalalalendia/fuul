@@ -54,12 +54,18 @@ fn mask(raw: &str) -> (String, Vec<(String, String)>) {
         } else {
             "block"
         };
-        let key = format!("<opaque-html-{region} data-id=\"{}\"></opaque-html-{region}>", regions.len());
+        let key = format!(
+            "<opaque-html-{region} data-id=\"{}\"></opaque-html-{region}>",
+            regions.len()
+        );
         regions.push((key.clone(), m[0].to_owned()));
         key
     });
     let text = p.comments.replace_all(&masked, |m: &Captures<'_>| {
-        let key = format!("<opaque-html-comment data-id=\"{}\"></opaque-html-comment>", regions.len());
+        let key = format!(
+            "<opaque-html-comment data-id=\"{}\"></opaque-html-comment>",
+            regions.len()
+        );
         regions.push((key.clone(), m[0].to_owned()));
         key
     });
@@ -82,22 +88,34 @@ fn collapse(raw: &str) -> String {
 }
 
 fn continues(text: &str) -> bool {
-    trim(text).chars().next_back().is_some_and(char::is_alphabetic)
+    trim(text)
+        .chars()
+        .next_back()
+        .is_some_and(char::is_alphabetic)
 }
 
 fn begins_lower(text: &str) -> bool {
-    text.chars().find(|c| c.is_alphabetic()).is_some_and(char::is_lowercase)
+    text.chars()
+        .find(|c| c.is_alphabetic())
+        .is_some_and(char::is_lowercase)
 }
 
 fn leaf(open: &str, tag: &str, inner: &str, close: &str) -> String {
     if !inner.contains(BR) {
         return format!("{open}{}{close}", collapse(inner));
     }
-    let parts = inner.split(BR).filter(|s| !trim(s).is_empty()).map(collapse).collect::<Vec<_>>();
+    let parts = inner
+        .split(BR)
+        .filter(|s| !trim(s).is_empty())
+        .map(collapse)
+        .collect::<Vec<_>>();
     if parts.is_empty() {
         return format!("{open}{inner}{close}");
     }
-    let nested = matches!(tag, "div" | "blockquote" | "li" | "section" | "article" | "td" | "th");
+    let nested = matches!(
+        tag,
+        "div" | "blockquote" | "li" | "section" | "article" | "td" | "th"
+    );
     let mut result = Vec::new();
     for (i, mut part) in parts.iter().cloned().enumerate() {
         if i > 0 && begins_lower(&part) && !part.starts_with('…') {
@@ -149,7 +167,11 @@ fn split_leaves(raw: &str) -> String {
 
 fn wrap_lines(raw: &str, regions: &[(String, String)]) -> String {
     let p = patterns();
-    let lines = raw.lines().map(trim).filter(|s| !s.is_empty()).collect::<Vec<_>>();
+    let lines = raw
+        .lines()
+        .map(trim)
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>();
     let mut out = Vec::new();
     for (i, line) in lines.iter().enumerate() {
         let opaque = regions.iter().any(|(key, _)| {
@@ -183,7 +205,11 @@ pub(super) fn normalize(raw: &str) -> String {
     let text = p.comma.replace_all(&text, "$1 ");
     let text = p.dash.replace_all(&text, "…</p>");
     let text = p.trailing.replace_all(&text, "$1\n");
-    let mut text = text.lines().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n");
+    let mut text = text
+        .lines()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n");
     for (key, value) in regions {
         text = text.replace(&key, &value);
     }
