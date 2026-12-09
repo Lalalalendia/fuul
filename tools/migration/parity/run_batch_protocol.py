@@ -288,6 +288,60 @@ def scoped_context_cases(add):
             authority=authority, folder="fixture-output", snapshots={}, enabled=False)
 
 
+
+def structure_cases(add):
+    """Compare the original structural validator, including repaired output."""
+    s = "<body><p>原文</p></body>"
+    cases = [
+        (s, ""), (s, " \n "), (s, "<p>Перевод</p>"),
+        (s, "<body><p>Перевод</p></body>"),
+        (s, "<body><p>Перевод</body>"),
+        (s, "<body>Перевод</p></body>"),
+        (s, "<body><p>Один<p>Два</p></body>"),
+        (s, "<body><h1>Заголовок</h1><p>Перевод</p></body>"),
+        (s, "<body><h1>Один</h1><h1>Два</h1><p>Перевод</p></body>"),
+        ("<body><h2>原文</h2></body>", "<body><p>Перевод</p></body>"),
+        ("<body><h2>原文<br/>第二行</h2></body>", "<body><h2>Один</h2><h2>Два</h2></body>"),
+        ("<body><h2>原文<br/>第二行</h2></body>", "<body><h2>Один</h2></body>"),
+        ("<html><body><p>原文</p></body></html>", "<body><p>Перевод</p></body>"),
+        ("<body><p><a href='x'>原文</a></p></body>", "<body><p>Перевод</p></body>"),
+        ("<body><p><a href='x'>原文</a></p></body>", "<body><p><a href='y'>Перевод</a></p></body>"),
+        ("<body><ul><li>原文</li></ul></body>", "<body><p>Перевод</p></body>"),
+        ("<body><ul><li>原文</li></ul></body>", "<body><ol><li>Перевод</li></ol></body>"),
+        ("<body><p>" + "原文"*300 + "</p></body>", "<body><p>Короткий ответ.</p></body>"),
+        (s, "<body><p>" + "Latin text. "*11 + "</p></body>"),
+        (s, "<body><p>" + "Повторяющийся текст. "*150 + "</p></body>"),
+        ("<body><p>原文<!-- <h1>fake</h1> --></p></body>", "<body><p>Перевод</p></body>"),
+        ("<body><p>原文</p></body>", "<body><p><!-- TSEG_000000 -->Перевод</p></body>"),
+    ]
+    def canonical(result):
+        ok, reason, html = result
+        # Both zlib implementations enforce the same threshold; the exact
+        # compressed byte count is not a portable observable across backends.
+        if reason.startswith("Аномально высокая степень сжатия"):
+            reason = "Аномально высокая степень сжатия"
+        return [ok, reason, html]
+    for original, target in cases:
+        add("structure", canonical(text_utils.validate_html_structure(original, target)),
+            source=original, raw=target)
+
+    for original, target in [
+        ("<html><head><title>原文</title></head><body><p>原文</p></body></html>",
+         "<body><p>Перевод</p></body>"),
+        ("<html><head><title>原文</title></head><body class='old'><p>原文</p></body></html>",
+         "<body class='new'><p>Перевод</p></body>"),
+        ("<p>原文</p>", "<p>Перевод</p>"),
+        ("<html><!-- <body>fake</body> --><body>原文</body></html>", "<body>Перевод</body>"),
+    ]:
+        original_dom = BeautifulSoup(original, "html.parser")
+        if original_dom.body:
+            original_dom.body.replace_with(BeautifulSoup(target, "html.parser").body)
+            expected = str(original_dom)
+        else:
+            expected = target
+        add("restore_document", str(BeautifulSoup(expected, "html.parser")), source=original, raw=target)
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--candidate",required=True,type=Path)
@@ -301,6 +355,7 @@ def main():
     lexical_cases(add)
     entity_cases(add)
     scoped_context_cases(add)
+    structure_cases(add)
     o=oracle()
     for raw,last in [
         ("",3),("<!-- 0 -->a<!-- 1 -->b<!-- 2 -->",2),
@@ -363,6 +418,11 @@ def main():
     for (case, _), received in zip(cases, actual):
         if case["op"] == "context_prompt" and received["ok"]:
             received["data"] = normalize_prompt(received["data"])
+        elif case["op"] == "structure" and received["ok"]:
+            if received["data"][1].startswith("Аномально высокая степень сжатия"):
+                received["data"][1] = "Аномально высокая степень сжатия"
+        elif case["op"] == "restore_document" and received["ok"]:
+            received["data"] = str(BeautifulSoup(received["data"], "html.parser"))
     failures=[dict(case=case,expected=expected,actual=received) for (case,expected),received in zip(cases,actual)
         if received!=expected and (expected["ok"] or received["ok"])]
     report=dict(total=len(cases),passed=len(cases)-len(failures),failed=len(failures),failures=failures)

@@ -1,8 +1,6 @@
 //! Original HTML batch protocol, distinct from unit-JSON coverage jobs.
 //! Boundary validation is NOT a chapter acceptance/publication gate.
-use crate::{book_text::Result, translation_render::restore_media};
-use serde_json::{json, Value};
-
+mod assessment;
 mod boundaries;
 mod completeness;
 mod context;
@@ -10,43 +8,13 @@ mod preparation;
 mod prompt;
 mod qa;
 
+pub use assessment::{assess, restore_document, restore_documents, validate_structure};
 pub use boundaries::{extract, validate_sequence};
 pub use completeness::validate_completeness;
 pub use context::BatchGlossary;
 pub use preparation::{combined, prepare};
 pub use prompt::build_prompt;
 pub use qa::{lexical_gates, lexical_probe};
-
-/// Independent local assessment. A complete TSEG result is still only a
-/// candidate: terminology, structural validation and provenance are pending.
-pub fn assess(prepared: &[Value], bodies: Vec<Option<String>>) -> Result<Vec<Value>> {
-    if prepared.len() != bodies.len() {
-        return Err("batch assessment scope mismatch".into());
-    }
-    prepared
-        .iter()
-        .zip(bodies)
-        .map(|(chapter, body)| assess_one(chapter, body))
-        .collect()
-}
-
-fn assess_one(chapter: &Value, body: Option<String>) -> Result<Value> {
-    let path = chapter["path"].as_str().ok_or("missing chapter path")?;
-    let marked = chapter["marked_source"]
-        .as_str()
-        .ok_or("missing marked source")?;
-    let Some(body) = body else {
-        return Ok(
-            json!({"path":path,"candidate_html":null,"completeness":{"ok":false,"reason":"Маркеры не найдены или пустой контент"},"restored_body":null,"cjk_findings":[]}),
-        );
-    };
-    let (ok, reason) = validate_completeness(marked, &body);
-    let cjk = qa::cjk_only(&body);
-    let restored = ok.then(|| restore_media(&body, &chapter["media"]));
-    Ok(
-        json!({"path":path,"candidate_html":body,"completeness":{"ok":ok,"reason":reason},"restored_body":restored,"cjk_findings":cjk}),
-    )
-}
 
 #[cfg(test)]
 mod tests {

@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+flate2 = { version = "=1.1.11", default-features = false, features = ["zlib-rs"] }
 regex = "=1.11.1"
 unicode-normalization = "=0.1.23"
 
