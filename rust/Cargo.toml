@@ -1,3 +1,3 @@
 [workspace]
-members = ["crates/source-core", "crates/parity-runner", "crates/storage-core", "crates/provider-core", "tools/repository-audit"]
+members = ["crates/source-core", "crates/parity-runner", "crates/storage-core", "crates/provider-core", "crates/application-core", "tools/repository-audit"]
 resolver = "3"

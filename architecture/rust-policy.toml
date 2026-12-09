@@ -24,6 +24,7 @@ public_api_warn = 30
 [crate_layers]
 fuul-source-core = "core"
 fuul-provider-core = "providers"
+fuul-application-core = "application"
 fuul-storage-core = "storage"
 fuul-parity-runner = "test"
 fuul-repository-audit = "tool"

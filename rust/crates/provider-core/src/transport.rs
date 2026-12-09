@@ -72,6 +72,14 @@ impl Attempt {
     }
 }
 
+/// Validated production request. The URL and credentials cannot be modified
+/// by the application after preparation.
+pub struct PreparedRequest {
+    request: Request,
+    model: String,
+    stream: bool,
+}
+
 pub struct GeminiClient {
     client: Client,
     config: Config,
@@ -103,11 +111,40 @@ impl GeminiClient {
         cancel: &Cancellation,
         observer: &mut (dyn FnMut(Value) + Send),
     ) -> TransportResult<Attempt> {
-        let req = request::build(model, &self.provider, settings, api_key)
+        let prepared = self.prepare(model, settings, api_key)?;
+        self.send_prepared(prepared, cancel, observer).await
+    }
+
+    pub fn prepare(
+        &self,
+        model: &Value,
+        settings: &Value,
+        api_key: &str,
+    ) -> TransportResult<PreparedRequest> {
+        let request = request::build(model, &self.provider, settings, api_key)
             .map_err(|_| TransportError("invalid Gemini request configuration"))?;
-        let stream = settings["stream"].as_bool().unwrap_or(true);
-        self.execute(req, text(&model["id"]), stream, cancel, observer)
-            .await
+        headers(&request)?;
+        Ok(PreparedRequest {
+            request,
+            model: text(&model["id"]).to_owned(),
+            stream: settings["stream"].as_bool().unwrap_or(true),
+        })
+    }
+
+    pub async fn send_prepared(
+        &self,
+        prepared: PreparedRequest,
+        cancel: &Cancellation,
+        observer: &mut (dyn FnMut(Value) + Send),
+    ) -> TransportResult<Attempt> {
+        self.execute(
+            prepared.request,
+            &prepared.model,
+            prepared.stream,
+            cancel,
+            observer,
+        )
+        .await
     }
 
     async fn execute(

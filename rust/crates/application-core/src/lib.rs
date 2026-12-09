@@ -1,0 +1,14 @@
+//! Session-owned Gemini attempt executor. A worker leases a key across tasks;
+//! this layer owns the request gates, never hidden retries or chapter writes.
+mod admission;
+mod executor;
+mod policy;
+mod quota;
+mod session;
+mod types;
+
+pub use session::{KeyLease, Session};
+pub use types::{Error, Execution, Request};
+
+#[cfg(test)]
+mod tests;
