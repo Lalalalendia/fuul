@@ -15,7 +15,7 @@ pub(super) fn save(
     prepared: &Value,
     execution: &Execution,
 ) -> Result<Value> {
-    let (attempt,coverage) = super::attempt::decode(prepared,execution)?;
+    let (attempt, coverage) = super::attempt::decode(prepared, execution)?;
     let Some(coverage) = coverage else {
         return Ok(json!({"status":"PROVIDER_STOP","attempt":attempt}));
     };

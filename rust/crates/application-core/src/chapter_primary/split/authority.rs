@@ -134,16 +134,12 @@ pub(super) fn save(
     execution: &Execution,
     now: f64,
 ) -> Result<Value> {
-    let (attempt,coverage) = super::super::attempt::decode(prepared,execution)?;
+    let (attempt, coverage) = super::super::attempt::decode(prepared, execution)?;
     let Some(coverage) = coverage else {
         return Ok(json!({"status":"PROVIDER_STOP","attempt":attempt}));
     };
-    let next = chapter_split::save_paid(
-        scope.input(),
-        checkpoint,
-        &coverage,
-    )
-    .map_err(|_| Error::InvalidConfiguration)?;
+    let next = chapter_split::save_paid(scope.input(), checkpoint, &coverage)
+        .map_err(|_| Error::InvalidConfiguration)?;
     let mut result = stage(queue, owned, &next, &[], now, "SPLIT_PENDING")?;
     result["attempt"] = attempt;
     Ok(result)

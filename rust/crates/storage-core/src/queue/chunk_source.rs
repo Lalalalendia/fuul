@@ -14,15 +14,21 @@ pub fn emergency_source(payload: &Value) -> Result<String> {
     let original = epub_import::read_original_chapter(Path::new(epub), chapter)?;
     let parts = emergency_chunk::plan(&original)?;
     let index = usize::try_from(payload[4].as_u64().ok_or("invalid chunk index")?)?;
-    let chunk = parts.chunks.get(index).ok_or("chunk index outside original")?;
-    if payload[3] != *chunk || payload[5].as_u64() != Some(parts.chunks.len() as u64)
-        || payload[6] != parts.prefix || payload[7] != parts.suffix
+    let chunk = parts
+        .chunks
+        .get(index)
+        .ok_or("chunk index outside original")?;
+    if payload[3] != *chunk
+        || payload[5].as_u64() != Some(parts.chunks.len() as u64)
+        || payload[6] != parts.prefix
+        || payload[7] != parts.suffix
     {
         return Err("emergency task does not match exact original split".into());
     }
     let link = &payload[8]["_fuul_emergency"];
-    if !link.is_null() && (link["source_hash"] != sha(&original)
-        || link["parent"].as_str().is_none_or(str::is_empty))
+    if !link.is_null()
+        && (link["source_hash"] != sha(&original)
+            || link["parent"].as_str().is_none_or(str::is_empty))
     {
         return Err("emergency generation mismatch".into());
     }

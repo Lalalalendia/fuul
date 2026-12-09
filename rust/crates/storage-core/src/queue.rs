@@ -1,8 +1,8 @@
 //! Python-compatible in-memory translation queue and recovery snapshots.
 mod checkpoint;
 mod chunk_assembly;
-mod chunk_rows;
 mod chunk_recovery;
+mod chunk_rows;
 mod chunk_source;
 mod chunk_worker;
 mod debt;
