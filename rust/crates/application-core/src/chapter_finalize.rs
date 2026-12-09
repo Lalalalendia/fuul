@@ -103,6 +103,11 @@ enum Recovery {
 
 fn collect(view: &Finalization, job: &str, chapter: &str) -> Result<Recovery> {
     let mut completed = Vec::new();
+    let checkpoint = &view.payload()[3]["recovery_checkpoint"];
+    let applied = checkpoint["_fuul_applied_debts"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    if applied.iter().any(|id| !view.debts().iter().any(|debt| debt["debt_id"] == *id && debt["status"] == "completed")) {
+        return Err(Error::InvalidConfiguration);
+    }
     let mut failed = false;
     let mut active = false;
     for debt in view.debts() {
@@ -112,7 +117,11 @@ fn collect(view: &Finalization, job: &str, chapter: &str) -> Result<Recovery> {
         match debt["status"].as_str() {
             Some("failed") => failed = true,
             Some("pending" | "in_progress") => active = true,
-            Some("completed") => completed.push(debt["result"].clone()),
+            Some("completed") => {
+                if !applied.contains(&debt["debt_id"]) {
+                    completed.push(debt["result"].clone());
+                }
+            }
             _ => return Err(Error::InvalidConfiguration),
         }
     }

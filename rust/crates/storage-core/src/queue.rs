@@ -10,6 +10,7 @@ mod identity;
 mod planning;
 mod primary;
 mod recovery_view;
+mod residual;
 mod schema;
 mod snapshots;
 mod state;

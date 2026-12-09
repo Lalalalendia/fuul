@@ -1,6 +1,4 @@
-//! Materialize disjoint missing/render debt scopes from a saved primary
-//! coverage result. The full structural-window coalescer and residual
-//! completeness planner are separate original Python operations.
+//! Source-owned structural and completeness debt planning.
 use crate::{
     book_text::Result,
     chapter_context::{field, list, sha, string},
@@ -8,8 +6,11 @@ use crate::{
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
+mod cluster;
 mod context;
+mod detect;
 mod scope;
+mod stabilize;
 
 use scope::Scope;
 
@@ -48,11 +49,24 @@ fn jobs<'a>(scope: &Scope<'_>, raw: &'a [Value]) -> Result<Vec<Job<'a>>> {
     Ok(jobs)
 }
 
-/// Only exact, nonoverlapping materialized scopes are admitted. Failure
-/// leaves the paid primary coverage in a resumable checkpoint.
+/// Detect debt before rendering final HTML. Raw render and missing rows
+/// remain available to the original offline pipeline tests.
+pub fn detect_debts(coverage: &Value, raw: &[Value]) -> Result<Vec<Value>> {
+    let result = json!({"coverage":coverage,"debts":raw});
+    let scope = Scope::new(&result)?;
+    detect::collect(&result,&scope)
+}
+
+/// Materialize already detected debts, preserving exact source ownership.
 pub fn materialize(parent: &str, chapter: &str, result: &Value) -> Result<Vec<Value>> {
     let scope = Scope::new(result)?;
-    let jobs = jobs(&scope, list(&result["debts"]))?;
+    let raw = list(&result["debts"]);
+    let structural = raw.iter().filter(|d| matches!(d["debt_kind"].as_str(),Some("missing" | "alignment"))).count();
+    let mut planned = if structural > 1 { cluster::coalesce(&scope,raw.to_vec())? } else { raw.to_vec() };
+    if planned.len() == 1 {
+        stabilize::expand(&scope,&mut planned[0])?;
+    }
+    let jobs = jobs(&scope, &planned)?;
     let occupied = jobs
         .iter()
         .flat_map(|job| job.ids.iter().cloned())
@@ -86,6 +100,11 @@ pub fn materialize(parent: &str, chapter: &str, result: &Value) -> Result<Vec<Va
             "segment_origins":job.ids.iter().map(|id| scope.segments.get(id)
                 .map_or_else(|| "missing".to_owned(), |segment| field(segment,"origin"))).collect::<Vec<_>>(),
             "reason":field(job.raw,"reason"),"root_request_id":Value::Null});
+        for key in ["phase_shift_window","completeness_stabilization"] {
+            if let Some(value) = job.raw.get(key) {
+                payload[key] = value.clone();
+            }
+        }
         context::attach(&scope, &job.ids, &occupied, &job.kind, &mut payload)?;
         let identity = sha(&format!(
             "{parent}\0{job_id}\0{}\0{}",

@@ -1,6 +1,7 @@
 //! Local single-EPUB completion using the original project output format.
 use crate::{
     chapter_finalize::{build_review, LocalChapter},
+    chapter_residual,
     types::{Error, Result},
 };
 use fuul_source_core::epub_import;
@@ -36,6 +37,9 @@ pub fn publish_deferred_chapter(queue: &Queue, input: PublishChapter<'_>) -> Res
     let source =
         epub_import::read_original_chapter(Path::new(epub), chapter).map_err(|_| Error::Storage)?;
     let review = build_review(input.local, &view, &source)?;
+    if review["status"] == "NEEDS_REPAIR" {
+        return chapter_residual::replan(queue, &view, &review, input.now);
+    }
     if review["status"] != "READY_FOR_REVIEW" {
         return Ok(review);
     }

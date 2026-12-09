@@ -5,7 +5,7 @@ use crate::{
     book_text::Result,
     chapter_context::{field, list, sha},
     chapter_postprocess::finalize_target,
-    source_snapshot, translation_atoms, translation_coverage, translation_render,
+    primary_debts, source_snapshot, translation_atoms, translation_coverage, translation_render,
 };
 use serde_json::{json, Value};
 /// Mirrors preparation order: source-policy cleanup, TSEG/TSRC, placeholders,
@@ -56,7 +56,7 @@ pub fn finish(
         coverage = translation_coverage::apply_repairs(&coverage, repairs);
     }
     finish_coverage(
-        source, path, &prepared, coverage, chapter_no, document, glossary,
+        source, path, &prepared, coverage, chapter_no, document, glossary, true,
     )
 }
 
@@ -99,6 +99,24 @@ pub fn resume_deferred(
     )
 }
 
+/// Primary worker path with original debt detection before final QC.
+pub fn finish_planned(
+    source: &str, path: &str, job: &str, expected_hash: &str,
+    checkpoint: &Value, chapter_no: i64, document: &str, glossary: &[Value],
+) -> Result<Value> {
+    if expected_hash != sha(source) {
+        return Err("INTERNAL_SCOPE_MISMATCH: original changed after prepare".into());
+    }
+    let prepared = prepare(source,path,job)?;
+    let atoms = list(&prepared["atoms"]);
+    if atoms.is_empty() {
+        return Err("empty source atoms".into());
+    }
+    let coverage = translation_coverage::restore(checkpoint,atoms)?;
+    translation_coverage::assert_scope(&coverage,atoms)?;
+    finish_coverage(source,path,&prepared,coverage,chapter_no,document,glossary,true)
+}
+
 fn finish_coverage(
     source: &str,
     path: &str,
@@ -107,6 +125,7 @@ fn finish_coverage(
     chapter_no: i64,
     document: &str,
     glossary: &[Value],
+    planned: bool,
 ) -> Result<Value> {
     let render = translation_render::render(
         &field(&prepared["prepared"], "content_with_placeholders"),
@@ -114,6 +133,9 @@ fn finish_coverage(
     )?;
     let mut debts = translation_coverage::missing_debts(&coverage)?;
     debts.extend_from_slice(list(&render["debts"]));
+    if planned {
+        debts = primary_debts::detect_debts(&coverage.json(), &debts)?;
+    }
     let cp = translation_coverage::checkpoint(&coverage);
     let Some(html) = render["rendered_html"]
         .as_str()

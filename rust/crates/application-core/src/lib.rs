@@ -4,6 +4,7 @@ mod admission;
 mod chapter_finalize;
 mod chapter_primary;
 mod chapter_publish;
+mod chapter_residual;
 mod debt_dispatch;
 mod executor;
 mod key_admission;
