@@ -109,3 +109,5 @@ M01/M02: 7 партий, дальнейшая классификация тес�
 - #46 initial Linux core and backup passed; strict audit found two wildcard imports and two fan-out regressions plus six formatting files. Split key eligibility into a leaf module, removed redundant network type import, replaced wildcards, applied pinned formatter output. Rerun pending; no budget changes.
 
 - #46 candidate corrections reduced architecture debt from 4 to 0; final formatter import corrected. Candidate M07 queue core: original in-memory SQLite tables, owned claim/retry/complete/fail and rescue, history, atomic snapshot and staged restore, Python snapshot interoperability. File signature calculation, debounce, debt scheduler and full task manager remain open. [Acceptance](acceptance/M07-queue-core.md).
+
+- #46 merged 0f10f3e5 (5/5 jobs). #47 initial Linux core and backup passed; Windows failed snapshot flush (OS error 5), architecture zero debt with three formatting findings. Candidate fix opens a writable handle for file sync, covers existing snapshot replacement and applies exact formatter output. Both OS rerun required.

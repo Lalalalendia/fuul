@@ -4,7 +4,7 @@ use super::{schema, state::Queue};
 use crate::{settings_io, snapshot::copy_pages, Result};
 use rusqlite::{params, Connection, OpenFlags};
 use std::{
-    fs::{self, File},
+    fs::{self, OpenOptions},
     path::Path,
 };
 
@@ -68,7 +68,8 @@ impl Queue {
             )?;
             check(&target)?;
             drop(target);
-            File::open(&temp.0)?.sync_all()?;
+            // FlushFileBuffers on Windows requires a writable handle.
+            OpenOptions::new().write(true).open(&temp.0)?.sync_all()?;
             settings_io::replace(&temp.0, path)?;
             Ok(())
         })

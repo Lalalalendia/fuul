@@ -1,5 +1,8 @@
 //! Offline snapshot interoperability adapter. No live application data.
-use fuul_storage_core::{queue::{Queue, Requeue}, Result};
+use fuul_storage_core::{
+    queue::{Queue, Requeue},
+    Result,
+};
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -24,8 +27,15 @@ fn main() -> Result<()> {
     let retry = queue.claim("new-worker")?.ok_or("missing retry task")?;
     let stale = queue.complete(&retry.task_id, "old-worker", Some(("wrong", "gemini")))?;
     let done = queue.complete(&retry.task_id, "new-worker", Some(("translated", "gemini")))?;
-    queue.save_snapshot(Path::new(text(&input, "output")), text(&input, "epub"), signature)?;
-    println!("{}", json!({"claimed":task.task_id,"cost":task.request_cost,"changed":changed,
-        "retry":retry.task_id,"stale":stale,"done":done,"history":queue.history(&task.task_id)?}));
+    queue.save_snapshot(
+        Path::new(text(&input, "output")),
+        text(&input, "epub"),
+        signature,
+    )?;
+    println!(
+        "{}",
+        json!({"claimed":task.task_id,"cost":task.request_cost,"changed":changed,
+        "retry":retry.task_id,"stale":stale,"done":done,"history":queue.history(&task.task_id)?})
+    );
     Ok(())
 }

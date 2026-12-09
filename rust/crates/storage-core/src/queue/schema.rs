@@ -99,7 +99,9 @@ pub(crate) fn task_type(payload: &Value) -> &str {
 fn backfill_types(conn: &Connection) -> Result<()> {
     let mut stmt = conn.prepare("SELECT task_id,payload FROM tasks WHERE task_type=''")?;
     let rows = stmt
-        .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     drop(stmt);
     for (id, payload) in rows {
@@ -129,7 +131,9 @@ fn source_chars(payload: &Value) -> i64 {
 fn backfill_debts(conn: &Connection) -> Result<()> {
     let mut stmt = conn.prepare("SELECT debt_id,payload_json FROM translation_debts")?;
     let rows = stmt
-        .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     drop(stmt);
     for (id, payload) in rows {
@@ -147,14 +151,18 @@ pub(crate) fn initialize(conn: &mut Connection) -> Result<()> {
     let tx = conn.transaction()?;
     tx.execute_batch(TABLES)?;
     if !has_column(&tx, "tasks", "estimated_request_cost")? {
-        tx.execute_batch("ALTER TABLE tasks ADD COLUMN estimated_request_cost INTEGER NOT NULL DEFAULT 1")?;
+        tx.execute_batch(
+            "ALTER TABLE tasks ADD COLUMN estimated_request_cost INTEGER NOT NULL DEFAULT 1",
+        )?;
     }
     if !has_column(&tx, "tasks", "task_type")? {
         tx.execute_batch("ALTER TABLE tasks ADD COLUMN task_type TEXT NOT NULL DEFAULT ''")?;
     }
     backfill_types(&tx)?;
     if !has_column(&tx, "translation_debts", "source_chars")? {
-        tx.execute_batch("ALTER TABLE translation_debts ADD COLUMN source_chars INTEGER NOT NULL DEFAULT 0")?;
+        tx.execute_batch(
+            "ALTER TABLE translation_debts ADD COLUMN source_chars INTEGER NOT NULL DEFAULT 0",
+        )?;
         backfill_debts(&tx)?;
     }
     tx.execute_batch(INDEXES)?;
