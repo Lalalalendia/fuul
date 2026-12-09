@@ -24,12 +24,15 @@ fn body_bounds(html: &str) -> Option<(usize, usize, usize, usize)> {
 }
 
 pub fn body_content(html: &str) -> String {
-    body_bounds(html).map_or_else(|| html.to_owned(), |(_,start,end,_)| trim(&html[start..end]).to_owned())
+    body_bounds(html).map_or_else(
+        || html.to_owned(),
+        |(_, start, end, _)| trim(&html[start..end]).to_owned(),
+    )
 }
 
 /// Original process_body_tag(..., body_content_only=False).
 pub fn body_with_tags(html: &str) -> &str {
-    body_bounds(html).map_or(html, |(start,_,_,end)| &html[start..end])
+    body_bounds(html).map_or(html, |(start, _, _, end)| &html[start..end])
 }
 
 pub fn wrap(content: &str) -> String {

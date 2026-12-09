@@ -24,13 +24,12 @@ mod split;
 mod state;
 mod tasks;
 
-pub use batch::BatchSource;
 pub use checkpoint::Checkpoint;
 pub use chunk_assembly::AssemblyTarget;
 pub use chunk_rows::ChunkSet;
 pub use chunk_source::emergency_source;
 pub use finalization::Finalization;
-pub use identity::epub_signature;
+pub use identity::{epub_signature, BatchSource};
 pub use planning::SeedReport;
 pub use state::{Claim, Queue, Requeue};
 
