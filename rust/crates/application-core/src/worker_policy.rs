@@ -79,7 +79,11 @@ impl Kind {
 fn network_partial(error: &Value) -> bool {
     error["network_partial"] == true
         || matches!(
-            error["reason"].as_str().unwrap_or("").to_uppercase().as_str(),
+            error["reason"]
+                .as_str()
+                .unwrap_or("")
+                .to_uppercase()
+                .as_str(),
             "NETWORK_ERROR"
                 | "TRANSPORT_STALLED"
                 | "TRANSPORT_TRUNCATED"
@@ -100,7 +104,10 @@ struct Context<'a> {
 
 impl<'a> Context<'a> {
     fn new(input: &'a Value) -> Self {
-        let payload = input["payload"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+        let payload = input["payload"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
         let meta = match payload.first().and_then(Value::as_str) {
             Some("epub") => payload.get(3),
             Some("epub_chunk") => payload.get(8),
@@ -110,7 +117,9 @@ impl<'a> Context<'a> {
             error: &input["error"],
             history: &input["history"],
             payload,
-            meta: meta.filter(|value| value.is_object()).unwrap_or(&Value::Null),
+            meta: meta
+                .filter(|value| value.is_object())
+                .unwrap_or(&Value::Null),
             chunk: input["chunk_on_error"] == true,
             budget_ok: input["fresh_budget_ok"] == true,
             warnings: input["network_warnings"].as_i64().unwrap_or(0),
@@ -127,7 +136,10 @@ impl<'a> Context<'a> {
 
     fn first_attempt(&self) -> bool {
         self.epub()
-            || (self.payload.first().is_some_and(|value| value == "epub_chunk")
+            || (self
+                .payload
+                .first()
+                .is_some_and(|value| value == "epub_chunk")
                 && self.payload.len() <= 8)
     }
 
@@ -249,10 +261,18 @@ fn classify(ctx: &Context<'_>, original: Kind) -> (Kind, Kind) {
         return (original, original);
     }
     let filtered = matches!(
-        ctx.error["reason"].as_str().unwrap_or("").to_uppercase().as_str(),
+        ctx.error["reason"]
+            .as_str()
+            .unwrap_or("")
+            .to_uppercase()
+            .as_str(),
         "SAFETY" | "PROHIBITED_CONTENT"
     );
-    let empty = ctx.error["partial_text"].as_str().unwrap_or("").trim().is_empty();
+    let empty = ctx.error["partial_text"]
+        .as_str()
+        .unwrap_or("")
+        .trim()
+        .is_empty();
     if empty && ctx.first_attempt() {
         let kind = if filtered { Kind::Filter } else { Kind::Api };
         (kind, kind)
@@ -300,7 +320,12 @@ fn counted(ctx: &Context<'_>, original: Kind, rule: Kind, history: Kind) -> Deci
         return decision.record(history);
     }
     let total = ctx.history["total_count"].as_i64().unwrap_or(0);
-    let count = ctx.count(rule) + if rule != history { ctx.count(history) } else { 0 };
+    let count = ctx.count(rule)
+        + if rule != history {
+            ctx.count(history)
+        } else {
+            0
+        };
     if count.saturating_add(1) >= rule.max_attempts() || total.saturating_add(1) >= 4 {
         decision.action = FAIL;
         if ctx.can_chunk() && chunk_allowed(ctx, history) {
@@ -313,7 +338,7 @@ fn counted(ctx: &Context<'_>, original: Kind, rule: Kind, history: Kind) -> Deci
 
 fn chunk_allowed(ctx: &Context<'_>, history: Kind) -> bool {
     history.allows_chunking()
-        || ctx.history["errors"]
-            .as_object()
-            .is_some_and(|errors| errors.contains_key("VALIDATION") || errors.contains_key("API_ERROR"))
+        || ctx.history["errors"].as_object().is_some_and(|errors| {
+            errors.contains_key("VALIDATION") || errors.contains_key("API_ERROR")
+        })
 }
