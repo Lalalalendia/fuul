@@ -139,3 +139,39 @@ fn finish_coverage(
     target["provenance"] = json!(provenance);
     Ok(target)
 }
+
+/// Bind the recovered coverage to the canonical quality-store source IDs.
+/// The original Python maps ordered translatable units 1:1. Reject a
+/// different count or source text instead of guessing an alignment.
+pub fn bind_durable_provenance(
+    result: &Value,
+    document: &str,
+    units: &[Value],
+) -> Result<Vec<Value>> {
+    let atoms = list(&result["coverage"]["atoms"]);
+    let mut selected: Vec<_> = units
+        .iter()
+        .filter(|unit| unit["translation_order"].as_i64().is_some())
+        .collect();
+    selected.sort_by_key(|unit| unit["translation_order"].as_i64());
+    if atoms.is_empty()
+        || atoms.len() != selected.len()
+        || atoms.iter().zip(&selected).any(|(atom, unit)| {
+            atom["source_text"] != unit["source_text"]
+                || field(unit, "source_unit_id").is_empty()
+                || unit["document_id"] != document
+        })
+    {
+        return Err("INTERNAL_SCOPE_MISMATCH: canonical source-unit mapping".into());
+    }
+    let ids = selected
+        .iter()
+        .map(|unit| unit["source_unit_id"].clone())
+        .collect::<Vec<_>>();
+    let coverage = translation_coverage::restore(&result["checkpoint"], atoms)?;
+    translation_coverage::assert_scope(&coverage, atoms)?;
+    if !coverage.domain_complete() {
+        return Err("incomplete publication coverage".into());
+    }
+    translation_coverage::provenance(&coverage, document, Some(&ids))
+}

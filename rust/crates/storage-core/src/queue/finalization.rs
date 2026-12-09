@@ -1,7 +1,10 @@
 //! Coherent, owned recovery snapshot and immutable review staging. This
 //! boundary does not mark the EPUB task completed or register publication.
 use super::{debt_scope, state::Queue};
-use crate::{settings_io, Result};
+use crate::{
+    epub_project::{persist, ProjectChapter},
+    settings_io, Result,
+};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -92,6 +95,39 @@ impl Queue {
     /// Capture the task and all its durable debts under the same queue lock.
     pub fn finalization_view(&self, parent: &str, worker: &str) -> Result<Option<Finalization>> {
         self.read(|conn| view(conn, parent, worker))
+    }
+
+    /// Keep ownership stable while registering the finished chapter.
+    /// The project database/files are separate durable resources, not part
+    /// of the in-memory SQLite transaction. A failed stage leaves work
+    /// in_progress, and identical replay can finish registration.
+    pub fn publish_finalization(
+        &self,
+        expected: &Finalization,
+        input: ProjectChapter<'_>,
+    ) -> Result<Option<Value>> {
+        self.write(|tx| {
+            if view(tx, &expected.parent, &expected.worker)?.as_ref() != Some(expected) {
+                return Ok(None);
+            }
+            if expected.payload[0] != "epub"
+                || expected.payload[1].as_str() != Some(input.epub)
+                || expected.payload[2].as_str() != Some(input.chapter)
+                || expected.debts.is_empty()
+                || expected.debts.iter().any(|debt| debt["status"] != "completed")
+            {
+                return Err("invalid owned EPUB finalization scope".into());
+            }
+            let result = persist(input)?;
+            let changed = tx.execute(
+                "UPDATE tasks SET status='completed' WHERE task_id=? AND worker_id=? AND status='in_progress'",
+                params![expected.parent, expected.worker],
+            )?;
+            if changed != 1 {
+                return Err("finalization ownership lost".into());
+            }
+            Ok(Some(result))
+        })
     }
 
     /// The caller owns a private review staging directory. Content-address

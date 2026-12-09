@@ -6,6 +6,7 @@ use fuul_storage_core::queue::{Finalization, Queue};
 use serde_json::{json, Value};
 use std::path::Path;
 
+#[derive(Clone, Copy)]
 pub struct LocalChapter<'a> {
     pub parent: &'a str,
     pub worker: &'a str,
@@ -33,11 +34,21 @@ pub fn finalize_deferred_chapter(queue: &Queue, input: LocalChapter<'_>) -> Resu
     let chapter = payload[2].as_str().ok_or(Error::InvalidConfiguration)?;
     let source =
         epub_import::read_original_chapter(Path::new(epub), chapter).map_err(|_| Error::Storage)?;
-    resume(queue, input, &view, &source)
+    let mut result = build_review(input, &view, &source)?;
+    if result["status"] != "READY_FOR_REVIEW" {
+        return Ok(result);
+    }
+    let Some(path) = queue
+        .stage_review(&view, input.review_directory, &result)
+        .map_err(|_| Error::Storage)?
+    else {
+        return Ok(json!({"status":"STALE_OWNER"}));
+    };
+    result["review_path"] = json!(path.to_str().ok_or(Error::Storage)?);
+    Ok(result)
 }
 
-fn resume(
-    queue: &Queue,
+pub(crate) fn build_review(
     input: LocalChapter<'_>,
     view: &Finalization,
     source: &str,
@@ -81,13 +92,6 @@ fn resume(
     result["epub_path"] = view.payload()[1].clone();
     result["chapter_path"] = json!(chapter);
     result["document_id"] = json!(input.document);
-    let Some(path) = queue
-        .stage_review(view, input.review_directory, &result)
-        .map_err(|_| Error::Storage)?
-    else {
-        return Ok(json!({"status":"STALE_OWNER"}));
-    };
-    result["review_path"] = json!(path.to_str().ok_or(Error::Storage)?);
     Ok(result)
 }
 

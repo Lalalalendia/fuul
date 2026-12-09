@@ -98,8 +98,12 @@ pub(crate) fn replace(src: &Path, dst: &Path) -> io::Result<()> {
 
 pub(crate) fn write(path: &Path, value: &Value) -> io::Result<()> {
     let bytes = serde_json::to_vec_pretty(value).map_err(|_| invalid())?;
+    write_bytes(path, &bytes)
+}
+
+pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let (temp, mut file) = temp(path)?;
-    file.write_all(&bytes)?;
+    file.write_all(bytes)?;
     file.sync_all()?;
     drop(file);
     replace(&temp.0, path)

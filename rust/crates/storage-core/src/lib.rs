@@ -185,6 +185,7 @@ mod tests {
 }
 
 pub mod backup_policy;
+pub mod epub_project;
 pub mod key_settings;
 pub mod project_store;
 pub mod quality_store;
