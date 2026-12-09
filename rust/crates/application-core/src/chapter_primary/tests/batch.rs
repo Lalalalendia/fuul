@@ -1,7 +1,4 @@
-use super::super::{
-    batch::{run, BatchChapter},
-    Sender,
-};
+use super::super::{batch::run, BatchChapter, Sender};
 use super::fixture::Fixture;
 use crate::{types::Result, Execution, KeyLease, Request};
 use fuul_provider_core::transport::Attempt;

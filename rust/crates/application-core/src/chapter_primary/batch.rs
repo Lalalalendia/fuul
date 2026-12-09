@@ -1,7 +1,7 @@
 //! One admitted HTML batch attempt, or local extraction of an owned paid reply.
 //! Candidates are NOT accepted translations; publication and queue partition
 //! are deliberately left to the per-chapter validator.
-use super::{attempt, Live, Sender};
+use super::{attempt, BatchChapter, Live, Sender};
 use crate::{
     session::KeyLease,
     types::{Error, Request, Result},
@@ -9,14 +9,6 @@ use crate::{
 use fuul_source_core::epub_batch;
 use fuul_storage_core::queue::{BatchSource, Finalization, Queue};
 use serde_json::{json, Value};
-
-pub struct BatchChapter<'a> {
-    pub task_id: &'a str,
-    pub worker: &'a str,
-    pub request: Request<'a>,
-    pub custom_prompt: &'a str,
-    pub glossary_context: &'a str,
-}
 
 impl KeyLease<'_> {
     pub async fn process_batch_chapters(

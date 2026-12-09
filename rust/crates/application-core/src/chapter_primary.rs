@@ -24,6 +24,14 @@ pub struct PrimaryChapter<'a> {
     pub glossary_context: &'a str,
 }
 
+pub struct BatchChapter<'a> {
+    pub task_id: &'a str,
+    pub worker: &'a str,
+    pub request: Request<'a>,
+    pub custom_prompt: &'a str,
+    pub glossary_context: &'a str,
+}
+
 trait Sender {
     async fn send(&mut self, lease: &KeyLease<'_>, request: Request<'_>) -> Result<Execution>;
 }
