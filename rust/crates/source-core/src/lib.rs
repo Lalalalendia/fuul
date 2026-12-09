@@ -31,6 +31,7 @@ mod html_dom;
 mod html_markers;
 mod html_media;
 mod html_slots;
+pub mod primary_debts;
 pub mod publication_gate;
 pub mod publish_text;
 pub mod quality;

@@ -16,7 +16,7 @@ use std::{
 #[derive(PartialEq)]
 pub struct Finalization {
     parent: String,
-    worker: String,
+    pub(super) worker: String,
     payload: Value,
     debts: Vec<Value>,
 }
@@ -32,6 +32,11 @@ impl Finalization {
 
     pub fn parent(&self) -> &str {
         &self.parent
+    }
+
+    fn has_local_completion(&self) -> bool {
+        !self.debts.is_empty()
+            || self.payload[3]["recovery_checkpoint"]["_fuul_primary_complete"] == true
     }
 }
 
@@ -72,7 +77,7 @@ fn debts(conn: &Connection, parent: &str) -> Result<Vec<Value>> {
     Ok(debts)
 }
 
-fn view(conn: &Connection, parent: &str, worker: &str) -> Result<Option<Finalization>> {
+pub(super) fn view(conn: &Connection, parent: &str, worker: &str) -> Result<Option<Finalization>> {
     let payload: Option<String> = conn
         .query_row(
             "SELECT payload FROM tasks WHERE task_id=? AND worker_id=? AND status='in_progress'",
@@ -115,7 +120,7 @@ impl Queue {
                 || expected.payload[2].as_str() != Some(input.chapter)
                 || input.review["task_id"] != expected.parent
                 || input.review["source_hash"] != format!("{:x}", Sha256::digest(input.source.as_bytes()))
-                || expected.debts.is_empty()
+                || !expected.has_local_completion()
                 || expected.debts.iter().any(|debt| debt["status"] != "completed")
             {
                 return Err("invalid owned EPUB finalization scope".into());

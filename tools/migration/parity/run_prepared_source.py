@@ -5,6 +5,8 @@ from dataclasses import asdict, dataclass, field
 import hashlib
 import json
 import math
+import re
+from types import SimpleNamespace
 from pathlib import Path
 import subprocess
 import sys
@@ -26,6 +28,24 @@ def packing_oracle():
     nodes=[ast.ImportFrom(module="__future__",names=[ast.alias(name="annotations")],level=0)]+[n for n in tree.body if isinstance(n,(ast.ClassDef,ast.FunctionDef)) and n.name in names]
     exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),str(path),"exec"),env)
     return env
+
+def prompt_oracle():
+    path=ROOT/"src/full_cycle_app/translation/gemini/core/worker_helpers/prompt_builder.py"
+    tree=ast.parse(path.read_text(encoding="utf-8"))
+    cls=next(node for node in tree.body if isinstance(node,ast.ClassDef)
+             and any(isinstance(m,ast.FunctionDef) and m.name=="prepare_translation_units_for_api" for m in node.body))
+    names={"_build_unit_style_guidance","_render_domain_rows","_serialize_render_domain_contract",
+           "_inject_render_domain_contract","prepare_translation_units_for_api"}
+    cls.body=[node for node in cls.body if isinstance(node,ast.FunctionDef) and node.name in names]
+    cfg=json.loads((ROOT/"src/full_cycle_app/resources/translation/internal_prompts.json").read_text(encoding="utf-8"))
+    env=dict(re=re,json=json,api_config=SimpleNamespace(internal_prompts=lambda:cfg),
+        TokenCounter=lambda:SimpleNamespace(estimate_tokens=lambda _:0),
+        build_source_atoms=t.build_source_atoms,build_semantic_groups=t.build_semantic_groups,
+        expected_render_domain_rows=t.expected_render_domain_rows,
+        serialize_source_atoms_for_prompt=t.serialize_source_atoms_for_prompt)
+    module=ast.Module(body=[ast.ImportFrom(module="__future__",names=[ast.alias(name="annotations")],level=0),cls],type_ignores=[])
+    exec(compile(ast.fix_missing_locations(module),str(path),"exec"),env)
+    return env[cls.name]()
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
@@ -86,6 +106,17 @@ def main():
             add("groups",[asdict(g) for g in groups],atoms=atoms,max_atoms=ma,max_chars=mc)
             for include_job in [True,False]:
                 add("serialize",t.serialize_source_atoms_for_prompt(expected,groups,include_job_id=include_job),atoms=atoms,groups=[asdict(g) for g in groups],include_job=include_job)
+    builder=prompt_oracle()
+    for html in documents[1:5]:
+        _,units=c.build_translation_unit_source_bundle(html)
+        atoms=t.build_source_atoms(units,job_id="j1",chapter_id="chapter_301.xhtml")
+        for custom in ("", "# Style\nЛитературный стиль\nJSON output\n{source_atoms}\n# Формат",
+                       "Длинная строка "+("😀"*5200), "# Цель\nТочная передача деталей"):
+            builder.custom_prompt=custom
+            builder._build_translation_context=lambda *_:"甲 = А\nГлоссарий"
+            expected=builder.prepare_translation_units_for_api(html,units,["chapter_301.xhtml"],job_id="j1")[0]
+            add("coverage_prompt",expected,atoms=[asdict(a) for a in atoms],job="j1",
+                custom=custom,glossary="甲 = А\nГлоссарий")
     err("atoms",units=[{"unit_id":"000000","source_text":"甲"}],job="j",chapter="c",ids=[])
     multi=[t.SourceAtom("a","0","甲",0,render_domain_id="p:0"),t.SourceAtom("b","0","乙",0,render_domain_id=""),t.SourceAtom("b","1","丙",1,render_domain_id="")]
     groups=t.build_semantic_groups(multi[:1])+t.build_semantic_groups(multi[1:])
