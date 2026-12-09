@@ -35,8 +35,10 @@ impl AuditReport {
             .persist_audit_if_current(&self.snapshot, &self.result, now)
             .map_err(|_| Error::Storage)?;
         Ok(match ids {
-            Some(ids) => json!({"status":"AUDIT_PERSISTED","revision_id":self.snapshot.revision_id(),
-                "finding_ids":ids,"audit":self.result,"attempt":self.attempt}),
+            Some(ids) => {
+                json!({"status":"AUDIT_PERSISTED","revision_id":self.snapshot.revision_id(),
+                "finding_ids":ids,"audit":self.result,"attempt":self.attempt})
+            }
             None => json!({"status":"STALE_REVISION","revision_id":self.snapshot.revision_id()}),
         })
     }
@@ -72,7 +74,8 @@ fn settings(base: &Value, payload: &Value) -> Result<Value> {
         return Err(Error::InvalidConfiguration);
     }
     let mut out = base.clone();
-    out["prompt"] = json!(semantic::build_prompt(payload).map_err(|_| Error::InvalidConfiguration)?);
+    out["prompt"] =
+        json!(semantic::build_prompt(payload).map_err(|_| Error::InvalidConfiguration)?);
     out["system_instruction"] = Value::Null;
     out["stream"] = json!(false);
     out["allow_incomplete"] = json!(false);
@@ -91,7 +94,10 @@ fn response(execution: &Execution, payload: &Value) -> Value {
     }
     let raw = outcome["text"].as_str().unwrap_or("");
     semantic::parse_response(raw, payload).unwrap_or_else(|_| {
-        semantic::unavailable("InvalidAuditResponse", "Gemini audit returned invalid JSON or schema")
+        semantic::unavailable(
+            "InvalidAuditResponse",
+            "Gemini audit returned invalid JSON or schema",
+        )
     })
 }
 
@@ -112,34 +118,54 @@ async fn run(
         return Ok(None);
     }
     input.request.allowed()?;
-    let translated = snapshot.row()["translated_content"].as_str().ok_or(Error::InvalidConfiguration)?;
+    let translated = snapshot.row()["translated_content"]
+        .as_str()
+        .ok_or(Error::InvalidConfiguration)?;
     let payload = semantic::build_payload_from_units(
         snapshot.units(),
         translated,
         snapshot.provenance(),
         input.authority,
-    ).map_err(|_| Error::InvalidConfiguration)?;
+    )
+    .map_err(|_| Error::InvalidConfiguration)?;
     let settings = settings(input.request.settings, &payload)?;
-    let execution = sender.send(lease, Request {
-        role: "semantic_audit",
-        settings: &settings,
-        ..input.request
-    }).await;
+    let execution = sender
+        .send(
+            lease,
+            Request {
+                role: "semantic_audit",
+                settings: &settings,
+                ..input.request
+            },
+        )
+        .await;
     let (mut result, observed, model) = match execution {
         Ok(execution) => {
             if execution.attempt.outcome["kind"] == "CANCEL" {
                 return Err(Error::Cancelled);
             }
-            (response(&execution, &payload), attempt(&execution), json!(execution.model_id))
+            (
+                response(&execution, &payload),
+                attempt(&execution),
+                json!(execution.model_id),
+            )
         }
         Err(Error::Transport) => (
-            semantic::unavailable("Transport", "Gemini audit transport did not return a response"),
-            json!({"status":"transport_error"}), Value::Null,
+            semantic::unavailable(
+                "Transport",
+                "Gemini audit transport did not return a response",
+            ),
+            json!({"status":"transport_error"}),
+            Value::Null,
         ),
         Err(error) => return Err(error),
     };
     result["auditor"] = json!({"provider_id":"gemini","model_id":model});
-    Ok(Some(AuditReport { snapshot, result, attempt: observed }))
+    Ok(Some(AuditReport {
+        snapshot,
+        result,
+        attempt: observed,
+    }))
 }
 
 #[cfg(test)]

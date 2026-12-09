@@ -35,7 +35,12 @@ fn parse(item: &Value) -> Result<Finding<'_>> {
     })
 }
 
-fn insert_findings(conn: &Connection, revision: i64, findings: &[Value], now: f64) -> Result<Vec<i64>> {
+fn insert_findings(
+    conn: &Connection,
+    revision: i64,
+    findings: &[Value],
+    now: f64,
+) -> Result<Vec<i64>> {
     if findings.is_empty() {
         return Ok(Vec::new());
     }
@@ -122,7 +127,10 @@ impl QualityStore {
 
 fn audit_findings(audit: &Value) -> Result<Vec<Value>> {
     let mut findings = Vec::new();
-    for item in audit["findings"].as_array().ok_or("invalid audit findings")? {
+    for item in audit["findings"]
+        .as_array()
+        .ok_or("invalid audit findings")?
+    {
         let mut item = item.clone();
         let mut evidence = item["evidence"].as_object().cloned().unwrap_or_default();
         if audit["auditor"].as_object().is_some_and(|o| !o.is_empty()) {
@@ -143,9 +151,15 @@ fn audit_status(conn: &Connection, revision: i64, completed: bool) -> Result<&'s
         "SELECT severity FROM quality_findings WHERE revision_id=? AND resolved_at IS NULL",
         [revision],
     )?;
-    if unresolved.iter().any(|f| matches!(f["severity"].as_str(), Some("high" | "critical"))) {
+    if unresolved
+        .iter()
+        .any(|f| matches!(f["severity"].as_str(), Some("high" | "critical")))
+    {
         Ok("rejected")
-    } else if unresolved.iter().any(|f| matches!(f["severity"].as_str(), Some("warning" | "medium"))) {
+    } else if unresolved
+        .iter()
+        .any(|f| matches!(f["severity"].as_str(), Some("warning" | "medium")))
+    {
         Ok("review_required")
     } else {
         Ok("accepted")
@@ -162,7 +176,8 @@ fn persist_audit(conn: &Connection, revision: i64, audit: &Value, now: f64) -> R
     if conn.execute(
         "UPDATE translation_revisions SET quality_status=? WHERE revision_id=?",
         params![status, revision],
-    )? != 1 {
+    )? != 1
+    {
         return Err("translation revision missing".into());
     }
     Ok(ids)
@@ -177,7 +192,9 @@ impl QualityStore {
         now: f64,
     ) -> Result<Vec<i64>> {
         time(now)?;
-        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let ids = persist_audit(&tx, revision, audit, now)?;
         tx.commit()?;
         Ok(ids)
@@ -192,7 +209,9 @@ impl QualityStore {
         now: f64,
     ) -> Result<Option<Vec<i64>>> {
         time(now)?;
-        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
         if read_snapshot(&tx, expected.revision)?.as_ref() != Some(expected) {
             return Ok(None);
         }

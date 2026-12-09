@@ -146,13 +146,21 @@ pub fn build_payload_from_units(
     provenance: &[Value],
     authority: &Value,
 ) -> Result<Value> {
-    let mut selected = units.iter().filter(|u| u["translation_order"].as_i64().is_some())
-        .cloned().collect::<Vec<_>>();
+    let mut selected = units
+        .iter()
+        .filter(|u| u["translation_order"].as_i64().is_some())
+        .cloned()
+        .collect::<Vec<_>>();
     selected.sort_by_key(|u| u["translation_order"].as_i64());
     assemble(&selected, translated, provenance, authority)
 }
 
-fn assemble(units: &[Value], translated: &str, provenance: &[Value], authority: &Value) -> Result<Value> {
+fn assemble(
+    units: &[Value],
+    translated: &str,
+    provenance: &[Value],
+    authority: &Value,
+) -> Result<Value> {
     let (source_units, target_slots) = if provenance.is_empty() {
         fallback(units, translated)
     } else {

@@ -157,10 +157,18 @@ pub(super) fn read_snapshot(conn: &Connection, revision: i64) -> Result<Option<A
     let Some(row) = read_revision(conn, revision)? else {
         return Ok(None);
     };
-    let document = row["document_id"].as_str().ok_or("missing audit document")?;
-    let path = row["original_path"].as_str().ok_or("missing audit source path")?;
-    let source = row["source_content"].as_str().ok_or("missing audit source")?;
-    let translated = row["translated_content"].as_str().ok_or("missing audit translation")?;
+    let document = row["document_id"]
+        .as_str()
+        .ok_or("missing audit document")?;
+    let path = row["original_path"]
+        .as_str()
+        .ok_or("missing audit source path")?;
+    let source = row["source_content"]
+        .as_str()
+        .ok_or("missing audit source")?;
+    let translated = row["translated_content"]
+        .as_str()
+        .ok_or("missing audit translation")?;
     if document_id(path, source) != document
         || row["source_hash"] != sha(source)
         || row["translation_hash"] != sha(translated)
@@ -173,5 +181,10 @@ pub(super) fn read_snapshot(conn: &Connection, revision: i64) -> Result<Option<A
         [document],
     )?;
     let provenance = edges::read_provenance(conn, revision)?;
-    Ok(Some(AuditSnapshot { revision, row, units, provenance }))
+    Ok(Some(AuditSnapshot {
+        revision,
+        row,
+        units,
+        provenance,
+    }))
 }
