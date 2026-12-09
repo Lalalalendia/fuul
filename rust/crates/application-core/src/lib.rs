@@ -2,6 +2,7 @@
 //! this layer owns the request gates, never hidden retries or chapter writes.
 mod admission;
 mod executor;
+mod key_admission;
 mod model_state;
 mod policy;
 mod quota;

@@ -1,4 +1,7 @@
-use super::*;
+use super::{auth_state, KeySettings};
+use crate::{rpd_ledger::RpdLedger, settings_io};
+use serde_json::{json, Value};
+use std::path::PathBuf;
 use std::{
     fs,
     sync::{
@@ -62,14 +65,47 @@ fn import_restart_reset_and_preserve_unrelated_data() {
     let rows = store.prepare(&ledger).unwrap();
     assert_eq!(rows[0]["status_by_model"]["m"]["requests"], json!([]));
     store.prepare(&ledger).unwrap();
-    assert_eq!(ledger.timestamps("synthetic", "m").unwrap(), vec![100.0, 101.0]);
-    assert!(store.mark_auth("synthetic", "verified", "provider_accepted", Some(200), 102.0).unwrap());
-    assert!(!store.mark_auth("synthetic", "verified", "provider_accepted", Some(200), 103.0).unwrap());
-    assert_eq!(fixture.read()["api_keys_with_status"][0]["auth_status"]["updated_at"], 102.0);
+    assert_eq!(
+        ledger.timestamps("synthetic", "m").unwrap(),
+        vec![100.0, 101.0]
+    );
+    assert!(store
+        .mark_auth(
+            "synthetic",
+            "verified",
+            "provider_accepted",
+            Some(200),
+            102.0
+        )
+        .unwrap());
+    assert!(!store
+        .mark_auth(
+            "synthetic",
+            "verified",
+            "provider_accepted",
+            Some(200),
+            103.0
+        )
+        .unwrap());
+    assert_eq!(
+        fixture.read()["api_keys_with_status"][0]["auth_status"]["updated_at"],
+        102.0
+    );
     store.mark_exhausted("synthetic", "m", 104.0).unwrap();
-    store.mark_auth("synthetic", "rejected", "provider_rejected", Some(401), 105.0).unwrap();
+    store
+        .mark_auth(
+            "synthetic",
+            "rejected",
+            "provider_rejected",
+            Some(401),
+            105.0,
+        )
+        .unwrap();
     let reopened = KeySettings::new(&fixture.0.join("settings.json"));
-    assert_eq!(auth_state(&reopened.prepare(&ledger).unwrap()[0]), "rejected");
+    assert_eq!(
+        auth_state(&reopened.prepare(&ledger).unwrap()[0]),
+        "rejected"
+    );
     assert!(reopened.clear("synthetic", "m", 106.0).unwrap());
     let saved = fixture.read();
     let key = &saved["api_keys_with_status"][0];
@@ -95,7 +131,9 @@ fn concurrent_edits_do_not_overwrite_other_keys() {
             thread::spawn(move || {
                 let key = format!("synthetic-{i}");
                 store.mark_exhausted(&key, "m", 100.0).unwrap();
-                store.mark_auth(&key, "rejected", "provider_rejected", Some(401), 101.0).unwrap();
+                store
+                    .mark_auth(&key, "rejected", "provider_rejected", Some(401), 101.0)
+                    .unwrap();
             })
         })
         .collect();

@@ -83,9 +83,10 @@ fn replace(src: &Path, dst: &Path) -> io::Result<()> {
     for attempt in 0..20 {
         match fs::rename(src, dst) {
             Ok(()) => return Ok(()),
-            Err(error) if cfg!(windows)
-                && matches!(error.raw_os_error(), Some(5 | 32 | 33))
-                && attempt < 19 =>
+            Err(error)
+                if cfg!(windows)
+                    && matches!(error.raw_os_error(), Some(5 | 32 | 33))
+                    && attempt < 19 =>
             {
                 thread::sleep(Duration::from_millis(((attempt + 1) * 5).min(50)));
             }

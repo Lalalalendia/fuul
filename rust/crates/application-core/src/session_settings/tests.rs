@@ -1,8 +1,16 @@
-use super::*;
+use super::wall_time;
 use crate::{Request, Session};
-use fuul_provider_core::transport::Cancellation;
-use serde_json::json;
-use std::{fs, path::PathBuf, sync::atomic::{AtomicU64, Ordering}};
+use fuul_provider_core::{
+    network::Config,
+    transport::{Attempt, Cancellation},
+};
+use fuul_storage_core::key_settings::auth_state;
+use serde_json::{json, Value};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
+};
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
@@ -79,13 +87,16 @@ async fn rejected_key_is_excluded_after_reopening_and_http_200_verifies() {
             cancel: &cancel,
             drain: &drain,
         };
-        let result = lease.execute_with(request, |_| async {
-            Ok(Attempt {
-                http_status: Some(200),
-                auth_verified: true,
-                outcome: json!({"status":"error","kind":"VALIDATION"}),
+        let result = lease
+            .execute_with(request, |_| async {
+                Ok(Attempt {
+                    http_status: Some(200),
+                    auth_verified: true,
+                    outcome: json!({"status":"error","kind":"VALIDATION"}),
+                })
             })
-        }).await.unwrap();
+            .await
+            .unwrap();
         assert_eq!(result.key_status_saved, Some(true));
     }
     let saved: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();

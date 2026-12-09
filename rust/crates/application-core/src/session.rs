@@ -6,7 +6,6 @@ use crate::{
 use fuul_provider_core::{
     key_pool::KeyPool,
     network::{Config, Controller},
-    network_registry::Shared,
     scheduler_registry::Registry,
     transport::GeminiClient,
 };
@@ -24,7 +23,7 @@ pub struct Session {
     pub(crate) pool: KeyPool,
     pub(crate) ledger: Arc<RpdLedger>,
     pub(crate) schedulers: Registry,
-    pub(crate) network: Shared,
+    pub(crate) network: Arc<Mutex<Controller>>,
     pub(crate) clock: Instant,
     pub(crate) models: ModelState,
     pub(crate) settings: Option<KeySettings>,

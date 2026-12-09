@@ -19,10 +19,7 @@ impl KeySettings {
         }
     }
 
-    fn edit<T>(
-        &self,
-        edit: impl FnOnce(&mut Value) -> io::Result<(T, bool)>,
-    ) -> io::Result<T> {
+    fn edit<T>(&self, edit: impl FnOnce(&mut Value) -> io::Result<(T, bool)>) -> io::Result<T> {
         let _lock = settings_io::lock(&self.path)?;
         let mut settings = settings_io::read(&self.path)?;
         let (result, changed) = edit(&mut settings)?;
@@ -127,7 +124,8 @@ fn update_auth(
     };
     let reason: String = reason.chars().take(1000).collect();
     let old = &row["auth_status"];
-    if old["state"] == state && old["reason"] == reason && old["http_status"] == json!(http_status) {
+    if old["state"] == state && old["reason"] == reason && old["http_status"] == json!(http_status)
+    {
         return false;
     }
     row["auth_status"] = json!({
@@ -147,7 +145,10 @@ fn migrate_list(settings: &mut Value) -> io::Result<bool> {
     if current.is_some_and(|value| !value.is_array()) {
         return Err(settings_io::invalid());
     }
-    if current.and_then(Value::as_array).is_some_and(|rows| !rows.is_empty()) {
+    if current
+        .and_then(Value::as_array)
+        .is_some_and(|rows| !rows.is_empty())
+    {
         return Ok(false);
     }
     let Some(legacy) = settings.get("api_keys") else {
@@ -160,9 +161,12 @@ fn migrate_list(settings: &mut Value) -> io::Result<bool> {
     if keys.iter().any(|key| !key.is_string()) {
         return Err(settings_io::invalid());
     }
-    settings["api_keys_with_status"] = json!(keys.iter().map(|key| json!({
-        "key":key,"provider":"gemini","status_by_model":{}
-    })).collect::<Vec<_>>());
+    settings["api_keys_with_status"] = json!(keys
+        .iter()
+        .map(|key| json!({
+            "key":key,"provider":"gemini","status_by_model":{}
+        }))
+        .collect::<Vec<_>>());
     settings.as_object_mut().unwrap().remove("api_keys");
     Ok(true)
 }
@@ -171,7 +175,10 @@ fn import_row(row: &mut Value, ledger: &RpdLedger) -> io::Result<bool> {
     if !row.is_object() || row.get("exhausted_at").is_some() || row.get("requests").is_some() {
         return Err(settings_io::invalid());
     }
-    let key = row["key"].as_str().ok_or_else(settings_io::invalid)?.to_owned();
+    let key = row["key"]
+        .as_str()
+        .ok_or_else(settings_io::invalid)?
+        .to_owned();
     let provider = row["provider"].as_str().unwrap_or("default").to_owned();
     let Some(models) = row.get_mut("status_by_model") else {
         return Ok(false);
@@ -213,9 +220,9 @@ fn model_status<'a>(row: &'a mut Value, model: &str) -> io::Result<&'a mut Value
     let models = row["status_by_model"]
         .as_object_mut()
         .ok_or_else(settings_io::invalid)?;
-    let status = models.entry(model).or_insert_with(|| {
-        json!({"exhausted_at":null,"exhausted_level":0,"requests":[]})
-    });
+    let status = models
+        .entry(model)
+        .or_insert_with(|| json!({"exhausted_at":null,"exhausted_level":0,"requests":[]}));
     if !status.is_object() {
         return Err(settings_io::invalid());
     }
