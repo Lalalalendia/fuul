@@ -5,6 +5,7 @@ use fuul_storage_core::quality_store::QualityStore;
 use serde_json::{json, Map, Value};
 use std::fs;
 
+mod batch;
 mod book;
 mod emergency;
 mod fixture;

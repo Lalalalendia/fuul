@@ -9,6 +9,7 @@ use fuul_storage_core::queue::Queue;
 use serde_json::{json, Value};
 
 mod attempt;
+pub(crate) mod batch;
 pub(crate) mod emergency;
 mod response;
 mod scope;
@@ -19,6 +20,14 @@ pub struct PrimaryChapter<'a> {
     pub publication: PublishChapter<'a>,
     pub request: Request<'a>,
     pub job: &'a str,
+    pub custom_prompt: &'a str,
+    pub glossary_context: &'a str,
+}
+
+pub struct BatchChapter<'a> {
+    pub task_id: &'a str,
+    pub worker: &'a str,
+    pub request: Request<'a>,
     pub custom_prompt: &'a str,
     pub glossary_context: &'a str,
 }

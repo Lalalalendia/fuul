@@ -7,11 +7,7 @@ pub(super) fn decode(prepared: &Value, execution: &Execution) -> Result<(Value, 
     let outcome = &execution.attempt.outcome;
     let ok = outcome["status"] == "ok";
     let partial = outcome["kind"] == "PARTIAL_GENERATION";
-    let attempt = json!({"model_id":execution.model_id,"http_status":execution.attempt.http_status,
-        "status":outcome["status"],"kind":outcome["kind"],"reason":outcome["reason"],
-        "network_partial":outcome["network_partial"],"delay_seconds":outcome["delay_seconds"],
-        "remaining_before":execution.remaining_before,"remaining_after":execution.remaining_after,
-        "key_status_saved":execution.key_status_saved});
+    let attempt = summary(execution);
     if !ok && !partial {
         return Ok((attempt, None));
     }
@@ -34,4 +30,13 @@ pub(super) fn decode(prepared: &Value, execution: &Execution) -> Result<(Value, 
         Some(translation_coverage::checkpoint(&coverage))
     };
     Ok((attempt, checkpoint))
+}
+
+pub(super) fn summary(execution: &Execution) -> Value {
+    let outcome = &execution.attempt.outcome;
+    json!({"model_id":execution.model_id,"http_status":execution.attempt.http_status,
+        "status":outcome["status"],"kind":outcome["kind"],"reason":outcome["reason"],
+        "network_partial":outcome["network_partial"],"delay_seconds":outcome["delay_seconds"],
+        "remaining_before":execution.remaining_before,"remaining_after":execution.remaining_after,
+        "key_status_saved":execution.key_status_saved})
 }
