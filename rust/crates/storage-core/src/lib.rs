@@ -187,6 +187,7 @@ mod tests {
 pub mod backup_policy;
 pub mod key_settings;
 pub mod project_store;
+pub mod quality_store;
 pub mod queue;
 pub mod restore;
 pub mod rpd_ledger;
