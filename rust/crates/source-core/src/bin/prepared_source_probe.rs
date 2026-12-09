@@ -1,5 +1,5 @@
 use fuul_source_core::{
-    book_text::Result, chapter_split, request_budget as b, source_snapshot as s,
+    book_text::Result, chapter_split, emergency_chunk, request_budget as b, source_snapshot as s,
     translation_atoms as a, translation_prompt,
 };
 use serde_json::{json, Value};
@@ -44,6 +44,11 @@ fn run(v: &Value) -> Result<Value> {
                 &path
             )?)
         }
+        "emergency_split" => {
+            let parts=emergency_chunk::split(html);
+            json!([parts.prefix,parts.chunks,parts.suffix])
+        }
+        "emergency_body" => json!(emergency_chunk::body_content(html)),
         "classify" => s::classify_text(text),
         "hint" => json!(s::tail_hint(text)),
         "next" => json!(s::next_tail(text, v["current"].as_i64(), next)),

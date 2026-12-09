@@ -1,7 +1,7 @@
 //! Register locally generated EPUB XHTML in the original project format.
 //! Offline project owner only; the Python manager does not use this lock.
 use crate::{
-    quality_store::{QualityStore, Revision},
+    quality_store::{QualityStore, Revision, SourceSnapshot},
     settings_io, Result,
 };
 use fuul_source_core::{chapter_pipeline, epub_import, publication_gate};
@@ -51,6 +51,38 @@ pub(crate) fn persist(
     input: ProjectChapter<'_>,
     split_checkpoint: Option<&Value>,
 ) -> Result<Value> {
+    let source = input.source;
+    let chapter = input.chapter;
+    let review = input.review;
+    persist_with(input, |snapshot| {
+    if let Some(checkpoint) = split_checkpoint {
+        split::verified(
+            source,
+            chapter,
+            review,
+            checkpoint,
+            snapshot,
+        )
+    } else {
+        chapter_pipeline::bind_durable_provenance(
+            review,
+            &snapshot.document_id,
+            &snapshot.units,
+        )
+    }
+    })
+}
+
+/// The original emergency assembler stores a revision without a
+/// source-unit graph. Only the complete-set queue boundary calls this.
+pub(crate) fn persist_emergency(input: ProjectChapter<'_>) -> Result<Value> {
+    persist_with(input, |_| Ok(Vec::new()))
+}
+
+fn persist_with(
+    input: ProjectChapter<'_>,
+    provenance: impl FnOnce(&SourceSnapshot) -> Result<Vec<Value>>,
+) -> Result<Value> {
     let html = validate_review(&input)?;
     let target = paths::Target::new(
         input.project,
@@ -64,21 +96,7 @@ pub(crate) fn persist(
     paths::check_output(&target.output, html, input.overwrite)?;
     let mut store = QualityStore::open(&target.root)?;
     let snapshot = store.register_source(input.chapter, input.source, input.now)?;
-    let provenance = if let Some(checkpoint) = split_checkpoint {
-        split::verified(
-            input.source,
-            input.chapter,
-            input.review,
-            checkpoint,
-            &snapshot,
-        )?
-    } else {
-        chapter_pipeline::bind_durable_provenance(
-            input.review,
-            &snapshot.document_id,
-            &snapshot.units,
-        )?
-    };
+    let provenance = provenance(&snapshot)?;
     store.validate_provenance(&snapshot.document_id, &provenance)?;
     // The original Python writes the file before the DB. Register the
     // immutable revision first so no new mapped output lacks provenance.
