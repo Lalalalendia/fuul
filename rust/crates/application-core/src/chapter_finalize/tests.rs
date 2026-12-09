@@ -172,3 +172,82 @@ fn terminal_failed_debt_never_publishes_review() {
     assert_eq!(result["status"], "RECOVERY_EXHAUSTED");
     assert!(!directory.exists());
 }
+
+#[test]
+fn original_project_output_revision_and_queue_completion() {
+    use crate::{publish_deferred_chapter, PublishChapter};
+    use fuul_storage_core::quality_store::QualityStore;
+    let fixture = Fixture::new();
+    let (queue, hash, debts) = seed(&fixture);
+    let payload = &debts[0]["payload"];
+    let accepted = json!({"repair-a":{"scope_hash":payload["scope_hash"],
+        "atom_ids":payload["atom_ids"],"segments":[{"segment_id":"s","covers":payload["atom_ids"],
+            "translation":"Последняя часть. Герой продолжил путь."}]}});
+    queue
+        .complete_debts("repair", accepted.as_object().unwrap(), &Map::new(), 3.0)
+        .unwrap();
+    let claim = queue.claim("finalizer").unwrap().unwrap();
+    let project = fixture.0.join("project");
+    fs::create_dir(&project).unwrap();
+    let map = project.join("translation_map.json");
+    let review = fixture.0.join("review");
+    let publish = || PublishChapter {
+        local: input(&fixture, &hash, &review),
+        project: &project,
+        output_directory: std::path::Path::new("translated"),
+        suffix: "_ru.xhtml",
+        provider: Some("Gemini"),
+        overwrite: false,
+        now: 4.0,
+    };
+    // A corrupt map must not be silently replaced or complete the task.
+    fs::write(&map, b"not-json").unwrap();
+    assert!(publish_deferred_chapter(&queue, publish()).is_err());
+    assert_eq!(fs::read(&map).unwrap(), b"not-json");
+    assert!(queue
+        .finalization_view("parent", "finalizer")
+        .unwrap()
+        .is_some());
+    fs::write(
+        &map,
+        br#"{"other.xhtml":{"_ru.xhtml":"translated/other_ru.xhtml"}}"#,
+    )
+    .unwrap();
+    let result = publish_deferred_chapter(&queue, publish()).unwrap();
+    assert_eq!(result["status"], "COMPLETED");
+    let revision = result["revision_id"].as_i64().unwrap();
+    let relative = result["relative_path"].as_str().unwrap();
+    let html = fs::read_to_string(project.join(relative)).unwrap();
+    assert!(html.contains("Последняя часть"));
+    let map: Value = serde_json::from_slice(&fs::read(&map).unwrap()).unwrap();
+    let chapter = claim.payload[2].as_str().unwrap();
+    assert_eq!(map[chapter]["_ru.xhtml"], relative);
+    assert_eq!(map["other.xhtml"]["_ru.xhtml"], "translated/other_ru.xhtml");
+    let store = QualityStore::open(&project).unwrap();
+    let record = store.revision(revision).unwrap().unwrap();
+    assert_eq!(record["translated_content"], html);
+    assert_eq!(record["quality_status"], "deterministic_accepted");
+    let units = store
+        .source_units(record["document_id"].as_str().unwrap())
+        .unwrap();
+    let provenance = store.provenance(revision).unwrap();
+    assert_eq!(
+        provenance.len(),
+        units
+            .iter()
+            .filter(|unit| !unit["translation_order"].is_null())
+            .count()
+    );
+    assert!(provenance.iter().all(|edge| units
+        .iter()
+        .any(|unit| unit["source_unit_id"] == edge["source_unit_id"])));
+    assert!(queue
+        .finalization_view("parent", "finalizer")
+        .unwrap()
+        .is_none());
+    assert!(queue.claim("another").unwrap().is_none());
+    assert_eq!(
+        publish_deferred_chapter(&queue, publish()).unwrap()["status"],
+        "STALE_OWNER"
+    );
+}
