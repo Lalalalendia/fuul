@@ -23,6 +23,7 @@ pub enum Requeue {
 pub struct Queue {
     conn: Mutex<Connection>,
     revision: AtomicU64,
+    recovery_cache: Mutex<Option<(u64, Value)>>,
 }
 
 impl Queue {
@@ -36,6 +37,7 @@ impl Queue {
         Self {
             conn: Mutex::new(conn),
             revision: AtomicU64::new(0),
+            recovery_cache: Mutex::new(None),
         }
     }
 
@@ -46,6 +48,27 @@ impl Queue {
     pub(crate) fn read<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
         let conn = self.conn.lock().map_err(|_| "queue lock poisoned")?;
         f(&conn)
+    }
+
+    pub(crate) fn cached_recovery(
+        &self,
+        build: impl FnOnce(&Connection) -> Result<Value>,
+    ) -> Result<Value> {
+        self.read(|conn| {
+            let revision = self.revision();
+            let mut cache = self
+                .recovery_cache
+                .lock()
+                .map_err(|_| "recovery cache poisoned")?;
+            if let Some((saved, value)) = cache.as_ref() {
+                if *saved == revision {
+                    return Ok(value.clone());
+                }
+            }
+            let value = build(conn)?;
+            *cache = Some((revision, value.clone()));
+            Ok(value)
+        })
     }
 
     pub(crate) fn write<T>(&self, f: impl FnOnce(&Transaction<'_>) -> Result<T>) -> Result<T> {
