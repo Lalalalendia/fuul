@@ -6,6 +6,7 @@ mod model_state;
 mod policy;
 mod quota;
 mod session;
+mod session_settings;
 mod types;
 mod worker_effects;
 pub mod worker_policy;

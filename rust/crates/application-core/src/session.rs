@@ -10,7 +10,7 @@ use fuul_provider_core::{
     scheduler_registry::Registry,
     transport::GeminiClient,
 };
-use fuul_storage_core::rpd_ledger::RpdLedger;
+use fuul_storage_core::{key_settings::KeySettings, rpd_ledger::RpdLedger};
 use serde_json::Value;
 use std::{
     path::Path,
@@ -27,6 +27,8 @@ pub struct Session {
     pub(crate) network: Shared,
     pub(crate) clock: Instant,
     pub(crate) models: ModelState,
+    pub(crate) settings: Option<KeySettings>,
+    pub(crate) saved_keys: Vec<Value>,
 }
 
 impl Session {
@@ -55,6 +57,8 @@ impl Session {
             network: Arc::new(Mutex::new(Controller::new(network))),
             clock: Instant::now(),
             models: ModelState::default(),
+            settings: None,
+            saved_keys: Vec::new(),
         })
     }
 
