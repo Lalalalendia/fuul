@@ -61,12 +61,12 @@ pub fn combined(prepared: &[Value]) -> Result<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{combined, extract, prepare};
     #[test]
     fn source_markers_and_maps_are_chapter_local() {
         let chapters = vec![
-            ("one.xhtml".to_owned(),"<html><head><title>标题</title></head><body><p>第一章</p><img src='a.png'/></body></html>".to_owned()),
-            ("two.xhtml".to_owned(),"<body><p>第二章</p><img src='b.png'/></body>".to_owned())
+            ("one.xhtml".to_owned(),"<html><head><title>标题</title></head><body><p>他走进房间。</p><img src='a.png'/></body></html>".to_owned()),
+            ("two.xhtml".to_owned(),"<body><p>她打开窗户。</p><img src='b.png'/></body>".to_owned())
         ];
         let prepared = prepare(&chapters).unwrap();
         assert_eq!(prepared.len(),2);

@@ -19,6 +19,8 @@ from full_cycle_app.translation.gemini.core.prepared_chapter import prepare_prov
 
 HELPERS = ROOT/"src/full_cycle_app/translation/gemini/core/worker_helpers"
 CONFIG = json.loads((ROOT/"src/full_cycle_app/resources/translation/internal_prompts.json").read_text(encoding="utf-8"))
+# Match the original _load_internal_prompts: only top-level line lists are joined.
+CONFIG = {key: "\n".join(value) if isinstance(value, list) else value for key, value in CONFIG.items()}
 
 def oracle():
     env=dict(re=re)

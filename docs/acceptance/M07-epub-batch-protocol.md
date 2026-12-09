@@ -26,8 +26,9 @@ replacement. The current component deliberately DOES NOT accept or
 publish a chapter merely because boundaries are valid.
 
 45 original Python boundary/prompt/combined-source comparisons per OS
-and five Rust tests for isolation, missing/invalid boundaries and
-transactional queue replacement. CI pending. No new dependencies,
+and six Rust tests for isolation, missing/invalid boundaries,
+transactional queue replacement and actual EPUB/queue snapshot reopen
+with a paid batch response. CI pending. No new dependencies,
 no changes to original Python, no live requests. Next worker package:
 original per-chapter TSEG/TSRC salvage and validation, deterministic QA,
 body/media restoration, canonical provenance, independent publication

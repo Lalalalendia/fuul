@@ -1,4 +1,40 @@
-use super::*;
+use super::{BatchSource, Finalization, Queue};
+use serde_json::json;
+use fuul_source_core::epub_export;
+use std::{fs,path::PathBuf,time::{SystemTime,UNIX_EPOCH},sync::atomic::{AtomicU64,Ordering}};
+
+static NEXT: AtomicU64 = AtomicU64::new(0);
+
+struct Fixture(PathBuf);
+impl Fixture {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!("fuul-batch-{}-{}-{}",std::process::id(),
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos(),
+            NEXT.fetch_add(1,Ordering::Relaxed)));
+        fs::create_dir(&path).unwrap();
+        Self(path)
+    }
+}
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        if let Err(error) = fs::remove_dir_all(&self.0) {
+            if !std::thread::panicking() {panic!("fixture cleanup: {error}");}
+        }
+    }
+}
+
+fn book(fixture: &Fixture) -> (PathBuf,Vec<String>) {
+    let path=fixture.0.join("batch.epub");
+    epub_export::create(&path,&epub_export::Book {
+        title:"书".into(),author:"Author".into(),language:"zh".into(),
+        uuid:"urn:uuid:00000000-0000-0000-0000-000000000003".into(),
+        chapters:[("one.xhtml","他走进房间。"),("two.xhtml","她打开窗户。")].into_iter()
+            .map(|(filename,text)| epub_export::Chapter {filename:filename.into(),title:filename.into(),
+                content:format!("<html><body><p>{text}</p></body></html>")}).collect(),
+        resources:Vec::new(),cover:None
+    }).unwrap();
+    (path,vec!["OEBPS/one.xhtml".into(),"OEBPS/two.xhtml".into()])
+}
 
 fn batch(queue: &Queue) -> Finalization {
     queue.add("batch",&json!(["epub_batch","book.epub",["one","two","three"]]),0,0.0).unwrap();
@@ -46,4 +82,31 @@ fn multiple_failed_and_all_success_follow_original_payload_shape() {
     assert!(queue.replace_batch_results(&current,&[("done-two".into(),"two".into()),("done-three".into(),"three".into())],&[]).unwrap());
     assert!(queue.finalization_view("batch","worker").unwrap().is_none());
     assert!(queue.claim("other").unwrap().is_none());
+}
+
+
+#[test]
+fn paid_batch_response_survives_queue_snapshot_and_owner_change() {
+    let fixture=Fixture::new();
+    let (epub,chapters)=book(&fixture);
+    let queue=Queue::new().unwrap();
+    queue.add("batch",&json!(["epub_batch",epub,chapters]),0,0.0).unwrap();
+    queue.claim("old-worker").unwrap().unwrap();
+    let owned=queue.finalization_view("batch","old-worker").unwrap().unwrap();
+    let source=BatchSource::load(owned.payload()).unwrap();
+    let raw="<!-- 0 --><body>А</body><!-- 1 -->";
+    assert!(queue.save_batch_response(&owned,&source,raw).unwrap());
+    assert!(!queue.save_batch_response(&owned,&source,raw).unwrap());
+    let snapshot=fixture.0.join("queue.sqlite");
+    queue.save_for_epub(&snapshot,&epub).unwrap();
+    let reopened=Queue::restore_for_epub(&snapshot,&epub,100.0).unwrap();
+    reopened.claim("new-worker").unwrap().unwrap();
+    let saved=reopened.finalization_view("batch","new-worker").unwrap().unwrap();
+    let cp=&saved.payload()[3]["recovery_checkpoint"];
+    assert_eq!(cp["raw_response"],raw);
+    assert_eq!(cp["source_hashes"],source.hashes());
+    assert!(reopened.replace_batch_results(&saved,&[("done-one".into(),chapters[0].clone())],&[chapters[1].clone()]).unwrap());
+    let residual=reopened.finalization_view("batch","new-worker").unwrap().unwrap();
+    assert_eq!(residual.payload(),&json!(["epub",epub,chapters[1]]));
+    assert!(residual.payload()[3]["recovery_checkpoint"].is_null());
 }

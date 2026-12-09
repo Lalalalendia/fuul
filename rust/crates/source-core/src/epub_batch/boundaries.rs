@@ -73,7 +73,7 @@ pub fn extract(raw: &str, chapters: usize) -> Result<Vec<Option<String>>> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::extract;
     #[test]
     fn missing_boundaries_are_local_and_invalid_sequence_is_global() {
         assert_eq!(extract("<!-- 0 -->A<!-- 1 -->B<!-- 3 -->",3).unwrap(),vec![Some("A".into()),None,None]);
