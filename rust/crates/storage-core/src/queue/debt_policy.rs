@@ -7,10 +7,23 @@ use std::sync::OnceLock;
 pub(crate) fn non_countable(error: &str) -> bool {
     let upper = error.to_uppercase();
     [
-        "GRACEFUL SHUTDOWN", "CANCELLED", "CANCELED", "RPD BUDGET EXHAUSTED",
-        "BEFORE PROVIDER START", "NOT ATTEMPTED", "NON_COUNTABLE", "TEMPORARY LIMIT",
-        "NETWORK ERROR", "HIGH DEMAND", "HTTP 503", " 503", "HTTP 429", " 429",
-    ].iter().any(|marker| upper.contains(marker))
+        "GRACEFUL SHUTDOWN",
+        "CANCELLED",
+        "CANCELED",
+        "RPD BUDGET EXHAUSTED",
+        "BEFORE PROVIDER START",
+        "NOT ATTEMPTED",
+        "NON_COUNTABLE",
+        "TEMPORARY LIMIT",
+        "NETWORK ERROR",
+        "HIGH DEMAND",
+        "HTTP 503",
+        " 503",
+        "HTTP 429",
+        " 429",
+    ]
+    .iter()
+    .any(|marker| upper.contains(marker))
 }
 
 fn fingerprint_regex() -> &'static Regex {
@@ -54,8 +67,10 @@ pub(crate) fn evaluate(kind: &str, payload: &Value, before: i64, old: &str, erro
     let alignment = payload["alignment_window_expanded"] == true;
     let missing = payload["missing_window_expanded"] == true;
     let expanded = alignment || missing || payload["editable_window_expanded"] == true;
-    if matches!(kind, "alignment" | "missing") && code(error) == "CONTEXT_ECHO"
-        && !expanded && attempts < 3
+    if matches!(kind, "alignment" | "missing")
+        && code(error) == "CONTEXT_ECHO"
+        && !expanded
+        && attempts < 3
     {
         if let Some(expansion) = debt_scope::expand(payload, kind) {
             return Retry {
@@ -63,23 +78,46 @@ pub(crate) fn evaluate(kind: &str, payload: &Value, before: i64, old: &str, erro
                 status: "pending",
                 error: error.to_owned(),
                 expansion: Some(expansion),
-                flag: Some(if kind == "alignment" { "alignment_window_expanded" } else { "missing_window_expanded" }),
+                flag: Some(if kind == "alignment" {
+                    "alignment_window_expanded"
+                } else {
+                    "missing_window_expanded"
+                }),
             };
         }
     }
     terminal(kind, before, expanded, payload, old, error)
 }
 
-fn terminal(kind: &str, before: i64, expanded: bool, payload: &Value, old: &str, error: &str) -> Retry {
+fn terminal(
+    kind: &str,
+    before: i64,
+    expanded: bool,
+    payload: &Value,
+    old: &str,
+    error: &str,
+) -> Retry {
     let attempts = before.saturating_add(1);
     let current = fingerprint(error);
     let same = !current.is_empty() && current == fingerprint(old) && reason(error) == reason(old);
     let (flag, stored) = if kind == "alignment" && payload["alignment_window_expanded"] == true {
-        (Some("expanded_alignment_failed"), format!("EXPANDED_ALIGNMENT_FAILED: {}", reason(error)))
+        (
+            Some("expanded_alignment_failed"),
+            format!("EXPANDED_ALIGNMENT_FAILED: {}", reason(error)),
+        )
     } else if kind == "missing" && payload["missing_window_expanded"] == true {
-        (Some("expanded_missing_failed"), format!("EXPANDED_MISSING_FAILED: {}", reason(error)))
+        (
+            Some("expanded_missing_failed"),
+            format!("EXPANDED_MISSING_FAILED: {}", reason(error)),
+        )
     } else if kind == "alignment" && !expanded && before >= 1 && same {
-        (Some("stubborn_alignment_failed"), format!("STUBBORN_ALIGNMENT_UNCHANGED_AFTER_RETRY: {} [candidate_fp:{current}]", reason(error)))
+        (
+            Some("stubborn_alignment_failed"),
+            format!(
+                "STUBBORN_ALIGNMENT_UNCHANGED_AFTER_RETRY: {} [candidate_fp:{current}]",
+                reason(error)
+            ),
+        )
     } else {
         (None, error.to_owned())
     };

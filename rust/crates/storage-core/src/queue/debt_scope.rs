@@ -16,11 +16,20 @@ fn strings(value: &Value) -> Result<Vec<String>> {
         .as_array()
         .ok_or("invalid debt source array")?
         .iter()
-        .map(|item| item.as_str().map(str::to_owned).ok_or_else(|| "invalid debt source string".into()))
+        .map(|item| {
+            item.as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| "invalid debt source string".into())
+        })
         .collect()
 }
 
-pub(crate) fn scope_hash(parent: &str, job: &str, chapter: &str, payload: &Value) -> Result<String> {
+pub(crate) fn scope_hash(
+    parent: &str,
+    job: &str,
+    chapter: &str,
+    payload: &Value,
+) -> Result<String> {
     let hashes: Vec<_> = strings(&payload["source_texts"])?
         .iter()
         .map(|s| digest(s.as_bytes()))
@@ -91,7 +100,11 @@ impl Segment {
         {
             return None;
         }
-        Some(Self { ids, source, target })
+        Some(Self {
+            ids,
+            source,
+            target,
+        })
     }
 }
 
@@ -136,8 +149,12 @@ pub(crate) fn expand(payload: &Value, kind: &str) -> Option<Value> {
     result["source_texts"] = json!(sources);
     result["current_translation"] = json!(target);
     for side in ["left", "right"] {
-        let source = expansion[format!("outer_{side}_source_context")].as_str().unwrap_or("");
-        let target = expansion[format!("outer_{side}_target_context")].as_str().unwrap_or("");
+        let source = expansion[format!("outer_{side}_source_context")]
+            .as_str()
+            .unwrap_or("");
+        let target = expansion[format!("outer_{side}_target_context")]
+            .as_str()
+            .unwrap_or("");
         result[format!("{side}_context")] = json!(source);
         result[format!("{side}_source_context")] = json!(source);
         result[format!("{side}_target_context")] = json!(target);

@@ -6,7 +6,10 @@ use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
 
 fn text<'a>(value: &'a Value, name: &str) -> Result<&'a str> {
-    value[name].as_str().filter(|s| !s.is_empty()).ok_or_else(|| "missing debt identity".into())
+    value[name]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "missing debt identity".into())
 }
 
 fn timestamp(now: f64) -> Result<()> {
@@ -33,7 +36,10 @@ fn requeue_parents(conn: &Connection, parents: &BTreeSet<String>) -> Result<usiz
 fn insert_debt(conn: &Connection, parent: &str, debt: &Value, now: f64) -> Result<String> {
     let id = text(debt, "debt_id")?;
     let kind = text(debt, "debt_kind")?;
-    let job = debt["job_id"].as_str().filter(|s| !s.is_empty()).unwrap_or(id);
+    let job = debt["job_id"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .unwrap_or(id);
     let chapter = debt["chapter_path"].as_str().unwrap_or("");
     let mut payload = debt.get("payload").cloned().unwrap_or_else(|| json!({}));
     debt_scope::bind(&mut payload, parent, job, chapter, 1)?;
@@ -71,7 +77,13 @@ fn owned(conn: &Connection, id: &str, worker: &str) -> Result<Option<Owned>> {
         return Ok(None);
     };
     Ok(Some(Owned {
-        parent, job, chapter, payload: serde_json::from_str(&payload)?, attempts, kind, error,
+        parent,
+        job,
+        chapter,
+        payload: serde_json::from_str(&payload)?,
+        attempts,
+        kind,
+        error,
     }))
 }
 
@@ -93,7 +105,13 @@ fn accept(conn: &Connection, id: &str, row: &Owned, result: &Value, now: f64) ->
     Ok(())
 }
 
-fn reject(conn: &Connection, id: &str, row: &Owned, error: &str, now: f64) -> Result<debt_policy::Retry> {
+fn reject(
+    conn: &Connection,
+    id: &str,
+    row: &Owned,
+    error: &str,
+    now: f64,
+) -> Result<debt_policy::Retry> {
     let mut retry = debt_policy::evaluate(&row.kind, &row.payload, row.attempts, &row.error, error);
     if let Some(payload) = retry.expansion.as_mut() {
         debt_scope::bind(payload, &row.parent, &row.job, &row.chapter, 2)?;
@@ -112,7 +130,14 @@ fn reject(conn: &Connection, id: &str, row: &Owned, error: &str, now: f64) -> Re
 impl Queue {
     /// Defer an owned chapter; checkpoint and every debt row commit together.
     /// The caller assigns stable debt IDs; do not generate replacement IDs on retry.
-    pub fn defer_debts(&self, parent: &str, worker: &str, recovery: &Value, debts: &[Value], now: f64) -> Result<Vec<String>> {
+    pub fn defer_debts(
+        &self,
+        parent: &str,
+        worker: &str,
+        recovery: &Value,
+        debts: &[Value],
+        now: f64,
+    ) -> Result<Vec<String>> {
         timestamp(now)?;
         if debts.is_empty() {
             return Ok(Vec::new());
@@ -134,7 +159,13 @@ impl Queue {
         })
     }
 
-    pub fn release_debts(&self, worker: &str, ids: &[String], error: &str, now: f64) -> Result<usize> {
+    pub fn release_debts(
+        &self,
+        worker: &str,
+        ids: &[String],
+        error: &str,
+        now: f64,
+    ) -> Result<usize> {
         timestamp(now)?;
         self.write(|tx| {
             let mut parents = BTreeSet::new();
@@ -155,18 +186,28 @@ impl Queue {
         })
     }
 
-    pub fn complete_debts(&self, worker: &str, accepted: &Map<String, Value>, errors: &Map<String, Value>, now: f64) -> Result<Value> {
+    pub fn complete_debts(
+        &self,
+        worker: &str,
+        accepted: &Map<String, Value>,
+        errors: &Map<String, Value>,
+        now: f64,
+    ) -> Result<Value> {
         timestamp(now)?;
         self.write(|tx| {
             let mut parents = BTreeSet::new();
             let mut flags: Map<String, Value> = Map::new();
             for (id, result) in accepted {
-                let Some(row) = owned(tx, id, worker)? else { continue };
+                let Some(row) = owned(tx, id, worker)? else {
+                    continue;
+                };
                 accept(tx, id, &row, result, now)?;
                 parents.insert(row.parent);
             }
             for (id, error) in errors {
-                let Some(row) = owned(tx, id, worker)? else { continue };
+                let Some(row) = owned(tx, id, worker)? else {
+                    continue;
+                };
                 let retry = reject(tx, id, &row, error.as_str().unwrap_or(""), now)?;
                 if let Some(flag) = retry.flag {
                     flag_id(&mut flags, flag, id);
@@ -217,13 +258,23 @@ impl Queue {
 }
 
 fn flag_id(flags: &mut Map<String, Value>, flag: &str, id: &str) {
-    let ids = flags.entry(format!("{flag}_ids")).or_insert_with(|| json!([]));
-    ids.as_array_mut().expect("internal flag list").push(json!(id));
+    let ids = flags
+        .entry(format!("{flag}_ids"))
+        .or_insert_with(|| json!([]));
+    ids.as_array_mut()
+        .expect("internal flag list")
+        .push(json!(id));
 }
 
 fn report(accepted: usize, errors: usize, requeued: usize, mut flags: Map<String, Value>) -> Value {
-    for flag in ["terminal_failed", "stubborn_alignment_failed", "alignment_window_expanded",
-        "expanded_alignment_failed", "missing_window_expanded", "expanded_missing_failed"] {
+    for flag in [
+        "terminal_failed",
+        "stubborn_alignment_failed",
+        "alignment_window_expanded",
+        "expanded_alignment_failed",
+        "missing_window_expanded",
+        "expanded_missing_failed",
+    ] {
         let key = format!("{flag}_ids");
         let ids = flags.entry(key).or_insert_with(|| json!([]));
         let count = ids.as_array().map_or(0, Vec::len);
