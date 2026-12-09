@@ -3,6 +3,7 @@
 mod admission;
 mod chapter_finalize;
 mod chapter_publish;
+mod chapter_primary;
 mod debt_dispatch;
 mod executor;
 mod key_admission;
@@ -18,6 +19,7 @@ pub mod worker_policy;
 
 pub use chapter_finalize::{finalize_deferred_chapter, LocalChapter};
 pub use chapter_publish::{publish_deferred_chapter, PublishChapter};
+pub use chapter_primary::PrimaryChapter;
 pub use debt_dispatch::{DebtDispatch, DebtReport};
 pub use session::{KeyLease, Session};
 pub use types::{Error, Execution, Request};

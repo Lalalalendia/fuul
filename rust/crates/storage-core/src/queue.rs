@@ -8,6 +8,7 @@ mod finalization;
 mod fresh_retry;
 mod identity;
 mod planning;
+mod primary;
 mod recovery_view;
 mod schema;
 mod snapshots;

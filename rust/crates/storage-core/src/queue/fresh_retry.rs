@@ -13,6 +13,7 @@ fn fresh_payload(payload: &Value, reason: &str) -> Option<Value> {
     let metadata = values.get(3)?.as_object()?;
     let checkpoint = metadata.get("recovery_checkpoint")?;
     if metadata.get("fresh_retry_used") == Some(&json!(true))
+        || checkpoint["_fuul_primary_complete"] == true
         || checkpoint["deferred_recovery"] != true
         || checkpoint["finalize_only"] != true
     {

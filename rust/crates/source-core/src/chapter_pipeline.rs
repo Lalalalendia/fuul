@@ -149,6 +149,18 @@ pub fn bind_durable_provenance(
     units: &[Value],
 ) -> Result<Vec<Value>> {
     let atoms = list(&result["coverage"]["atoms"]);
+    let ids = canonical_source_ids(atoms, document, units)?;
+    let coverage = translation_coverage::restore(&result["checkpoint"], atoms)?;
+    translation_coverage::assert_scope(&coverage, atoms)?;
+    if !coverage.domain_complete() {
+        return Err("incomplete publication coverage".into());
+    }
+    translation_coverage::provenance(&coverage, document, Some(&ids))
+}
+
+/// Pre-provider and publication mapping use the same exact text and
+/// ordered source-unit identity check.
+pub fn canonical_source_ids(atoms: &[Value], document: &str, units: &[Value]) -> Result<Vec<Value>> {
     let mut selected: Vec<_> = units
         .iter()
         .filter(|unit| unit["translation_order"].as_i64().is_some())
@@ -164,14 +176,5 @@ pub fn bind_durable_provenance(
     {
         return Err("INTERNAL_SCOPE_MISMATCH: canonical source-unit mapping".into());
     }
-    let ids = selected
-        .iter()
-        .map(|unit| unit["source_unit_id"].clone())
-        .collect::<Vec<_>>();
-    let coverage = translation_coverage::restore(&result["checkpoint"], atoms)?;
-    translation_coverage::assert_scope(&coverage, atoms)?;
-    if !coverage.domain_complete() {
-        return Err("incomplete publication coverage".into());
-    }
-    translation_coverage::provenance(&coverage, document, Some(&ids))
+    Ok(selected.iter().map(|unit| unit["source_unit_id"].clone()).collect())
 }

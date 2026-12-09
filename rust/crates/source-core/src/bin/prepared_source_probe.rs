@@ -1,5 +1,6 @@
 use fuul_source_core::{
     book_text::Result, request_budget as b, source_snapshot as s, translation_atoms as a,
+    translation_prompt,
 };
 use serde_json::{json, Value};
 use std::io::{self, BufRead};
@@ -57,6 +58,9 @@ fn run(v: &Value) -> Result<Value> {
             atoms,
             arr(v, "groups"),
             v["include_job"].as_bool().unwrap_or(false)
+        )?),
+        "coverage_prompt" => json!(translation_prompt::coverage_prompt(
+            atoms, strv(v,"job"), strv(v,"custom"), strv(v,"glossary")
         )?),
         "meaningful" => json!([
             a::meaningful_target(strv(v, "target")),

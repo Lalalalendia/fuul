@@ -64,7 +64,7 @@ pub(crate) fn build_review(
     if checkpoint["mode"] != "coverage_v2"
         || checkpoint["deferred_recovery"] != true
         || checkpoint["finalize_only"] != true
-        || view.debts().is_empty()
+        || (view.debts().is_empty() && checkpoint["_fuul_primary_complete"] != true)
     {
         return Err(Error::InvalidConfiguration);
     }

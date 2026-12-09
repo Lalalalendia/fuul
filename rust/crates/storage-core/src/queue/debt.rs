@@ -33,7 +33,7 @@ fn requeue_parents(conn: &Connection, parents: &BTreeSet<String>) -> Result<usiz
     Ok(count)
 }
 
-fn insert_debt(conn: &Connection, parent: &str, debt: &Value, now: f64) -> Result<String> {
+pub(super) fn insert_debt(conn: &Connection, parent: &str, debt: &Value, now: f64) -> Result<String> {
     let id = text(debt, "debt_id")?;
     let kind = text(debt, "debt_kind")?;
     let job = debt["job_id"]

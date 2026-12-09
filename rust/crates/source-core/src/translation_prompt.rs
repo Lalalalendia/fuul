@@ -2,7 +2,7 @@
 //! Pure request preparation; caller supplies the filtered glossary and scope.
 use crate::{
     book_text::{trim, Result},
-    glossary_discovery as g,
+    glossary_discovery as g, translation_atoms, translation_unicode::casefold,
 };
 use regex::Regex;
 use serde_json::{json, Value};
@@ -276,4 +276,69 @@ pub fn generation_prompt(
         log,
         glossary
     ]))
+}
+
+
+/// Original literary-only filter; custom formatting directives cannot
+/// replace the machine-owned coverage/DOM contract.
+pub fn unit_style(custom: &str) -> String {
+    const BANNED: &[&str] = &["html", "dom", "tag", "tseg", "tsrc", "json", "output contract",
+        "source fragment", "formatting_examples", "dash_logic_example", "trigger operator",
+        "u+2500", "unit_id", "source_units", "source_atoms", "```",
+        "<glossary>", "</glossary>", "{glossary}"];
+    const HEADINGS: &[&str] = &["style", "стил", "objective", "цель", "content", "содерж",
+        "literary", "литератур"];
+    static PLACEHOLDER: OnceLock<Regex> = OnceLock::new();
+    let placeholder = PLACEHOLDER.get_or_init(|| Regex::new(r"\{[A-Za-z_][^}]{0,80}\}").unwrap());
+    let mut kept = Vec::new();
+    let mut length = 0usize;
+    for raw in custom.lines() {
+        let line = trim(raw);
+        let lower = casefold(line);
+        if line.is_empty() || BANNED.iter().any(|token| lower.contains(token))
+            || placeholder.is_match(line)
+            || line.starts_with('#') && !HEADINGS.iter().any(|token| lower.contains(token))
+        {
+            continue;
+        }
+        kept.push(line);
+        length = length.saturating_add(line.chars().count().saturating_add(1));
+        if length >= 5000 {
+            break;
+        }
+    }
+    kept.join("\n").chars().take(5000).collect()
+}
+
+const DOMAIN_INVARIANT: &str = concat!(
+    "RUNTIME RENDER-DOMAIN CONTRACT (machine invariant; overrides STYLE_GUIDANCE and any looser merge wording):\n",
+    "Emit exactly ONE TARGET_SEGMENT for every contract covers row, in listed order. ",
+    "For that segment, covers MUST equal that covers row exactly. Never split one contract row into multiple output segments and never merge two rows, even when Russian fluency would improve. ",
+    "semantic_group_id never overrides render_domain_id; both are subordinate to the exact RENDER_DOMAIN_CONTRACT rows. ",
+    "Keep every source atom meaning inside its own contract row; the application performs literary paragraph reflow only AFTER provenance is captured.\n"
+);
+
+/// The exact original prepare_translation_units_for_api prompt, excluding
+/// context selection (the caller supplies the original filtered glossary).
+pub fn coverage_prompt(atoms: &[Value], job: &str, custom: &str, glossary: &str) -> Result<String> {
+    let groups = translation_atoms::groups(atoms, 8, 1400);
+    let source = translation_atoms::serialize(atoms, &groups, false)?;
+    let domains = translation_atoms::domain_rows(atoms);
+    let covers = domains.iter().map(|row| row[1].clone()).collect::<Vec<_>>();
+    let contract = serde_json::to_string(&json!({"covers":covers}))?;
+    let template = template(&prompts()["translation_unit_prompt"]);
+    if template.is_empty() {
+        return Err("missing original translation_unit_prompt".into());
+    }
+    let prompt = template.replace("{glossary_context}", glossary)
+        .replace("{style_guidance}", &unit_style(custom))
+        .replace("{source_atoms}", &source).replace("{source_units}", &source)
+        .replace("{job_id}", job);
+    let block = format!("{DOMAIN_INVARIANT}RENDER_DOMAIN_CONTRACT:\n{contract}\n\n");
+    let marker = "SOURCE_ATOMS_JSON:\n";
+    Ok(if prompt.contains(marker) {
+        prompt.replacen(marker, &format!("{block}{marker}"), 1)
+    } else {
+        format!("{block}{prompt}")
+    })
 }
