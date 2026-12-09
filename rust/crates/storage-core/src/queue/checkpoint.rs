@@ -37,7 +37,10 @@ impl Target {
             return Err("EPUB identity changed during queue session".into());
         }
         let epub = self.epub.to_str().ok_or("non-Unicode EPUB path")?;
-        self.saved = Some(self.queue.save_revision(&self.path, epub, &self.signature)?);
+        self.saved = Some(
+            self.queue
+                .save_revision(&self.path, epub, &self.signature)?,
+        );
         Ok(true)
     }
 

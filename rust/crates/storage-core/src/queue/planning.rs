@@ -107,12 +107,16 @@ impl Queue {
                 "INSERT INTO tasks(task_id,payload,status,sequence,task_type)
                  VALUES (?,?,'pending',?,?)",
             )?;
-            let mut errors = tx.prepare(
-                "INSERT INTO task_errors(task_id,error_type,timestamp) VALUES (?,?,?)",
-            )?;
+            let mut errors =
+                tx.prepare("INSERT INTO task_errors(task_id,error_type,timestamp) VALUES (?,?,?)")?;
             for (index, (id, payload)) in planned.iter().enumerate() {
                 let seq = i64::try_from(index)?;
-                insert.execute(params![id, serde_json::to_string(payload)?, seq, task_type(payload)])?;
+                insert.execute(params![
+                    id,
+                    serde_json::to_string(payload)?,
+                    seq,
+                    task_type(payload)
+                ])?;
                 for (kind, count) in &counts {
                     for _ in 0..*count {
                         errors.execute(params![id, kind, now])?;
