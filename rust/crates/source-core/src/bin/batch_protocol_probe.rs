@@ -36,6 +36,12 @@ fn run(v: &Value) -> Result<Value> {
             v["alignment"].as_bool(),
         ),
         "context_prompt" => context_prompt(v)?,
+        "provenance" => json!(epub_batch::build_provenance(
+            v["source"].as_str().unwrap_or(""),
+            raw,
+            v["document"].as_str().unwrap_or(""),
+            v["units"].as_array().map(Vec::as_slice).unwrap_or(&[])
+        ).unwrap_or_default()),
         "structure" => json!(epub_batch::validate_structure(
             v["source"].as_str().unwrap_or(""),
             raw

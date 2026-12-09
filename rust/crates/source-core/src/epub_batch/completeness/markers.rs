@@ -1,6 +1,7 @@
 //! Frozen Python marker parser and deterministic sequence salvage.
 //! Numeric source IDs fit in six digits; lenient target IDs fit in twelve.
 use regex::Regex;
+use serde_json::{json, Value};
 use std::{collections::HashMap, sync::OnceLock};
 
 pub(super) struct Envelope {
@@ -140,31 +141,70 @@ fn apply(actual: &mut [Envelope], corrected: &[u64]) {
 }
 
 pub(super) fn repair(expected: &[Envelope], actual: &mut [Envelope]) -> bool {
+    repair_report(expected, actual).is_some()
+}
+
+fn offset_runs(expected: &[u64], actual: &[u64]) -> Vec<Value> {
+    let offset = |i: usize| actual[i] as i64 - expected[i] as i64;
+    let mut runs = Vec::new();
+    let mut start = 0;
+    while start < actual.len() {
+        let delta = offset(start);
+        let mut end = start + 1;
+        while end < actual.len() && offset(end) == delta {
+            end += 1;
+        }
+        runs.push(json!({"start":start,"end":end,"offset":delta}));
+        start = end;
+    }
+    runs
+}
+
+fn repair_report(expected: &[Envelope], actual: &mut [Envelope]) -> Option<Value> {
     let wanted = expected.iter().map(|row| row.id).collect::<Vec<_>>();
     let observed = actual.iter().map(|row| row.id).collect::<Vec<_>>();
     if observed == wanted {
-        // Original exact-order branch tolerates missing or unknown TSRC,
-        // but never a companion hash belonging to another known source unit.
-        return expected.iter().zip(actual.iter()).all(|(s, t)| {
+        let consistent = expected.iter().zip(actual.iter()).all(|(s, t)| {
             t.hash.is_none() || t.hash == s.hash || !expected.iter().any(|e| e.hash == t.hash)
         });
+        return consistent.then(|| json!({"kind":"exact","changed":false,"runs":[]}));
     }
     if let Some(corrected) = by_hash(expected, actual) {
         apply(actual, &corrected);
-        return true;
+        return Some(json!({"kind":"source_hash","changed":corrected!=observed,"runs":[]}));
     }
     if let Some(corrected) = single_typo(&wanted, &observed) {
         if !supports(expected, actual, &corrected) {
-            return false;
+            return None;
         }
         apply(actual, &corrected);
-        return true;
+        return Some(json!({"kind":"single_typo","changed":true,"runs":[]}));
     }
     if let Some(corrected) = affine(&wanted, &observed) {
         if supports(expected, actual, &corrected) {
+            let changed = corrected != observed;
             apply(actual, &corrected);
-            return true;
+            return Some(json!({"kind":if changed {"affine_offset"} else {"exact"},
+                "changed":changed,"runs":offset_runs(&wanted,&observed)}));
         }
     }
-    false
+    None
+}
+
+pub(super) fn canonicalize(source: &str, target: &str) -> Option<(String, Value)> {
+    let expected = parse(source, true)?;
+    let mut actual = parse(target, false)?;
+    let report = repair_report(&expected, &mut actual)?;
+    if !expected.iter().map(|r| r.id).eq(actual.iter().map(|r| r.id)) {
+        return None;
+    }
+    let mut out = String::new();
+    let mut cursor = 0;
+    for (m, row) in patterns().lenient.find_iter(target).zip(actual) {
+        out.push_str(&target[cursor..m.start()]);
+        out.push_str(&format!("<!-- TSEG_{:06} -->", row.id));
+        cursor = m.end();
+    }
+    out.push_str(&target[cursor..]);
+    Some((out, report))
 }

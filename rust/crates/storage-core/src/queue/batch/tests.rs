@@ -220,3 +220,62 @@ fn paid_batch_response_survives_queue_snapshot_and_owner_change() {
     assert_eq!(residual.payload(), &json!(["epub", epub, chapters[1]]));
     assert!(residual.payload()[3]["recovery_checkpoint"].is_null());
 }
+
+#[test]
+fn paid_publication_registers_only_valid_chapters_and_retries_storage_locally() {
+    use crate::{epub_project::BatchPublication, quality_store::QualityStore};
+    use fuul_source_core::epub_batch::{self, BatchGlossary};
+    let fixture = Fixture::new();
+    let (epub, chapters) = book(&fixture);
+    let queue = Queue::new().unwrap();
+    queue.add("batch", &json!(["epub_batch",epub,chapters]), 0, 0.0).unwrap();
+    queue.claim("worker").unwrap().unwrap();
+    let original = queue.finalization_view("batch","worker").unwrap().unwrap();
+    let source = BatchSource::load(original.payload()).unwrap();
+    let prepared = epub_batch::prepare(&source.chapters).unwrap();
+    let first = prepared[0]["provider_html"].as_str().unwrap().replace("他走进房间。", "Он вошёл в комнату.");
+    let raw = format!("<!-- 0 -->{first}<!-- 1 -->");
+    assert!(queue.save_batch_response(&original,&source,&raw).unwrap());
+    let snapshot = fixture.0.join("paid.sqlite");
+    queue.save_for_epub(&snapshot,&epub).unwrap();
+    let queue = Queue::restore_for_epub(&snapshot,&epub,100.0).unwrap();
+    queue.claim("new-worker").unwrap().unwrap();
+    let paid = queue.finalization_view("batch","new-worker").unwrap().unwrap();
+    let glossary = Vec::new();
+    let versions = Vec::new();
+    let authority = json!({"status":"EMPTY_EXPECTED"});
+    let memories = json!({});
+    let context = BatchGlossary {
+        glossary:&glossary, versions:&versions, folder:"test-project", authority:&authority,
+        snapshots:&memories, enabled:false, advisory_limit:24,
+    };
+    let ids = vec!["done-one".into(),"done-two".into()];
+    let project = fixture.0.join("project");
+    fs::create_dir(&project).unwrap();
+    let target = || BatchPublication { project:&project, output_directory:std::path::Path::new("translated"),
+        suffix:"_ru.xhtml", provider:Some("Gemini"), overwrite:false, now:101.0, completed_ids:&ids };
+    fs::write(project.join("translation_map.json"), b"invalid").unwrap();
+    assert!(queue.publish_paid_batch(&original,target(),&context).unwrap().is_none());
+    assert!(queue.publish_paid_batch(&paid,target(),&context).is_err());
+    assert!(queue.finalization_view("batch","new-worker").unwrap().as_ref()==Some(&paid));
+    fs::write(project.join("translation_map.json"), b"{}").unwrap();
+    let result = queue.publish_paid_batch(&paid,target(),&context).unwrap().unwrap();
+    assert_eq!(result["status"],"BATCH_SETTLED");
+    assert_eq!(result["registered"].as_array().unwrap().len(),1);
+    assert_eq!(result["failed"][0]["path"],chapters[1]);
+    let revision = result["registered"][0]["result"]["revision_id"].as_i64().unwrap();
+    let store = QualityStore::open(&project).unwrap();
+    assert_eq!(store.revisions(&chapters[0]).unwrap().len(),1);
+    assert!(store.revisions(&chapters[1]).unwrap().is_empty());
+    let edges = store.provenance(revision).unwrap();
+    assert_eq!(edges.len(),1);
+    assert_eq!(edges[0]["translated_text"],"Он вошёл в комнату.");
+    let map: serde_json::Value = serde_json::from_slice(&fs::read(project.join("translation_map.json")).unwrap()).unwrap();
+    let output = project.join(map[&chapters[0]]["_ru.xhtml"].as_str().unwrap());
+    let html = fs::read_to_string(output).unwrap();
+    assert!(html.contains("Он вошёл в комнату.") && !html.contains("TSEG_") && !html.contains("TSRC_"));
+    assert!(map[&chapters[1]].is_null());
+    let residual = queue.finalization_view("batch","new-worker").unwrap().unwrap();
+    assert_eq!(residual.payload(),&json!(["epub",epub,chapters[1]]));
+    assert!(queue.publish_paid_batch(&paid,target(),&context).unwrap().is_none());
+}
