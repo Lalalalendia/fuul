@@ -41,7 +41,13 @@ pub(crate) fn persist(input: ProjectChapter<'_>) -> Result<Value> {
     if epub_import::read_original_chapter(Path::new(input.epub), input.chapter)? != input.source {
         return Err("original EPUB changed before publication".into());
     }
-    let target = paths::Target::new(&input)?;
+    let target = paths::Target::new(
+        input.project,
+        input.output_directory,
+        input.epub,
+        input.chapter,
+        input.suffix,
+    )?;
     let _lock = settings_io::lock(&target.map)?;
     let mut map = paths::read_map(&target.map)?;
     paths::check_output(&target.output, html, input.overwrite)?;

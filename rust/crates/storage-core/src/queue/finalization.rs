@@ -113,6 +113,8 @@ impl Queue {
             if expected.payload[0] != "epub"
                 || expected.payload[1].as_str() != Some(input.epub)
                 || expected.payload[2].as_str() != Some(input.chapter)
+                || input.review["task_id"] != expected.parent
+                || input.review["source_hash"] != format!("{:x}", Sha256::digest(input.source.as_bytes()))
                 || expected.debts.is_empty()
                 || expected.debts.iter().any(|debt| debt["status"] != "completed")
             {

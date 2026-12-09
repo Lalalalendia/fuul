@@ -1,5 +1,4 @@
 //! Safe project-relative path resolution and original translation_map format.
-use super::ProjectChapter;
 use crate::{settings_io, Result};
 use serde_json::{json, Value};
 use std::{
@@ -51,30 +50,44 @@ fn append_directories(root: &Path, parts: &Path) -> Result<PathBuf> {
 }
 
 impl Target {
-    pub(super) fn new(input: &ProjectChapter<'_>) -> Result<Self> {
-        if !clean_component(input.suffix) {
+    pub(super) fn new(
+        project: &Path,
+        output_directory: &Path,
+        epub: &str,
+        chapter: &str,
+        suffix: &str,
+    ) -> Result<Self> {
+        if !clean_component(suffix) {
             return Err("unsafe translation suffix".into());
         }
-        let chapter = input.chapter.replace('\\', "/");
+        let chapter = chapter.replace('\\', "/");
         if !chapter.split('/').all(clean_component) {
             return Err("unsafe EPUB chapter path".into());
         }
         let chapter = Path::new(&chapter);
         let stem = chapter.file_stem().and_then(|name| name.to_str()).ok_or("missing chapter stem")?;
-        let filename = format!("{stem}{}", input.suffix);
+        let filename = format!("{stem}{suffix}");
         if !clean_component(&filename) {
             return Err("invalid translated filename".into());
         }
-        fs::create_dir_all(input.project)?;
-        let root = input.project.canonicalize()?;
+        fs::create_dir_all(project)?;
+        let root = project.canonicalize()?;
         let map = root.join("translation_map.json");
         regular_or_missing(&map)?;
         regular_or_missing(&root.join("translation_quality.sqlite"))?;
-        let output_root = append_directories(&root, input.output_directory)?;
+        let output_root = append_directories(&root, output_directory)?;
         let directory = append_directories(&output_root, chapter.parent().unwrap_or(Path::new("")))?;
         let output = directory.join(filename);
+        if output == map
+            || output == root.join("translation_quality.sqlite")
+            || output == root.join("translation_map.json.lock")
+            || output == root.join("translation_quality.sqlite-wal")
+            || output == root.join("translation_quality.sqlite-shm")
+        {
+            return Err("translation target conflicts with project metadata".into());
+        }
         regular_or_missing(&output)?;
-        if output.canonicalize().ok() == Some(Path::new(input.epub).canonicalize()?) {
+        if output.canonicalize().ok() == Some(Path::new(epub).canonicalize()?) {
             return Err("translation cannot overwrite source EPUB".into());
         }
         let relative = output.strip_prefix(&root)?.to_str().ok_or("non-Unicode output path")?.replace('\\', "/");
