@@ -5,12 +5,14 @@ use serde_json::{json, Value};
 
 mod boundaries;
 mod completeness;
+mod context;
 mod preparation;
 mod prompt;
 mod qa;
 
 pub use boundaries::{extract, validate_sequence};
 pub use completeness::validate_completeness;
+pub use context::BatchGlossary;
 pub use preparation::{combined, prepare};
 pub use prompt::build_prompt;
 pub use qa::{lexical_gates, lexical_probe};

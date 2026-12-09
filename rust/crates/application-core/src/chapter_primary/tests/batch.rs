@@ -1,9 +1,9 @@
-use super::super::{batch::run, BatchChapter, Sender};
+use super::super::{batch::{run, run_scoped}, BatchChapter, Sender};
 use super::fixture::Fixture;
 use crate::{types::Result, Execution, KeyLease, Request};
 use fuul_provider_core::transport::Attempt;
-use fuul_source_core::epub_export;
-use fuul_storage_core::queue::Queue;
+use fuul_source_core::{epub_batch::{self, BatchGlossary}, epub_export};
+use fuul_storage_core::queue::{BatchSource, Queue};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
@@ -154,4 +154,62 @@ async fn batch_provider_stop_and_ambiguous_boundaries_do_not_complete_tasks() {
         .finalization_view("batch", "worker")
         .unwrap()
         .is_some());
+}
+
+struct ScopedSender(RecordedBatch);
+
+impl Sender for ScopedSender {
+    async fn send(&mut self, lease: &KeyLease<'_>, request: Request<'_>) -> Result<Execution> {
+        let prompt = request.settings["prompt"].as_str().unwrap();
+        assert!(prompt.contains("### BATCH CHAPTER 0 CONTEXT: OEBPS/one.xhtml"));
+        assert!(prompt.contains("### BATCH CHAPTER 1 CONTEXT: OEBPS/two.xhtml"));
+        assert!(prompt.contains("Кабинет"));
+        assert!(prompt.contains("Окно"));
+        self.0.send(lease, request).await
+    }
+}
+
+#[tokio::test]
+async fn scoped_batch_reuses_paid_response_and_blocks_only_wrong_chapter() {
+    let fixture = Fixture::new();
+    let lease = fixture.session.as_ref().unwrap().lease_key().unwrap().unwrap();
+    let (queue, epub) = batch_book(&fixture);
+    let view = queue.finalization_view("batch", "worker").unwrap().unwrap();
+    let source = BatchSource::load(view.payload()).unwrap();
+    let mut prepared = epub_batch::prepare(&source.chapters).unwrap();
+    for (chapter, (original, target)) in prepared.iter_mut().zip([
+        ("他走进房间。", "Он вошёл в комнату."),
+        ("她打开窗户。", "Она открыла окно."),
+    ]) {
+        let html = chapter["provider_html"].as_str().unwrap().replace(original, target);
+        chapter["provider_html"] = json!(html);
+    }
+    let raw = epub_batch::combined(&prepared).unwrap();
+    let mut sender = ScopedSender(RecordedBatch(Some(json!({"status":"ok","text":raw}))));
+    let glossary = vec![
+        ("房间".into(), json!({"rus":"Комната","note":"локация","enforcement":"strict"})),
+        ("窗户".into(), json!({"rus":"Окно","enforcement":"strict"})),
+        ("她".into(), json!({"rus":"Девушка","authority":"advisory"})),
+    ];
+    let versions = vec![("房间".into(), json!([{"scope":["OEBPS/one.xhtml"],"override":{"rus":"Кабинет"}}]))];
+    let authority = json!({"status":"READY"});
+    let snapshots = json!({});
+    let context = BatchGlossary { glossary:&glossary, versions:&versions, folder:"test-project",
+        authority:&authority, snapshots:&snapshots, enabled:false, advisory_limit:24 };
+    let first = run_scoped(&lease, &queue, input(&fixture,"worker"), Some(&context), &mut sender).await.unwrap();
+    assert_eq!(first["status"], "BATCH_PAID");
+    let snapshot = fixture.root.join("batch-scoped.sqlite");
+    queue.save_for_epub(&snapshot, &epub).unwrap();
+    let recovered = Queue::restore_for_epub(&snapshot, &epub, 100.0).unwrap();
+    recovered.claim("new-worker").unwrap().unwrap();
+    let result = run_scoped(&lease,&recovered,input(&fixture,"new-worker"),Some(&context),&mut sender).await.unwrap();
+    assert_eq!(result["status"], "BATCH_CANDIDATES");
+    assert_eq!(result["chapters"][0]["completeness"]["ok"], true);
+    assert_eq!(result["chapters"][0]["terminology"]["status"], "BLOCKED");
+    assert_eq!(result["chapters"][0]["terminology"]["findings"][0]["code"], "TERM_REQUIRED_MISSING");
+    assert!(result["chapters"][0]["restored_body"].is_null());
+    assert_eq!(result["chapters"][1]["terminology"]["status"], "CHECKED");
+    assert!(result["chapters"][1]["restored_body"].is_string());
+    assert_eq!(fixture.count(), 1);
+    assert!(recovered.finalization_view("batch","new-worker").unwrap().is_some());
 }

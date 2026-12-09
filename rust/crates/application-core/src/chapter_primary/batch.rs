@@ -6,7 +6,7 @@ use crate::{
     session::KeyLease,
     types::{Error, Request, Result},
 };
-use fuul_source_core::epub_batch;
+use fuul_source_core::epub_batch::{self, BatchGlossary};
 use fuul_storage_core::queue::{BatchSource, Finalization, Queue};
 use serde_json::{json, Value};
 
@@ -19,12 +19,34 @@ impl KeyLease<'_> {
     ) -> Result<Value> {
         run(self, queue, input, &mut Live(observer)).await
     }
+
+    /// Use the actual project glossary, version map and chapter memory for
+    /// both the provider prompt and local evaluation of a retained reply.
+    pub async fn process_batch_chapters_scoped(
+        &self,
+        queue: &Queue,
+        input: BatchChapter<'_>,
+        context: &BatchGlossary<'_>,
+        observer: &mut (dyn FnMut(Value) + Send),
+    ) -> Result<Value> {
+        run_scoped(self, queue, input, Some(context), &mut Live(observer)).await
+    }
 }
 
 pub(super) async fn run(
     lease: &KeyLease<'_>,
     queue: &Queue,
     input: BatchChapter<'_>,
+    sender: &mut impl Sender,
+) -> Result<Value> {
+    run_scoped(lease, queue, input, None, sender).await
+}
+
+pub(super) async fn run_scoped(
+    lease: &KeyLease<'_>,
+    queue: &Queue,
+    input: BatchChapter<'_>,
+    context: Option<&BatchGlossary<'_>>,
     sender: &mut impl Sender,
 ) -> Result<Value> {
     if input.request.cancel.is_cancelled() {
@@ -44,12 +66,12 @@ pub(super) async fn run(
     let checkpoint = &metadata["recovery_checkpoint"];
     let source = BatchSource::load(payload).map_err(|_| Error::InvalidConfiguration)?;
     if !checkpoint.is_null() {
-        return resume(queue, &owned, &source, input.worker);
+        return resume(queue, &owned, &source, input.worker, context);
     }
     if !(metadata.is_null() || metadata.is_object()) || !metadata["partial_translation"].is_null() {
         return Ok(json!({"status":"UNSUPPORTED_CHECKPOINT"}));
     }
-    send_fresh(lease, queue, input, sender, &owned, &source).await
+    send_fresh(lease, queue, input, sender, &owned, &source, context).await
 }
 
 fn resume(
@@ -57,6 +79,7 @@ fn resume(
     owned: &Finalization,
     source: &BatchSource,
     worker: &str,
+    context: Option<&BatchGlossary<'_>>,
 ) -> Result<Value> {
     let checkpoint = &owned.payload()[3]["recovery_checkpoint"];
     if checkpoint["mode"] != "batch_html_v1" {
@@ -82,8 +105,18 @@ fn resume(
         Ok(bodies) => {
             let prepared =
                 epub_batch::prepare(&source.chapters).map_err(|_| Error::InvalidConfiguration)?;
-            let chapters =
+            let mut chapters =
                 epub_batch::assess(&prepared, bodies).map_err(|_| Error::InvalidConfiguration)?;
+            if let Some(context) = context {
+                context.apply(&prepared, &mut chapters).map_err(|_| Error::InvalidConfiguration)?;
+            } else {
+                for chapter in &mut chapters {
+                    chapter["terminology"] = json!({"status":"NOT_CHECKED_NO_CONTEXT"});
+                }
+            }
+            if queue.finalization_view(owned.parent(), worker).map_err(|_| Error::Storage)?.as_ref() != Some(owned) {
+                return Ok(json!({"status":"STALE_OWNER"}));
+            }
             Ok(
                 json!({"status":"BATCH_CANDIDATES","chapters":chapters,"attempt":checkpoint["attempt"]}),
             )
@@ -101,9 +134,10 @@ async fn send_fresh(
     sender: &mut impl Sender,
     owned: &Finalization,
     source: &BatchSource,
+    context: Option<&BatchGlossary<'_>>,
 ) -> Result<Value> {
     input.request.allowed()?;
-    let settings = settings(&input, source)?;
+    let settings = settings(&input, source, context)?;
     let execution = sender
         .send(
             lease,
@@ -132,14 +166,18 @@ async fn send_fresh(
     Ok(json!({"status":if saved {"BATCH_PAID"} else {"STALE_OWNER"},"attempt":summary}))
 }
 
-fn settings(input: &BatchChapter<'_>, source: &BatchSource) -> Result<Value> {
+fn settings(input: &BatchChapter<'_>, source: &BatchSource, context: Option<&BatchGlossary<'_>>) -> Result<Value> {
     if !input.request.settings.is_object() {
         return Err(Error::InvalidConfiguration);
     }
     let prepared =
         epub_batch::prepare(&source.chapters).map_err(|_| Error::InvalidConfiguration)?;
     let combined = epub_batch::combined(&prepared).map_err(|_| Error::InvalidConfiguration)?;
-    let prompt = epub_batch::build_prompt(&combined, input.custom_prompt, input.glossary_context)
+    let glossary = match context {
+        Some(context) => context.prompt(&source.chapters).map_err(|_| Error::InvalidConfiguration)?,
+        None => input.glossary_context.to_owned(),
+    };
+    let prompt = epub_batch::build_prompt(&combined, input.custom_prompt, &glossary)
         .map_err(|_| Error::InvalidConfiguration)?;
     if !prompt.contains(&combined) {
         return Err(Error::InvalidConfiguration);

@@ -34,7 +34,7 @@ pub fn prepare(chapters: &[(String, String)]) -> Result<Vec<Value>> {
         }
         out.push(
             json!({"path":path,"source_hash":sha(source),"marked_source":marked,
-            "units":units,"provider_html":provider,"media":media}),
+            "units":units,"provider_html":provider,"media":media,"cleaned_body":body}),
         );
     }
     Ok(out)
