@@ -119,7 +119,7 @@ pub(crate) fn sha256_file(path: &Path) -> Result<String> {
     Ok(format!("{:x}", digest.finalize()))
 }
 
-fn copy_pages(src: &Connection, dst: &mut Connection) -> Result<()> {
+pub(crate) fn copy_pages(src: &Connection, dst: &mut Connection) -> Result<()> {
     let backup = Backup::new(src, dst)?;
     let start = Instant::now();
     loop {
