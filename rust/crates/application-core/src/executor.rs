@@ -41,7 +41,10 @@ impl KeyLease<'_> {
         Fut: Future<Output = TransportResult<Attempt>>,
     {
         input.allowed()?;
-        let model_id = self.session.models.select(&self.session.provider, input.model_id)?;
+        let model_id = self
+            .session
+            .models
+            .select(&self.session.provider, input.model_id)?;
         let input = Request {
             model_id: &model_id,
             ..input

@@ -1,11 +1,7 @@
 //! Apply session-local effects when the worker actually receives a failure.
 //! Durable queue updates, authentication status and session cancellation are
 //! commands for the owning application; never retry the provider here.
-use crate::{
-    session::KeyLease,
-    types::Result,
-    worker_policy,
-};
+use crate::{session::KeyLease, types::Result, worker_policy};
 use serde_json::{json, Value};
 
 impl KeyLease<'_> {

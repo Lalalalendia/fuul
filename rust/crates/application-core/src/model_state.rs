@@ -36,12 +36,7 @@ impl ModelState {
         Ok(())
     }
 
-    pub(crate) fn transient(
-        &self,
-        provider: &Value,
-        actual: &str,
-        error: &Value,
-    ) -> Result<Value> {
+    pub(crate) fn transient(&self, provider: &Value, actual: &str, error: &Value) -> Result<Value> {
         let mut state = self.inner.lock().map_err(|_| Error::Admission)?;
         let state = state.as_mut().ok_or(Error::Admission)?;
         Ok(state.transient_with_models(actual, error, |id| card(provider, id).is_some()))

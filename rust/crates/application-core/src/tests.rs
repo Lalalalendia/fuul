@@ -292,11 +292,17 @@ async fn shared_sticky_failover_changes_actual_rpd_bucket() {
         .unwrap();
     assert_eq!(initial.model_id, "gemini-test");
     let unavailable = failure("PROVIDER_UNAVAILABLE");
-    let one = first.handle_worker_failure("gemini-test", &unavailable).unwrap();
+    let one = first
+        .handle_worker_failure("gemini-test", &unavailable)
+        .unwrap();
     assert_eq!(one["model_failover"]["streak"], 1);
-    let two = second.handle_worker_failure("gemini-test", &unavailable).unwrap();
+    let two = second
+        .handle_worker_failure("gemini-test", &unavailable)
+        .unwrap();
     assert_eq!(two["model_failover"]["switched"], true);
-    let stale = first.handle_worker_failure("gemini-test", &unavailable).unwrap();
+    let stale = first
+        .handle_worker_failure("gemini-test", &unavailable)
+        .unwrap();
     assert_eq!(stale["model_failover"]["stale_failure"], true);
     let completed = second
         .execute_with(input, |_| async {
@@ -308,7 +314,11 @@ async fn shared_sticky_failover_changes_actual_rpd_bucket() {
     assert_eq!(completed.remaining_before, Some(2));
     assert_eq!(completed.remaining_after, Some(1));
     assert_eq!(
-        session.ledger.timestamps("two", "gemini-test").unwrap().len(),
+        session
+            .ledger
+            .timestamps("two", "gemini-test")
+            .unwrap()
+            .len(),
         0
     );
     assert_eq!(
