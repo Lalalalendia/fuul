@@ -27,3 +27,8 @@ optional prettify, and no-text pass-through remain open. Legacy raw child
 tasks must match the exact original two-way split; ambiguous or changed
 source fails closed. No live requests, no new dependencies. Full crash
 atomicity across ledger/snapshot/project files is not claimed.
+
+Two integration tests exercise actual EPUB, RPD ledger, queue snapshot and
+partial repair -> completed chunk -> original chapter assembly, as well as
+changed-source rejection before charging and provider stop without results.
+Locked Linux/Windows CI and strict architecture acceptance are pending.
