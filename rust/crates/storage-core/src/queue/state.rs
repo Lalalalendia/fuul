@@ -56,7 +56,10 @@ impl Queue {
     ) -> Result<Value> {
         self.read(|conn| {
             let revision = self.revision();
-            let mut cache = self.recovery_cache.lock().map_err(|_| "recovery cache poisoned")?;
+            let mut cache = self
+                .recovery_cache
+                .lock()
+                .map_err(|_| "recovery cache poisoned")?;
             if let Some((saved, value)) = cache.as_ref() {
                 if *saved == revision {
                     return Ok(value.clone());

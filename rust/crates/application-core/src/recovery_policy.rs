@@ -83,9 +83,9 @@ impl RecoveryPolicy {
 pub fn primary_units(payload: &Value) -> i64 {
     match payload[0].as_str().unwrap_or("") {
         "epub" => i64::from(!payload[3]["recovery_checkpoint"].is_object()),
-        "epub_batch" => payload[2]
-            .as_array()
-            .map_or(1, |items| i64::try_from(items.len()).unwrap_or(i64::MAX).max(1)),
+        "epub_batch" => payload[2].as_array().map_or(1, |items| {
+            i64::try_from(items.len()).unwrap_or(i64::MAX).max(1)
+        }),
         "raw_text_translation" => 1,
         _ => 0,
     }
@@ -126,7 +126,11 @@ impl State {
     fn continue_safety(&mut self, worker: &str, pending: i64, age: f64) -> Value {
         let safety = self.safety.as_mut().expect("active safety");
         if pending <= safety.target || safety.used >= safety.budget {
-            let reason = if pending <= safety.target { "low-water" } else { "RPD safety budget" };
+            let reason = if pending <= safety.target {
+                "low-water"
+            } else {
+                "RPD safety budget"
+            };
             let announcement = format!(
                 "[RECOVERY-SAFETY] Промежуточный drain завершен ({reason}): pending={pending}, packs={}/{}. Возвращаю приоритет основному переводу.",
                 safety.used, safety.budget
@@ -141,7 +145,13 @@ impl State {
         safety.decision(worker, pending, age)
     }
 
-    fn start_safety(&mut self, worker: &str, pending: i64, age: f64, remaining: Option<i64>) -> Value {
+    fn start_safety(
+        &mut self,
+        worker: &str,
+        pending: i64,
+        age: f64,
+        remaining: Option<i64>,
+    ) -> Value {
         let progress = self.progress.saturating_sub(self.last_flush);
         let Some((reason, target)) = self.config.trigger(pending, progress, age) else {
             return json!({"process":false,"mode":"deferred","pending_count":pending,

@@ -24,7 +24,11 @@ fn fresh_payload(payload: &Value, reason: &str) -> Option<Value> {
     metadata.insert("fresh_retry_used".into(), json!(true));
     metadata.insert(
         "fresh_retry_origin".into(),
-        json!(if reason.is_empty() { "terminal_targeted_recovery" } else { reason }),
+        json!(if reason.is_empty() {
+            "terminal_targeted_recovery"
+        } else {
+            reason
+        }),
     );
     values.truncate(4);
     values[3] = Value::Object(metadata);

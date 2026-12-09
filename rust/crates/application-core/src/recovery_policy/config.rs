@@ -13,8 +13,13 @@ pub(super) struct Config {
 
 impl Config {
     pub(super) fn new(value: &Value) -> Self {
-        let integer = |key: &str, default| value.get(key).map_or(default, |v| v.as_i64().unwrap_or(0));
-        let number = |key: &str, default| value.get(key).map_or(default, |v| v.as_f64().unwrap_or(0.0));
+        let integer =
+            |key: &str, default| value.get(key).map_or(default, |v| v.as_i64().unwrap_or(0));
+        let number = |key: &str, default| {
+            value
+                .get(key)
+                .map_or(default, |v| v.as_f64().unwrap_or(0.0))
+        };
         let high = match integer("high_water", 240) {
             0 => 240,
             n => n.max(1),

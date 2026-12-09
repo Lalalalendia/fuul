@@ -13,12 +13,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 policy = RecoveryPolicy::new(&input["config"]);
                 Value::Null
             }
-            "progress" => json!(policy.note_progress(input["units"].as_i64().unwrap_or_else(|| primary_units(&input["payload"])))),
+            "progress" => json!(policy.note_progress(
+                input["units"]
+                    .as_i64()
+                    .unwrap_or_else(|| primary_units(&input["payload"]))
+            )),
             "start" => {
                 policy.note_pack_started(worker, input["mode"].as_str().unwrap_or(""));
                 Value::Null
             }
-            "decide" => policy.decide(worker, &input["view"], input["remaining"].as_i64(), input["now"].as_f64().unwrap_or(0.0)),
+            "decide" => policy.decide(
+                worker,
+                &input["view"],
+                input["remaining"].as_i64(),
+                input["now"].as_f64().unwrap_or(0.0),
+            ),
             _ => return Err("unknown recovery operation".into()),
         };
         println!("{output}");
