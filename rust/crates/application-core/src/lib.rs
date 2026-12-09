@@ -20,7 +20,7 @@ pub mod worker_policy;
 
 pub use chapter_finalize::{finalize_deferred_chapter, LocalChapter};
 pub use chapter_primary::{
-    batch::BatchChapter, emergency::EmergencyChapter, split::SplitChapter, PrimaryChapter,
+    emergency::EmergencyChapter, split::SplitChapter, BatchChapter, PrimaryChapter,
 };
 pub use chapter_publish::{publish_deferred_chapter, PublishChapter};
 pub use debt_dispatch::{DebtDispatch, DebtReport};
