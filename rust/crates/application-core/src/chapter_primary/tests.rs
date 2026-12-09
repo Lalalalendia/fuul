@@ -6,6 +6,7 @@ use serde_json::{json, Map, Value};
 use std::fs;
 
 mod book;
+mod emergency;
 mod fixture;
 mod split;
 

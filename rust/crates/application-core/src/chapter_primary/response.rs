@@ -5,7 +5,7 @@ use crate::{
     chapter_publish::PublishChapter,
     types::{Error, Execution, Result},
 };
-use fuul_source_core::{chapter_pipeline, primary_debts, translation_coverage};
+use fuul_source_core::{chapter_pipeline, primary_debts};
 use fuul_storage_core::queue::Queue;
 use serde_json::{json, Value};
 
@@ -15,34 +15,11 @@ pub(super) fn save(
     prepared: &Value,
     execution: &Execution,
 ) -> Result<Value> {
-    let outcome = &execution.attempt.outcome;
-    let ok = outcome["status"] == "ok";
-    let partial = outcome["kind"] == "PARTIAL_GENERATION";
-    let attempt = json!({"model_id":execution.model_id,"http_status":execution.attempt.http_status,
-        "status":outcome["status"],"kind":outcome["kind"],"reason":outcome["reason"],
-        "network_partial":outcome["network_partial"],"delay_seconds":outcome["delay_seconds"],
-        "remaining_before":execution.remaining_before,"remaining_after":execution.remaining_after,
-        "key_status_saved":execution.key_status_saved});
-    if !ok && !partial {
+    let (attempt, coverage) = super::attempt::decode(prepared, execution)?;
+    let Some(coverage) = coverage else {
         return Ok(json!({"status":"PROVIDER_STOP","attempt":attempt}));
-    }
-    let raw = outcome[if ok { "text" } else { "partial_text" }]
-        .as_str()
-        .unwrap_or("");
-    let atoms = prepared["atoms"]
-        .as_array()
-        .ok_or(Error::InvalidConfiguration)?;
-    let job = prepared["job_id"]
-        .as_str()
-        .ok_or(Error::InvalidConfiguration)?;
-    let coverage = translation_coverage::reconcile(raw, atoms, job, true)
-        .map_err(|_| Error::InvalidConfiguration)?;
-    translation_coverage::assert_scope(&coverage, atoms)
-        .map_err(|_| Error::InvalidConfiguration)?;
-    if partial && coverage.segments.is_empty() {
-        return Ok(json!({"status":"PROVIDER_STOP","attempt":attempt}));
-    }
-    let checkpoint = json!({"mode":"coverage_v2","coverage":translation_coverage::checkpoint(&coverage),
+    };
+    let checkpoint = json!({"mode":"coverage_v2","coverage":coverage,
         "source_hash":owned.hash,"root_request_id":Value::Null});
     let saved = queue
         .save_primary_response(&owned.view, &checkpoint)
