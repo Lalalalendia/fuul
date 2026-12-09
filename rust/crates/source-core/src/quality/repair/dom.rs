@@ -26,7 +26,11 @@ fn signatures(provenance: &[Value]) -> Result<HashMap<String, Signature>> {
         } else {
             slot.clone()
         };
-        let sig = Signature { fragment, text:field(item,"translated_text"), path:field(item,"target_dom_path") };
+        let sig = Signature {
+            fragment,
+            text: field(item, "translated_text"),
+            path: field(item, "target_dom_path"),
+        };
         if slot.is_empty() || by_slot.get(&slot).is_some_and(|prior| prior != &sig) {
             return Err("contradictory stable provenance slot".into());
         }
@@ -59,8 +63,15 @@ fn path_edit(slot: &DomSlot, current: &str, replacement: &str) -> Result<Edit> {
     if trim(&slot.text) != trim(current) {
         return Err("stable provenance DOM path no longer confirms target".into());
     }
-    let (start, end) = slot.text.find(current).map_or((0,slot.text.len()), |i| (i,i+current.len()));
-    Ok(Edit { start, end, replacement:replacement.to_owned() })
+    let (start, end) = slot
+        .text
+        .find(current)
+        .map_or((0, slot.text.len()), |i| (i, i + current.len()));
+    Ok(Edit {
+        start,
+        end,
+        replacement: replacement.to_owned(),
+    })
 }
 
 fn unique_edit(slots: &[DomSlot], current: &str, replacement: &str) -> Result<(usize, Edit)> {
@@ -68,32 +79,58 @@ fn unique_edit(slots: &[DomSlot], current: &str, replacement: &str) -> Result<(u
         return Err("empty provenance text".into());
     }
     let mut matches = slots.iter().enumerate().flat_map(|(index, slot)| {
-        slot.text.match_indices(current).map(move |(start, _)| (index,start))
+        slot.text
+            .match_indices(current)
+            .map(move |(start, _)| (index, start))
     });
     let (index, start) = matches.next().ok_or("stable target text absent")?;
     if matches.next().is_some() {
         return Err("stable target cannot be located uniquely".into());
     }
-    Ok((index, Edit { start, end:start+current.len(),replacement:replacement.to_owned() }))
+    Ok((
+        index,
+        Edit {
+            start,
+            end: start + current.len(),
+            replacement: replacement.to_owned(),
+        },
+    ))
 }
 
-fn locate(slots: &[DomSlot], stable: &HashMap<String, Signature>, id: &str, text: &str) -> Result<(usize, Edit)> {
+fn locate(
+    slots: &[DomSlot],
+    stable: &HashMap<String, Signature>,
+    id: &str,
+    text: &str,
+) -> Result<(usize, Edit)> {
     if stable.is_empty() {
         let index = id.strip_prefix("TGT_").unwrap_or(id).parse::<usize>()?;
         let slot = slots.get(index).ok_or("target index outside scope")?;
-        return Ok((index, Edit {start:0,end:slot.text.len(),replacement:text.to_owned()}));
+        return Ok((
+            index,
+            Edit {
+                start: 0,
+                end: slot.text.len(),
+                replacement: text.to_owned(),
+            },
+        ));
     }
-    let sig = stable.get(id).ok_or("target slot absent in stable provenance")?;
+    let sig = stable
+        .get(id)
+        .ok_or("target slot absent in stable provenance")?;
     if let Some(slot) = resolved_path(slots, &sig.path) {
-        let index = slots.iter().position(|v| v.id == slot.id).expect("known DOM slot");
-        Ok((index,path_edit(slot,&sig.text,text)?))
+        let index = slots
+            .iter()
+            .position(|v| v.id == slot.id)
+            .expect("known DOM slot");
+        Ok((index, path_edit(slot, &sig.text, text)?))
     } else {
-        unique_edit(slots,&sig.text,text)
+        unique_edit(slots, &sig.text, text)
     }
 }
 
 fn apply_edits(text: &str, edits: &mut [Edit]) -> Result<String> {
-    edits.sort_by_key(|e| (e.start,e.end));
+    edits.sort_by_key(|e| (e.start, e.end));
     let mut result = String::new();
     let mut cursor = 0;
     for edit in edits {
@@ -108,24 +145,31 @@ fn apply_edits(text: &str, edits: &mut [Edit]) -> Result<String> {
     Ok(result)
 }
 
-pub fn apply_replacements(html: &str, replacements: &Value, provenance: &[Value]) -> Result<String> {
+pub fn apply_replacements(
+    html: &str,
+    replacements: &Value,
+    provenance: &[Value],
+) -> Result<String> {
     let replacements = replacements.as_object().ok_or("expected replacement map")?;
     if replacements.is_empty() {
         return Ok(html.to_owned());
     }
     let stable = signatures(provenance)?;
     let mut dom = Fragment::new(html);
-    let slots = visible_slots(&dom,dom.root());
-    let mut edits = BTreeMap::<usize,Vec<Edit>>::new();
+    let slots = visible_slots(&dom, dom.root());
+    let mut edits = BTreeMap::<usize, Vec<Edit>>::new();
     for (id, value) in replacements {
         let text = plain(value)?;
-        let (index, edit) = locate(&slots,&stable,id,text)?;
+        let (index, edit) = locate(&slots, &stable, id, text)?;
         edits.entry(index).or_default().push(edit);
     }
-    let mut expected = slots.iter().map(|slot| slot.text.clone()).collect::<Vec<_>>();
+    let mut expected = slots
+        .iter()
+        .map(|slot| slot.text.clone())
+        .collect::<Vec<_>>();
     for (index, mut edits) in edits {
-        let text = apply_edits(&slots[index].text,&mut edits)?;
-        if !matches!(dom.nodes[slots[index].id].kind,Kind::Text(_)) {
+        let text = apply_edits(&slots[index].text, &mut edits)?;
+        if !matches!(dom.nodes[slots[index].id].kind, Kind::Text(_)) {
             return Err("target is not a visible text node".into());
         }
         dom.nodes[slots[index].id].kind = Kind::Text(text.clone());
@@ -133,24 +177,32 @@ pub fn apply_replacements(html: &str, replacements: &Value, provenance: &[Value]
     }
     let output = dom.html();
     let after = Fragment::new(&output);
-    let actual = visible_slots(&after,after.root());
-    if !expected.iter().map(String::as_str).eq(actual.iter().map(|s| s.text.as_str())) {
+    let actual = visible_slots(&after, after.root());
+    if !expected
+        .iter()
+        .map(String::as_str)
+        .eq(actual.iter().map(|s| s.text.as_str()))
+    {
         return Err("target repair changed visible text outside requested scope".into());
     }
     Ok(output)
 }
 
 pub fn updated_provenance(provenance: &[Value], replacements: &Value) -> Vec<Value> {
-    provenance.iter().cloned().map(|mut item| {
-        let slot = field(&item,"target_slot_id");
-        if let Some(replacement) = replacements.get(&slot) {
-            item["translated_text"] = replacement.clone();
-            item["origin"] = json!("targeted_repair");
-        } else if item.get("origin").is_none() {
-            item["origin"] = json!("translation");
-        }
-        item
-    }).collect()
+    provenance
+        .iter()
+        .cloned()
+        .map(|mut item| {
+            let slot = field(&item, "target_slot_id");
+            if let Some(replacement) = replacements.get(&slot) {
+                item["translated_text"] = replacement.clone();
+                item["origin"] = json!("targeted_repair");
+            } else if item.get("origin").is_none() {
+                item["origin"] = json!("translation");
+            }
+            item
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -161,11 +213,15 @@ mod tests {
     #[test]
     fn exact_path_distinguishes_repeated_text_and_rejects_stale_path() {
         let html = "<body><p>Да.</p><p>Да.</p></body>";
-        let provenance = [json!({"target_slot_id":"S","translated_text":"Да.","target_dom_path":"/body/p[1]/text()[0]"})];
-        let repaired = apply_replacements(html,&json!({"S":"Нет."}),&provenance).unwrap();
-        assert_eq!(repaired,"<body><p>Да.</p><p>Нет.</p></body>");
-        let stale = [json!({"target_slot_id":"S","translated_text":"Нет.","target_dom_path":"/body/p[1]/text()[0]"})];
-        assert!(apply_replacements(html,&json!({"S":"Да."}),&stale).is_err());
+        let provenance = [
+            json!({"target_slot_id":"S","translated_text":"Да.","target_dom_path":"/body/p[1]/text()[0]"}),
+        ];
+        let repaired = apply_replacements(html, &json!({"S":"Нет."}), &provenance).unwrap();
+        assert_eq!(repaired, "<body><p>Да.</p><p>Нет.</p></body>");
+        let stale = [
+            json!({"target_slot_id":"S","translated_text":"Нет.","target_dom_path":"/body/p[1]/text()[0]"}),
+        ];
+        assert!(apply_replacements(html, &json!({"S":"Да."}), &stale).is_err());
     }
 
     #[test]
@@ -175,12 +231,13 @@ mod tests {
             json!({"target_slot_id":"A","translated_text":"Первый"}),
             json!({"target_slot_id":"B","translated_text":"второй"}),
         ];
-        let repaired = apply_replacements(html,&json!({"A":"Новый","B":"третий"}),&provenance).unwrap();
-        assert_eq!(repaired,"<body><p>Новый третий.</p></body>");
+        let repaired =
+            apply_replacements(html, &json!({"A":"Новый","B":"третий"}), &provenance).unwrap();
+        assert_eq!(repaired, "<body><p>Новый третий.</p></body>");
         let overlap = [
             json!({"target_slot_id":"A","translated_text":"Первый второй"}),
             json!({"target_slot_id":"B","translated_text":"второй"}),
         ];
-        assert!(apply_replacements(html,&json!({"A":"Новый","B":"третий"}),&overlap).is_err());
+        assert!(apply_replacements(html, &json!({"A":"Новый","B":"третий"}), &overlap).is_err());
     }
 }

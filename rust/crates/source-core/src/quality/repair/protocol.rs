@@ -6,7 +6,10 @@ use crate::{
 };
 use regex::Regex;
 use serde_json::{json, Map, Value};
-use std::{collections::{HashMap, HashSet}, sync::OnceLock};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::OnceLock,
+};
 
 const REPAIR: &str = r#"You are a Chinese-to-Russian targeted semantic repair editor.
 Repair ONLY the listed TARGET_SLOTS. Do not rewrite, summarize, polish, or reorder any other text.
@@ -28,17 +31,26 @@ Return every requested finding_key exactly once and no unrequested keys.
 "#;
 
 pub fn repair_prompt(payload: &Value) -> Result<String> {
-    Ok(format!("{REPAIR}REPAIR_TARGETS:\n{}",serde_json::to_string_pretty(&payload["repair_targets"])?))
+    Ok(format!(
+        "{REPAIR}REPAIR_TARGETS:\n{}",
+        serde_json::to_string_pretty(&payload["repair_targets"])?
+    ))
 }
 
 pub fn verification_prompt(payload: &Value) -> Result<String> {
-    Ok(format!("{VERIFY}VERIFICATION_TARGETS:\n{}",serde_json::to_string_pretty(&payload["verification_targets"])?))
+    Ok(format!(
+        "{VERIFY}VERIFICATION_TARGETS:\n{}",
+        serde_json::to_string_pretty(&payload["verification_targets"])?
+    ))
 }
 
 pub(super) fn plain(value: &Value) -> Result<&str> {
     static RE: OnceLock<Regex> = OnceLock::new();
     let pattern = RE.get_or_init(|| Regex::new(r"<\s*/?\s*[A-Za-z!][^>]*>").unwrap());
-    let text = value.as_str().filter(|s| !trim(s).is_empty()).ok_or("empty replacement")?;
+    let text = value
+        .as_str()
+        .filter(|s| !trim(s).is_empty())
+        .ok_or("empty replacement")?;
     if pattern.is_match(text) {
         return Err("replacement must be plain text, not HTML".into());
     }
@@ -47,12 +59,18 @@ pub(super) fn plain(value: &Value) -> Result<&str> {
 
 pub fn parse_replacements(raw: &str, payload: &Value) -> Result<Value> {
     let parsed: Value = serde_json::from_str(&clean(raw))?;
-    let rows = parsed["repairs"].as_array().ok_or("expected repairs array")?;
-    let expected = list(&payload["repair_targets"]).iter()
-        .filter_map(|v| v["target_slot_id"].as_str()).collect::<HashSet<_>>();
+    let rows = parsed["repairs"]
+        .as_array()
+        .ok_or("expected repairs array")?;
+    let expected = list(&payload["repair_targets"])
+        .iter()
+        .filter_map(|v| v["target_slot_id"].as_str())
+        .collect::<HashSet<_>>();
     let mut output = Map::new();
     for row in rows {
-        let id = row["target_slot_id"].as_str().ok_or("missing target_slot_id")?;
+        let id = row["target_slot_id"]
+            .as_str()
+            .ok_or("missing target_slot_id")?;
         if !expected.contains(id) || output.contains_key(id) {
             return Err("unexpected or repeated repair target".into());
         }
@@ -68,8 +86,13 @@ pub fn parse_replacements(raw: &str, payload: &Value) -> Result<Value> {
 pub fn build_verification(payload: &Value, replacements: &Value) -> Result<Value> {
     let mut targets = Vec::new();
     for repair in list(&payload["repair_targets"]) {
-        let id = repair["target_slot_id"].as_str().ok_or("missing repair slot")?;
-        let text = replacements.get(id).filter(|v| !v.is_null()).ok_or("missing replacement for verify")?;
+        let id = repair["target_slot_id"]
+            .as_str()
+            .ok_or("missing repair slot")?;
+        let text = replacements
+            .get(id)
+            .filter(|v| !v.is_null())
+            .ok_or("missing replacement for verify")?;
         for finding in list(&repair["findings"]) {
             targets.push(json!({
                 "finding_key":finding["finding_key"],"target_slot_id":id,
@@ -89,29 +112,43 @@ fn verdict(row: &Value, target: &Value) -> Result<Value> {
         return Err("verdict references a foreign target slot".into());
     }
     let status = field(row, "status").to_uppercase();
-    if !matches!(status.as_str(), "RESOLVED" | "NOT_RESOLVED" | "NEW_LOCAL_REGRESSION" | "UNCERTAIN") {
+    if !matches!(
+        status.as_str(),
+        "RESOLVED" | "NOT_RESOLVED" | "NEW_LOCAL_REGRESSION" | "UNCERTAIN"
+    ) {
         return Err("unknown repair verdict".into());
     }
-    let excerpt = row.get("repaired_excerpt").map_or(Some(""), Value::as_str).ok_or("invalid repaired excerpt")?;
+    let excerpt = row
+        .get("repaired_excerpt")
+        .map_or(Some(""), Value::as_str)
+        .ok_or("invalid repaired excerpt")?;
     let reason = trim(row["reason"].as_str().ok_or("missing verdict reason")?);
-    let repaired = target["repaired_translation"].as_str().ok_or("missing repaired translation")?;
+    let repaired = target["repaired_translation"]
+        .as_str()
+        .ok_or("missing repaired translation")?;
     if reason.is_empty()
         || (excerpt.is_empty() && status != "UNCERTAIN")
         || !repaired.contains(excerpt)
     {
         return Err("unproven repair verdict".into());
     }
-    Ok(json!({"finding_key":row["finding_key"],"target_slot_id":row["target_slot_id"],
-        "status":status,"repaired_excerpt":excerpt,"reason":reason}))
+    Ok(
+        json!({"finding_key":row["finding_key"],"target_slot_id":row["target_slot_id"],
+        "status":status,"repaired_excerpt":excerpt,"reason":reason}),
+    )
 }
 
 pub fn parse_verification(raw: &str, payload: &Value) -> Result<Value> {
     let parsed: Value = serde_json::from_str(&clean(raw))?;
-    let rows = parsed["verdicts"].as_array().ok_or("expected verdicts array")?;
+    let rows = parsed["verdicts"]
+        .as_array()
+        .ok_or("expected verdicts array")?;
     let targets = list(&payload["verification_targets"]);
     let mut expected = HashMap::new();
     for target in targets {
-        let key = target["finding_key"].as_str().ok_or("missing finding key")?;
+        let key = target["finding_key"]
+            .as_str()
+            .ok_or("missing finding key")?;
         if expected.insert(key, target).is_some() {
             return Err("ambiguous verification scope".into());
         }
@@ -127,8 +164,18 @@ pub fn parse_verification(raw: &str, payload: &Value) -> Result<Value> {
     if by_key.len() != expected.len() {
         return Err("missing required verdict".into());
     }
-    let ordered = targets.iter().map(|t| by_key.remove(t["finding_key"].as_str().expect("checked key")).expect("checked verdict")).collect::<Vec<_>>();
-    let statuses = ordered.iter().filter_map(|v| v["status"].as_str()).collect::<HashSet<_>>();
+    let ordered = targets
+        .iter()
+        .map(|t| {
+            by_key
+                .remove(t["finding_key"].as_str().expect("checked key"))
+                .expect("checked verdict")
+        })
+        .collect::<Vec<_>>();
+    let statuses = ordered
+        .iter()
+        .filter_map(|v| v["status"].as_str())
+        .collect::<HashSet<_>>();
     let status = if statuses.len() == 1 && statuses.contains("RESOLVED") {
         "resolved"
     } else if statuses.contains("NOT_RESOLVED") || statuses.contains("NEW_LOCAL_REGRESSION") {

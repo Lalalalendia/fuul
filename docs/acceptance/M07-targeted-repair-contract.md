@@ -19,7 +19,7 @@ publication or manager scheduling in this package.
 
 Direct comparisons against original Python for plan/repair/verify payload,
 prompt, JSON validation, scoped audit filter, HTML DOM equivalence and
-provenance. 73 additional scenarios per OS; two local regression tests cover
+provenance. 75 additional scenarios per OS; two local regression tests cover
 duplicate text with path, stale path and multiple edits in one text node.
 No new dependencies or frozen Python edits.
 

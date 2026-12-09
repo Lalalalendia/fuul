@@ -58,7 +58,10 @@ fn sources_by_slot(payload: &Value) -> HashMap<String, Vec<&Value>> {
     for unit in list(&payload["source_units"]) {
         let paired = list(&unit["target_slot_ids"]);
         if paired.is_empty() {
-            by_slot.entry(field(unit, "target_slot_id")).or_default().push(unit);
+            by_slot
+                .entry(field(unit, "target_slot_id"))
+                .or_default()
+                .push(unit);
         } else {
             for id in paired {
                 if let Some(id) = id.as_str() {
@@ -76,8 +79,10 @@ pub fn plan_from_payload(payload: &Value, audit: &Value) -> Value {
     let mut findings: HashMap<String, Vec<Value>> = HashMap::new();
     if truthy(&audit["completed"]) {
         for finding in list(&audit["findings"]).iter().filter(|f| repairable(f)) {
-            findings.entry(field(&finding["evidence"], "target_slot_id"))
-                .or_default().push(prompt_finding(finding));
+            findings
+                .entry(field(&finding["evidence"], "target_slot_id"))
+                .or_default()
+                .push(prompt_finding(finding));
         }
     }
     let targets = slots.iter().enumerate().filter_map(|(index, slot)| {
@@ -93,7 +98,13 @@ pub fn plan_from_payload(payload: &Value, audit: &Value) -> Value {
     json!({"repair_targets":targets})
 }
 
-pub fn build_plan(source: &str, translated: &str, audit: &Value, document: &str, provenance: &[Value]) -> Result<Value> {
+pub fn build_plan(
+    source: &str,
+    translated: &str,
+    audit: &Value,
+    document: &str,
+    provenance: &[Value],
+) -> Result<Value> {
     let payload = semantic::build_payload(source, translated, document, provenance, &Value::Null)?;
     Ok(plan_from_payload(&payload, audit))
 }
@@ -101,12 +112,20 @@ pub fn build_plan(source: &str, translated: &str, audit: &Value, document: &str,
 /// Remove only original findings explicitly resolved by the scoped verifier.
 /// The caller still owns deterministic gates and final revision acceptance.
 pub fn after_verification(audit: &Value, verification: &Value) -> Value {
-    let resolved = list(&verification["verdicts"]).iter()
+    let resolved = list(&verification["verdicts"])
+        .iter()
         .filter(|v| v["status"] == "RESOLVED")
-        .filter_map(|v| v["finding_key"].as_str()).collect::<HashSet<_>>();
-    let findings = list(&audit["findings"]).iter().filter(|f| !resolved.contains(finding_key(f).as_str()))
-        .cloned().collect::<Vec<_>>();
-    let mut out = audit.as_object().cloned().map_or_else(|| json!({}), Value::Object);
+        .filter_map(|v| v["finding_key"].as_str())
+        .collect::<HashSet<_>>();
+    let findings = list(&audit["findings"])
+        .iter()
+        .filter(|f| !resolved.contains(finding_key(f).as_str()))
+        .cloned()
+        .collect::<Vec<_>>();
+    let mut out = audit
+        .as_object()
+        .cloned()
+        .map_or_else(|| json!({}), Value::Object);
     out["findings"] = json!(findings);
     out["repair_verification"] = verification.clone();
     out["completed"] = json!(true);
