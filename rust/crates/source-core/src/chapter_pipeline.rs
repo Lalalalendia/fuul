@@ -101,20 +101,28 @@ pub fn resume_deferred(
 
 /// Primary worker path with original debt detection before final QC.
 pub fn finish_planned(
-    source: &str, path: &str, job: &str, expected_hash: &str,
-    checkpoint: &Value, chapter_no: i64, document: &str, glossary: &[Value],
+    source: &str,
+    path: &str,
+    job: &str,
+    expected_hash: &str,
+    checkpoint: &Value,
+    chapter_no: i64,
+    document: &str,
+    glossary: &[Value],
 ) -> Result<Value> {
     if expected_hash != sha(source) {
         return Err("INTERNAL_SCOPE_MISMATCH: original changed after prepare".into());
     }
-    let prepared = prepare(source,path,job)?;
+    let prepared = prepare(source, path, job)?;
     let atoms = list(&prepared["atoms"]);
     if atoms.is_empty() {
         return Err("empty source atoms".into());
     }
-    let coverage = translation_coverage::restore(checkpoint,atoms)?;
-    translation_coverage::assert_scope(&coverage,atoms)?;
-    finish_coverage(source,path,&prepared,coverage,chapter_no,document,glossary,true)
+    let coverage = translation_coverage::restore(checkpoint, atoms)?;
+    translation_coverage::assert_scope(&coverage, atoms)?;
+    finish_coverage(
+        source, path, &prepared, coverage, chapter_no, document, glossary, true,
+    )
 }
 
 fn finish_coverage(

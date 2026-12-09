@@ -53,17 +53,24 @@ fn jobs<'a>(scope: &Scope<'_>, raw: &'a [Value]) -> Result<Vec<Job<'a>>> {
 pub fn detect_debts(coverage: &Value, raw: &[Value]) -> Result<Vec<Value>> {
     let result = json!({"coverage":coverage,"debts":raw});
     let scope = Scope::new(&result)?;
-    detect::collect(&result,&scope)
+    detect::collect(&result, &scope)
 }
 
 /// Materialize already detected debts, preserving exact source ownership.
 pub fn materialize(parent: &str, chapter: &str, result: &Value) -> Result<Vec<Value>> {
     let scope = Scope::new(result)?;
     let raw = list(&result["debts"]);
-    let structural = raw.iter().filter(|d| matches!(d["debt_kind"].as_str(),Some("missing" | "alignment"))).count();
-    let mut planned = if structural > 1 { cluster::coalesce(&scope,raw.to_vec())? } else { raw.to_vec() };
+    let structural = raw
+        .iter()
+        .filter(|d| matches!(d["debt_kind"].as_str(), Some("missing" | "alignment")))
+        .count();
+    let mut planned = if structural > 1 {
+        cluster::coalesce(&scope, raw.to_vec())?
+    } else {
+        raw.to_vec()
+    };
     if planned.len() == 1 {
-        stabilize::expand(&scope,&mut planned[0])?;
+        stabilize::expand(&scope, &mut planned[0])?;
     }
     let jobs = jobs(&scope, &planned)?;
     let occupied = jobs
@@ -99,7 +106,7 @@ pub fn materialize(parent: &str, chapter: &str, result: &Value) -> Result<Vec<Va
             "segment_origins":job.ids.iter().map(|id| scope.segments.get(id)
                 .map_or_else(|| "missing".to_owned(), |segment| field(segment,"origin"))).collect::<Vec<_>>(),
             "reason":field(job.raw,"reason"),"root_request_id":Value::Null});
-        for key in ["phase_shift_window","completeness_stabilization"] {
+        for key in ["phase_shift_window", "completeness_stabilization"] {
             if let Some(value) = job.raw.get(key) {
                 payload[key] = value.clone();
             }

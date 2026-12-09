@@ -104,8 +104,16 @@ enum Recovery {
 fn collect(view: &Finalization, job: &str, chapter: &str) -> Result<Recovery> {
     let mut completed = Vec::new();
     let checkpoint = &view.payload()[3]["recovery_checkpoint"];
-    let applied = checkpoint["_fuul_applied_debts"].as_array().map(Vec::as_slice).unwrap_or(&[]);
-    if applied.iter().any(|id| !view.debts().iter().any(|debt| debt["debt_id"] == *id && debt["status"] == "completed")) {
+    let applied = checkpoint["_fuul_applied_debts"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    if applied.iter().any(|id| {
+        !view
+            .debts()
+            .iter()
+            .any(|debt| debt["debt_id"] == *id && debt["status"] == "completed")
+    }) {
         return Err(Error::InvalidConfiguration);
     }
     let mut failed = false;

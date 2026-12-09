@@ -1,5 +1,7 @@
 //! Offline debt prompt, response and runway parity adapter.
-use fuul_source_core::{book_text::Result, debt_prompt, debt_response, primary_debts, request_budget};
+use fuul_source_core::{
+    book_text::Result, debt_prompt, debt_response, primary_debts, request_budget,
+};
 use serde_json::{json, Value};
 use std::io::{self, BufRead};
 
@@ -19,7 +21,7 @@ fn run(input: &Value) -> Result<Value> {
             let mut result = input["result"].clone();
             let raw = result["debts"].as_array().ok_or("missing debt list")?;
             result["debts"] = json!(primary_debts::detect_debts(&result["coverage"], raw)?);
-            let mut jobs = primary_debts::materialize("parent","chapter.xhtml",&result)?;
+            let mut jobs = primary_debts::materialize("parent", "chapter.xhtml", &result)?;
             for job in &mut jobs {
                 job.as_object_mut().ok_or("invalid job")?.remove("debt_id");
             }
