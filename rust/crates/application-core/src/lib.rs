@@ -6,6 +6,7 @@ mod policy;
 mod quota;
 mod session;
 mod types;
+pub mod worker_policy;
 
 pub use session::{KeyLease, Session};
 pub use types::{Error, Execution, Request};

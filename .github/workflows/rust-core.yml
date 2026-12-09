@@ -90,6 +90,7 @@ jobs:
           python tools/migration/parity/run_rpd_ledger.py --candidate "rust/target/debug/rpd_ledger_probe${suffix}" --out core-evidence/rpd-ledger
           python tools/migration/parity/run_network_quota.py --candidate "rust/target/debug/network_quota_probe${suffix}" --out core-evidence/network-quota
           python tools/migration/parity/run_gemini_response.py --candidate "rust/target/debug/gemini_response_probe${suffix}" --out core-evidence/gemini-response
+          python tools/migration/parity/run_worker_policy.py --candidate "rust/target/debug/worker_policy_probe${suffix}" --out core-evidence/worker-policy
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
