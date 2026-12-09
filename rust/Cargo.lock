@@ -350,6 +350,7 @@ name = "fuul-application-core"
 version = "0.1.0"
 dependencies = [
  "fuul-provider-core",
+ "fuul-source-core",
  "fuul-storage-core",
  "serde_json",
  "tokio",

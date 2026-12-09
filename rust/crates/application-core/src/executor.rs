@@ -86,7 +86,14 @@ impl KeyLease<'_> {
         }
         let model = session.model(input.model_id)?;
         self.check_saved_quota(input.model_id)?;
-        let settings = policy::role_settings(input.settings, input.role);
+        let mut settings = policy::role_settings(input.settings, input.role);
+        // Repair packs use the full output allowance of the actual selected
+        // model, including a fallback selected after planning.
+        if settings["_fuul_model_output_limit"] == true {
+            let limit = policy::integer(&model["max_output_tokens"]);
+            settings["max_output_tokens"] =
+                serde_json::json!(if limit == 0 { 8192 } else { limit.max(1) });
+        }
         let token_cost = policy::envelope(model, &session.provider, &settings)?;
         let prepared = session
             .client
