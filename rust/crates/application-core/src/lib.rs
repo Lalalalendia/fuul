@@ -19,7 +19,7 @@ mod worker_effects;
 pub mod worker_policy;
 
 pub use chapter_finalize::{finalize_deferred_chapter, LocalChapter};
-pub use chapter_primary::{split::SplitChapter, PrimaryChapter};
+pub use chapter_primary::{emergency::EmergencyChapter, split::SplitChapter, PrimaryChapter};
 pub use chapter_publish::{publish_deferred_chapter, PublishChapter};
 pub use debt_dispatch::{DebtDispatch, DebtReport};
 pub use session::{KeyLease, Session};

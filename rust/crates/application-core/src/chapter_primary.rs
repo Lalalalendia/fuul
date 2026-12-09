@@ -8,6 +8,8 @@ use crate::{
 use fuul_storage_core::queue::Queue;
 use serde_json::{json, Value};
 
+mod attempt;
+pub(crate) mod emergency;
 mod response;
 mod scope;
 pub(crate) mod split;

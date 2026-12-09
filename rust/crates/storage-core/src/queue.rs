@@ -2,6 +2,9 @@
 mod checkpoint;
 mod chunk_assembly;
 mod chunk_rows;
+mod chunk_recovery;
+mod chunk_source;
+mod chunk_worker;
 mod debt;
 mod debt_claim;
 mod debt_policy;
@@ -23,6 +26,7 @@ mod tasks;
 pub use checkpoint::Checkpoint;
 pub use chunk_assembly::AssemblyTarget;
 pub use chunk_rows::ChunkSet;
+pub use chunk_source::emergency_source;
 pub use finalization::Finalization;
 pub use identity::epub_signature;
 pub use planning::SeedReport;
