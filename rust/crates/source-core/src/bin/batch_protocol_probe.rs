@@ -35,6 +35,7 @@ fn run(v: &Value) -> Result<Value> {
             &v["exact"],
             v["alignment"].as_bool(),
         ),
+        "context_prompt" => context_prompt(v)?,
         "prepare" => {
             let chapters: Vec<(String, String)> = serde_json::from_value(v["chapters"].clone())?;
             let prepared = epub_batch::prepare(&chapters)?;
@@ -42,6 +43,23 @@ fn run(v: &Value) -> Result<Value> {
         }
         _ => return Err("unknown batch protocol operation".into()),
     })
+}
+
+fn context_prompt(v: &Value) -> Result<Value> {
+    use fuul_source_core::glossary_discovery::parse_object;
+    let chapters: Vec<(String, String)> = serde_json::from_value(v["chapters"].clone())?;
+    let glossary = parse_object(v["glossary"].as_str().unwrap_or("{}"))?;
+    let versions = parse_object(v["versions"].as_str().unwrap_or("{}"))?;
+    let context = epub_batch::BatchGlossary {
+        glossary: &glossary,
+        versions: &versions,
+        folder: v["folder"].as_str().unwrap_or(""),
+        authority: &v["authority"],
+        snapshots: &v["snapshots"],
+        enabled: v["enabled"].as_bool().unwrap_or(false),
+        advisory_limit: 24,
+    };
+    Ok(json!(context.prompt(&chapters)?))
 }
 
 fn main() {

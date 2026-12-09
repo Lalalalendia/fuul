@@ -249,6 +249,45 @@ def entity_cases(add):
         gates.compile_translation_context = original_compile
 
 
+
+def scoped_context_cases(add):
+    from full_cycle_app.translation.gemini.utils import translation_context as tc
+    from full_cycle_app.translation.gemini.utils.language_tools import GlossaryRegexService
+    from full_cycle_app.translation.gemini.core.prepared_chapter import clear_prepared_chapter_cache
+    from run_translation_context import version_method, normalize_prompt
+
+    method = version_method()
+    glossary = {
+        "宫殿": {"rus":"Дворец","note":"локация","authority":"required","scope":"project"},
+        "李明": {"rus":"Ли Мин","note":"type=person","authority":"required"},
+        "龙": {"rus":"Дракон","authority":"advisory","scope":"global"},
+    }
+    versions = {"宫殿":[{"scope":["b.xhtml"],"override":{"rus":"Храм"}}]}
+    chapters = [
+        ("a.xhtml", "<html><head><title>HiddenTerm</title></head><body><p>李明走进宫殿。</p></body></html>"),
+        ("b.xhtml", "<body><p>宫殿有龙。</p></body>"),
+        ("c.xhtml", "<body><p>无相关词。</p></body>"),
+    ]
+    for selected, authority in [
+        (chapters, {"status":"READY"}),
+        (chapters[:2], {"status":"READY_WITH_WARNINGS","unresolved_target_keys":["李明"]}),
+        (chapters, {"status":"FAILED"}),
+        (chapters[2:], {"status":"READY"}),
+        (list(reversed(chapters)), {"status":"READY"}),
+        (chapters, None),
+    ]:
+        clear_prepared_chapter_cache()
+        ctx = SimpleNamespace(global_glossary=glossary, glossary_authority=authority,
+            version_map=versions, output_folder="fixture-output", chapter_context_enabled=False,
+            chapter_context_data={}, regex_service=GlossaryRegexService(glossary))
+        ctx._apply_versioning = lambda base, scope, ctx=ctx: method(ctx, base, scope)
+        expected = tc.format_batch_translation_context(ctx,
+            [dict(chapter=path,html=source) for path,source in selected])
+        add("context_prompt", normalize_prompt(expected), chapters=selected,
+            glossary=json.dumps(glossary,ensure_ascii=False), versions=json.dumps(versions,ensure_ascii=False),
+            authority=authority, folder="fixture-output", snapshots={}, enabled=False)
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--candidate",required=True,type=Path)
@@ -261,6 +300,7 @@ def main():
     completeness_cases(add)
     lexical_cases(add)
     entity_cases(add)
+    scoped_context_cases(add)
     o=oracle()
     for raw,last in [
         ("",3),("<!-- 0 -->a<!-- 1 -->b<!-- 2 -->",2),
@@ -319,6 +359,10 @@ def main():
     run=subprocess.run([str(args.candidate.resolve())],input=raw,encoding="utf-8",capture_output=True,check=True)
     actual=[json.loads(line) for line in run.stdout.splitlines()]
     assert len(actual)==len(cases),(len(actual),len(cases))
+    from run_translation_context import normalize_prompt
+    for (case, _), received in zip(cases, actual):
+        if case["op"] == "context_prompt" and received["ok"]:
+            received["data"] = normalize_prompt(received["data"])
     failures=[dict(case=case,expected=expected,actual=received) for (case,expected),received in zip(cases,actual)
         if received!=expected and (expected["ok"] or received["ok"])]
     report=dict(total=len(cases),passed=len(cases)-len(failures),failed=len(failures),failures=failures)
