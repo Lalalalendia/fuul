@@ -1,6 +1,6 @@
 use fuul_source_core::{
-    book_text::Result, request_budget as b, source_snapshot as s, translation_atoms as a,
-    translation_prompt,
+    book_text::Result, chapter_split, request_budget as b, source_snapshot as s,
+    translation_atoms as a, translation_prompt,
 };
 use serde_json::{json, Value};
 use std::io::{self, BufRead};
@@ -27,6 +27,22 @@ fn run(v: &Value) -> Result<Value> {
                 return Err("nonpositive cap".into());
             }
             json!(s::split(text, cap as usize)?)
+        }
+        "dom_split_units" | "dom_split_ratio" => {
+            let result = if strv(v, "op") == "dom_split_units" {
+                chapter_split::by_units(html, n(v, "target", 1).max(1) as usize)?
+            } else {
+                chapter_split::by_ratio(html, v["ratio"].as_f64().unwrap_or(0.5))?
+            };
+            json!(result.map(|s| (s.left, s.right, s.merge_path)))
+        }
+        "dom_merge" => {
+            let path: Vec<usize> = serde_json::from_value(v["merge_path"].clone())?;
+            json!(chapter_split::merge(
+                strv(v, "left"),
+                strv(v, "right"),
+                &path
+            )?)
         }
         "classify" => s::classify_text(text),
         "hint" => json!(s::tail_hint(text)),
