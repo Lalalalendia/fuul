@@ -160,7 +160,11 @@ pub fn bind_durable_provenance(
 
 /// Pre-provider and publication mapping use the same exact text and
 /// ordered source-unit identity check.
-pub fn canonical_source_ids(atoms: &[Value], document: &str, units: &[Value]) -> Result<Vec<Value>> {
+pub fn canonical_source_ids(
+    atoms: &[Value],
+    document: &str,
+    units: &[Value],
+) -> Result<Vec<Value>> {
     let mut selected: Vec<_> = units
         .iter()
         .filter(|unit| unit["translation_order"].as_i64().is_some())
@@ -176,5 +180,8 @@ pub fn canonical_source_ids(atoms: &[Value], document: &str, units: &[Value]) ->
     {
         return Err("INTERNAL_SCOPE_MISMATCH: canonical source-unit mapping".into());
     }
-    Ok(selected.iter().map(|unit| unit["source_unit_id"].clone()).collect())
+    Ok(selected
+        .iter()
+        .map(|unit| unit["source_unit_id"].clone())
+        .collect())
 }

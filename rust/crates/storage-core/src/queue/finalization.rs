@@ -35,7 +35,8 @@ impl Finalization {
     }
 
     fn has_local_completion(&self) -> bool {
-        !self.debts.is_empty() || self.payload[3]["recovery_checkpoint"]["_fuul_primary_complete"] == true
+        !self.debts.is_empty()
+            || self.payload[3]["recovery_checkpoint"]["_fuul_primary_complete"] == true
     }
 }
 

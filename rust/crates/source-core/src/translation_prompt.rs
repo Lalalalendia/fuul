@@ -2,7 +2,8 @@
 //! Pure request preparation; caller supplies the filtered glossary and scope.
 use crate::{
     book_text::{trim, Result},
-    glossary_discovery as g, translation_atoms, translation_unicode::casefold,
+    glossary_discovery as g, translation_atoms,
+    translation_unicode::casefold,
 };
 use regex::Regex;
 use serde_json::{json, Value};
@@ -278,16 +279,40 @@ pub fn generation_prompt(
     ]))
 }
 
-
 /// Original literary-only filter; custom formatting directives cannot
 /// replace the machine-owned coverage/DOM contract.
 pub fn unit_style(custom: &str) -> String {
-    const BANNED: &[&str] = &["html", "dom", "tag", "tseg", "tsrc", "json", "output contract",
-        "source fragment", "formatting_examples", "dash_logic_example", "trigger operator",
-        "u+2500", "unit_id", "source_units", "source_atoms", "```",
-        "<glossary>", "</glossary>", "{glossary}"];
-    const HEADINGS: &[&str] = &["style", "стил", "objective", "цель", "content", "содерж",
-        "literary", "литератур"];
+    const BANNED: &[&str] = &[
+        "html",
+        "dom",
+        "tag",
+        "tseg",
+        "tsrc",
+        "json",
+        "output contract",
+        "source fragment",
+        "formatting_examples",
+        "dash_logic_example",
+        "trigger operator",
+        "u+2500",
+        "unit_id",
+        "source_units",
+        "source_atoms",
+        "```",
+        "<glossary>",
+        "</glossary>",
+        "{glossary}",
+    ];
+    const HEADINGS: &[&str] = &[
+        "style",
+        "стил",
+        "objective",
+        "цель",
+        "content",
+        "содерж",
+        "literary",
+        "литератур",
+    ];
     static PLACEHOLDER: OnceLock<Regex> = OnceLock::new();
     let placeholder = PLACEHOLDER.get_or_init(|| Regex::new(r"\{[A-Za-z_][^}]{0,80}\}").unwrap());
     let mut kept = Vec::new();
@@ -295,7 +320,8 @@ pub fn unit_style(custom: &str) -> String {
     for raw in custom.lines() {
         let line = trim(raw);
         let lower = casefold(line);
-        if line.is_empty() || BANNED.iter().any(|token| lower.contains(token))
+        if line.is_empty()
+            || BANNED.iter().any(|token| lower.contains(token))
             || placeholder.is_match(line)
             || line.starts_with('#') && !HEADINGS.iter().any(|token| lower.contains(token))
         {
@@ -330,9 +356,11 @@ pub fn coverage_prompt(atoms: &[Value], job: &str, custom: &str, glossary: &str)
     if template.is_empty() {
         return Err("missing original translation_unit_prompt".into());
     }
-    let prompt = template.replace("{glossary_context}", glossary)
+    let prompt = template
+        .replace("{glossary_context}", glossary)
         .replace("{style_guidance}", &unit_style(custom))
-        .replace("{source_atoms}", &source).replace("{source_units}", &source)
+        .replace("{source_atoms}", &source)
+        .replace("{source_units}", &source)
         .replace("{job_id}", job);
     let block = format!("{DOMAIN_INVARIANT}RENDER_DOMAIN_CONTRACT:\n{contract}\n\n");
     let marker = "SOURCE_ATOMS_JSON:\n";

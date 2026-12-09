@@ -60,7 +60,10 @@ fn run(v: &Value) -> Result<Value> {
             v["include_job"].as_bool().unwrap_or(false)
         )?),
         "coverage_prompt" => json!(translation_prompt::coverage_prompt(
-            atoms, strv(v,"job"), strv(v,"custom"), strv(v,"glossary")
+            atoms,
+            strv(v, "job"),
+            strv(v, "custom"),
+            strv(v, "glossary")
         )?),
         "meaningful" => json!([
             a::meaningful_target(strv(v, "target")),

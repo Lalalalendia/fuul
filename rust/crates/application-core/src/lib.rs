@@ -2,8 +2,8 @@
 //! this layer owns the request gates, never hidden retries or chapter writes.
 mod admission;
 mod chapter_finalize;
-mod chapter_publish;
 mod chapter_primary;
+mod chapter_publish;
 mod debt_dispatch;
 mod executor;
 mod key_admission;
@@ -18,8 +18,8 @@ mod worker_effects;
 pub mod worker_policy;
 
 pub use chapter_finalize::{finalize_deferred_chapter, LocalChapter};
-pub use chapter_publish::{publish_deferred_chapter, PublishChapter};
 pub use chapter_primary::PrimaryChapter;
+pub use chapter_publish::{publish_deferred_chapter, PublishChapter};
 pub use debt_dispatch::{DebtDispatch, DebtReport};
 pub use session::{KeyLease, Session};
 pub use types::{Error, Execution, Request};
