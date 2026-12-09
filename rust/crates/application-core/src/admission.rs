@@ -1,5 +1,5 @@
 //! Cancellation-safe ownership of queued tickets and admitted permits.
-use crate::{Error, Request, Result};
+use crate::types::{Error, Request, Result};
 use fuul_provider_core::{
     network::{self, Outcome},
     network_registry::Shared,

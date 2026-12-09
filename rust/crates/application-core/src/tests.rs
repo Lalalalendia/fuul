@@ -8,8 +8,11 @@ use fuul_provider_core::{
 use serde_json::{json, Value};
 use std::{
     path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
+
+static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture {
     session: Option<Session>,
@@ -19,10 +22,15 @@ struct Fixture {
 impl Fixture {
     fn new(rpd: i64, rpm: i64) -> Self {
         let path = std::env::temp_dir().join(format!(
-            "fuul-executor-{}-{}",
+            "fuul-executor-{}-{}-{}",
             std::process::id(),
-            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos(),
+            NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed)
         ));
+        std::fs::create_dir(&path).unwrap();
         let provider = json!({"models":{"test":{"id":"gemini-test","rpd":rpd,"rpm":rpm,
             "max_output_tokens":100,"min_thinking_budget":false}}});
         let session = Session::open(
@@ -33,7 +41,10 @@ impl Fixture {
             Config::new(2, 0.0),
         )
         .unwrap();
-        Self { session: Some(session), path }
+        Self {
+            session: Some(session),
+            path,
+        }
     }
 
     fn session(&self) -> &Session {
@@ -52,7 +63,13 @@ impl Fixture {
 impl Drop for Fixture {
     fn drop(&mut self) {
         self.session.take();
-        std::fs::remove_dir_all(&self.path).unwrap();
+        if let Err(error) = std::fs::remove_dir_all(&self.path) {
+            if std::thread::panicking() {
+                eprintln!("fixture cleanup after test failure: {error}");
+            } else {
+                panic!("fixture cleanup failed: {error}");
+            }
+        }
     }
 }
 
@@ -84,23 +101,41 @@ async fn role_reserve_and_actual_charge() {
     let drain = Cancellation::default();
     let settings = json!({"prompt":"test"});
     let input = request(&settings, &cancel, &drain);
-    let audit = Request { role: "semantic_audit", ..input };
+    let audit = Request {
+        role: "semantic_audit",
+        ..input
+    };
     assert!(matches!(
-        lease.execute_with(audit, |_| async { panic!("budget must block") }).await,
-        Err(Error::Budget { remaining: 2, required: 3 })
+        lease
+            .execute_with(audit, |_| async { panic!("budget must block") })
+            .await,
+        Err(Error::Budget {
+            remaining: 2,
+            required: 3
+        })
     ));
     assert_eq!(fixture.count(), 0);
-    let repair = Request { role: "targeted_repair", ..input };
+    let repair = Request {
+        role: "targeted_repair",
+        ..input
+    };
     let completed = lease
-        .execute_with(repair, |_| async { Ok(attempt(json!({"status":"ok","text":"ok"}))) })
+        .execute_with(repair, |_| async {
+            Ok(attempt(json!({"status":"ok","text":"ok"})))
+        })
         .await
         .unwrap();
     assert_eq!(completed.remaining_before, Some(2));
     assert_eq!(completed.remaining_after, Some(1));
     assert_eq!(fixture.count(), 1);
     assert!(matches!(
-        lease.execute_with(repair, |_| async { panic!("reserve must block") }).await,
-        Err(Error::Budget { remaining: 1, required: 2 })
+        lease
+            .execute_with(repair, |_| async { panic!("reserve must block") })
+            .await,
+        Err(Error::Budget {
+            remaining: 1,
+            required: 2
+        })
     ));
     drop(lease);
     assert!(session.lease_key().unwrap().is_some());
@@ -116,18 +151,24 @@ async fn before_start_cancel_drain_and_invalid_envelope() {
     let bad = json!({"max_output_tokens":101});
     let input = request(&bad, &cancel, &drain);
     assert!(matches!(
-        lease.execute_with(input, |_| async { panic!("envelope must block") }).await,
+        lease
+            .execute_with(input, |_| async { panic!("envelope must block") })
+            .await,
         Err(Error::InvalidEnvelope)
     ));
     drain.cancel();
     let input = request(&settings, &cancel, &drain);
     assert!(matches!(
-        lease.execute_with(input, |_| async { panic!("drain must block") }).await,
+        lease
+            .execute_with(input, |_| async { panic!("drain must block") })
+            .await,
         Err(Error::Draining)
     ));
     cancel.cancel();
     assert!(matches!(
-        lease.execute_with(input, |_| async { panic!("cancel must block") }).await,
+        lease
+            .execute_with(input, |_| async { panic!("cancel must block") })
+            .await,
         Err(Error::Cancelled)
     ));
     assert_eq!(fixture.count(), 0);
@@ -149,14 +190,29 @@ async fn transport_outcomes_keep_charge_and_release_inflight() {
     ];
     for (index, result) in results.into_iter().enumerate() {
         let expected = result.clone();
-        let completed = lease.execute_with(input, |_| async { Ok(attempt(result)) }).await.unwrap();
+        let completed = lease
+            .execute_with(input, |_| async { Ok(attempt(result)) })
+            .await
+            .unwrap();
         assert_eq!(completed.attempt.outcome, expected);
         assert_eq!(fixture.count(), index + 1);
-        assert_eq!(session.network.lock().unwrap().snapshot(session.clock.elapsed().as_secs_f64())["inflight"], 0);
+        assert_eq!(
+            session
+                .network
+                .lock()
+                .unwrap()
+                .snapshot(session.clock.elapsed().as_secs_f64())["inflight"],
+            0
+        );
     }
     assert!(matches!(
-        lease.execute_with(input, |_| async { panic!("no quota") }).await,
-        Err(Error::Budget { remaining: 0, required: 1 })
+        lease
+            .execute_with(input, |_| async { panic!("no quota") })
+            .await,
+        Err(Error::Budget {
+            remaining: 0,
+            required: 1
+        })
     ));
 }
 
@@ -180,11 +236,25 @@ async fn dropped_waiter_and_started_future_release_resources() {
     }
     assert_eq!(fixture.count(), 1);
     drop(active);
-    assert_eq!(session.network.lock().unwrap().snapshot(session.clock.elapsed().as_secs_f64())["inflight"], 0);
+    assert_eq!(
+        session
+            .network
+            .lock()
+            .unwrap()
+            .snapshot(session.clock.elapsed().as_secs_f64())["inflight"],
+        0
+    );
     let waiting = lease.execute_with(input, |_| async { panic!("scheduler must wait") });
-    assert!(tokio::time::timeout(Duration::from_millis(100), waiting).await.is_err());
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), waiting)
+            .await
+            .is_err()
+    );
     let now = session.clock.elapsed().as_secs_f64();
     let buckets = session.schedulers.snapshot(now).unwrap();
-    assert_eq!(buckets.as_object().unwrap().values().next().unwrap()["queue_depth"], 0);
+    assert_eq!(
+        buckets.as_object().unwrap().values().next().unwrap()["queue_depth"],
+        0
+    );
     assert_eq!(fixture.count(), 1);
 }

@@ -1,5 +1,8 @@
 //! RPD preflight and atomic consumption using the original SQLite ledger.
-use crate::{Error, Result, Session, policy};
+use crate::{
+    policy,
+    types::{Error, Result},
+};
 use fuul_provider_core::quota_window;
 use fuul_storage_core::rpd_ledger::{RpdLedger, Scope};
 use serde_json::{json, Value};
@@ -20,8 +23,14 @@ pub(crate) struct Quota {
 }
 
 impl Quota {
-    pub(crate) fn new(session: &Session, key: &str, model: &Value, role: &str) -> Self {
-        let providers = json!({"gemini":session.provider});
+    pub(crate) fn new(
+        ledger: Arc<RpdLedger>,
+        provider: &Value,
+        key: &str,
+        model: &Value,
+        role: &str,
+    ) -> Self {
+        let providers = json!({"gemini":provider});
         let id = model["id"].as_str().unwrap_or("");
         let spec = quota_window::budget_spec(&providers, &json!({"provider":"gemini"}), id);
         let shared = spec["shared"].as_bool().unwrap_or(false).then(|| {
@@ -33,7 +42,7 @@ impl Quota {
                 .collect()
         });
         Self {
-            ledger: session.ledger.clone(),
+            ledger,
             key: key.to_owned(),
             model: id.to_owned(),
             reset: spec["policy"].clone(),

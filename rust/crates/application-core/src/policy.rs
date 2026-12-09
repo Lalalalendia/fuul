@@ -1,6 +1,6 @@
 //! Request validation, role-specific generation settings and health taxonomy
 //! from the immutable Python API handler.
-use crate::{Error, Result};
+use crate::types::{Error, Result};
 use fuul_provider_core::{network::Outcome, scheduler::Limits};
 use serde_json::{json, Value};
 
@@ -29,7 +29,10 @@ pub(crate) fn role_settings(settings: &Value, role: &str) -> Value {
         return result;
     }
     let temperature = match role {
-        "missing_repair" | "alignment_repair" | "missing_unit_repair" | "deterministic_repair"
+        "missing_repair"
+        | "alignment_repair"
+        | "missing_unit_repair"
+        | "deterministic_repair"
         | "targeted_repair" => Some(0.20),
         "completeness_repair" => Some(0.25),
         "repair_verify" | "chapter_context" | "semantic_preflight" => Some(0.15),
@@ -58,10 +61,16 @@ pub(crate) fn envelope(model: &Value, provider: &Value, settings: &Value) -> Res
     let context = model.get("context_length").unwrap_or(&model["context_window"]);
     let ceilings = [
         (tokens, integer(context)),
-        (size.saturating_add(4096), integer(configured(model, provider, "max_request_bytes"))),
+        (
+            size.saturating_add(4096),
+            integer(configured(model, provider, "max_request_bytes")),
+        ),
         (tokens, integer(configured(model, provider, "tpm"))),
     ];
-    if ceilings.into_iter().any(|(cost, cap)| cap > 0 && cost > cap) {
+    if ceilings
+        .into_iter()
+        .any(|(cost, cap)| cap > 0 && cost > cap)
+    {
         return Err(Error::InvalidEnvelope);
     }
     Ok(tokens)

@@ -32,3 +32,13 @@ transport loopback tests and Python comparisons remain mandatory. Full
 executor-versus-Python comparison, integrated real TLS/proxy, full settings
 overrides, worker error counters/rotation, sticky failover and chapter queue
 execution remain open. No production acceptance or external calls claimed.
+
+Initial PR CI: Linux core and backup policy passed; Windows failed with
+test harness exit 0xc0000409, with preceding failed fixtures but no assertion
+detail. Architecture audit found 7 cycle edges, fan-out 9 and complexity 21,
+plus formatting drift in 4 files. Split leaf contracts, session ownership and
+executor; separate admission from commit and outcome. Unique test directories
+use an atomic process-local counter plus exclusive creation; report cleanup
+failure without double panic during unwinding. Timestamp collision is a
+suspected Windows cause, not yet proven. Rerun both OS and architecture before
+acceptance. No gates relaxed.
