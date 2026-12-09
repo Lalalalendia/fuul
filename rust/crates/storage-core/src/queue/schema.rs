@@ -114,7 +114,7 @@ fn backfill_types(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-fn source_chars(payload: &Value) -> i64 {
+pub(crate) fn source_chars(payload: &Value) -> i64 {
     let source = payload["source_texts"]
         .as_array()
         .into_iter()
