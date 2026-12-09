@@ -84,7 +84,7 @@ impl<'a> Scope<'a> {
             .filter(|seg| seen.insert(strings_key(seg)))
             .map(|seg| field(seg, "translation"))
             .filter(|text| !text.trim().is_empty())
-            .map(|text| text.trim().to_owned())
+            .map(|text| if separator.is_empty() { text } else { text.trim().to_owned() })
             .collect::<Vec<_>>().join(separator)
     }
 }

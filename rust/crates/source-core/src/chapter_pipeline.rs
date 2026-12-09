@@ -56,7 +56,7 @@ pub fn finish(
         coverage = translation_coverage::apply_repairs(&coverage, repairs);
     }
     finish_coverage(
-        source, path, &prepared, coverage, chapter_no, document, glossary, true,
+        source, path, &prepared, coverage, chapter_no, document, glossary, false,
     )
 }
 
@@ -95,7 +95,7 @@ pub fn resume_deferred(
     translation_coverage::assert_scope(&coverage, atoms)?;
     let coverage = translation_coverage::apply_checked_repairs(&coverage, repairs)?;
     finish_coverage(
-        source, path, &prepared, coverage, chapter_no, document, glossary,
+        source, path, &prepared, coverage, chapter_no, document, glossary, true,
     )
 }
 

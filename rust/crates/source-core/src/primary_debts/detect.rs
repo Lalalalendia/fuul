@@ -45,7 +45,7 @@ fn legacy(scope: &Scope<'_>, coverage: &Value, job: &str) -> Vec<Value> {
 }
 
 fn valid_domain(scope: &Scope<'_>, ids: &[String]) -> bool {
-    let set = ids.iter().collect::<HashSet<_>>();
+    let set = ids.iter().cloned().collect::<HashSet<_>>();
     ids.iter().all(|id| scope.segments.get(id).is_some_and(|segment| {
         list(&segment["covers"]).iter().all(|id| set.contains(&string(id)))
     }))

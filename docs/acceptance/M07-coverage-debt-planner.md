@@ -21,5 +21,6 @@ original repeated-completeness terminal check is retained; no-progress
 coverage also stops (conservative deviation). No new provider start from
 the local recovery path. Queue snapshot flush is still the manager's job;
 no cross-resource crash atomicity claim. No new dependencies or live calls.
-Pending locked cross-platform CI, architecture gate and residual integration
-test evidence. Batch/split, semantic audit and manager remain open.
+Pending locked cross-platform CI, architecture gate. One additional actual EPUB/queue test exercises a partial
+primary, duplicate neighbor repair, residual completeness window, retained
+history and completion without another primary start. Batch/split, semantic audit and manager remain open.

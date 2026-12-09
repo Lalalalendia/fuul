@@ -45,7 +45,6 @@ fn jobs<'a>(scope: &Scope<'_>, raw: &'a [Value]) -> Result<Vec<Job<'a>>> {
             kind,
         });
     }
-    jobs.sort_by_key(|job| scope.positions[&job.ids[0]]);
     Ok(jobs)
 }
 
