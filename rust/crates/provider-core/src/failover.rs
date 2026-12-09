@@ -48,6 +48,17 @@ impl Failover {
     }
 
     pub fn transient(&mut self, catalog: &Catalog, worker_model: &str, error: &Value) -> Value {
+        self.transient_with_models(worker_model, error, |id| catalog.gemini_card(id).is_some())
+    }
+
+    /// The session can supply the actual configured model cards, including
+    /// runtime discovery, rather than silently using a different catalog.
+    pub fn transient_with_models(
+        &mut self,
+        worker_model: &str,
+        error: &Value,
+        available: impl FnOnce(&str) -> bool,
+    ) -> Value {
         let failure = error["model_id"]
             .as_str()
             .filter(|s| !s.is_empty())
@@ -76,9 +87,7 @@ impl Failover {
         result["streak"] = json!(streak);
         let next = self.chain.get(index + 1);
         result["next_model_id"] = json!(next);
-        if let Some(next) =
-            next.filter(|id| streak >= self.threshold && catalog.gemini_card(id).is_some())
-        {
+        if let Some(next) = next.filter(|id| streak >= self.threshold && available(id)) {
             self.state["active_model_id"] = json!(next);
             self.state["provider_error_streak"] = json!(0);
             self.state["switch_count"] =

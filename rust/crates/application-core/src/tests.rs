@@ -21,6 +21,12 @@ struct Fixture {
 
 impl Fixture {
     fn new(rpd: i64, rpm: i64) -> Self {
+        let provider = json!({"models":{"test":{"id":"gemini-test","rpd":rpd,"rpm":rpm,
+            "max_output_tokens":100,"min_thinking_budget":false}}});
+        Self::with_provider(provider, vec!["synthetic-key".into()])
+    }
+
+    fn with_provider(provider: Value, keys: Vec<String>) -> Self {
         let path = std::env::temp_dir().join(format!(
             "fuul-executor-{}-{}-{}",
             std::process::id(),
@@ -31,12 +37,10 @@ impl Fixture {
             NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed)
         ));
         std::fs::create_dir(&path).unwrap();
-        let provider = json!({"models":{"test":{"id":"gemini-test","rpd":rpd,"rpm":rpm,
-            "max_output_tokens":100,"min_thinking_budget":false}}});
         let session = Session::open(
             provider,
             &json!({}),
-            vec!["synthetic-key".into()],
+            keys,
             &path.join("rpd.sqlite3"),
             Config::new(2, 0.0),
         )
@@ -259,4 +263,96 @@ async fn dropped_waiter_and_started_future_release_resources() {
         0
     );
     assert_eq!(fixture.count(), 1);
+}
+
+fn failure(kind: &str) -> Value {
+    json!({"error":{"kind":kind},"payload":["epub","book","chapter"],"history":{}})
+}
+
+#[tokio::test]
+async fn shared_sticky_failover_changes_actual_rpd_bucket() {
+    let provider = json!({"models":{
+        "primary":{"id":"gemini-test","rpd":10,"rpm":0,"max_output_tokens":100},
+        "fallback":{"id":"gemini-fallback","rpd":2,"rpm":0,"max_output_tokens":100}},
+        "model_failover":{"enabled":true,"provider_error_threshold":2,
+        "chain":["gemini-test","gemini-fallback"]}});
+    let fixture = Fixture::with_provider(provider, vec!["one".into(), "two".into()]);
+    let session = fixture.session();
+    let first = session.lease_key().unwrap().unwrap();
+    let second = session.lease_key().unwrap().unwrap();
+    let cancel = Cancellation::default();
+    let drain = Cancellation::default();
+    let settings = json!({"prompt":"test"});
+    let input = request(&settings, &cancel, &drain);
+    let initial = first
+        .execute_with(input, |_| async {
+            Ok(attempt(json!({"status":"ok","text":"ok"})))
+        })
+        .await
+        .unwrap();
+    assert_eq!(initial.model_id, "gemini-test");
+    let unavailable = failure("PROVIDER_UNAVAILABLE");
+    let one = first.handle_worker_failure("gemini-test", &unavailable).unwrap();
+    assert_eq!(one["model_failover"]["streak"], 1);
+    let two = second.handle_worker_failure("gemini-test", &unavailable).unwrap();
+    assert_eq!(two["model_failover"]["switched"], true);
+    let stale = first.handle_worker_failure("gemini-test", &unavailable).unwrap();
+    assert_eq!(stale["model_failover"]["stale_failure"], true);
+    let completed = second
+        .execute_with(input, |_| async {
+            Ok(attempt(json!({"status":"ok","text":"ok"})))
+        })
+        .await
+        .unwrap();
+    assert_eq!(completed.model_id, "gemini-fallback");
+    assert_eq!(completed.remaining_before, Some(2));
+    assert_eq!(completed.remaining_after, Some(1));
+    assert_eq!(
+        session.ledger.timestamps("two", "gemini-test").unwrap().len(),
+        0
+    );
+    assert_eq!(
+        session
+            .ledger
+            .timestamps("two", "gemini-fallback")
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(session.model_state().unwrap()["switch_count"], 1);
+    assert_eq!(
+        session.model_state().unwrap()["active_model_id"],
+        "gemini-fallback"
+    );
+}
+
+#[test]
+fn auth_quota_and_invalid_request_have_different_effects() {
+    let fixture = Fixture::with_provider(
+        json!({"models":{"test":{"id":"gemini-test","rpd":10}}}),
+        vec!["one".into(), "two".into(), "three".into()],
+    );
+    let session = fixture.session();
+    let first = session.lease_key().unwrap().unwrap();
+    let auth = first
+        .handle_worker_failure("gemini-test", &failure("AUTHENTICATION"))
+        .unwrap();
+    assert_eq!(auth["key_action"], "REJECT_AUTH");
+    assert_eq!(auth["session_action"], "DRAIN_WORKER");
+    drop(first);
+    let second = session.lease_key().unwrap().unwrap();
+    let quota = second
+        .handle_worker_failure("gemini-test", &failure("QUOTA_EXCEEDED"))
+        .unwrap();
+    assert_eq!(quota["key_action"], "EXHAUST_QUOTA");
+    drop(second);
+    let third = session.lease_key().unwrap().unwrap();
+    let config = third
+        .handle_worker_failure("gemini-test", &failure("PROVIDER_REQUEST"))
+        .unwrap();
+    assert_eq!(config["key_action"], "KEEP");
+    assert_eq!(config["session_action"], "CANCEL_SESSION");
+    assert_eq!(session.pool.counts().unwrap()["exhausted"], 2);
+    drop(third);
+    assert_eq!(session.lease_key().unwrap().unwrap().key, "three");
 }

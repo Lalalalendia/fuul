@@ -46,6 +46,8 @@ impl Request<'_> {
 }
 
 pub struct Execution {
+    /// Effective model selected before all quota and scheduler admissions.
+    pub model_id: String,
     pub attempt: Attempt,
     pub remaining_before: Option<i64>,
     pub remaining_after: Option<i64>,
