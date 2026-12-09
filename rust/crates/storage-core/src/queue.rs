@@ -29,4 +29,6 @@ pub use planning::SeedReport;
 pub use state::{Claim, Queue, Requeue};
 
 #[cfg(test)]
+mod emergency_tests;
+#[cfg(test)]
 mod tests;

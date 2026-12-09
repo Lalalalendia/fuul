@@ -32,7 +32,13 @@ Existing Rust offline ownership/overwrite/path restrictions remain.
 
 The queue and project resources are not one crash-atomic transaction:
 failed map/file/revision leaves chunk results available for idempotent retry.
-Queue snapshot flush remains caller-owned. No live calls, no new dependencies.
+Queue snapshot flush remains caller-owned. Two additional SQLite/EPUB integration tests cover rollback on a duplicate
+child ID, stale ownership, inherited error, snapshot restore, corrupt map
+retry, original revision/output, idempotent replacement and cross-book or
+ambiguous legacy sets. No live calls, no new dependencies.
 The independent epub_chunk provider worker and its checkpoint/debt path,
 automatic manager dispatch, emergency retry barrier and full Python end-to-end
 parity remain subsequent work. Require locked Linux/Windows CI.
+
+Current complete-set discovery scans the chunk tasks; manager integration
+can later use a targeted indexed lookup if measurements justify it.
