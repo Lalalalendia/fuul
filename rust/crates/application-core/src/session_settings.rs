@@ -6,10 +6,7 @@ use crate::{
     types::{Error, Result},
 };
 use fuul_provider_core::{network::Config, transport::Attempt};
-use fuul_storage_core::{
-    key_settings::KeySettings,
-    rpd_ledger::RpdLedger,
-};
+use fuul_storage_core::{key_settings::KeySettings, rpd_ledger::RpdLedger};
 use serde_json::Value;
 use std::{path::Path, sync::Arc};
 
