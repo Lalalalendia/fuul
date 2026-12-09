@@ -88,12 +88,47 @@ def cases(env):
             budget=env["PackingBudget"]()
             yield dict(op="runway",count=count,chars=chars,budget=asdict(budget),kinds=kinds,costs=costs), env["estimated_repair_runway"](count,chars,budget,by_kind=kinds,source_chars_by_kind=costs)
 
+def planner_cases():
+    # Execute the original methods directly, without Qt or provider calls.
+    path=ROOT/"src/full_cycle_app/translation/gemini/core/worker_helpers/taskers/epub_chunk/coverage.py"
+    tree=ast.parse(path.read_text(encoding="utf-8"))
+    cls=next(node for node in tree.body if isinstance(node,ast.ClassDef) and node.name=="CoverageOperations")
+    names={"_legacy_alignment_debts","_coverage_completeness_debts","_coverage_debt_jobs"}
+    cls.body=[node for node in cls.body if isinstance(node,ast.FunctionDef) and node.name in names]
+    constants=[node for node in tree.body if isinstance(node,ast.Assign) and
+        any(isinstance(target,ast.Name) and target.id.startswith(("_COMPLETENESS_STABILIZATION_","_STRUCTURAL_PHASE_SHIFT_")) for target in node.targets)]
+    from full_cycle_app.translation.gemini.core.worker_helpers import translation_completeness as comp
+    env=dict(RenderDebt=units.RenderDebt,build_missing_debts=units.build_missing_debts,
+        is_translation_unit_meaningful=comp.is_translation_unit_meaningful,
+        MIN_CHUNK_SLOT_RATIO_SOURCE_CHARS=comp.MIN_CHUNK_SLOT_RATIO_SOURCE_CHARS,
+        MIN_CHUNK_SLOT_TRANSLATION_RATIO=comp.MIN_CHUNK_SLOT_TRANSLATION_RATIO)
+    nodes=[ast.ImportFrom(module="__future__",names=[ast.alias(name="annotations")],level=0),*constants,cls]
+    exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),str(path),"exec"),env)
+    planner=env[cls.name]()
+    for size,holes,legacy,long,short in [
+        (4,[1],[],False,False),(5,[1,2],[],False,False),(5,[1,3],[],False,False),
+        (6,[1,4],[],False,False),(5,[1,2],[1,2],False,False),
+        (15,list(range(1,14)),[],False,False),(5,[1,2],[],True,False),
+        (5,[],[],True,True),(5,[],[],False,False),(5,[1,3],[],True,False),
+        (3,[],[],True,True),(4,[0,3],[],False,False),
+    ]:
+        atoms=[units.SourceAtom("j",str(i),("原文"*300 if long else "原文")+str(i),i,
+            chapter_id="chapter.xhtml",render_domain_id=f"d{i}") for i in range(size)]
+        segments=[units.TargetSegment("j",str(i),(str(i),),
+            "Кратко" if short and i==size//2 else ("Полноценный перевод текста. "*100 if long else f"Перевод {i}"))
+            for i in range(size) if i not in holes]
+        coverage=units.CoverageMap("j",tuple(atoms),segments,[str(i) for i in holes],[],[str(i) for i in legacy])
+        expected=planner._coverage_debt_jobs(coverage,[],"chapter.xhtml")
+        raw=[asdict(debt) for debt in units.build_missing_debts(coverage)]
+        result=dict(coverage=asdict(coverage),debts=raw)
+        yield dict(op="plan",result=result),json.loads(json.dumps(expected,ensure_ascii=False))
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--candidate",required=True,type=Path)
     parser.add_argument("--out",required=True,type=Path)
     args=parser.parse_args();args.out.mkdir(parents=True,exist_ok=True)
-    records=list(cases(oracle()))
+    records=list(cases(oracle()))+list(planner_cases())
     run=subprocess.run([str(args.candidate.resolve())],
         input="".join(json.dumps(case,ensure_ascii=False)+"\n" for case,_ in records),
         text=True,encoding="utf-8",capture_output=True,check=True)

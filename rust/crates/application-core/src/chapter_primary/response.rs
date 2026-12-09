@@ -61,14 +61,12 @@ pub(super) fn resume(queue: &Queue, input: PublishChapter<'_>, owned: Owned) -> 
     let job = checkpoint["coverage"]["job_id"]
         .as_str()
         .ok_or(Error::InvalidConfiguration)?;
-    let result = chapter_pipeline::finish(
+    let result = chapter_pipeline::finish_planned(
         &owned.source,
         &owned.chapter,
         job,
         &owned.hash,
-        "",
-        Some(&checkpoint["coverage"]),
-        &[],
+        &checkpoint["coverage"],
         input.local.chapter_no,
         &owned.document,
         input.local.glossary,

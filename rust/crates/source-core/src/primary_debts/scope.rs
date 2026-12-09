@@ -67,4 +67,47 @@ impl<'a> Scope<'a> {
             .map(|id| self.atoms[self.positions[id]][field].clone())
             .collect()
     }
+
+    pub(super) fn window(&self, left: usize, right: usize) -> Vec<String> {
+        self.atoms[left..=right]
+            .iter()
+            .map(|atom| field(atom, "atom_id"))
+            .collect()
+    }
+
+    pub(super) fn fits(&self, ids: &[String]) -> bool {
+        ids.len() <= 12
+            && self
+                .values(ids, "source_text")
+                .iter()
+                .map(|text| string(text).chars().count())
+                .sum::<usize>()
+                <= 2400
+    }
+
+    pub(super) fn target(&self, ids: &[String], separator: &str) -> String {
+        let mut seen = std::collections::HashSet::new();
+        ids.iter()
+            .filter_map(|id| self.segments.get(id))
+            .filter(|seg| seen.insert(strings_key(seg)))
+            .map(|seg| field(seg, "translation"))
+            .filter(|text| !text.trim().is_empty())
+            .map(|text| {
+                if separator.is_empty() {
+                    text
+                } else {
+                    text.trim().to_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(separator)
+    }
+}
+
+fn strings_key(segment: &Value) -> (String, String, String) {
+    (
+        field(segment, "segment_id"),
+        segment["covers"].to_string(),
+        field(segment, "translation"),
+    )
 }

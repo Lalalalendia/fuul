@@ -7,7 +7,11 @@ use crate::{
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
-fn neighbor(scope: &Scope<'_>, index: Option<usize>, forbidden: &HashSet<String>) -> Option<Value> {
+pub(super) fn neighbor(
+    scope: &Scope<'_>,
+    index: Option<usize>,
+    forbidden: &HashSet<String>,
+) -> Option<Value> {
     let atom = scope.atoms.get(index?)?;
     let segment = scope.segments.get(&field(atom, "atom_id"))?;
     let ids = list(&segment["covers"])
@@ -36,7 +40,7 @@ fn sources(segment: &Value) -> String {
     list(&segment["source_texts"]).iter().map(string).collect()
 }
 
-fn sides(scope: &Scope<'_>, ids: &[String]) -> Result<(Option<usize>, Option<usize>)> {
+pub(super) fn sides(scope: &Scope<'_>, ids: &[String]) -> Result<(Option<usize>, Option<usize>)> {
     let first = *scope
         .positions
         .get(ids.first().ok_or("empty debt scope")?)
