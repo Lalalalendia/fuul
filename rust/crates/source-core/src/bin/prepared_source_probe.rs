@@ -45,8 +45,8 @@ fn run(v: &Value) -> Result<Value> {
             )?)
         }
         "emergency_split" => {
-            let parts=emergency_chunk::split(html);
-            json!([parts.prefix,parts.chunks,parts.suffix])
+            let parts = emergency_chunk::split(html);
+            json!([parts.prefix, parts.chunks, parts.suffix])
         }
         "emergency_body" => json!(emergency_chunk::body_content(html)),
         "classify" => s::classify_text(text),

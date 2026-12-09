@@ -55,21 +55,15 @@ pub(crate) fn persist(
     let chapter = input.chapter;
     let review = input.review;
     persist_with(input, |snapshot| {
-    if let Some(checkpoint) = split_checkpoint {
-        split::verified(
-            source,
-            chapter,
-            review,
-            checkpoint,
-            snapshot,
-        )
-    } else {
-        chapter_pipeline::bind_durable_provenance(
-            review,
-            &snapshot.document_id,
-            &snapshot.units,
-        )
-    }
+        if let Some(checkpoint) = split_checkpoint {
+            split::verified(source, chapter, review, checkpoint, snapshot)
+        } else {
+            chapter_pipeline::bind_durable_provenance(
+                review,
+                &snapshot.document_id,
+                &snapshot.units,
+            )
+        }
     })
 }
 
