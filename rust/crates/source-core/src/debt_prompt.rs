@@ -22,8 +22,9 @@ struct Job<'a> {
 
 impl Serialize for Job<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
-        let mut map = serializer
-            .serialize_map(Some(10 + usize::from(self.editable_window_expanded.is_some())))?;
+        let mut map = serializer.serialize_map(Some(
+            10 + usize::from(self.editable_window_expanded.is_some()),
+        ))?;
         map.serialize_entry("debt_id", &self.debt_id)?;
         map.serialize_entry("kind", &self.kind)?;
         map.serialize_entry("atom_ids", self.atom_ids)?;
