@@ -40,6 +40,15 @@ impl KeyLease<'_> {
         F: FnOnce(PreparedRequest) -> Fut,
         Fut: Future<Output = TransportResult<Attempt>>,
     {
+        input.allowed()?;
+        let model_id = self
+            .session
+            .models
+            .select(&self.session.provider, input.model_id)?;
+        let input = Request {
+            model_id: &model_id,
+            ..input
+        };
         let Admitted {
             prepared,
             scheduler,
@@ -52,7 +61,11 @@ impl KeyLease<'_> {
         let (outcome, delay) = policy::health(&attempt.outcome);
         network.finish(outcome, delay)?;
         scheduler.backoff(&attempt.outcome)?;
+        if attempt.outcome["status"] == "ok" {
+            self.session.models.success(&model_id)?;
+        }
         Ok(Execution {
+            model_id,
             attempt,
             remaining_before: before,
             remaining_after: after,

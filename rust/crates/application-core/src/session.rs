@@ -1,5 +1,8 @@
 //! Session-scoped owners and worker key lease; no execution dependencies.
-use crate::types::{Error, Result};
+use crate::{
+    model_state::{card, ModelState},
+    types::{Error, Result},
+};
 use fuul_provider_core::{
     key_pool::KeyPool,
     network::{Config, Controller},
@@ -23,6 +26,7 @@ pub struct Session {
     pub(crate) schedulers: Registry,
     pub(crate) network: Shared,
     pub(crate) clock: Instant,
+    pub(crate) models: ModelState,
 }
 
 impl Session {
@@ -50,6 +54,7 @@ impl Session {
             schedulers: Registry::default(),
             network: Arc::new(Mutex::new(Controller::new(network))),
             clock: Instant::now(),
+            models: ModelState::default(),
         })
     }
 
@@ -58,11 +63,12 @@ impl Session {
         Ok(key.map(|key| KeyLease { session: self, key }))
     }
 
+    pub fn model_state(&self) -> Result<Value> {
+        self.models.snapshot()
+    }
+
     pub(crate) fn model(&self, id: &str) -> Result<&Value> {
-        self.provider["models"]
-            .as_object()
-            .and_then(|models| models.values().find(|card| card["id"].as_str() == Some(id)))
-            .ok_or(Error::InvalidConfiguration)
+        card(&self.provider, id).ok_or(Error::InvalidConfiguration)
     }
 }
 

@@ -2,10 +2,12 @@
 //! this layer owns the request gates, never hidden retries or chapter writes.
 mod admission;
 mod executor;
+mod model_state;
 mod policy;
 mod quota;
 mod session;
 mod types;
+mod worker_effects;
 pub mod worker_policy;
 
 pub use session::{KeyLease, Session};
