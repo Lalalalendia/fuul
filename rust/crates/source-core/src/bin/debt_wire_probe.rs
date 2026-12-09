@@ -9,12 +9,18 @@ fn text<'a>(input: &'a Value, key: &str) -> &'a str {
 
 fn run(input: &Value) -> Result<Value> {
     match text(input, "op") {
-        "prompt" => Ok(json!(debt_prompt::build(&input["pack"], text(input, "glossary"), text(input, "style"))?)),
+        "prompt" => Ok(json!(debt_prompt::build(
+            &input["pack"],
+            text(input, "glossary"),
+            text(input, "style")
+        )?)),
         "parse" => debt_response::parse(text(input, "raw"), &input["pack"]),
         "runway" => Ok(json!(request_budget::repair_runway(
             input["count"].as_i64().unwrap_or(0),
             input["chars"].as_i64().unwrap_or(0),
-            &input["budget"], &input["kinds"], &input["costs"]
+            &input["budget"],
+            &input["kinds"],
+            &input["costs"]
         ))),
         _ => Err("unknown debt wire operation".into()),
     }

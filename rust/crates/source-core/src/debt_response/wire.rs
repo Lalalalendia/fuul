@@ -28,7 +28,11 @@ fn sequence(mut source: &str) -> Vec<Value> {
                 source = &source[stream.byte_offset()..];
             }
             _ => {
-                let Some(next) = source.char_indices().skip(1).find_map(|(i, c)| (c == '{').then_some(i)) else {
+                let Some(next) = source
+                    .char_indices()
+                    .skip(1)
+                    .find_map(|(i, c)| (c == '{').then_some(i))
+                else {
                     break;
                 };
                 source = &source[next..];
@@ -41,7 +45,12 @@ fn sequence(mut source: &str) -> Vec<Value> {
 pub(super) fn decode(raw: &str) -> Vec<Value> {
     let mut text = raw.trim().to_owned();
     if text.starts_with("```") {
-        text = text.replacen("```jsonl", "", 1).replacen("```json", "", 1).replace("```", "").trim().to_owned();
+        text = text
+            .replacen("```jsonl", "", 1)
+            .replacen("```json", "", 1)
+            .replace("```", "")
+            .trim()
+            .to_owned();
     }
     if let Ok(value) = serde_json::from_str(&text) {
         if let Some(items) = whole(value) {
@@ -50,7 +59,9 @@ pub(super) fn decode(raw: &str) -> Vec<Value> {
     }
     let items = sequence(&text);
     if items.is_empty() {
-        text.lines().filter_map(|line| serde_json::from_str(line.trim().trim_end_matches(',')).ok()).collect()
+        text.lines()
+            .filter_map(|line| serde_json::from_str(line.trim().trim_end_matches(',')).ok())
+            .collect()
     } else {
         items
     }

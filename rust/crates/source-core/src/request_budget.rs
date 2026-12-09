@@ -199,13 +199,19 @@ pub fn repair_runway(count: i64, chars: i64, budget: &Value, kinds: &Value, cost
             let count = count.as_i64().unwrap_or(0);
             if count > 0 {
                 let chars = costs[kind].as_i64().unwrap_or(0);
-                total = total.saturating_add(ceil_cost(count, jobs).max(ceil_cost(chars, max_chars)).max(1));
+                total = total.saturating_add(
+                    ceil_cost(count, jobs)
+                        .max(ceil_cost(chars, max_chars))
+                        .max(1),
+                );
             }
         }
     }
     if total > 0 {
         total
     } else {
-        ceil_cost(count, jobs).max(ceil_cost(chars, max_chars)).max(1)
+        ceil_cost(count, jobs)
+            .max(ceil_cost(chars, max_chars))
+            .max(1)
     }
 }

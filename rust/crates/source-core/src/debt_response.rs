@@ -37,8 +37,16 @@ pub fn parse(raw: &str, pack: &Value) -> Result<Value> {
                 accepted.insert(id, result);
             }
             Err(reason) => {
-                let fingerprint = if kind == "alignment" { guards::fingerprint(&item) } else { String::new() };
-                let error = if fingerprint.is_empty() { reason } else { format!("{reason} [candidate_fp:{fingerprint}]") };
+                let fingerprint = if kind == "alignment" {
+                    guards::fingerprint(&item)
+                } else {
+                    String::new()
+                };
+                let error = if fingerprint.is_empty() {
+                    reason
+                } else {
+                    format!("{reason} [candidate_fp:{fingerprint}]")
+                };
                 errors.insert(id, json!(error));
             }
         }
@@ -46,7 +54,10 @@ pub fn parse(raw: &str, pack: &Value) -> Result<Value> {
     guards::reject_cross(items, &mut accepted, &mut errors);
     for id in expected.keys() {
         if !accepted.contains_key(id) && !errors.contains_key(id) {
-            errors.insert(id.clone(), json!("DEBT_RESPONSE_MISSING: debt_id отсутствует в ответе"));
+            errors.insert(
+                id.clone(),
+                json!("DEBT_RESPONSE_MISSING: debt_id отсутствует в ответе"),
+            );
         }
     }
     Ok(json!({"accepted":accepted,"errors":errors}))

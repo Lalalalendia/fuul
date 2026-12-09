@@ -3,10 +3,9 @@ use crate::{
     book_text::Result,
     chapter_context::{field, first, list, truthy},
 };
-use serde::Serialize;
+use serde::{ser::SerializeMap, Serialize, Serializer};
 use serde_json::Value;
 
-#[derive(Serialize)]
 struct Job<'a> {
     debt_id: String,
     kind: String,
@@ -18,15 +17,39 @@ struct Job<'a> {
     left_target_context: String,
     right_source_context: String,
     right_target_context: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
     editable_window_expanded: Option<bool>,
+}
+
+impl Serialize for Job<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        let mut map = serializer
+            .serialize_map(Some(10 + usize::from(self.editable_window_expanded.is_some())))?;
+        map.serialize_entry("debt_id", &self.debt_id)?;
+        map.serialize_entry("kind", &self.kind)?;
+        map.serialize_entry("atom_ids", self.atom_ids)?;
+        map.serialize_entry("render_domain_ids", self.render_domain_ids)?;
+        map.serialize_entry("source_texts", self.source_texts)?;
+        map.serialize_entry("current_translation", &self.current_translation)?;
+        map.serialize_entry("left_source_context", &self.left_source_context)?;
+        map.serialize_entry("left_target_context", &self.left_target_context)?;
+        map.serialize_entry("right_source_context", &self.right_source_context)?;
+        map.serialize_entry("right_target_context", &self.right_target_context)?;
+        if let Some(expanded) = self.editable_window_expanded {
+            map.serialize_entry("editable_window_expanded", &expanded)?;
+        }
+        map.end()
+    }
 }
 
 fn job(item: &Value) -> Job<'_> {
     let payload = &item["payload"];
-    let expanded = ["editable_window_expanded", "alignment_window_expanded", "missing_window_expanded"]
-        .iter()
-        .any(|key| truthy(&payload[*key]));
+    let expanded = [
+        "editable_window_expanded",
+        "alignment_window_expanded",
+        "missing_window_expanded",
+    ]
+    .iter()
+    .any(|key| truthy(&payload[*key]));
     Job {
         debt_id: field(item, "work_id"),
         kind: field(item, "kind"),

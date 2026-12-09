@@ -27,7 +27,9 @@ pub(super) fn fingerprint(item: &Value) -> String {
     let mut canonical = Vec::new();
     for segment in list(&item["segments"]) {
         let ids = covers(segment);
-        let Some(text) = segment["translation"].as_str() else { return String::new() };
+        let Some(text) = segment["translation"].as_str() else {
+            return String::new();
+        };
         if ids.is_empty() || text.trim().is_empty() {
             return String::new();
         }
@@ -55,7 +57,10 @@ pub(super) fn echo(candidate: &str, target: &str, source: &str, repair_source: &
     if al.min(bl) < 36 {
         return false;
     }
-    let sa: String = repair_source.chars().filter(|c| !c.is_whitespace()).collect();
+    let sa: String = repair_source
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
     let sb: String = source.chars().filter(|c| !c.is_whitespace()).collect();
     if !sa.is_empty() && sa == sb {
         return false;
@@ -68,7 +73,11 @@ pub(super) fn echo(candidate: &str, target: &str, source: &str, repair_source: &
 }
 
 fn atom_range(item: &Value) -> Option<(u64, u64)> {
-    let ids = list(&item["payload"]["atom_ids"]).iter().map(|v| string(v).parse::<u64>()).collect::<std::result::Result<Vec<_>, _>>().ok()?;
+    let ids = list(&item["payload"]["atom_ids"])
+        .iter()
+        .map(|v| string(v).parse::<u64>())
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .ok()?;
     Some((*ids.iter().min()?, *ids.iter().max()?))
 }
 
@@ -83,25 +92,51 @@ fn adjacent(left: &Value, right: &Value) -> bool {
 }
 
 fn target(result: &Value) -> String {
-    list(&result["segments"]).iter().map(|s| field(s, "translation")).collect::<Vec<_>>().join("\n")
+    list(&result["segments"])
+        .iter()
+        .map(|s| field(s, "translation"))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn source(item: &Value) -> String {
-    list(&item["payload"]["source_texts"]).iter().map(string).collect()
+    list(&item["payload"]["source_texts"])
+        .iter()
+        .map(string)
+        .collect()
 }
 
-pub(super) fn reject_cross(items: &[Value], accepted: &mut Map<String, Value>, errors: &mut Map<String, Value>) {
+pub(super) fn reject_cross(
+    items: &[Value],
+    accepted: &mut Map<String, Value>,
+    errors: &mut Map<String, Value>,
+) {
     for (index, left) in items.iter().enumerate() {
         let left_id = field(left, "work_id");
-        let Some(result) = accepted.get(&left_id) else { continue };
+        let Some(result) = accepted.get(&left_id) else {
+            continue;
+        };
         let left_target = target(result);
         let left_source = source(left);
         for right in &items[index + 1..] {
             let right_id = field(right, "work_id");
-            let Some(result) = accepted.get(&right_id) else { continue };
-            if contamination(&left_target, &target(result), &left_source, &source(right), adjacent(left, right)) {
+            let Some(result) = accepted.get(&right_id) else {
+                continue;
+            };
+            if contamination(
+                &left_target,
+                &target(result),
+                &left_source,
+                &source(right),
+                adjacent(left, right),
+            ) {
                 accepted.remove(&right_id);
-                errors.insert(right_id, json!(format!("CROSS_ITEM_CONTAMINATION_SUSPECTED: target overlaps debt {left_id}")));
+                errors.insert(
+                    right_id,
+                    json!(format!(
+                        "CROSS_ITEM_CONTAMINATION_SUSPECTED: target overlaps debt {left_id}"
+                    )),
+                );
             }
         }
     }
