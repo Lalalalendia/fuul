@@ -14,6 +14,8 @@ mod coverage_provenance;
 mod coverage_repair;
 mod coverage_response;
 mod coverage_wire;
+pub mod debt_prompt;
+pub mod debt_response;
 pub mod epub_export;
 pub mod epub_import;
 pub mod epub_update;
