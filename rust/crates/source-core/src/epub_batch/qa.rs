@@ -1,74 +1,24 @@
-//! Partial port of translation_gates: non-entity terminology and CJK evidence.
+//! Original lexical and entity translation gates with CJK evidence.
 //! Receives project- and chapter-scoped compiled context, never a global glossary.
-//! Entity substitutions and alias/coreference QA remain a separate required gate.
 use crate::{
     chapter_context::{field, list},
     glossary_enforcement, source_snapshot,
-    translation_unicode::casefold,
 };
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
+mod diagnostics;
+mod entities;
 mod forms;
 mod lexical;
+use diagnostics::{finding, quote, slot_ids};
 use lexical::{adjacent, binding_surface, core_tokens, family, short};
-
-fn entity(note: &str) -> bool {
-    let note = casefold(note);
-    [
-        "персонаж",
-        "псевдоним",
-        "имя;",
-        "божество",
-        "type=person",
-        "type=alias",
-    ]
-    .iter()
-    .any(|marker| note.contains(marker))
-}
-
-fn finding(code: &str, severity: &str, blocking: bool, message: String, evidence: Value) -> Value {
-    json!({"code":code,"severity":severity,"blocking":blocking,"message":message,"evidence":evidence})
-}
-
-// Python repr for ordinary lexical strings, including quote selection.
-fn quote(text: &str) -> String {
-    let delimiter = if text.contains('\'') && !text.contains('"') {
-        '"'
-    } else {
-        '\''
-    };
-    let mut out = String::new();
-    out.push(delimiter);
-    for c in text.chars() {
-        match c {
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if c == delimiter => {
-                out.push('\\');
-                out.push(c);
-            }
-            _ => out.push(c),
-        }
-    }
-    out.push(delimiter);
-    out
-}
 
 fn strings(value: &Value) -> Vec<String> {
     list(value)
         .iter()
         .filter_map(Value::as_str)
         .map(str::to_owned)
-        .collect()
-}
-
-fn slot_ids(slots: &[usize]) -> Vec<String> {
-    slots
-        .iter()
-        .map(|index| format!("TGT_{index:06}"))
         .collect()
 }
 
@@ -243,10 +193,9 @@ fn residue(target: &Value) -> Option<Value> {
         json!({"sample":chars.iter().take(24).cloned().collect::<Vec<_>>().join(""),"count":chars.len()})))
 }
 
-/// Return evaluated non-entity findings and explicitly list entity terms
-/// still requiring the original entity-specific gate. Never accept a chapter
-/// on this partial report. exact is a term -> slot indexes map supplied by the
-/// original-equivalent matcher; an empty map preserves the substring fallback.
+/// Evaluate original lexical and entity findings. This is not publication
+/// acceptance. exact is a term -> slot indexes map from the original-equivalent
+/// matcher; an empty map preserves the original substring fallback.
 pub fn lexical_gates(
     source: &str,
     target: &str,
@@ -268,7 +217,7 @@ pub fn lexical_gates(
     };
     let required = list(&compiled["required"]);
     let mut findings = Vec::new();
-    let mut pending = Vec::new();
+    let catalog = list(&compiled["entity_catalog"]);
     if alignment == Some(false) && !required.is_empty() {
         findings.push(finding("ALIGNMENT_UNPROVEN_TERM_QA","warning",false,
             "Позиционный terminology QA не блокирует перевод: source→target alignment не доказан machine-owned coverage contract.".into(),
@@ -288,14 +237,21 @@ pub fn lexical_gates(
                 ),
                 term.evidence(),
             ));
-        } else if entity(&term.note) {
-            pending.push(term.source);
+        } else if entities::is_entity(&term.note) {
+            let scope = entities::Scope {
+                sources: &sources,
+                targets: &targets,
+                combined: &combined,
+                indexes: &ctx.indexes(&term.source),
+                catalog,
+            };
+            findings.extend(entities::evaluate(&scope, binding, term.evidence()));
         } else {
             non_entity(&ctx, &term, &mut findings);
         }
     }
     findings.extend(residue(&target));
-    json!({"findings":findings,"pending_entity_terms":pending})
+    json!({"findings":findings,"pending_entity_terms":[]})
 }
 
 /// Local advisory only, even when high severity. Python does not mark
