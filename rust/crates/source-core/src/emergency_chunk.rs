@@ -8,7 +8,7 @@ use regex::Regex;
 use std::sync::OnceLock;
 
 mod body;
-pub use body::{body_content, wrap};
+pub use body::{body_content, body_with_tags, wrap};
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Parts {

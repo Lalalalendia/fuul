@@ -1,4 +1,5 @@
 //! Python-compatible in-memory translation queue and recovery snapshots.
+mod batch;
 mod checkpoint;
 mod chunk_assembly;
 mod chunk_recovery;
@@ -28,7 +29,7 @@ pub use chunk_assembly::AssemblyTarget;
 pub use chunk_rows::ChunkSet;
 pub use chunk_source::emergency_source;
 pub use finalization::Finalization;
-pub use identity::epub_signature;
+pub use identity::{epub_signature, BatchSource};
 pub use planning::SeedReport;
 pub use state::{Claim, Queue, Requeue};
 
