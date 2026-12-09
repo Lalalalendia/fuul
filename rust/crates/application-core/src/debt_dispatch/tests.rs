@@ -30,7 +30,7 @@ impl Fixture {
         ));
         std::fs::create_dir(&path).unwrap();
         let provider = json!({"models":{"test":{"id":"m","rpd":rpd,"rpm":0,
-            "max_request_bytes":cap,"max_output_tokens":100,"min_thinking_budget":false}}});
+            "max_request_bytes":cap,"max_output_tokens":8192,"min_thinking_budget":false}}});
         let session = Session::open(provider, &json!({}), vec!["synthetic-key".into()],
             &path.join("rpd.sqlite3"), Config::new(2, 0.0)).unwrap();
         Self { session:Some(session), path }
