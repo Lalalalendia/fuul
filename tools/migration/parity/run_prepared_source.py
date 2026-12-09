@@ -106,6 +106,27 @@ def main():
             add("groups",[asdict(g) for g in groups],atoms=atoms,max_atoms=ma,max_chars=mc)
             for include_job in [True,False]:
                 add("serialize",t.serialize_source_atoms_for_prompt(expected,groups,include_job_id=include_job),atoms=atoms,groups=[asdict(g) for g in groups],include_job=include_job)
+    # Execute frozen Python text helpers directly, including exact raw slices.
+    emergency_path=ROOT/"src/full_cycle_app/translation/gemini/utils/text.py"
+    emergency_ast=ast.parse(emergency_path.read_text(encoding="utf-8"))
+    emergency_names={"brute_force_split","_find_best_split_point","process_body_tag","_mask_non_body_markup_for_search"}
+    emergency_env=dict(re=re,COMMENT_PATTERN=re.compile(r'<!--[\s\S]*?-->'))
+    emergency_nodes=[node for node in emergency_ast.body if isinstance(node,ast.FunctionDef) and node.name in emergency_names]
+    exec(compile(ast.Module(body=emergency_nodes,type_ignores=[]),str(emergency_path),"exec"),emergency_env)
+    for html in ["", "甲", "甲😀乙丙", "<BODY class='x'>甲😀乙丙</BODY>", "<body>"+("甲"*499)+"</body>",
+                 "<body>"+("甲"*500)+"</body>", "<body><p>"+("甲"*300)+"</p><p>"+("乙"*300)+"</p></body>",
+                 "<body>"+("a"*280)+"<br /> <BR/>"+("b"*280)+"</body>",
+                 "<body>"+("a"*280)+"</div>"+("b"*280)+"</body>",
+                 "<body>"+("a"*280)+"<br>"+("b"*280)+"</body>",
+                 "<body>"+("a"*280)+". "+("b"*280)+"</body>",
+                 "<body>"+("a"*280)+" "+("b"*280)+"</body>"]:
+        add("emergency_split",emergency_env["brute_force_split"](html),html=html)
+    for html in ["", "<p>А</p>", "<BODY class='x'>  Привет  </BODY>",
+                 "<!-- <body>fake</body> --><body>А</body>",
+                 "<script>'<body>fake</body>'</script><body>Б</body>",
+                 "<style>body:after{content:'<body>x</body>'}</style><body>В</body>",
+                 "<body>А</body >tail", "<body>no closing", "<bodyguard>not a tag</body>"]:
+        add("emergency_body",emergency_env["process_body_tag"](html),html=html)
     split_documents=[
         "<body><p>甲</p><p>乙</p><p>丙</p><p>丁</p></body>",
         "<div><section><p>前文。</p><p>第二句。</p><p>后文。</p></section></div>",

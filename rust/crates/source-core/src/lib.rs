@@ -17,6 +17,7 @@ mod coverage_response;
 mod coverage_wire;
 pub mod debt_prompt;
 pub mod debt_response;
+pub mod emergency_chunk;
 pub mod epub_export;
 pub mod epub_import;
 pub mod epub_update;
