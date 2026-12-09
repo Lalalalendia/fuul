@@ -86,11 +86,15 @@ fn assess_one(chapter: &Value, body: Option<String>) -> Result<Value> {
         .as_str()
         .ok_or("missing marked source")?;
     let Some(body) = body else {
-        return Ok(json!({"path":path,"candidate_html":null,"completeness":{"ok":false,"reason":"Маркеры не найдены или пустой контент"},"restored_body":null}));
+        return Ok(
+            json!({"path":path,"candidate_html":null,"completeness":{"ok":false,"reason":"Маркеры не найдены или пустой контент"},"restored_body":null}),
+        );
     };
     let (ok, reason) = validate_completeness(marked, &body);
     let restored = ok.then(|| restore_media(&body, &chapter["media"]));
-    Ok(json!({"path":path,"candidate_html":body,"completeness":{"ok":ok,"reason":reason},"restored_body":restored}))
+    Ok(
+        json!({"path":path,"candidate_html":body,"completeness":{"ok":ok,"reason":reason},"restored_body":restored}),
+    )
 }
 
 #[cfg(test)]

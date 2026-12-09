@@ -105,13 +105,23 @@ pub fn validate_completeness(marked_source: &str, translated_html: &str) -> (boo
         ));
     }
     let repaired = repair(&expected, &mut actual);
-    if actual.iter().map(|row| row.id).collect::<HashSet<_>>().len() != actual.len() {
+    if actual
+        .iter()
+        .map(|row| row.id)
+        .collect::<HashSet<_>>()
+        .len()
+        != actual.len()
+    {
         return failure("обнаружены повторяющиеся TSEG-маркеры");
     }
     if !repaired {
         return failure("неоднозначное повреждение порядка TSEG-сегментов");
     }
-    if !expected.iter().map(|r| r.id).eq(actual.iter().map(|r| r.id)) {
+    if !expected
+        .iter()
+        .map(|r| r.id)
+        .eq(actual.iter().map(|r| r.id))
+    {
         return failure(different_order(&expected, &actual));
     }
     lengths(&expected, &actual)

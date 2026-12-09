@@ -23,8 +23,7 @@ fn patterns() -> &'static Patterns {
     RE.get_or_init(|| Patterns {
         strict: Regex::new(r"<!--\s*TSEG_(\d{6})\s*-->").unwrap(),
         lenient: Regex::new(r"(?i)(?:<!--\s*)?TSEG_(\d{1,12})(?:\s*-->)?").unwrap(),
-        adjacent: Regex::new(r"(?i)^\s*(?:<!--\s*)?TSRC_([0-9a-f]{12})(?:\s*-->)?")
-            .unwrap(),
+        adjacent: Regex::new(r"(?i)^\s*(?:<!--\s*)?TSRC_([0-9a-f]{12})(?:\s*-->)?").unwrap(),
         hash: Regex::new(r"(?i)(?:<!--\s*)?TSRC_([0-9a-f]{12})(?:\s*-->)?").unwrap(),
         leading: Regex::new(r"^\s*(?:--\s*>|-->|>)\s*").unwrap(),
         trailing: Regex::new(r"\s*(?:<!--|<!-+)\s*$").unwrap(),
@@ -61,9 +60,10 @@ pub(super) fn parse(html: &str, strict: bool) -> Option<Vec<Envelope>> {
 
 fn supports(expected: &[Envelope], actual: &[Envelope], proposed: &[u64]) -> bool {
     let hashes: HashMap<_, _> = expected.iter().map(|r| (r.id, &r.hash)).collect();
-    actual.iter().zip(proposed).all(|(r, id)| {
-        r.hash.is_none() || hashes.get(id).is_some_and(|h| *h == &r.hash)
-    })
+    actual
+        .iter()
+        .zip(proposed)
+        .all(|(r, id)| r.hash.is_none() || hashes.get(id).is_some_and(|h| *h == &r.hash))
 }
 
 fn by_hash(expected: &[Envelope], actual: &[Envelope]) -> Option<Vec<u64>> {
@@ -146,9 +146,7 @@ pub(super) fn repair(expected: &[Envelope], actual: &mut [Envelope]) -> bool {
         // Original exact-order branch tolerates missing or unknown TSRC,
         // but never a companion hash belonging to another known source unit.
         return expected.iter().zip(actual.iter()).all(|(s, t)| {
-            t.hash.is_none()
-                || t.hash == s.hash
-                || !expected.iter().any(|e| e.hash == t.hash)
+            t.hash.is_none() || t.hash == s.hash || !expected.iter().any(|e| e.hash == t.hash)
         });
     }
     if let Some(corrected) = by_hash(expected, actual) {

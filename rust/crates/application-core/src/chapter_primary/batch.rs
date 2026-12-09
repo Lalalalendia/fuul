@@ -80,10 +80,10 @@ fn resume(
     }
     match extracted {
         Ok(bodies) => {
-            let prepared = epub_batch::prepare(&source.chapters)
-                .map_err(|_| Error::InvalidConfiguration)?;
-            let chapters = epub_batch::assess(&prepared, bodies)
-                .map_err(|_| Error::InvalidConfiguration)?;
+            let prepared =
+                epub_batch::prepare(&source.chapters).map_err(|_| Error::InvalidConfiguration)?;
+            let chapters =
+                epub_batch::assess(&prepared, bodies).map_err(|_| Error::InvalidConfiguration)?;
             Ok(
                 json!({"status":"BATCH_CANDIDATES","chapters":chapters,"attempt":checkpoint["attempt"]}),
             )
