@@ -6,6 +6,7 @@ mod key_admission;
 mod model_state;
 mod policy;
 mod quota;
+pub mod recovery_policy;
 mod session;
 mod session_settings;
 mod types;

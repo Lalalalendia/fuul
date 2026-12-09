@@ -4,6 +4,8 @@ mod debt;
 mod debt_claim;
 mod debt_policy;
 mod debt_scope;
+mod fresh_retry;
+mod recovery_view;
 mod identity;
 mod planning;
 mod schema;
