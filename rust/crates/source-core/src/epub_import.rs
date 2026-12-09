@@ -219,3 +219,10 @@ pub fn load_epub(path: &Path, selected: Option<&[String]>) -> Result<Vec<Chapter
     }
     Ok(out)
 }
+
+/// Read the exact original XHTML member of an EPUB. Reuse the bounded
+/// archive reader and the original Python UTF-8 ignore decoding policy.
+pub fn read_original_chapter(path: &Path, internal_path: &str) -> Result<String> {
+    let mut zip = ZipArchive::new(File::open(path)?)?;
+    Ok(decode_ignore(&read_member(&mut zip, internal_path)?))
+}

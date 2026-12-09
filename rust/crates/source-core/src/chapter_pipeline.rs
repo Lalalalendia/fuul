@@ -55,6 +55,59 @@ pub fn finish(
     if !repairs.is_empty() {
         coverage = translation_coverage::apply_repairs(&coverage, repairs);
     }
+    finish_coverage(
+        source, path, &prepared, coverage, chapter_no, document, glossary,
+    )
+}
+
+/// Local resume with durable repair records. No provider call and no
+/// successful output for a mismatching original or a rejected repair.
+pub fn resume_deferred(
+    source: &str,
+    path: &str,
+    expected_hash: &str,
+    checkpoint: &Value,
+    repairs: &[Value],
+    chapter_no: i64,
+    document: &str,
+    glossary: &[Value],
+) -> Result<Value> {
+    if expected_hash != sha(source) {
+        return Err("INTERNAL_SCOPE_MISMATCH: original changed after prepare".into());
+    }
+    let job = field(&checkpoint["coverage"], "job_id");
+    if checkpoint["mode"] != "coverage_v2"
+        || checkpoint["deferred_recovery"] != true
+        || checkpoint["finalize_only"] != true
+        || job.is_empty()
+    {
+        return Err("unsupported deferred coverage checkpoint".into());
+    }
+    if checkpoint.get("source_hash").is_some() && checkpoint["source_hash"] != expected_hash {
+        return Err("INTERNAL_SCOPE_MISMATCH: checkpoint source hash".into());
+    }
+    let prepared = prepare(source, path, &job)?;
+    let atoms = list(&prepared["atoms"]);
+    if atoms.is_empty() {
+        return Err("empty source atoms".into());
+    }
+    let coverage = translation_coverage::restore(&checkpoint["coverage"], atoms)?;
+    translation_coverage::assert_scope(&coverage, atoms)?;
+    let coverage = translation_coverage::apply_checked_repairs(&coverage, repairs)?;
+    finish_coverage(
+        source, path, &prepared, coverage, chapter_no, document, glossary,
+    )
+}
+
+fn finish_coverage(
+    source: &str,
+    path: &str,
+    prepared: &Value,
+    coverage: translation_coverage::Coverage,
+    chapter_no: i64,
+    document: &str,
+    glossary: &[Value],
+) -> Result<Value> {
     let render = translation_render::render(
         &field(&prepared["prepared"], "content_with_placeholders"),
         &coverage.json(),

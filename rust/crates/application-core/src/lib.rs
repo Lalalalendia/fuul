@@ -1,6 +1,7 @@
 //! Session-owned Gemini attempt executor. A worker leases a key across tasks;
 //! this layer owns the request gates, never hidden retries or chapter writes.
 mod admission;
+mod chapter_finalize;
 mod debt_dispatch;
 mod executor;
 mod key_admission;
@@ -14,6 +15,7 @@ mod types;
 mod worker_effects;
 pub mod worker_policy;
 
+pub use chapter_finalize::{finalize_deferred_chapter, LocalChapter};
 pub use debt_dispatch::{DebtDispatch, DebtReport};
 pub use session::{KeyLease, Session};
 pub use types::{Error, Execution, Request};
