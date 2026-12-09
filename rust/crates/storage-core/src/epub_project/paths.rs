@@ -49,6 +49,22 @@ fn append_directories(root: &Path, parts: &Path) -> Result<PathBuf> {
     Ok(out)
 }
 
+fn protect_output(root: &Path, map: &Path, output: &Path, epub: &str) -> Result<()> {
+    if output == map
+        || output == root.join("translation_quality.sqlite")
+        || output == root.join("translation_map.json.lock")
+        || output == root.join("translation_quality.sqlite-wal")
+        || output == root.join("translation_quality.sqlite-shm")
+    {
+        return Err("translation target conflicts with project metadata".into());
+    }
+    regular_or_missing(output)?;
+    if output.canonicalize().ok() == Some(Path::new(epub).canonicalize()?) {
+        return Err("translation cannot overwrite source EPUB".into());
+    }
+    Ok(())
+}
+
 impl Target {
     pub(super) fn new(
         project: &Path,
@@ -65,7 +81,10 @@ impl Target {
             return Err("unsafe EPUB chapter path".into());
         }
         let chapter = Path::new(&chapter);
-        let stem = chapter.file_stem().and_then(|name| name.to_str()).ok_or("missing chapter stem")?;
+        let stem = chapter
+            .file_stem()
+            .and_then(|name| name.to_str())
+            .ok_or("missing chapter stem")?;
         let filename = format!("{stem}{suffix}");
         if !clean_component(&filename) {
             return Err("invalid translated filename".into());
@@ -76,30 +95,37 @@ impl Target {
         regular_or_missing(&map)?;
         regular_or_missing(&root.join("translation_quality.sqlite"))?;
         let output_root = append_directories(&root, output_directory)?;
-        let directory = append_directories(&output_root, chapter.parent().unwrap_or(Path::new("")))?;
+        let directory =
+            append_directories(&output_root, chapter.parent().unwrap_or(Path::new("")))?;
         let output = directory.join(filename);
-        if output == map
-            || output == root.join("translation_quality.sqlite")
-            || output == root.join("translation_map.json.lock")
-            || output == root.join("translation_quality.sqlite-wal")
-            || output == root.join("translation_quality.sqlite-shm")
-        {
-            return Err("translation target conflicts with project metadata".into());
-        }
-        regular_or_missing(&output)?;
-        if output.canonicalize().ok() == Some(Path::new(epub).canonicalize()?) {
-            return Err("translation cannot overwrite source EPUB".into());
-        }
-        let relative = output.strip_prefix(&root)?.to_str().ok_or("non-Unicode output path")?.replace('\\', "/");
-        Ok(Self { root, map, output, relative })
+        protect_output(&root, &map, &output, epub)?;
+        let relative = output
+            .strip_prefix(&root)?
+            .to_str()
+            .ok_or("non-Unicode output path")?
+            .replace('\\', "/");
+        Ok(Self {
+            root,
+            map,
+            output,
+            relative,
+        })
     }
 }
 
 pub(super) fn read_map(path: &Path) -> Result<Value> {
     match settings_io::read(path) {
-        Ok(map) if map.as_object().is_some_and(|entries| entries.values().all(|value| {
-            value.as_object().is_some_and(|versions| versions.values().all(Value::is_string))
-        })) => Ok(map),
+        Ok(map)
+            if map.as_object().is_some_and(|entries| {
+                entries.values().all(|value| {
+                    value
+                        .as_object()
+                        .is_some_and(|versions| versions.values().all(Value::is_string))
+                })
+            }) =>
+        {
+            Ok(map)
+        }
         Ok(_) => Err("invalid translation map entries".into()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(json!({})),
         Err(error) => Err(error.into()),
@@ -108,8 +134,13 @@ pub(super) fn read_map(path: &Path) -> Result<Value> {
 
 pub(super) fn register(map: &mut Value, chapter: &str, suffix: &str, relative: &str) -> Result<()> {
     let entries = map.as_object_mut().ok_or("invalid translation map")?;
-    let versions = entries.entry(chapter.replace('\\', "/")).or_insert_with(|| json!({}));
-    versions.as_object_mut().ok_or("invalid chapter versions")?.insert(suffix.to_owned(), json!(relative));
+    let versions = entries
+        .entry(chapter.replace('\\', "/"))
+        .or_insert_with(|| json!({}));
+    versions
+        .as_object_mut()
+        .ok_or("invalid chapter versions")?
+        .insert(suffix.to_owned(), json!(relative));
     Ok(())
 }
 

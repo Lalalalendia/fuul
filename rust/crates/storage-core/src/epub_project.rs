@@ -24,14 +24,16 @@ pub struct ProjectChapter<'a> {
     pub now: f64,
 }
 
-pub(crate) fn persist(input: ProjectChapter<'_>) -> Result<Value> {
+fn validate_review<'a>(input: &ProjectChapter<'a>) -> Result<&'a str> {
     if input.review["status"] != "READY_FOR_REVIEW"
         || input.review["chapter_path"] != input.chapter
         || input.review["epub_path"] != input.epub
     {
         return Err("invalid review scope".into());
     }
-    let html = input.review["html"].as_str().ok_or("missing reviewed XHTML")?;
+    let html = input.review["html"]
+        .as_str()
+        .ok_or("missing reviewed XHTML")?;
     let (valid, _) = publication_gate::validate(input.source, html, input.chapter);
     if !valid {
         return Err("publication gate rejected reviewed XHTML".into());
@@ -41,6 +43,11 @@ pub(crate) fn persist(input: ProjectChapter<'_>) -> Result<Value> {
     if epub_import::read_original_chapter(Path::new(input.epub), input.chapter)? != input.source {
         return Err("original EPUB changed before publication".into());
     }
+    Ok(html)
+}
+
+pub(crate) fn persist(input: ProjectChapter<'_>) -> Result<Value> {
+    let html = validate_review(&input)?;
     let target = paths::Target::new(
         input.project,
         input.output_directory,

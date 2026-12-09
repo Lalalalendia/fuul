@@ -21,7 +21,8 @@ pub struct PublishChapter<'a> {
 /// Rebuild from the owned checkpoint, not from caller-editable review JSON.
 /// Success means local registration, not a remote Rulate publication.
 pub fn publish_deferred_chapter(queue: &Queue, input: PublishChapter<'_>) -> Result<Value> {
-    let Some(view) = queue.finalization_view(input.local.parent, input.local.worker)
+    let Some(view) = queue
+        .finalization_view(input.local.parent, input.local.worker)
         .map_err(|_| Error::Storage)?
     else {
         return Ok(json!({"status":"STALE_OWNER"}));
@@ -32,17 +33,28 @@ pub fn publish_deferred_chapter(queue: &Queue, input: PublishChapter<'_>) -> Res
     }
     let epub = payload[1].as_str().ok_or(Error::InvalidConfiguration)?;
     let chapter = payload[2].as_str().ok_or(Error::InvalidConfiguration)?;
-    let source = epub_import::read_original_chapter(Path::new(epub), chapter)
-        .map_err(|_| Error::Storage)?;
+    let source =
+        epub_import::read_original_chapter(Path::new(epub), chapter).map_err(|_| Error::Storage)?;
     let review = build_review(input.local, &view, &source)?;
     if review["status"] != "READY_FOR_REVIEW" {
         return Ok(review);
     }
-    queue.publish_finalization(&view, ProjectChapter {
-        project: input.project,
-        output_directory: input.output_directory,
-        epub, chapter, suffix:input.suffix, provider:input.provider,
-        source:&source,review:&review,overwrite:input.overwrite,now:input.now,
-    }).map(|value| value.unwrap_or_else(|| json!({"status":"STALE_OWNER"})))
-      .map_err(|_| Error::Storage)
+    queue
+        .publish_finalization(
+            &view,
+            ProjectChapter {
+                project: input.project,
+                output_directory: input.output_directory,
+                epub,
+                chapter,
+                suffix: input.suffix,
+                provider: input.provider,
+                source: &source,
+                review: &review,
+                overwrite: input.overwrite,
+                now: input.now,
+            },
+        )
+        .map(|value| value.unwrap_or_else(|| json!({"status":"STALE_OWNER"})))
+        .map_err(|_| Error::Storage)
 }
