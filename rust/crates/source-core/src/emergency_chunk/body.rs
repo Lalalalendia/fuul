@@ -49,3 +49,14 @@ pub fn wrap(content: &str) -> String {
     };
     format!("{prefix}{content}{suffix}")
 }
+
+/// Replace one actual body, preserving the original byte-exact outer shell.
+pub(crate) fn replace_body(original: &str, translated: &str) -> Option<String> {
+    let (start, _, _, end) = body_bounds(original)?;
+    let (target_start, _, _, target_end) = body_bounds(translated)?;
+    let mut result = String::new();
+    result.push_str(&original[..start]);
+    result.push_str(&translated[target_start..target_end]);
+    result.push_str(&original[end..]);
+    Some(result)
+}

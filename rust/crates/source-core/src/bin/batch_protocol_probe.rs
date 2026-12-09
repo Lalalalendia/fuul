@@ -36,6 +36,14 @@ fn run(v: &Value) -> Result<Value> {
             v["alignment"].as_bool(),
         ),
         "context_prompt" => context_prompt(v)?,
+        "structure" => json!(epub_batch::validate_structure(
+            v["source"].as_str().unwrap_or(""),
+            raw
+        )),
+        "restore_document" => json!(epub_batch::restore_document(
+            v["source"].as_str().unwrap_or(""),
+            raw
+        )?),
         "prepare" => {
             let chapters: Vec<(String, String)> = serde_json::from_value(v["chapters"].clone())?;
             let prepared = epub_batch::prepare(&chapters)?;

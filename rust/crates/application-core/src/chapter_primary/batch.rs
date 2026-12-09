@@ -116,6 +116,8 @@ fn resume(
                     chapter["terminology"] = json!({"status":"NOT_CHECKED_NO_CONTEXT"});
                 }
             }
+            epub_batch::restore_documents(&source.chapters, &mut chapters)
+                .map_err(|_| Error::InvalidConfiguration)?;
             if queue
                 .finalization_view(owned.parent(), worker)
                 .map_err(|_| Error::Storage)?

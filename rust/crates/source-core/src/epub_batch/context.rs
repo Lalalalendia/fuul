@@ -74,6 +74,10 @@ impl BatchGlossary<'_> {
             if candidate["path"] != path {
                 return Err("batch context chapter order mismatch".into());
             }
+            if candidate["structure"]["ok"] != true {
+                candidate["terminology"] = json!({"status":"NOT_CHECKED_STRUCTURE"});
+                continue;
+            }
             if candidate["completeness"]["ok"] != true {
                 candidate["terminology"] = json!({"status":"NOT_CHECKED_INCOMPLETE"});
                 continue;
@@ -81,7 +85,7 @@ impl BatchGlossary<'_> {
             let body = source["cleaned_body"]
                 .as_str()
                 .ok_or("missing cleaned source body")?;
-            let target = candidate["candidate_html"]
+            let target = candidate["validated_body"]
                 .as_str()
                 .ok_or("missing candidate body")?;
             let report = self.check(path, body, target, &matcher)?;

@@ -389,6 +389,7 @@ dependencies = [
 name = "fuul-source-core"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "html5gum",
  "regex",
  "roxmltree",
