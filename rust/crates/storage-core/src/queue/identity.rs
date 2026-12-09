@@ -29,3 +29,12 @@ pub fn epub_signature(path: &Path) -> Result<String> {
     }
     Ok(format!("{:x}", md5::compute(data)))
 }
+
+/// Guard against accidentally selecting the source book as a snapshot target.
+pub(crate) fn separate_target(path: &Path, epub: &Path) -> Result<()> {
+    let source = epub.canonicalize()?;
+    if path == epub || path.canonicalize().ok().as_ref() == Some(&source) {
+        return Err("snapshot must not overwrite the source EPUB".into());
+    }
+    Ok(())
+}

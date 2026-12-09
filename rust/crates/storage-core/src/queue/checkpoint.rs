@@ -1,6 +1,9 @@
 //! A single owned background checkpoint worker, matching the original
 //! 750 ms coalescing interval. Explicit flush is a durability barrier.
-use super::{identity::epub_signature, state::Queue};
+use super::{
+    identity::{epub_signature, separate_target},
+    state::Queue,
+};
 use crate::Result;
 use std::{
     path::{Path, PathBuf},
@@ -29,6 +32,7 @@ impl Target {
         if self.saved == Some(self.queue.revision()) {
             return Ok(false);
         }
+        separate_target(&self.path, &self.epub)?;
         if epub_signature(&self.epub)? != self.signature {
             return Err("EPUB identity changed during queue session".into());
         }
@@ -57,9 +61,7 @@ impl Checkpoint {
         } else {
             std::env::current_dir()?.join(path)
         };
-        if path == epub || path.canonicalize().ok().as_ref() == Some(&epub) {
-            return Err("snapshot must not overwrite the source EPUB".into());
-        }
+        separate_target(&path, &epub)?;
         let signature = epub_signature(&epub)?;
         let target = Target {
             queue,

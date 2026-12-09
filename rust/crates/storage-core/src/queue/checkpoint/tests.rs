@@ -50,6 +50,8 @@ fn periodic_checkpoint_and_explicit_final_barrier() {
     let path = fixture.0.join("queue.sqlite3");
     let queue = Arc::new(Queue::new().unwrap());
     assert!(Checkpoint::start(queue.clone(), &epub, &epub).is_err());
+    assert!(queue.save_for_epub(&epub, &epub).is_err());
+    assert_eq!(fs::read(&epub).unwrap(), b"synthetic book");
     let owner = Checkpoint::start(queue.clone(), &path, &epub).unwrap();
     queue
         .add("first", &json!(["epub", "book", "one"]), 0, 0.0)
@@ -89,7 +91,9 @@ fn failed_save_preserves_previous_snapshot_and_retries() {
     assert!(owner.flush().is_err());
     assert_eq!(fs::read(&path).unwrap(), previous);
     fs::write(&epub, b"original").unwrap();
-    assert!(owner.flush().unwrap());
+    owner.flush().unwrap();
     assert!(!owner.flush().unwrap());
     owner.finish().unwrap();
+    let restored = Queue::restore_for_epub(&path, &epub, 100.0).unwrap();
+    assert_eq!(restored.claim("worker").unwrap().unwrap().task_id, "new");
 }

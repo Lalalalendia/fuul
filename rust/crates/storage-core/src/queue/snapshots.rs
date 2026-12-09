@@ -1,6 +1,10 @@
 //! Original SQLite recovery snapshot envelope. The caller supplies the
 //! original EPUB identity; signature computation belongs at the file boundary.
-use super::{identity::epub_signature, schema, state::Queue};
+use super::{
+    identity::{epub_signature, separate_target},
+    schema,
+    state::Queue,
+};
 use crate::{settings_io, snapshot::copy_pages, Result};
 use rusqlite::{params, Connection, OpenFlags};
 use std::{
@@ -53,7 +57,12 @@ impl Queue {
     }
 
     pub fn save_for_epub(&self, path: &Path, epub: &Path) -> Result<()> {
-        self.save_snapshot(path, epub.to_str().ok_or("non-Unicode EPUB path")?, &epub_signature(epub)?)
+        separate_target(path, epub)?;
+        self.save_snapshot(
+            path,
+            epub.to_str().ok_or("non-Unicode EPUB path")?,
+            &epub_signature(epub)?,
+        )
     }
 
     pub fn restore_for_epub(path: &Path, epub: &Path, now: f64) -> Result<Self> {
