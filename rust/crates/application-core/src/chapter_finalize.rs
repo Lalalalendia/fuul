@@ -31,18 +31,25 @@ pub fn finalize_deferred_chapter(queue: &Queue, input: LocalChapter<'_>) -> Resu
     }
     let epub = payload[1].as_str().ok_or(Error::InvalidConfiguration)?;
     let chapter = payload[2].as_str().ok_or(Error::InvalidConfiguration)?;
-    let source = epub_import::read_original_chapter(Path::new(epub), chapter)
-        .map_err(|_| Error::Storage)?;
+    let source =
+        epub_import::read_original_chapter(Path::new(epub), chapter).map_err(|_| Error::Storage)?;
     resume(queue, input, &view, &source)
 }
 
-fn resume(queue: &Queue, input: LocalChapter<'_>, view: &Finalization, source: &str) -> Result<Value> {
+fn resume(
+    queue: &Queue,
+    input: LocalChapter<'_>,
+    view: &Finalization,
+    source: &str,
+) -> Result<Value> {
     let checkpoint = &view.payload()[3]["recovery_checkpoint"];
     let job = checkpoint["coverage"]["job_id"]
         .as_str()
         .filter(|value| !value.is_empty())
         .ok_or(Error::InvalidConfiguration)?;
-    let chapter = view.payload()[2].as_str().ok_or(Error::InvalidConfiguration)?;
+    let chapter = view.payload()[2]
+        .as_str()
+        .ok_or(Error::InvalidConfiguration)?;
     if checkpoint["mode"] != "coverage_v2"
         || checkpoint["deferred_recovery"] != true
         || checkpoint["finalize_only"] != true

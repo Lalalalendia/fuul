@@ -55,7 +55,9 @@ pub fn finish(
     if !repairs.is_empty() {
         coverage = translation_coverage::apply_repairs(&coverage, repairs);
     }
-    finish_coverage(source, path, &prepared, coverage, chapter_no, document, glossary)
+    finish_coverage(
+        source, path, &prepared, coverage, chapter_no, document, glossary,
+    )
 }
 
 /// Local resume with durable repair records. No provider call and no
@@ -92,7 +94,9 @@ pub fn resume_deferred(
     let coverage = translation_coverage::restore(&checkpoint["coverage"], atoms)?;
     translation_coverage::assert_scope(&coverage, atoms)?;
     let coverage = translation_coverage::apply_checked_repairs(&coverage, repairs)?;
-    finish_coverage(source, path, &prepared, coverage, chapter_no, document, glossary)
+    finish_coverage(
+        source, path, &prepared, coverage, chapter_no, document, glossary,
+    )
 }
 
 fn finish_coverage(

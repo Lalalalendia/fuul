@@ -53,9 +53,7 @@ fn debts(conn: &Connection, parent: &str) -> Result<Vec<Value>> {
             .unwrap_or(Value::Null);
         if status == "completed" {
             let hash = debt_scope::scope_hash(parent, &job, &chapter, &payload)?;
-            if !result.is_object()
-                || payload["scope_hash"] != hash
-                || result["scope_hash"] != hash
+            if !result.is_object() || payload["scope_hash"] != hash || result["scope_hash"] != hash
             {
                 return Err("INTERNAL_SCOPE_MISMATCH: completed debt provenance".into());
             }
@@ -63,8 +61,10 @@ fn debts(conn: &Connection, parent: &str) -> Result<Vec<Value>> {
             result["debt_id"] = json!(id);
             result["payload"] = payload.clone();
         }
-        debts.push(json!({"debt_id":id,"kind":kind,"job_id":job,"chapter_path":chapter,
-            "payload":payload,"result":result,"status":status}));
+        debts.push(
+            json!({"debt_id":id,"kind":kind,"job_id":job,"chapter_path":chapter,
+            "payload":payload,"result":result,"status":status}),
+        );
     }
     Ok(debts)
 }
@@ -106,7 +106,9 @@ impl Queue {
     ) -> Result<Option<PathBuf>> {
         if bundle["status"] != "READY_FOR_REVIEW"
             || bundle["task_id"] != expected.parent
-            || !bundle["html"].as_str().is_some_and(|html| !html.trim().is_empty())
+            || !bundle["html"]
+                .as_str()
+                .is_some_and(|html| !html.trim().is_empty())
         {
             return Err("invalid review bundle".into());
         }
@@ -114,7 +116,11 @@ impl Queue {
             if view(conn, &expected.parent, &expected.worker)?.as_ref() != Some(expected) {
                 return Ok(None);
             }
-            if expected.debts.iter().any(|debt| debt["status"] != "completed") {
+            if expected
+                .debts
+                .iter()
+                .any(|debt| debt["status"] != "completed")
+            {
                 return Err("non-completed debt cannot be staged".into());
             }
             Ok(Some(write_review(directory, bundle)?))

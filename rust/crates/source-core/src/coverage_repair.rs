@@ -124,9 +124,10 @@ pub fn apply_checked_repairs(c: &Coverage, results: &[Value]) -> Result<Coverage
             || ids != declared
             || ids.len() != texts.len()
             || ids.iter().collect::<BTreeSet<_>>().len() != ids.len()
-            || ids.iter().zip(texts).any(|(id, text)| {
-                source.get(id).map(String::as_str) != text.as_str()
-            })
+            || ids
+                .iter()
+                .zip(texts)
+                .any(|(id, text)| source.get(id).map(String::as_str) != text.as_str())
         {
             return Err("INTERNAL_SCOPE_MISMATCH: durable repair source atoms".into());
         }
