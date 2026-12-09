@@ -189,6 +189,66 @@ def lexical_cases(add):
         gates.compile_translation_context = original_compile
 
 
+
+def entity_cases(add):
+    from full_cycle_app.translation.gemini.utils import translation_gates as gates
+
+    def person(s, t, note="type=person", enforcement="strict"):
+        return dict(s=s, t=t, i=note, enforcement=enforcement)
+
+    hero = person("李明", "Ли Мин", "type=person; Красный Дьявол")
+    other = person("张三", "Чжан Сань")
+    short = person("王", "Ван")
+    long = person("龙王", "Владыка Драконов")
+    prefix = person("赵", "Красный")
+    longer = person("赵明", "Красный Дьявол")
+    catalog = [hero, other, short, long, prefix, longer]
+
+    def html(*nodes):
+        return "<body>" + "".join(f"<p>{x}</p>" for x in nodes) + "</body>"
+
+    scenarios = [
+        (html("李明来了"), html("Ли Мин пришёл"), [hero], catalog, None, {}),
+        (html("李明"), html("Чжан Сань"), [hero], catalog, None, {}),
+        (html("李明"), html("Чжан Саню"), [hero], catalog, None, {}),
+        (html("李明"), html("Красного Дьявола"), [hero], catalog, None, {}),
+        (html("李明"), html("Красного Дьявола"), [hero], [hero, other], None, {}),
+        (html("李明"), html("Он пришёл"), [hero], catalog, None, {}),
+        (html("李明", "李明"), html("Ли Мин", "Он"), [hero], catalog, None, {}),
+        (html("李明", "李明"), html("Ли Мин", "Чжан Сань"), [hero], catalog, None, {}),
+        (html("李明张三"), html("Чжан Сань"), [hero], catalog, None, {}),
+        (html("李明"), html("Чжан Сань"), [hero], catalog, False, {}),
+        (html("李明"), html("Чжан Сань", "Другой текст"), [hero], catalog, None, {}),
+        (html("王说道"), html("Чжан Сань сказал"), [short], catalog, None, {}),
+        (html("「王」"), html("Чжан Сань"), [short], catalog, None, {}),
+        (html("龙王"), html("Владыка Драконов"), [short, long], catalog, None, {}),
+        (html("龙王", "王"), html("Владыка Драконов", "Чжан Сань"), [short, long], catalog, None, {}),
+        (html("王说道 王"), html("Чжан Сань"), [short], catalog, None, {}),
+        (html("李明", "李明"), html("Чжан Сань", "Ли Мин"), [hero], catalog, None, {"李明": [1]}),
+        (html("李明", "李明"), html("Чжан Сань", "Он"), [hero], catalog, None, {"张三": [0]}),
+        (html("李明"), html("Чжан Сань"), [hero], [other], None, {}),
+        (html("李明"), html("Красный Дьявол"), [hero], [hero, prefix, longer], None, {}),
+        (html("李明"), html("Ли Мин"), [person("李明", "Ли Мин/Мин")], catalog, None, {}),
+        (html("李明"), html("Чжан Сань"), [person("李明", "Ли Мин", enforcement="flexible")], catalog, None, {}),
+        (html("李明"), html("Красный Дьявол"), [person("李明", "Ли Мин", "type=person; красный дьявол")], [hero], None, {}),
+        (html("李明"), html("Ли Мин и Красный Дьявол"), [hero], catalog, None, {}),
+    ]
+    original_compile = gates.compile_translation_context
+    try:
+        for source, target, required, entities, alignment, exact in scenarios:
+            compiled = dict(required=required, entity_catalog=entities)
+            gates.compile_translation_context = lambda *_a, **_kw: compiled
+            spans = [(index, 0, 1, term) for term, indexes in exact.items() for index in indexes]
+            service = SimpleNamespace(find_exact_matches_with_spans_in_nodes=lambda _nodes: spans)
+            context = SimpleNamespace(regex_service=service)
+            expected = gates.run_translation_gates(source, target, context, ["chapter.xhtml"],
+                                                   alignment_proven=alignment)
+            add("lexical_gates", dict(findings=expected, pending_entity_terms=[]),
+                source=source, raw=target, compiled=compiled, exact=exact, alignment=alignment)
+    finally:
+        gates.compile_translation_context = original_compile
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--candidate",required=True,type=Path)
@@ -200,6 +260,7 @@ def main():
         cases.append((dict(op=op,**kw),dict(ok=True,data=expected)))
     completeness_cases(add)
     lexical_cases(add)
+    entity_cases(add)
     o=oracle()
     for raw,last in [
         ("",3),("<!-- 0 -->a<!-- 1 -->b<!-- 2 -->",2),
