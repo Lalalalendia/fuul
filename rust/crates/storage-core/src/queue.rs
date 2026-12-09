@@ -1,5 +1,9 @@
 //! Python-compatible in-memory translation queue and recovery snapshots.
 mod checkpoint;
+mod debt;
+mod debt_claim;
+mod debt_policy;
+mod debt_scope;
 mod identity;
 mod planning;
 mod schema;
