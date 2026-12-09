@@ -114,6 +114,81 @@ def completeness_cases(add):
             source=original, raw=translated)
 
 
+
+def lexical_cases(add):
+    from full_cycle_app.translation.gemini.utils import translation_gates as gates
+    # Compare the real original helpers, including the complete generated
+    # form sets (not only a few hand-picked accepted strings).
+    words = ["люди", "замок", "синяя", "красная", "большой", "чёрное",
+             "синее", "великий", "адамантий", "последний", "окно", "поле",
+             "весы", "деньги", "герой", "конь", "дворец", "река", "земля",
+             "мутант", "невидимость", "бесконечность", "HP", "ＡＢＣ", "я"]
+    for word in words:
+        for plural in (False, True):
+            add("lexical", sorted(gates._russian_inflection_forms(word, plural)),
+                method="inflections", raw="", target=word, plural=plural)
+    for word in ("мутант", "вибраниум", "невидимость", "бесконечность", "адамантий", "HP", "меч"):
+        add("lexical", sorted(gates._canonical_family_bases(word)),
+            method="family_bases", raw="", target=word)
+    for text, target in [
+        ("У Божественного Дворца", "Божественный Дворец"),
+        ("с древними замками", "древний замок"),
+        ("это невидимая сила", "невидимость"),
+        ("антимутантский закон", "мутант"),
+        ("вибраниумовым щитом", "вибраниум"),
+        ("с адамантиевым клинком", "адамантий"),
+        ("там есть дворец", "Небесный Дворец"),
+        ("он нашел древнее поле", "древнее поле"),
+        ("Котопёс", "кот"),
+        ("a B-C", "B C"),
+        ("рядом с героем", "герой"),
+        ("Людьми управляют", "люди"),
+    ]:
+        for plural in (False, True):
+            add("lexical", gates._find_canonical_target_surface(text, target, allow_plural=plural),
+                method="canonical", raw=text, target=target, plural=plural)
+        for method, func in [("core_tokens", gates._canonical_core_tokens),
+                             ("short", gates._find_canonical_short_surface),
+                             ("family", gates._find_canonical_family_surface)]:
+            result = func(target) if method == "core_tokens" else func(text, target)
+            add("lexical", result, method=method, raw=text, target=target)
+    def binding(original, target, enforcement="strict", note=""):
+        return dict(s=original, t=target, i=note, enforcement=enforcement)
+    scenarios = [
+        ("<p>宫殿</p>", "<p>Дворец</p>", [binding("宫殿", "Дворец")], None, {}),
+        ("<p>宫殿</p>", "<p>Башня</p>", [binding("宫殿", "Дворец")], None, {}),
+        ("<p>宫殿</p>", "<p>Башня</p>", [binding("宫殿", "Дворец")], False, {}),
+        ("<p>宫殿</p>", "<p>Башня</p><p>Дверь</p>", [binding("宫殿", "Дворец")], None, {}),
+        ("<p>宫殿</p><p>宫殿</p>", "<p>Дворец</p><p>Башня</p>", [binding("宫殿", "Дворец")], None, {}),
+        ("<p>宫殿</p><p>宫殿</p>", "<p>Божественный дворец</p><p>Дворца</p>",
+            [binding("宫殿", "Божественный Дворец")], None, {}),
+        ("<p>城市</p><p>城市</p>", "<p>Лос-Анджелес</p><p>Там спокойно</p>",
+            [binding("城市", "Лос-Анджелес", note="город")], None, {}),
+        ("<p>变种人</p>", "<p>Антимутантский закон</p>", [binding("变种人", "мутант", "lexical_family")], None, {}),
+        ("<p>宫殿</p>", "<p>Башня</p>", [binding("宫殿", "Дворец/Храм")], None, {}),
+        ("<p>宫殿</p>", "<p>Башня</p>", [binding("宫殿", "Дворец", "flexible")], None, {}),
+        ("<p>宫殿</p><p>宫殿</p>", "<p>Башня</p><p>Дворец</p>",
+            [binding("宫殿", "Дворец")], None, {"宫殿": [1]}),
+        ("<p>甲</p>", "<p>Слова 甲𠀀</p>", [], None, {}),
+        ("<body><p>甲</p><script>乙</script><img alt='丙'/></body>",
+            "<body><p>Перевод</p><script>乙</script><img alt='丙'/></body>", [], None, {}),
+    ]
+    original_compile = gates.compile_translation_context
+    try:
+        for source, target, required, alignment, exact in scenarios:
+            compiled = dict(required=required, entity_catalog=[])
+            gates.compile_translation_context = lambda *_a, **_kw: compiled
+            spans = [(index, 0, 1, term) for term, indexes in exact.items() for index in indexes]
+            service = SimpleNamespace(find_exact_matches_with_spans_in_nodes=lambda _nodes: spans)
+            context = SimpleNamespace(regex_service=service)
+            expected = gates.run_translation_gates(source, target, context, ["chapter.xhtml"],
+                                                   alignment_proven=alignment)
+            add("lexical_gates", dict(findings=expected, pending_entity_terms=[]),
+                source=source, raw=target, compiled=compiled, exact=exact, alignment=alignment)
+    finally:
+        gates.compile_translation_context = original_compile
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--candidate",required=True,type=Path)
@@ -124,6 +199,7 @@ def main():
     def add(op,expected,**kw):
         cases.append((dict(op=op,**kw),dict(ok=True,data=expected)))
     completeness_cases(add)
+    lexical_cases(add)
     o=oracle()
     for raw,last in [
         ("",3),("<!-- 0 -->a<!-- 1 -->b<!-- 2 -->",2),

@@ -22,6 +22,19 @@ fn run(v: &Value) -> Result<Value> {
             v["source"].as_str().unwrap_or(""),
             raw
         )),
+        "lexical" => epub_batch::lexical_probe(
+            v["method"].as_str().unwrap_or(""),
+            raw,
+            v["target"].as_str().unwrap_or(""),
+            v["plural"].as_bool().unwrap_or(true),
+        ),
+        "lexical_gates" => epub_batch::lexical_gates(
+            v["source"].as_str().unwrap_or(""),
+            raw,
+            &v["compiled"],
+            &v["exact"],
+            v["alignment"].as_bool(),
+        ),
         "prepare" => {
             let chapters: Vec<(String, String)> = serde_json::from_value(v["chapters"].clone())?;
             let prepared = epub_batch::prepare(&chapters)?;
