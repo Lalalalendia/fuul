@@ -51,11 +51,23 @@ impl Queue {
         source: &BatchSource,
         raw: &str,
     ) -> Result<bool> {
+        self.save_batch_attempt(expected, source, raw, &Value::Null)
+    }
+
+    /// Retain the original provider disposition for the later retry decision.
+    pub fn save_batch_attempt(
+        &self,
+        expected: &Finalization,
+        source: &BatchSource,
+        raw: &str,
+        attempt: &Value,
+    ) -> Result<bool> {
         let old = expected.payload();
         if old[0] != "epub_batch"
             || !expected.debts().is_empty()
             || !(old[3].is_null() || old[3].is_object())
             || !old[3]["recovery_checkpoint"].is_null()
+            || !(attempt.is_null() || attempt.is_object())
             || raw.trim().is_empty()
             || BatchSource::load(old)? != *source
         {
@@ -68,7 +80,7 @@ impl Queue {
             values[3] = json!({});
         }
         values[3]["recovery_checkpoint"] =
-            json!({"mode":"batch_html_v1","source_hashes":source.hashes(),"raw_response":raw});
+            json!({"mode":"batch_html_v1","source_hashes":source.hashes(),"raw_response":raw,"attempt":attempt});
         self.write(|tx| {
             if view(tx, expected.parent(), &expected.worker)?.as_ref() != Some(expected) {
                 return Ok(false);
