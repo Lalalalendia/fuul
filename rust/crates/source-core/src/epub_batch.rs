@@ -13,10 +13,12 @@ use std::collections::HashSet;
 mod boundaries;
 mod completeness;
 mod prompt;
+mod qa;
 
 pub use boundaries::{extract, validate_sequence};
 pub use completeness::validate_completeness;
 pub use prompt::build_prompt;
+pub use qa::{lexical_gates, lexical_probe};
 
 /// Per-chapter original cleaned body, immutable source hash, TSEG/TSRC
 /// unit list, and exact media placeholder map. Do not mix chapter maps.
@@ -87,13 +89,14 @@ fn assess_one(chapter: &Value, body: Option<String>) -> Result<Value> {
         .ok_or("missing marked source")?;
     let Some(body) = body else {
         return Ok(
-            json!({"path":path,"candidate_html":null,"completeness":{"ok":false,"reason":"Маркеры не найдены или пустой контент"},"restored_body":null}),
+            json!({"path":path,"candidate_html":null,"completeness":{"ok":false,"reason":"Маркеры не найдены или пустой контент"},"restored_body":null,"cjk_findings":[]}),
         );
     };
     let (ok, reason) = validate_completeness(marked, &body);
+    let cjk = qa::cjk_only(&body);
     let restored = ok.then(|| restore_media(&body, &chapter["media"]));
     Ok(
-        json!({"path":path,"candidate_html":body,"completeness":{"ok":ok,"reason":reason},"restored_body":restored}),
+        json!({"path":path,"candidate_html":body,"completeness":{"ok":ok,"reason":reason},"restored_body":restored,"cjk_findings":cjk}),
     )
 }
 
