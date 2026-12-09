@@ -82,6 +82,7 @@ jobs:
           python tools/migration/parity/run_glossary_prompts.py --candidate "rust/target/debug/glossary_prompt_probe${suffix}" --out core-evidence/glossary-prompts
           python tools/migration/parity/run_translation_context.py --candidate "rust/target/debug/translation_context_probe${suffix}" --out core-evidence/translation-context
           python tools/migration/parity/run_prepared_source.py --candidate "rust/target/debug/prepared_source_probe${suffix}" --out core-evidence/prepared-source
+          python tools/migration/parity/run_batch_protocol.py --candidate "rust/target/debug/batch_protocol_probe${suffix}" --out core-evidence/batch-protocol
           python tools/migration/parity/run_translation_coverage.py --candidate "rust/target/debug/translation_coverage_probe${suffix}" --out core-evidence/translation-coverage
           python tools/migration/parity/run_translation_render.py --candidate "rust/target/debug/translation_render_probe${suffix}" --out core-evidence/translation-render
           python tools/migration/parity/run_quality_pipeline.py --candidate "rust/target/debug/quality_pipeline_probe${suffix}" --out core-evidence/quality-pipeline
