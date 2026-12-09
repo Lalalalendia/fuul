@@ -7,6 +7,7 @@ pub mod chapter_exchange;
 pub mod chapter_numbers;
 pub mod chapter_order;
 pub mod chapter_pipeline;
+pub mod chapter_split;
 mod chapter_postprocess;
 mod coverage_checkpoint;
 mod coverage_model;

@@ -106,6 +106,26 @@ def main():
             add("groups",[asdict(g) for g in groups],atoms=atoms,max_atoms=ma,max_chars=mc)
             for include_job in [True,False]:
                 add("serialize",t.serialize_source_atoms_for_prompt(expected,groups,include_job_id=include_job),atoms=atoms,groups=[asdict(g) for g in groups],include_job=include_job)
+    split_documents=[
+        "<body><p>甲</p><p>乙</p><p>丙</p><p>丁</p></body>",
+        "<div><section><p>前文。</p><p>第二句。</p><p>后文。</p></section></div>",
+        "<body><div><p>"+("甲。"*360)+"</p></div></body>",
+        "<body><p>甲 <em>乙</em> 丙</p><p>第二段</p></body>",
+        "<body><p>短句</p></body>",
+    ]
+    for html in split_documents:
+        for target in (1,2,4):
+            expected=c.split_html_for_unit_target(html,target)
+            add("dom_split_units",expected,html=html,target=target)
+            if expected:
+                left,right,path=expected
+                add("dom_merge",c.merge_retry_translations(left,right,path),left=left,right=right,merge_path=path)
+        for ratio in (0.25,0.5,0.75):
+            expected=c.split_html_for_retry(html,ratio)
+            add("dom_split_ratio",expected,html=html,ratio=ratio)
+            if expected:
+                left,right,path=expected
+                add("dom_merge",c.merge_retry_translations(left,right,path),left=left,right=right,merge_path=path)
     builder=prompt_oracle()
     for html in documents[1:5]:
         _,units=c.build_translation_unit_source_bundle(html)
