@@ -43,7 +43,7 @@ pub(crate) fn read(path: &Path) -> io::Result<Value> {
     Ok(value)
 }
 
-struct Temp(PathBuf);
+pub(crate) struct Temp(pub(crate) PathBuf);
 
 impl Drop for Temp {
     fn drop(&mut self) {
@@ -51,7 +51,7 @@ impl Drop for Temp {
     }
 }
 
-fn temp(path: &Path) -> io::Result<(Temp, File)> {
+pub(crate) fn temp(path: &Path) -> io::Result<(Temp, File)> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -79,7 +79,7 @@ fn temp(path: &Path) -> io::Result<(Temp, File)> {
     ))
 }
 
-fn replace(src: &Path, dst: &Path) -> io::Result<()> {
+pub(crate) fn replace(src: &Path, dst: &Path) -> io::Result<()> {
     for attempt in 0..20 {
         match fs::rename(src, dst) {
             Ok(()) => return Ok(()),
