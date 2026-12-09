@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 
 mod response;
 mod scope;
+pub(crate) mod split;
 mod wire;
 
 pub struct PrimaryChapter<'a> {

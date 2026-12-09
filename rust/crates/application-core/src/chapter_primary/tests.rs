@@ -7,6 +7,7 @@ use std::fs;
 
 mod book;
 mod fixture;
+mod split;
 
 use fixture::Fixture;
 

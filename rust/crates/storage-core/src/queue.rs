@@ -13,6 +13,7 @@ mod recovery_view;
 mod residual;
 mod schema;
 mod snapshots;
+mod split;
 mod state;
 mod tasks;
 

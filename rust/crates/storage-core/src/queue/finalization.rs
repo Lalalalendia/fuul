@@ -37,6 +37,7 @@ impl Finalization {
     fn has_local_completion(&self) -> bool {
         !self.debts.is_empty()
             || self.payload[3]["recovery_checkpoint"]["_fuul_primary_complete"] == true
+            || self.payload[3]["recovery_checkpoint"]["mode"] == "split_v2"
     }
 }
 
@@ -125,7 +126,8 @@ impl Queue {
             {
                 return Err("invalid owned EPUB finalization scope".into());
             }
-            let result = persist(input)?;
+            let checkpoint = &expected.payload[3]["recovery_checkpoint"];
+            let result = persist(input, (checkpoint["mode"] == "split_v2").then_some(checkpoint))?;
             let changed = tx.execute(
                 "UPDATE tasks SET status='completed' WHERE task_id=? AND worker_id=? AND status='in_progress'",
                 params![expected.parent, expected.worker],
