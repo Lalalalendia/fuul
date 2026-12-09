@@ -31,7 +31,11 @@ impl KeyLease<'_> {
         .await
     }
 
-    pub(crate) async fn execute_with<F, Fut>(&self, input: Request<'_>, send: F) -> Result<Execution>
+    pub(crate) async fn execute_with<F, Fut>(
+        &self,
+        input: Request<'_>,
+        send: F,
+    ) -> Result<Execution>
     where
         F: FnOnce(PreparedRequest) -> Fut,
         Fut: Future<Output = TransportResult<Attempt>>,
@@ -89,8 +93,7 @@ impl KeyLease<'_> {
                 policy::limits(model, &session.provider),
             )
             .map_err(|_| Error::Admission)?;
-        let scheduler =
-            SchedulerGrant::acquire(bucket, session.clock, input, token_cost).await?;
+        let scheduler = SchedulerGrant::acquire(bucket, session.clock, input, token_cost).await?;
         quota.preflight().await?;
         let network = NetworkGrant::acquire(session.network.clone(), session.clock, input).await?;
         input.allowed()?;

@@ -73,7 +73,11 @@ impl Drop for Fixture {
     }
 }
 
-fn request<'a>(settings: &'a Value, cancel: &'a Cancellation, drain: &'a Cancellation) -> Request<'a> {
+fn request<'a>(
+    settings: &'a Value,
+    cancel: &'a Cancellation,
+    drain: &'a Cancellation,
+) -> Request<'a> {
     Request {
         model_id: "gemini-test",
         settings,
@@ -245,11 +249,9 @@ async fn dropped_waiter_and_started_future_release_resources() {
         0
     );
     let waiting = lease.execute_with(input, |_| async { panic!("scheduler must wait") });
-    assert!(
-        tokio::time::timeout(Duration::from_millis(100), waiting)
-            .await
-            .is_err()
-    );
+    assert!(tokio::time::timeout(Duration::from_millis(100), waiting)
+        .await
+        .is_err());
     let now = session.clock.elapsed().as_secs_f64();
     let buckets = session.schedulers.snapshot(now).unwrap();
     assert_eq!(

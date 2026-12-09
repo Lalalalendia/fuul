@@ -58,7 +58,9 @@ pub(crate) fn envelope(model: &Value, provider: &Value, settings: &Value) -> Res
     let bytes = |name: &str| settings[name].as_str().unwrap_or("").len() as i64;
     let size = bytes("prompt").saturating_add(bytes("system_instruction"));
     let tokens = size.saturating_add(512).saturating_add(output);
-    let context = model.get("context_length").unwrap_or(&model["context_window"]);
+    let context = model
+        .get("context_length")
+        .unwrap_or(&model["context_window"]);
     let ceilings = [
         (tokens, integer(context)),
         (
