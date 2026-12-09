@@ -52,13 +52,18 @@ fn map<'a>(parsed: &'a Value, key: &str) -> Result<&'a Map<String, Value>> {
 
 fn release_reason(outcome: &Value) -> String {
     let kind = outcome["kind"].as_str().unwrap_or("API_ERROR");
-    if matches!(kind, "NETWORK" | "PROVIDER_UNAVAILABLE" | "TRANSPORT_STALLED" | "TEMPORARY_LIMIT" | "CANCEL")
-        || outcome["network_partial"] == true
+    if matches!(
+        kind,
+        "NETWORK" | "PROVIDER_UNAVAILABLE" | "TRANSPORT_STALLED" | "TEMPORARY_LIMIT" | "CANCEL"
+    ) || outcome["network_partial"] == true
     {
         return format!("NON_COUNTABLE {kind}");
     }
     if kind == "PARTIAL_GENERATION" {
-        return outcome["reason"].as_str().unwrap_or("PARTIAL_GENERATION").to_uppercase();
+        return outcome["reason"]
+            .as_str()
+            .unwrap_or("PARTIAL_GENERATION")
+            .to_uppercase();
     }
     kind.to_owned()
 }
@@ -72,10 +77,15 @@ pub(super) fn admission(
     stop: &mut Option<Value>,
 ) -> Result<()> {
     let reason = match error {
-        Error::Budget { remaining, required } => {
+        Error::Budget {
+            remaining,
+            required,
+        } => {
             lease.exhaust()?;
-            *stop = Some(json!({"kind":"REQUEST_BUDGET","remaining":remaining,"required":required,
-                "session_action":"DRAIN_WORKER"}));
+            *stop = Some(
+                json!({"kind":"REQUEST_BUDGET","remaining":remaining,"required":required,
+                "session_action":"DRAIN_WORKER"}),
+            );
             "RPD budget exhausted before debt provider start"
         }
         Error::Cancelled => "cancelled before provider start",

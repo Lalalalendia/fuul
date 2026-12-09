@@ -17,15 +17,33 @@ pub(super) struct Claimed<'a> {
 
 impl<'a> Claimed<'a> {
     pub(super) fn new(queue: &'a Queue, worker: &'a str, rows: &[Value], now: f64) -> Self {
-        let pending = rows.iter().filter_map(|row| row["debt_id"].as_str().map(str::to_owned)).collect();
-        Self { queue, worker, pending, initial_time: now }
+        let pending = rows
+            .iter()
+            .filter_map(|row| row["debt_id"].as_str().map(str::to_owned))
+            .collect();
+        Self {
+            queue,
+            worker,
+            pending,
+            initial_time: now,
+        }
     }
 
-    pub(super) fn commit(&mut self, accepted: &Map<String, Value>, errors: &Map<String, Value>) -> Result<Value> {
-        if accepted.keys().chain(errors.keys()).any(|id| !self.pending.contains(id)) {
+    pub(super) fn commit(
+        &mut self,
+        accepted: &Map<String, Value>,
+        errors: &Map<String, Value>,
+    ) -> Result<Value> {
+        if accepted
+            .keys()
+            .chain(errors.keys())
+            .any(|id| !self.pending.contains(id))
+        {
             return Err(Error::Admission);
         }
-        let result = self.queue.complete_debts(self.worker, accepted, errors, wall_time()?)
+        let result = self
+            .queue
+            .complete_debts(self.worker, accepted, errors, wall_time()?)
             .map_err(|_| Error::Storage)?;
         for id in accepted.keys().chain(errors.keys()) {
             self.pending.remove(id);
@@ -34,11 +52,17 @@ impl<'a> Claimed<'a> {
     }
 
     pub(super) fn release(&mut self, ids: &[String], reason: &str) -> Result<usize> {
-        let ids: Vec<_> = ids.iter().filter(|id| self.pending.contains(*id)).cloned().collect();
+        let ids: Vec<_> = ids
+            .iter()
+            .filter(|id| self.pending.contains(*id))
+            .cloned()
+            .collect();
         if ids.is_empty() {
             return Ok(0);
         }
-        let changed = self.queue.release_debts(self.worker, &ids, reason, wall_time()?)
+        let changed = self
+            .queue
+            .release_debts(self.worker, &ids, reason, wall_time()?)
             .map_err(|_| Error::Storage)?;
         for id in ids {
             self.pending.remove(&id);

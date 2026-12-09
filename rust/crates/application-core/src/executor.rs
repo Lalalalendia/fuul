@@ -91,7 +91,8 @@ impl KeyLease<'_> {
         // model, including a fallback selected after planning.
         if settings["_fuul_model_output_limit"] == true {
             let limit = policy::integer(&model["max_output_tokens"]);
-            settings["max_output_tokens"] = serde_json::json!(if limit == 0 { 8192 } else { limit.max(1) });
+            settings["max_output_tokens"] =
+                serde_json::json!(if limit == 0 { 8192 } else { limit.max(1) });
         }
         let token_cost = policy::envelope(model, &session.provider, &settings)?;
         let prepared = session

@@ -5,7 +5,7 @@ use crate::{
     session::KeyLease,
     types::{Error, Execution, Request, Result},
 };
-use fuul_source_core::{debt_prompt, request_budget};
+use fuul_source_core::request_budget;
 use fuul_storage_core::queue::Queue;
 use serde_json::{json, Map, Value};
 use std::collections::VecDeque;
@@ -71,20 +71,35 @@ async fn dispatch(
         return Err(Error::InvalidConfiguration);
     }
     let session = lease.session;
-    let active = session.models.select(&session.provider, input.request.model_id)?;
+    let active = session
+        .models
+        .select(&session.provider, input.request.model_id)?;
     let base = shape::budget(session.model(&active)?);
     let now = wall_time()?;
     let rows = queue
-        .claim_debts(input.worker, 24, base["max_source_chars"].as_i64().unwrap_or(12000), now)
+        .claim_debts(
+            input.worker,
+            24,
+            base["max_source_chars"].as_i64().unwrap_or(12000),
+            now,
+        )
         .map_err(|_| Error::Storage)?;
     let mut guard = Claimed::new(queue, input.worker, &rows, now);
-    let mut report = DebtReport { claimed: rows.len(), ..DebtReport::default() };
+    let mut report = DebtReport {
+        claimed: rows.len(),
+        ..DebtReport::default()
+    };
     let mut packs = prepare(&rows, &base, &mut guard, &mut report, now)?;
     while let Some(pack) = packs.pop_front() {
         let ids = shape::ids(&pack);
         let role = format!("{}_repair", pack["kind"].as_str().unwrap_or(""));
-        let settings = settings(&input, &pack)?;
-        let request = Request { role: &role, settings: &settings, ..input.request };
+        let (glossary, style) = (input.context)(&pack);
+        let settings = shape::settings(input.request.settings, &pack, &glossary, &style)?;
+        let request = Request {
+            role: &role,
+            settings: &settings,
+            ..input.request
+        };
         match sender.send(lease, request).await {
             Ok(execution) => {
                 report.observed_attempts += 1;
@@ -139,7 +154,10 @@ fn prepare(
             Ok(item) => items.push(item),
             Err(_) => {
                 if let Some(id) = row["debt_id"].as_str() {
-                    errors.insert(id.to_owned(), json!("INTERNAL_SCOPE_MISMATCH: durable debt scope hash corrupted"));
+                    errors.insert(
+                        id.to_owned(),
+                        json!("INTERNAL_SCOPE_MISMATCH: durable debt scope hash corrupted"),
+                    );
                 }
             }
         }
@@ -151,18 +169,6 @@ fn prepare(
     let packs = request_budget::pack_items(&items, &budget, "debt")
         .map_err(|_| Error::InvalidConfiguration)?;
     Ok(packs.into())
-}
-
-fn settings(input: &DebtDispatch<'_>, pack: &Value) -> Result<Value> {
-    let (glossary, style) = (input.context)(pack);
-    let prompt = debt_prompt::build(pack, &glossary, &style)
-        .map_err(|_| Error::InvalidConfiguration)?;
-    let mut settings = input.request.settings.clone();
-    settings["prompt"] = json!(prompt);
-    settings["stream"] = json!(false);
-    settings["allow_incomplete"] = json!(false);
-    settings["_fuul_model_output_limit"] = json!(true);
-    Ok(settings)
 }
 
 #[cfg(test)]
