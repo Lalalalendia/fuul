@@ -35,12 +35,19 @@ pub(super) fn field<'a>(value: &'a Value, key: &str) -> &'a str {
 }
 
 pub(super) fn required<'a>(value: &'a Value, key: &str) -> Result<&'a str> {
-    value[key].as_str().filter(|v| !v.is_empty()).ok_or_else(|| format!("missing {key}").into())
+    value[key]
+        .as_str()
+        .filter(|v| !v.is_empty())
+        .ok_or_else(|| format!("missing {key}").into())
 }
 
 pub(super) fn default<'a>(value: &'a Value, key: &str, fallback: &'a str) -> &'a str {
     let value = field(value, key);
-    if value.is_empty() { fallback } else { value }
+    if value.is_empty() {
+        fallback
+    } else {
+        value
+    }
 }
 
 pub(super) fn time(now: f64) -> Result<()> {
@@ -52,7 +59,11 @@ pub(super) fn time(now: f64) -> Result<()> {
 
 pub(super) fn query<P: Params>(conn: &Connection, sql: &str, params: P) -> Result<Vec<Value>> {
     let mut statement = conn.prepare(sql)?;
-    let names = statement.column_names().iter().map(|name| name.to_string()).collect::<Vec<_>>();
+    let names = statement
+        .column_names()
+        .iter()
+        .map(|name| name.to_string())
+        .collect::<Vec<_>>();
     let mut rows = statement.query(params)?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
@@ -69,10 +80,20 @@ pub(super) fn query<P: Params>(conn: &Connection, sql: &str, params: P) -> Resul
 // and unresolved-finding signature compatibility, not a wire prompt.
 pub(super) fn canonical(value: &Value) -> String {
     match value {
-        Value::Array(values) => format!("[{}]", values.iter().map(canonical).collect::<Vec<_>>().join(", ")),
-        Value::Object(values) => format!("{{{}}}", values.iter().map(|(key, value)| {
-            format!("{}: {}", Value::String(key.clone()), canonical(value))
-        }).collect::<Vec<_>>().join(", ")),
+        Value::Array(values) => format!(
+            "[{}]",
+            values.iter().map(canonical).collect::<Vec<_>>().join(", ")
+        ),
+        Value::Object(values) => format!(
+            "{{{}}}",
+            values
+                .iter()
+                .map(|(key, value)| {
+                    format!("{}: {}", Value::String(key.clone()), canonical(value))
+                })
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
         _ => value.to_string(),
     }
 }

@@ -13,28 +13,44 @@ struct Finding<'a> {
 }
 
 fn parse(item: &Value) -> Result<Finding<'_>> {
-    let severity = required(item,"severity")?;
-    if !matches!(severity,"info" | "warning" | "medium" | "high" | "critical") {
+    let severity = required(item, "severity")?;
+    if !matches!(
+        severity,
+        "info" | "warning" | "medium" | "high" | "critical"
+    ) {
         return Err("unknown finding severity".into());
     }
     Ok(Finding {
         unit: item["source_unit_id"].as_str(),
-        code: required(item,"code")?,
+        code: required(item, "code")?,
         severity,
         message: item["message"].as_str().ok_or("missing finding message")?,
-        evidence: item.get("evidence").filter(|value| !value.is_null()).map(canonical),
+        evidence: item
+            .get("evidence")
+            .filter(|value| !value.is_null())
+            .map(canonical),
     })
 }
 
 impl QualityStore {
-    pub fn add_findings(&mut self, revision: i64, findings: &[Value], now: f64) -> Result<Vec<i64>> {
+    pub fn add_findings(
+        &mut self,
+        revision: i64,
+        findings: &[Value],
+        now: f64,
+    ) -> Result<Vec<i64>> {
         time(now)?;
         if findings.is_empty() {
             return Ok(Vec::new());
         }
-        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let document: String = tx.query_row("SELECT document_id FROM translation_revisions WHERE revision_id=?",
-            [revision], |row| row.get(0))?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let document: String = tx.query_row(
+            "SELECT document_id FROM translation_revisions WHERE revision_id=?",
+            [revision],
+            |row| row.get(0),
+        )?;
         let mut ids = Vec::new();
         for item in findings {
             let f = parse(item)?;
@@ -75,12 +91,14 @@ impl QualityStore {
         } else {
             "SELECT * FROM quality_findings WHERE revision_id=? ORDER BY finding_id"
         };
-        query(&self.conn,sql,[revision])
+        query(&self.conn, sql, [revision])
     }
 
     pub fn resolve_findings(&mut self, ids: &[i64], now: f64) -> Result<usize> {
         time(now)?;
-        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut changed = 0;
         for id in ids {
             changed += tx.execute("UPDATE quality_findings SET resolved_at=? WHERE finding_id=? AND resolved_at IS NULL",

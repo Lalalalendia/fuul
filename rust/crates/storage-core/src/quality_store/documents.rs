@@ -24,13 +24,22 @@ fn insert_units(conn: &Connection, document: &str, units: &[Value], now: f64) ->
     )?;
     for unit in units {
         insert.execute(params![
-            required(unit,"source_unit_id")?, document, unit["unit_index"].as_i64(),
-            unit["raw_unit_id"].as_str(),unit["translation_order"].as_i64(),
-            unit["text_node_index"].as_i64(),unit["piece_index"].as_i64(),
-            unit["char_start"].as_i64(),unit["char_end"].as_i64(),unit["dom_path"].as_str(),
-            field(unit,"source_text"),required(unit,"source_text_hash")?,
-            required(unit,"unit_kind")?,field(unit,"classification_reason"),
-            unit["classification_confidence"].as_f64(),now,
+            required(unit, "source_unit_id")?,
+            document,
+            unit["unit_index"].as_i64(),
+            unit["raw_unit_id"].as_str(),
+            unit["translation_order"].as_i64(),
+            unit["text_node_index"].as_i64(),
+            unit["piece_index"].as_i64(),
+            unit["char_start"].as_i64(),
+            unit["char_end"].as_i64(),
+            unit["dom_path"].as_str(),
+            field(unit, "source_text"),
+            required(unit, "source_text_hash")?,
+            required(unit, "unit_kind")?,
+            field(unit, "classification_reason"),
+            unit["classification_confidence"].as_f64(),
+            now,
         ])?;
     }
     Ok(())
@@ -38,15 +47,26 @@ fn insert_units(conn: &Connection, document: &str, units: &[Value], now: f64) ->
 
 impl QualityStore {
     pub fn source_units(&self, document: &str) -> Result<Vec<Value>> {
-        query(&self.conn, "SELECT * FROM source_units WHERE document_id=? ORDER BY unit_index", [document])
+        query(
+            &self.conn,
+            "SELECT * FROM source_units WHERE document_id=? ORDER BY unit_index",
+            [document],
+        )
     }
 
-    pub fn register_source(&mut self, original_path: &str, source: &str, now: f64) -> Result<SourceSnapshot> {
+    pub fn register_source(
+        &mut self,
+        original_path: &str,
+        source: &str,
+        now: f64,
+    ) -> Result<SourceSnapshot> {
         time(now)?;
         let original_path = path(original_path);
         let source_hash = sha(source);
         let document = document_id(&original_path, source);
-        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let stored = tx.query_row(
             "SELECT original_path,source_hash,source_content FROM source_documents WHERE document_id=?",
             [&document], |row| Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?,row.get::<_,String>(2)?))
@@ -62,14 +82,27 @@ impl QualityStore {
                 params![document,original_path,source_hash,source,now],
             )?;
         }
-        let count: i64 = tx.query_row("SELECT COUNT(*) FROM source_units WHERE document_id=?", [&document], |row| row.get(0))?;
+        let count: i64 = tx.query_row(
+            "SELECT COUNT(*) FROM source_units WHERE document_id=?",
+            [&document],
+            |row| row.get(0),
+        )?;
         if count == 0 {
             let snapshot = source_snapshot::snapshot(&document, source, &original_path, "");
-            let units = snapshot["source_units"].as_array().ok_or("missing source units")?;
+            let units = snapshot["source_units"]
+                .as_array()
+                .ok_or("missing source units")?;
             insert_units(&tx, &document, units, now)?;
         }
-        let units = query(&tx, "SELECT * FROM source_units WHERE document_id=? ORDER BY unit_index", [&document])?;
+        let units = query(
+            &tx,
+            "SELECT * FROM source_units WHERE document_id=? ORDER BY unit_index",
+            [&document],
+        )?;
         tx.commit()?;
-        Ok(SourceSnapshot { document_id: document, units })
+        Ok(SourceSnapshot {
+            document_id: document,
+            units,
+        })
     }
 }
