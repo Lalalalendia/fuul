@@ -23,7 +23,8 @@ alignment and terminology memory, post-review/reporting, automatic status
 refresh and semantic audit integration are not implemented yet.
 
 Two Rust integration tests and direct original Python stateful comparison,
-including schema inspection and original reopening of Rust DB. No live calls
+including schema inspection and cross-opening both database files. Six
+final queries are checked in each direction. No live calls
 or new external dependencies. Candidate not accepted until locked Linux and
 Windows CI. Actual XHTML/translation_map persistence, binding source-unit IDs
 into finalization and completion of queue tasks remain subsequent work.

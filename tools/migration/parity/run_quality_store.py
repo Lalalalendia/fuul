@@ -1,6 +1,5 @@
 """Original quality store vs Rust; both sides use actual SQLite project files."""
 import argparse
-from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
@@ -140,18 +139,34 @@ def main():
     assert len(actual)==len(expected)
     failures=[dict(index=i,op=op,expected=want,actual=got) for i,(op,want,got) in enumerate(zip(ops,expected,actual)) if want!=got]
     assert db_tables(py_dir/"translation_quality.sqlite")==db_tables(rs_dir/"translation_quality.sqlite")
-    # Open Rust-created database using the original implementation, then
-    # compare the final persisted revision/edges/findings without copying.
+    # Exercise each implementation's reader against the other's final DB.
+    revision=next(value["data"] for op,value in zip(ops,expected)
+                  if op["op"]=="record" and value["ok"])
+    path=next(op["path"] for op in ops if op["op"]=="record")
+    document=next(op["document"] for op in ops if op["op"]=="record")
+    checks=[dict(op="units",document=document),dict(op="revision",revision=revision),
+            dict(op="revisions",path=path),dict(op="provenance",revision=revision),
+            dict(op="findings",revision=revision,unresolved=False),
+            dict(op="findings",revision=revision,unresolved=True)]
+    original=TranslationQualityStore(str(py_dir))
     reopened=TranslationQualityStore(str(rs_dir))
     try:
-        for i,op in enumerate(ops):
-            if i>=len(ops)-4 and op["op"] in ("revision","revisions"):
-                got={"ok":True,"data":normalize(execute(reopened,op))}
-                if got!=expected[i]:
-                    failures.append(dict(index=i,op=op,expected=expected[i],actual=got))
+        final=[{"ok":True,"data":normalize(execute(original,op))} for op in checks]
+        from_rust=[{"ok":True,"data":normalize(execute(reopened,op))} for op in checks]
     finally:
+        original.close()
         reopened.close()
-    summary=dict(total=len(expected),passed=len(expected)-len(failures),failed=len(failures))
+    reverse=subprocess.run([str(args.candidate.resolve()),str(py_dir.resolve())],
+        input="".join(json.dumps(op,ensure_ascii=False)+"\n" for op in checks),
+        text=True,encoding="utf-8",capture_output=True,check=True)
+    from_python=[normalize(json.loads(line)) for line in reverse.stdout.splitlines()]
+    assert len(from_python)==len(checks)
+    for direction,results in (("python_reads_rust",from_rust),("rust_reads_python",from_python)):
+        for op,want,got in zip(checks,final,results):
+            if want!=got:
+                failures.append(dict(direction=direction,op=op,expected=want,actual=got))
+    total=len(expected)+2*len(checks)
+    summary=dict(total=total,passed=total-len(failures),failed=len(failures))
     (args.out/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
     (args.out/"failures.json").write_text(json.dumps(failures,ensure_ascii=False,indent=2),encoding="utf-8")
     print("QUALITY_STORE",json.dumps(summary),flush=True)
