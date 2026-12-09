@@ -50,6 +50,9 @@ def execute(store,op):
         return store.validate_translation_provenance(op["document"],op["provenance"])
     if action=="status":
         return store.set_quality_status(rev,op["status"])
+    if action=="semantic_audit":
+        from full_cycle_app.translation.gemini.utils.semantic_auditor import persist_semantic_audit
+        return persist_semantic_audit(store,rev,op["audit"])
     if action=="add_findings":
         return store.add_findings(rev,op["findings"])
     if action=="findings":
@@ -111,6 +114,25 @@ def scenario(store):
     run("add_findings",revision=revision,findings=[finding])
     run("status",revision=revision,status="accepted")
     run("record",**base)
+    run("revision",revision=revision)
+    audit_warning=dict(completed=False,findings=[dict(code="SEMANTIC_AUDIT_UNAVAILABLE",severity="warning",
+        message="Аудит недоступен",source_unit_id=None,evidence={"uncertain":True})],auditor={"provider_id":"Gemini","model_id":"fixture"})
+    audit_high=dict(completed=True,findings=[dict(code="SEMANTIC_NEGATION",severity="high",
+        message="Потеряно отрицание",source_unit_id=visible[0]["source_unit_id"],evidence={"repair_allowed":True})],
+        auditor={"provider_id":"Gemini","model_id":"fixture"})
+    run("semantic_audit",revision=revision,audit=None)
+    run("semantic_audit",revision=revision,audit=audit_warning)
+    run("revision",revision=revision)
+    run("semantic_audit",revision=revision,audit=audit_warning)
+    run("semantic_audit",revision=revision,audit={"completed":True,"findings":[]})
+    run("revision",revision=revision)
+    run("semantic_audit",revision=revision,audit=audit_high)
+    run("revision",revision=revision)
+    run("semantic_audit",revision=revision,audit={"completed":True,"findings":[]})
+    run("revision",revision=revision)
+    unresolved=run("findings",revision=revision,unresolved=True)
+    run("resolve",ids=[row["finding_id"] for row in unresolved])
+    run("semantic_audit",revision=revision,audit={"completed":True,"findings":[]})
     run("revision",revision=revision)
     run("status",revision=revision,status="invalid")
     run("revisions",path=path)

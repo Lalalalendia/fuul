@@ -19,6 +19,10 @@ fn run(v: &Value) -> Result<Value> {
     let path = s(v, "path");
     let job = s(v, "job");
     Ok(match s(v, "op") {
+        "semantic_payload" => q::semantic::build_payload(source, html, s(v,"document"), a(v,"provenance"), &v["authority"])?,
+        "semantic_prompt" => json!(q::semantic::build_prompt(&v["payload"])?),
+        "semantic_parse" => q::semantic::parse_response(s(v,"raw"), &v["payload"])?,
+        "semantic_unavailable" => q::semantic::unavailable(s(v,"error_type"), s(v,"error")),
         "chapter" => q::chapter(&v["chapter"])?,
         "numbering" => q::numbering_fast(chapters),
         "structure" => q::structure(chapters),
