@@ -92,6 +92,7 @@ jobs:
           python tools/migration/parity/run_gemini_response.py --candidate "rust/target/debug/gemini_response_probe${suffix}" --out core-evidence/gemini-response
           python tools/migration/parity/run_worker_policy.py --candidate "rust/target/debug/worker_policy_probe${suffix}" --out core-evidence/worker-policy
           python tools/migration/parity/run_queue_snapshot.py --candidate "rust/target/debug/queue_probe${suffix}" --out core-evidence/queue-snapshot
+          python tools/migration/parity/run_queue_planning.py --candidate "rust/target/debug/queue_plan_probe${suffix}" --out core-evidence/queue-planning
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

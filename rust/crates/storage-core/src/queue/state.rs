@@ -3,7 +3,10 @@ use super::schema;
 use crate::Result;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 use serde_json::Value;
-use std::sync::Mutex;
+use std::sync::{
+    atomic::{AtomicU64, Ordering},
+    Mutex,
+};
 
 pub struct Claim {
     pub task_id: String,
@@ -19,6 +22,7 @@ pub enum Requeue {
 
 pub struct Queue {
     conn: Mutex<Connection>,
+    revision: AtomicU64,
 }
 
 impl Queue {
@@ -31,7 +35,12 @@ impl Queue {
     pub(crate) fn from_connection(conn: Connection) -> Self {
         Self {
             conn: Mutex::new(conn),
+            revision: AtomicU64::new(0),
         }
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision.load(Ordering::Acquire)
     }
 
     pub(crate) fn read<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
@@ -41,9 +50,14 @@ impl Queue {
 
     pub(crate) fn write<T>(&self, f: impl FnOnce(&Transaction<'_>) -> Result<T>) -> Result<T> {
         let mut conn = self.conn.lock().map_err(|_| "queue lock poisoned")?;
+        let before = conn.total_changes();
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let result = f(&tx)?;
+        let changed = tx.total_changes() != before;
         tx.commit()?;
+        if changed {
+            self.revision.fetch_add(1, Ordering::Release);
+        }
         Ok(result)
     }
 }
