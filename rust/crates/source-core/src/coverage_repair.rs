@@ -108,3 +108,34 @@ pub fn apply_repairs(c: &Coverage, results: &[Value]) -> Coverage {
     out.update_missing();
     out
 }
+
+/// Recheck the saved repair scope against the actual rebuilt source. A
+/// corrupt or crossing repair may not silently disappear in local resume.
+pub fn apply_checked_repairs(c: &Coverage, results: &[Value]) -> Result<Coverage> {
+    let source = sources(&c.atoms);
+    let mut out = c.clone();
+    for result in results {
+        let payload = &result["payload"];
+        let ids = strings(&payload["atom_ids"]);
+        let texts = list(&payload["source_texts"]);
+        let declared = strings(&result["atom_ids"]);
+        if result["job_id"] != c.job
+            || ids.is_empty()
+            || ids != declared
+            || ids.len() != texts.len()
+            || ids.iter().collect::<BTreeSet<_>>().len() != ids.len()
+            || ids.iter().zip(texts).any(|(id, text)| {
+                source.get(id).map(String::as_str) != text.as_str()
+            })
+        {
+            return Err("INTERNAL_SCOPE_MISMATCH: durable repair source atoms".into());
+        }
+        let before = out.invalid.len();
+        let candidate = apply_repairs(&out, std::slice::from_ref(result));
+        if candidate.invalid.len() != before {
+            return Err("INTERNAL_SCOPE_MISMATCH: durable repair coverage".into());
+        }
+        out = candidate;
+    }
+    Ok(out)
+}

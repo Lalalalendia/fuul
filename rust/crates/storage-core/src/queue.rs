@@ -5,6 +5,7 @@ mod debt_claim;
 mod debt_policy;
 mod debt_scope;
 mod fresh_retry;
+mod finalization;
 mod identity;
 mod planning;
 mod recovery_view;
@@ -14,6 +15,7 @@ mod state;
 mod tasks;
 
 pub use checkpoint::Checkpoint;
+pub use finalization::Finalization;
 pub use identity::epub_signature;
 pub use planning::SeedReport;
 pub use state::{Claim, Queue, Requeue};
