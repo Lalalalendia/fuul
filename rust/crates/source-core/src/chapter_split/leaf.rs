@@ -59,19 +59,28 @@ pub(super) fn complete(
     Ok(node)
 }
 
-
-pub(super) fn checked(node: &Value, checkpoint: &Value, chapter: &str) -> Result<translation_coverage::Coverage> {
-    let source = field(node,"source_html");
-    let job = field(node,"job_id");
-    let prepared = chapter_pipeline::prepare(&source,chapter,&job)?;
+pub(super) fn checked(
+    node: &Value,
+    checkpoint: &Value,
+    chapter: &str,
+) -> Result<translation_coverage::Coverage> {
+    let source = field(node, "source_html");
+    let job = field(node, "job_id");
+    let prepared = chapter_pipeline::prepare(&source, chapter, &job)?;
     let atoms = list(&prepared["atoms"]);
-    if checkpoint["job_id"] != job || atoms.is_empty() || atoms.len() != list(&node["source_unit_ids"]).len()
-        || atoms.iter().map(|atom| field(atom,"source_text")).collect::<Vec<_>>() != texts(&source)
+    if checkpoint["job_id"] != job
+        || atoms.is_empty()
+        || atoms.len() != list(&node["source_unit_ids"]).len()
+        || atoms
+            .iter()
+            .map(|atom| field(atom, "source_text"))
+            .collect::<Vec<_>>()
+            != texts(&source)
     {
         return Err("paid split leaf source scope mismatch".into());
     }
-    let coverage = translation_coverage::restore(checkpoint,atoms)?;
-    translation_coverage::assert_scope(&coverage,atoms)?;
+    let coverage = translation_coverage::restore(checkpoint, atoms)?;
+    translation_coverage::assert_scope(&coverage, atoms)?;
     if translation_coverage::checkpoint(&coverage) != *checkpoint {
         return Err("noncanonical split leaf coverage checkpoint".into());
     }
@@ -79,7 +88,7 @@ pub(super) fn checked(node: &Value, checkpoint: &Value, chapter: &str) -> Result
 }
 
 pub(super) fn paid(pending: &Value, checkpoint: &Value, chapter: &str) -> Result<Value> {
-    checked(pending,checkpoint,chapter)?;
+    checked(pending, checkpoint, chapter)?;
     let mut node = pending.clone();
     node["kind"] = json!("paid_leaf");
     node["_fuul_coverage"] = checkpoint.clone();
@@ -89,7 +98,7 @@ pub(super) fn paid(pending: &Value, checkpoint: &Value, chapter: &str) -> Result
 pub(super) fn pending_shape(node: &Value) -> Result<Value> {
     let mut pending = node.clone();
     let map = pending.as_object_mut().ok_or("invalid split leaf")?;
-    for key in ["_fuul_coverage","coverage","_fuul_applied_debts"] {
+    for key in ["_fuul_coverage", "coverage", "_fuul_applied_debts"] {
         map.remove(key);
     }
     pending["kind"] = json!("pending_leaf");
@@ -100,12 +109,18 @@ pub(super) fn verify_paid(expected: &Value, stored: &Value, chapter: &str) -> Re
     if pending_shape(stored)? != *expected {
         return Err("paid leaf identity mismatch".into());
     }
-    checked(expected,&stored["_fuul_coverage"],chapter)?;
+    checked(expected, &stored["_fuul_coverage"], chapter)?;
     if stored["kind"] == "deferred_leaf" {
         if stored["coverage"] != stored["_fuul_coverage"]
             || !stored["_fuul_applied_debts"].as_array().is_some_and(|ids| {
-                ids.iter().all(|id| id.as_str().is_some_and(|s| !s.is_empty()))
-                && ids.iter().map(Value::to_string).collect::<std::collections::HashSet<_>>().len() == ids.len()
+                ids.iter()
+                    .all(|id| id.as_str().is_some_and(|s| !s.is_empty()))
+                    && ids
+                        .iter()
+                        .map(Value::to_string)
+                        .collect::<std::collections::HashSet<_>>()
+                        .len()
+                        == ids.len()
             })
         {
             return Err("invalid deferred leaf evidence".into());

@@ -9,8 +9,8 @@ mod settle;
 mod tree;
 
 pub use authority::Scope;
-pub use settle::settle;
 pub use dom::{by_ratio, by_units, merge, Split};
+pub use settle::settle;
 pub use tree::{build, next, pending, ready, record, restore, save_paid, PlanInput};
 
 #[cfg(test)]

@@ -47,7 +47,10 @@ fn validate_review<'a>(input: &ProjectChapter<'a>) -> Result<&'a str> {
     Ok(html)
 }
 
-pub(crate) fn persist(input: ProjectChapter<'_>, split_checkpoint: Option<&Value>) -> Result<Value> {
+pub(crate) fn persist(
+    input: ProjectChapter<'_>,
+    split_checkpoint: Option<&Value>,
+) -> Result<Value> {
     let html = validate_review(&input)?;
     let target = paths::Target::new(
         input.project,
@@ -62,9 +65,19 @@ pub(crate) fn persist(input: ProjectChapter<'_>, split_checkpoint: Option<&Value
     let mut store = QualityStore::open(&target.root)?;
     let snapshot = store.register_source(input.chapter, input.source, input.now)?;
     let provenance = if let Some(checkpoint) = split_checkpoint {
-        split::verified(input.source,input.chapter,input.review,checkpoint,&snapshot)?
+        split::verified(
+            input.source,
+            input.chapter,
+            input.review,
+            checkpoint,
+            &snapshot,
+        )?
     } else {
-        chapter_pipeline::bind_durable_provenance(input.review,&snapshot.document_id,&snapshot.units)?
+        chapter_pipeline::bind_durable_provenance(
+            input.review,
+            &snapshot.document_id,
+            &snapshot.units,
+        )?
     };
     store.validate_provenance(&snapshot.document_id, &provenance)?;
     // The original Python writes the file before the DB. Register the
