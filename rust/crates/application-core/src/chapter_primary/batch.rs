@@ -108,13 +108,20 @@ fn resume(
             let mut chapters =
                 epub_batch::assess(&prepared, bodies).map_err(|_| Error::InvalidConfiguration)?;
             if let Some(context) = context {
-                context.apply(&prepared, &mut chapters).map_err(|_| Error::InvalidConfiguration)?;
+                context
+                    .apply(&prepared, &mut chapters)
+                    .map_err(|_| Error::InvalidConfiguration)?;
             } else {
                 for chapter in &mut chapters {
                     chapter["terminology"] = json!({"status":"NOT_CHECKED_NO_CONTEXT"});
                 }
             }
-            if queue.finalization_view(owned.parent(), worker).map_err(|_| Error::Storage)?.as_ref() != Some(owned) {
+            if queue
+                .finalization_view(owned.parent(), worker)
+                .map_err(|_| Error::Storage)?
+                .as_ref()
+                != Some(owned)
+            {
                 return Ok(json!({"status":"STALE_OWNER"}));
             }
             Ok(
@@ -166,7 +173,11 @@ async fn send_fresh(
     Ok(json!({"status":if saved {"BATCH_PAID"} else {"STALE_OWNER"},"attempt":summary}))
 }
 
-fn settings(input: &BatchChapter<'_>, source: &BatchSource, context: Option<&BatchGlossary<'_>>) -> Result<Value> {
+fn settings(
+    input: &BatchChapter<'_>,
+    source: &BatchSource,
+    context: Option<&BatchGlossary<'_>>,
+) -> Result<Value> {
     if !input.request.settings.is_object() {
         return Err(Error::InvalidConfiguration);
     }
@@ -174,7 +185,9 @@ fn settings(input: &BatchChapter<'_>, source: &BatchSource, context: Option<&Bat
         epub_batch::prepare(&source.chapters).map_err(|_| Error::InvalidConfiguration)?;
     let combined = epub_batch::combined(&prepared).map_err(|_| Error::InvalidConfiguration)?;
     let glossary = match context {
-        Some(context) => context.prompt(&source.chapters).map_err(|_| Error::InvalidConfiguration)?,
+        Some(context) => context
+            .prompt(&source.chapters)
+            .map_err(|_| Error::InvalidConfiguration)?,
         None => input.glossary_context.to_owned(),
     };
     let prompt = epub_batch::build_prompt(&combined, input.custom_prompt, &glossary)

@@ -20,3 +20,28 @@ pub(super) fn build(root: &Path) -> (PathBuf, String, Vec<Value>) {
     assert!(rows.len() >= 2);
     (epub, chapter, rows)
 }
+
+pub(super) fn build_batch(root: &Path) -> PathBuf {
+    let epub = root.join("batch.epub");
+    epub_export::create(
+        &epub,
+        &epub_export::Book {
+            title: "书".into(),
+            author: "Author".into(),
+            language: "zh".into(),
+            uuid: "urn:uuid:00000000-0000-0000-0000-000000000004".into(),
+            chapters: [("one.xhtml", "他走进房间。"), ("two.xhtml", "她打开窗户。")]
+                .into_iter()
+                .map(|(filename, text)| epub_export::Chapter {
+                    filename: filename.into(),
+                    title: filename.into(),
+                    content: format!("<html><body><p>{text}</p></body></html>"),
+                })
+                .collect(),
+            resources: Vec::new(),
+            cover: None,
+        },
+    )
+    .unwrap();
+    epub
+}

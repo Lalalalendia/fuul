@@ -69,6 +69,10 @@ impl Fixture {
         }
     }
 
+    pub(super) fn batch_epub(&self) -> PathBuf {
+        super::book::build_batch(&self.root)
+    }
+
     pub(super) fn input(&self) -> PrimaryChapter<'_> {
         PrimaryChapter {
             publication: PublishChapter {

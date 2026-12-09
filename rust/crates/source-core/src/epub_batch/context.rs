@@ -54,7 +54,9 @@ impl BatchGlossary<'_> {
             let compiled = self.compile(path, &nodes, &matcher)?;
             let formatted = translation_context::format(&compiled)?;
             if !formatted.is_empty() {
-                sections.push(format!("### BATCH CHAPTER {index} CONTEXT: {path}\n{formatted}"));
+                sections.push(format!(
+                    "### BATCH CHAPTER {index} CONTEXT: {path}\n{formatted}"
+                ));
             }
         }
         Ok(sections.join("\n\n"))
@@ -76,8 +78,12 @@ impl BatchGlossary<'_> {
                 candidate["terminology"] = json!({"status":"NOT_CHECKED_INCOMPLETE"});
                 continue;
             }
-            let body = source["cleaned_body"].as_str().ok_or("missing cleaned source body")?;
-            let target = candidate["candidate_html"].as_str().ok_or("missing candidate body")?;
+            let body = source["cleaned_body"]
+                .as_str()
+                .ok_or("missing cleaned source body")?;
+            let target = candidate["candidate_html"]
+                .as_str()
+                .ok_or("missing candidate body")?;
             let report = self.check(path, body, target, &matcher)?;
             if report["status"] != "CHECKED" {
                 candidate["restored_body"] = Value::Null;
@@ -94,10 +100,15 @@ impl BatchGlossary<'_> {
         // Original HTML batch has no coverage-v2 alignment assertion.
         let report = lexical_gates(source, target, &compiled, &exact, None);
         let authority = field(&compiled, "authority_status");
-        let blocked = list(&report["findings"]).iter().any(|finding| finding["blocking"] == true);
+        let blocked = list(&report["findings"])
+            .iter()
+            .any(|finding| finding["blocking"] == true);
         let status = if blocked {
             "BLOCKED"
-        } else if matches!(authority.as_str(), "READY" | "READY_WITH_WARNINGS" | "EMPTY_EXPECTED") {
+        } else if matches!(
+            authority.as_str(),
+            "READY" | "READY_WITH_WARNINGS" | "EMPTY_EXPECTED"
+        ) {
             "CHECKED"
         } else {
             // Make unavailable authority visible, not a false quality pass.
