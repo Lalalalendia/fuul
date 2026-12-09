@@ -1,9 +1,15 @@
 //! Python-compatible in-memory translation queue and recovery snapshots.
+mod checkpoint;
+mod identity;
+mod planning;
 mod schema;
 mod snapshots;
 mod state;
 mod tasks;
 
+pub use checkpoint::Checkpoint;
+pub use identity::epub_signature;
+pub use planning::SeedReport;
 pub use state::{Claim, Queue, Requeue};
 
 #[cfg(test)]

@@ -1,6 +1,10 @@
 //! Original SQLite recovery snapshot envelope. The caller supplies the
 //! original EPUB identity; signature computation belongs at the file boundary.
-use super::{schema, state::Queue};
+use super::{
+    identity::{epub_signature, separate_target},
+    schema,
+    state::Queue,
+};
 use crate::{settings_io, snapshot::copy_pages, Result};
 use rusqlite::{params, Connection, OpenFlags};
 use std::{
@@ -49,6 +53,23 @@ impl Queue {
     /// Caller must compute the Python-compatible EPUB signature from the
     /// actual source file. Do not pass an unverified value from the snapshot.
     pub fn save_snapshot(&self, path: &Path, epub: &str, signature: &str) -> Result<()> {
+        self.save_revision(path, epub, signature).map(|_| ())
+    }
+
+    pub fn save_for_epub(&self, path: &Path, epub: &Path) -> Result<()> {
+        separate_target(path, epub)?;
+        self.save_snapshot(
+            path,
+            epub.to_str().ok_or("non-Unicode EPUB path")?,
+            &epub_signature(epub)?,
+        )
+    }
+
+    pub fn restore_for_epub(path: &Path, epub: &Path, now: f64) -> Result<Self> {
+        Self::restore_snapshot(path, &epub_signature(epub)?, now)
+    }
+
+    pub(crate) fn save_revision(&self, path: &Path, epub: &str, signature: &str) -> Result<u64> {
         identity(signature)?;
         if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
             fs::create_dir_all(parent)?;
@@ -71,7 +92,7 @@ impl Queue {
             // FlushFileBuffers on Windows requires a writable handle.
             OpenOptions::new().write(true).open(&temp.0)?.sync_all()?;
             settings_io::replace(&temp.0, path)?;
-            Ok(())
+            Ok(self.revision())
         })
     }
 
