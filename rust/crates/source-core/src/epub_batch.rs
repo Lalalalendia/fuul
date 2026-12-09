@@ -5,15 +5,17 @@ use crate::{
     chapter_context::sha,
     emergency_chunk::body_with_tags,
     source_snapshot::{provider_bundle, strip_noise},
-    translation_render::prepare_media,
+    translation_render::{prepare_media, restore_media},
 };
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
 mod boundaries;
+mod completeness;
 mod prompt;
 
 pub use boundaries::{extract, validate_sequence};
+pub use completeness::validate_completeness;
 pub use prompt::build_prompt;
 
 /// Per-chapter original cleaned body, immutable source hash, TSEG/TSRC
@@ -65,9 +67,39 @@ pub fn combined(prepared: &[Value]) -> Result<String> {
     Ok(parts.join("\n"))
 }
 
+/// Independent local assessment. A complete TSEG result is still only a
+/// candidate: terminology, structural validation and provenance are pending.
+pub fn assess(prepared: &[Value], bodies: Vec<Option<String>>) -> Result<Vec<Value>> {
+    if prepared.len() != bodies.len() {
+        return Err("batch assessment scope mismatch".into());
+    }
+    prepared
+        .iter()
+        .zip(bodies)
+        .map(|(chapter, body)| assess_one(chapter, body))
+        .collect()
+}
+
+fn assess_one(chapter: &Value, body: Option<String>) -> Result<Value> {
+    let path = chapter["path"].as_str().ok_or("missing chapter path")?;
+    let marked = chapter["marked_source"]
+        .as_str()
+        .ok_or("missing marked source")?;
+    let Some(body) = body else {
+        return Ok(
+            json!({"path":path,"candidate_html":null,"completeness":{"ok":false,"reason":"Маркеры не найдены или пустой контент"},"restored_body":null}),
+        );
+    };
+    let (ok, reason) = validate_completeness(marked, &body);
+    let restored = ok.then(|| restore_media(&body, &chapter["media"]));
+    Ok(
+        json!({"path":path,"candidate_html":body,"completeness":{"ok":ok,"reason":reason},"restored_body":restored}),
+    )
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{combined, extract, prepare};
+    use super::{assess, combined, extract, prepare};
     #[test]
     fn source_markers_and_maps_are_chapter_local() {
         let chapters = vec![
@@ -96,5 +128,32 @@ mod tests {
         assert!(text.ends_with("\n<!-- 2 -->"));
         assert_eq!(extract(&text, 2).unwrap().len(), 2);
         assert!(prepare(&[chapters[0].clone(), chapters[0].clone()]).is_err());
+    }
+
+    #[test]
+    fn assessment_keeps_chapter_media_and_missing_candidates_isolated() {
+        let chapters = vec![
+            (
+                "one.xhtml".into(),
+                "<body><p>他走进房间。</p><img src='a.png'/></body>".into(),
+            ),
+            (
+                "two.xhtml".into(),
+                "<body><p>她打开窗户。</p><img src='b.png'/></body>".into(),
+            ),
+        ];
+        let prepared = prepare(&chapters).unwrap();
+        let first = prepared[0]["provider_html"]
+            .as_str()
+            .unwrap()
+            .replace("他走进房间。", "Он вошёл в комнату.");
+        let result = assess(&prepared, vec![Some(first), None]).unwrap();
+        assert_eq!(result[0]["completeness"]["ok"], true);
+        let html = result[0]["restored_body"].as_str().unwrap();
+        assert!(html.contains("a.png"));
+        assert!(!html.contains("b.png"));
+        assert_eq!(result[1]["completeness"]["ok"], false);
+        assert!(result[1]["restored_body"].is_null());
+        assert!(assess(&prepared, vec![None]).is_err());
     }
 }

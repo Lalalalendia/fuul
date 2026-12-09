@@ -61,6 +61,59 @@ def extract(parser,raw,last):
         result.append(body or None)
     return result
 
+
+def completeness_cases(add):
+    """Call the original Python completeness validator, not a local oracle."""
+    def marked(ids, hashes, texts):
+        return "<body>" + "".join(
+            f"<p><!-- TSEG_{i:06d} -->"
+            + (f"<!-- TSRC_{h} -->" if h else "")
+            + t + "</p>"
+            for i, h, t in zip(ids, hashes, texts)
+        ) + "</body>"
+
+    hashes = [f"{i + 1:012x}" for i in range(4)]
+    ids = list(range(4))
+    source = marked(ids, hashes, ["他走进房间。"] * 4)
+    texts = ["Он вошёл в комнату.", "Она открыла окно.", "Идёт дождь.", "Они уснули."]
+    variants = [
+        (ids, hashes, texts),
+        (ids, [None] * 4, texts),
+        (ids, ["ffffffffffff"] * 4, texts),
+        (ids, [hashes[1], hashes[0], *hashes[2:]], texts),
+        ([0, 0, 2, 3], [None] * 4, texts),
+        ([0, 0, 0, 3], [None] * 4, texts),
+        ([0, 77, 2, 3], hashes, texts),
+        ([9, 10, 11, 12], hashes, texts),
+        ([0, 2, 1, 3], [hashes[0], hashes[2], hashes[1], hashes[3]], texts),
+        ([0, 11, 12, 13], [None] * 4, texts),
+        ([0, 2, 3, 4], [None] * 4, texts),
+        ([0, 11, 12], [None] * 3, texts[:3]),
+        ([0, 1, 2], hashes[:3], texts[:3]),
+        ([0, 2, 3], [hashes[0], hashes[2], hashes[3]], texts[:3]),
+        ([0, 99, 2, 3], [None, hashes[2], None, None], texts),
+        (ids, hashes, [texts[0], "…", *texts[2:]]),
+        (ids, hashes, [texts[0], "", *texts[2:]]),
+        (ids, hashes, [texts[0], "原文", *texts[2:]]),
+    ]
+    cases = [(source, marked(*v)) for v in variants]
+    cases += [
+        (source, "<body><p>Без маркеров</p></body>"),
+        (source, marked(ids, hashes, texts).replace("<!-- TSEG_", "tseg_").replace(" -->", " -->", 1)),
+        (source, marked(ids, hashes, texts).replace("<!-- TSRC_", "TSRC_")),
+        ("<body>...</body>", ""),
+        (marked([0], hashes, ["中" * 160]), marked([0], hashes, ["а" * 23])),
+        (marked([0], hashes, ["中" * 160]), marked([0], hashes, ["а" * 24])),
+        (marked(ids, hashes, ["中" * 125] * 4), marked(ids, hashes, ["а" * 43] * 4)),
+        (marked(ids, hashes, ["中" * 125] * 4), marked(ids, hashes, ["а" * 44] * 4)),
+        (marked([0], hashes, ["Hello <i>world</i>"]), marked([0], hashes, ["Привет <i>мир</i>"])),
+        (marked([0], hashes, ["…"]), marked([0], hashes, ["—"])),
+    ]
+    for original, translated in cases:
+        add("completeness", list(comp.validate_translation_completeness(original, translated)),
+            source=original, raw=translated)
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--candidate",required=True,type=Path)
@@ -70,6 +123,7 @@ def main():
     cases=[]
     def add(op,expected,**kw):
         cases.append((dict(op=op,**kw),dict(ok=True,data=expected)))
+    completeness_cases(add)
     o=oracle()
     for raw,last in [
         ("",3),("<!-- 0 -->a<!-- 1 -->b<!-- 2 -->",2),

@@ -18,6 +18,10 @@ fn run(v: &Value) -> Result<Value> {
             v["custom"].as_str().unwrap_or(""),
             v["glossary"].as_str().unwrap_or("")
         )?),
+        "completeness" => json!(epub_batch::validate_completeness(
+            v["source"].as_str().unwrap_or(""),
+            raw
+        )),
         "prepare" => {
             let chapters: Vec<(String, String)> = serde_json::from_value(v["chapters"].clone())?;
             let prepared = epub_batch::prepare(&chapters)?;
