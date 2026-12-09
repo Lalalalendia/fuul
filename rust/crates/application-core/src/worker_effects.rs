@@ -24,6 +24,8 @@ impl KeyLease<'_> {
         if matches!(key_action, "REJECT_AUTH" | "EXHAUST_QUOTA") {
             self.exhaust()?;
         }
+        decision["key_status_saved"] =
+            json!(self.save_worker_status(actual_model, key_action, &input["error"],));
         decision["key_action"] = json!(key_action);
         decision["session_action"] = json!(session_action);
         Ok(decision)

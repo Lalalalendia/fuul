@@ -185,7 +185,9 @@ mod tests {
 }
 
 pub mod backup_policy;
+pub mod key_settings;
 pub mod project_store;
 pub mod restore;
 pub mod rpd_ledger;
 mod rpd_pool;
+mod settings_io;

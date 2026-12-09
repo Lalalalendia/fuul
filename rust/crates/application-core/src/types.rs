@@ -49,6 +49,9 @@ pub struct Execution {
     /// Effective model selected before all quota and scheduler admissions.
     pub model_id: String,
     pub attempt: Attempt,
+    /// None means no persistent write was needed; false preserves the result
+    /// while reporting a settings write failure to the application owner.
+    pub key_status_saved: Option<bool>,
     pub remaining_before: Option<i64>,
     pub remaining_after: Option<i64>,
 }

@@ -76,7 +76,10 @@ impl Quota {
             .map_err(|_| Error::Storage)?
     }
 
-    fn check(&self) -> Result<()> {
+    pub(crate) fn check(&self) -> Result<()> {
+        if self.limit == 0 {
+            return Ok(());
+        }
         let used = self
             .ledger
             .count_requests(&self.scope(wall_time()?))

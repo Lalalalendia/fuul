@@ -6,11 +6,10 @@ use crate::{
 use fuul_provider_core::{
     key_pool::KeyPool,
     network::{Config, Controller},
-    network_registry::Shared,
     scheduler_registry::Registry,
     transport::GeminiClient,
 };
-use fuul_storage_core::rpd_ledger::RpdLedger;
+use fuul_storage_core::{key_settings::KeySettings, rpd_ledger::RpdLedger};
 use serde_json::Value;
 use std::{
     path::Path,
@@ -24,9 +23,11 @@ pub struct Session {
     pub(crate) pool: KeyPool,
     pub(crate) ledger: Arc<RpdLedger>,
     pub(crate) schedulers: Registry,
-    pub(crate) network: Shared,
+    pub(crate) network: Arc<Mutex<Controller>>,
     pub(crate) clock: Instant,
     pub(crate) models: ModelState,
+    pub(crate) settings: Option<KeySettings>,
+    pub(crate) saved_keys: Vec<Value>,
 }
 
 impl Session {
@@ -55,6 +56,8 @@ impl Session {
             network: Arc::new(Mutex::new(Controller::new(network))),
             clock: Instant::now(),
             models: ModelState::default(),
+            settings: None,
+            saved_keys: Vec::new(),
         })
     }
 

@@ -64,9 +64,11 @@ impl KeyLease<'_> {
         if attempt.outcome["status"] == "ok" {
             self.session.models.success(&model_id)?;
         }
+        let key_status_saved = self.save_verified(&attempt).await;
         Ok(Execution {
             model_id,
             attempt,
+            key_status_saved,
             remaining_before: before,
             remaining_after: after,
         })
@@ -83,6 +85,7 @@ impl KeyLease<'_> {
             return Err(Error::Admission);
         }
         let model = session.model(input.model_id)?;
+        self.check_saved_quota(input.model_id)?;
         let settings = policy::role_settings(input.settings, input.role);
         let token_cost = policy::envelope(model, &session.provider, &settings)?;
         let prepared = session
