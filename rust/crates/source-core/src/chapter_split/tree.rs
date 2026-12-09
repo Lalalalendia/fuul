@@ -125,6 +125,8 @@ fn verify(expected: &Value, stored: &Value, input: PlanInput<'_>) -> Result<()> 
         if recomputed != *stored {
             return Err("split completed leaf evidence mismatch".into());
         }
+    } else if matches!(stored["kind"].as_str(), Some("paid_leaf" | "deferred_leaf")) {
+        leaf::verify_paid(expected, stored, input.chapter)?;
     } else if expected != stored {
         return Err("split pending leaf identity mismatch".into());
     }
@@ -198,7 +200,7 @@ pub fn record(
 }
 
 fn assemble(node: &Value, provenance: &mut Vec<Value>) -> Result<Option<String>> {
-    if node["kind"] == "pending_leaf" {
+    if node["kind"] != "branch" && node["kind"] != "complete_leaf" {
         return Ok(None);
     }
     if node["kind"] == "complete_leaf" {
@@ -232,4 +234,68 @@ pub fn ready(input: PlanInput<'_>, checkpoint: &Value) -> Result<Option<Value>> 
         );
     }
     Ok(Some(json!({"html":html,"provenance":provenance})))
+}
+
+fn unfinished(node: &Value) -> Option<&Value> {
+    match node["kind"].as_str() {
+        Some("branch") => unfinished(&node["left"]).or_else(|| unfinished(&node["right"])),
+        Some("complete_leaf") => None,
+        _ => Some(node),
+    }
+}
+
+/// One unit of work in original left-to-right order, including paid
+/// results requiring local finalization and deferred leaves.
+pub fn next(input: PlanInput<'_>, checkpoint: &Value) -> Result<Option<Value>> {
+    let verified = restore(input, checkpoint)?;
+    Ok(unfinished(&verified["tree"]).cloned())
+}
+
+fn replace_node(
+    node: &mut Value,
+    job: &str,
+    expected: &Value,
+    replacement: &Value,
+) -> Result<bool> {
+    if node["kind"] == "branch" {
+        if replace_node(&mut node["left"], job, expected, replacement)? {
+            return Ok(true);
+        }
+        return replace_node(&mut node["right"], job, expected, replacement);
+    }
+    if node["job_id"] != job {
+        return Ok(false);
+    }
+    if node != expected {
+        return Err("split leaf changed before transition".into());
+    }
+    *node = replacement.clone();
+    Ok(true)
+}
+
+pub(super) fn transition(
+    input: PlanInput<'_>,
+    checkpoint: &Value,
+    node: &Value,
+    replacement: &Value,
+) -> Result<Value> {
+    let mut verified = restore(input, checkpoint)?;
+    if !replace_node(
+        &mut verified["tree"],
+        &field(node, "job_id"),
+        node,
+        replacement,
+    )? {
+        return Err("split leaf no longer exists".into());
+    }
+    restore(input, &verified)
+}
+
+pub fn save_paid(input: PlanInput<'_>, checkpoint: &Value, coverage: &Value) -> Result<Value> {
+    let node = next(input, checkpoint)?.ok_or("no pending split leaf")?;
+    if node["kind"] != "pending_leaf" {
+        return Err("split leaf already paid".into());
+    }
+    let paid = leaf::paid(&node, coverage, input.chapter)?;
+    transition(input, checkpoint, &node, &paid)
 }
