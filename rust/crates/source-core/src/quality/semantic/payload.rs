@@ -135,6 +135,24 @@ pub fn build_payload(
     };
     let prepared = source_snapshot::prepare_source(source, &id, "", None);
     let units = list(&prepared["translatable_source_units"]);
+    assemble(units, translated, provenance, authority)
+}
+
+/// Build against the immutable SQLite source-unit sequence rather than
+/// regenerating canonical IDs or changing source classification.
+pub fn build_payload_from_units(
+    units: &[Value],
+    translated: &str,
+    provenance: &[Value],
+    authority: &Value,
+) -> Result<Value> {
+    let mut selected = units.iter().filter(|u| u["translation_order"].as_i64().is_some())
+        .cloned().collect::<Vec<_>>();
+    selected.sort_by_key(|u| u["translation_order"].as_i64());
+    assemble(&selected, translated, provenance, authority)
+}
+
+fn assemble(units: &[Value], translated: &str, provenance: &[Value], authority: &Value) -> Result<Value> {
     let (source_units, target_slots) = if provenance.is_empty() {
         fallback(units, translated)
     } else {

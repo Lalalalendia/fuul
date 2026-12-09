@@ -5,7 +5,7 @@ use super::{
     edges,
 };
 use crate::Result;
-use rusqlite::{params, TransactionBehavior};
+use rusqlite::{params, Connection, TransactionBehavior};
 use serde_json::Value;
 
 pub struct Revision<'a> {
@@ -91,14 +91,16 @@ impl QualityStore {
     }
 
     pub fn revision(&self, revision: i64) -> Result<Option<Value>> {
-        Ok(query(
-            &self.conn,
-            "SELECT r.*,d.original_path,d.source_hash,d.source_content FROM translation_revisions r
-             JOIN source_documents d ON d.document_id=r.document_id WHERE r.revision_id=?",
-            [revision],
-        )?
-        .into_iter()
-        .next())
+        read_revision(&self.conn, revision)
+    }
+
+    /// The caller can hold the owned snapshot across provider I/O without
+    /// retaining a SQLite transaction or connection.
+    pub fn audit_snapshot(&self, revision: i64) -> Result<Option<AuditSnapshot>> {
+        let tx = self.conn.unchecked_transaction()?;
+        let snapshot = read_snapshot(&tx, revision)?;
+        tx.commit()?;
+        Ok(snapshot)
     }
 
     pub fn revisions(&self, original_path: &str) -> Result<Vec<Value>> {
@@ -110,4 +112,66 @@ impl QualityStore {
             [path(original_path)],
         )
     }
+}
+
+pub(super) fn read_revision(conn: &Connection, revision: i64) -> Result<Option<Value>> {
+    Ok(query(
+        conn,
+        "SELECT r.*,d.original_path,d.source_hash,d.source_content FROM translation_revisions r
+         JOIN source_documents d ON d.document_id=r.document_id WHERE r.revision_id=?",
+        [revision],
+    )?
+    .into_iter()
+    .next())
+}
+
+/// A complete, immutable view of one registered revision and its current
+/// source units and alignment edges. The row also binds its quality state.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AuditSnapshot {
+    pub(super) revision: i64,
+    row: Value,
+    units: Vec<Value>,
+    provenance: Vec<Value>,
+}
+
+impl AuditSnapshot {
+    pub fn revision_id(&self) -> i64 {
+        self.revision
+    }
+
+    pub fn row(&self) -> &Value {
+        &self.row
+    }
+
+    pub fn units(&self) -> &[Value] {
+        &self.units
+    }
+
+    pub fn provenance(&self) -> &[Value] {
+        &self.provenance
+    }
+}
+
+pub(super) fn read_snapshot(conn: &Connection, revision: i64) -> Result<Option<AuditSnapshot>> {
+    let Some(row) = read_revision(conn, revision)? else {
+        return Ok(None);
+    };
+    let document = row["document_id"].as_str().ok_or("missing audit document")?;
+    let path = row["original_path"].as_str().ok_or("missing audit source path")?;
+    let source = row["source_content"].as_str().ok_or("missing audit source")?;
+    let translated = row["translated_content"].as_str().ok_or("missing audit translation")?;
+    if document_id(path, source) != document
+        || row["source_hash"] != sha(source)
+        || row["translation_hash"] != sha(translated)
+    {
+        return Err("audit revision identity mismatch".into());
+    }
+    let units = query(
+        conn,
+        "SELECT * FROM source_units WHERE document_id=? ORDER BY unit_index",
+        [document],
+    )?;
+    let provenance = edges::read_provenance(conn, revision)?;
+    Ok(Some(AuditSnapshot { revision, row, units, provenance }))
 }

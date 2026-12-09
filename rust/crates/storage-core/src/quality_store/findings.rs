@@ -1,7 +1,10 @@
 //! Atomic unresolved finding deduplication and exact source ownership.
-use super::base::{canonical, query, required, time, QualityStore};
+use super::{
+    base::{canonical, query, required, time, QualityStore},
+    revisions::{read_snapshot, AuditSnapshot},
+};
 use crate::Result;
-use rusqlite::{params, OptionalExtension, TransactionBehavior};
+use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde_json::Value;
 
 struct Finding<'a> {
@@ -32,6 +35,48 @@ fn parse(item: &Value) -> Result<Finding<'_>> {
     })
 }
 
+fn insert_findings(conn: &Connection, revision: i64, findings: &[Value], now: f64) -> Result<Vec<i64>> {
+    if findings.is_empty() {
+        return Ok(Vec::new());
+    }
+    let document: String = conn.query_row(
+        "SELECT document_id FROM translation_revisions WHERE revision_id=?",
+        [revision],
+        |row| row.get(0),
+    )?;
+    let mut ids = Vec::new();
+    for item in findings {
+        let f = parse(item)?;
+        if let Some(unit) = f.unit {
+            let owned: bool = conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM source_units WHERE document_id=? AND source_unit_id=?)",
+                params![document,unit], |row| row.get(0),
+            )?;
+            if !owned {
+                return Err("finding references foreign source unit".into());
+            }
+        }
+        let existing: Option<i64> = conn.query_row(
+            "SELECT finding_id FROM quality_findings WHERE revision_id=? AND resolved_at IS NULL
+             AND source_unit_id IS ? AND check_code=? AND severity=? AND message=? AND evidence_json IS ?
+             ORDER BY finding_id LIMIT 1",
+            params![revision,f.unit,f.code,f.severity,f.message,f.evidence], |row| row.get(0),
+        ).optional()?;
+        let id = if let Some(id) = existing {
+            id
+        } else {
+            conn.execute(
+                "INSERT INTO quality_findings(revision_id,source_unit_id,check_code,severity,message,evidence_json,created_at)
+                 VALUES (?,?,?,?,?,?,?)",
+                params![revision,f.unit,f.code,f.severity,f.message,f.evidence,now],
+            )?;
+            conn.last_insert_rowid()
+        };
+        ids.push(id);
+    }
+    Ok(ids)
+}
+
 impl QualityStore {
     pub fn add_findings(
         &mut self,
@@ -46,41 +91,7 @@ impl QualityStore {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let document: String = tx.query_row(
-            "SELECT document_id FROM translation_revisions WHERE revision_id=?",
-            [revision],
-            |row| row.get(0),
-        )?;
-        let mut ids = Vec::new();
-        for item in findings {
-            let f = parse(item)?;
-            if let Some(unit) = f.unit {
-                let owned: bool = tx.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM source_units WHERE document_id=? AND source_unit_id=?)",
-                    params![document,unit], |row| row.get(0),
-                )?;
-                if !owned {
-                    return Err("finding references foreign source unit".into());
-                }
-            }
-            let existing: Option<i64> = tx.query_row(
-                "SELECT finding_id FROM quality_findings WHERE revision_id=? AND resolved_at IS NULL
-                 AND source_unit_id IS ? AND check_code=? AND severity=? AND message=? AND evidence_json IS ?
-                 ORDER BY finding_id LIMIT 1",
-                params![revision,f.unit,f.code,f.severity,f.message,f.evidence], |row| row.get(0),
-            ).optional()?;
-            let id = if let Some(id) = existing {
-                id
-            } else {
-                tx.execute(
-                    "INSERT INTO quality_findings(revision_id,source_unit_id,check_code,severity,message,evidence_json,created_at)
-                     VALUES (?,?,?,?,?,?,?)",
-                    params![revision,f.unit,f.code,f.severity,f.message,f.evidence,now],
-                )?;
-                tx.last_insert_rowid()
-            };
-            ids.push(id);
-        }
+        let ids = insert_findings(&tx, revision, findings, now)?;
         tx.commit()?;
         Ok(ids)
     }
@@ -109,51 +120,84 @@ impl QualityStore {
     }
 }
 
+fn audit_findings(audit: &Value) -> Result<Vec<Value>> {
+    let mut findings = Vec::new();
+    for item in audit["findings"].as_array().ok_or("invalid audit findings")? {
+        let mut item = item.clone();
+        let mut evidence = item["evidence"].as_object().cloned().unwrap_or_default();
+        if audit["auditor"].as_object().is_some_and(|o| !o.is_empty()) {
+            evidence.insert("auditor".into(), audit["auditor"].clone());
+        }
+        item["evidence"] = Value::Object(evidence);
+        findings.push(item);
+    }
+    Ok(findings)
+}
+
+fn audit_status(conn: &Connection, revision: i64, completed: bool) -> Result<&'static str> {
+    if !completed {
+        return Ok("audit_unavailable");
+    }
+    let unresolved = query(
+        conn,
+        "SELECT severity FROM quality_findings WHERE revision_id=? AND resolved_at IS NULL",
+        [revision],
+    )?;
+    if unresolved.iter().any(|f| matches!(f["severity"].as_str(), Some("high" | "critical"))) {
+        Ok("rejected")
+    } else if unresolved.iter().any(|f| matches!(f["severity"].as_str(), Some("warning" | "medium"))) {
+        Ok("review_required")
+    } else {
+        Ok("accepted")
+    }
+}
+
+fn persist_audit(conn: &Connection, revision: i64, audit: &Value, now: f64) -> Result<Vec<i64>> {
+    if audit.is_null() || audit.as_object().is_some_and(|o| o.is_empty()) {
+        return Ok(Vec::new());
+    }
+    let findings = audit_findings(audit)?;
+    let ids = insert_findings(conn, revision, &findings, now)?;
+    let status = audit_status(conn, revision, audit["completed"] == true)?;
+    if conn.execute(
+        "UPDATE translation_revisions SET quality_status=? WHERE revision_id=?",
+        params![status, revision],
+    )? != 1 {
+        return Err("translation revision missing".into());
+    }
+    Ok(ids)
+}
+
 impl QualityStore {
-    /// Original audit persistence contract: keep existing unresolved findings
-    /// in the status decision, not just this auditor's latest response.
+    /// Original unresolved-finding status rules; local persistence is atomic.
     pub fn persist_semantic_audit(
         &mut self,
         revision: i64,
         audit: &Value,
         now: f64,
     ) -> Result<Vec<i64>> {
-        if audit.is_null() || audit.as_object().is_some_and(|o| o.is_empty()) {
-            return Ok(Vec::new());
-        }
-        let mut findings = Vec::new();
-        for item in audit["findings"]
-            .as_array()
-            .ok_or("invalid audit findings")?
-        {
-            let mut item = item.clone();
-            let mut evidence = item["evidence"].as_object().cloned().unwrap_or_default();
-            if audit["auditor"].as_object().is_some_and(|o| !o.is_empty()) {
-                evidence.insert("auditor".into(), audit["auditor"].clone());
-            }
-            item["evidence"] = Value::Object(evidence);
-            findings.push(item);
-        }
-        let ids = self.add_findings(revision, &findings, now)?;
-        let status = if audit["completed"] != true {
-            "audit_unavailable"
-        } else {
-            let unresolved = self.findings(revision, true)?;
-            if unresolved
-                .iter()
-                .any(|f| matches!(f["severity"].as_str(), Some("high" | "critical")))
-            {
-                "rejected"
-            } else if unresolved
-                .iter()
-                .any(|f| matches!(f["severity"].as_str(), Some("warning" | "medium")))
-            {
-                "review_required"
-            } else {
-                "accepted"
-            }
-        };
-        self.set_quality_status(revision, status)?;
+        time(now)?;
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let ids = persist_audit(&tx, revision, audit, now)?;
+        tx.commit()?;
         Ok(ids)
+    }
+
+    /// Reject a result if its exact revision, source units, provenance or
+    /// quality state changed during the provider call. No stale writes.
+    pub fn persist_audit_if_current(
+        &mut self,
+        expected: &AuditSnapshot,
+        audit: &Value,
+        now: f64,
+    ) -> Result<Option<Vec<i64>>> {
+        time(now)?;
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if read_snapshot(&tx, expected.revision)?.as_ref() != Some(expected) {
+            return Ok(None);
+        }
+        let ids = persist_audit(&tx, expected.revision, audit, now)?;
+        tx.commit()?;
+        Ok(Some(ids))
     }
 }

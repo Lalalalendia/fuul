@@ -9,7 +9,7 @@ mod schema;
 
 pub use base::QualityStore;
 pub use documents::{document_id, SourceSnapshot};
-pub use revisions::Revision;
+pub use revisions::{AuditSnapshot, Revision};
 
 #[cfg(test)]
 mod tests;

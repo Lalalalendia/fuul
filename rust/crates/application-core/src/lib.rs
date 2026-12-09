@@ -12,6 +12,7 @@ mod model_state;
 mod policy;
 mod quota;
 pub mod recovery_policy;
+pub mod semantic_audit;
 mod session;
 mod session_settings;
 mod types;

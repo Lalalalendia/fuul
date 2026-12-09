@@ -206,42 +206,46 @@ impl QualityStore {
     }
 
     pub fn provenance(&self, revision: i64) -> Result<Vec<Value>> {
-        let mut rows = query(&self.conn,
-            "SELECT e.revision_id,e.source_unit_id,e.target_fragment_id,e.target_slot_id,
-             e.translated_text,e.alignment_kind,e.origin,e.source_hash_short,e.target_dom_path,
-             e.part_index,e.metadata_json,u.source_text,u.unit_index,u.raw_unit_id,u.translation_order,
-             u.dom_path AS source_dom_path,u.unit_kind,u.classification_reason,u.classification_confidence
-             FROM translation_alignment_edges e JOIN source_units u ON u.source_unit_id=e.source_unit_id
-             WHERE e.revision_id=? ORDER BY u.unit_index,e.part_index,e.alignment_id",
-            [revision])?;
-        if rows.is_empty() {
-            rows = query(&self.conn,
-                "SELECT p.revision_id,p.source_unit_id,p.target_slot_id AS target_fragment_id,p.target_slot_id,
-                 p.translated_text,'LEGACY' AS alignment_kind,'legacy' AS origin,
-                 substr(u.source_text_hash,1,12) AS source_hash_short,'' AS target_dom_path,
-                 0 AS part_index,NULL AS metadata_json,u.source_text,u.unit_index,u.raw_unit_id,
-                 u.translation_order,u.dom_path AS source_dom_path,u.unit_kind,u.classification_reason,
-                 u.classification_confidence FROM translation_provenance p
-                 JOIN source_units u ON u.source_unit_id=p.source_unit_id
-                 WHERE p.revision_id=? ORDER BY u.unit_index",
-                [revision])?;
-        }
-        for item in &mut rows {
-            let raw = item
-                .as_object_mut()
-                .ok_or("invalid provenance row")?
-                .remove("metadata_json");
-            let metadata: Value = match raw.as_ref().and_then(Value::as_str) {
-                Some(text) if !text.is_empty() => serde_json::from_str(text)?,
-                _ => json!({}),
-            };
-            item["part_count"] = json!(metadata["part_count"].as_i64().unwrap_or(1));
-            item["marker_repair"] = metadata
-                .get("marker_repair")
-                .filter(|value| !value.is_null())
-                .cloned()
-                .unwrap_or_else(marker);
-        }
-        Ok(rows)
+        read_provenance(&self.conn, revision)
     }
+}
+
+pub(super) fn read_provenance(conn: &Connection, revision: i64) -> Result<Vec<Value>> {
+    let mut rows = query(conn,
+        "SELECT e.revision_id,e.source_unit_id,e.target_fragment_id,e.target_slot_id,
+         e.translated_text,e.alignment_kind,e.origin,e.source_hash_short,e.target_dom_path,
+         e.part_index,e.metadata_json,u.source_text,u.unit_index,u.raw_unit_id,u.translation_order,
+         u.dom_path AS source_dom_path,u.unit_kind,u.classification_reason,u.classification_confidence
+         FROM translation_alignment_edges e JOIN source_units u ON u.source_unit_id=e.source_unit_id
+         WHERE e.revision_id=? ORDER BY u.unit_index,e.part_index,e.alignment_id",
+        [revision])?;
+    if rows.is_empty() {
+        rows = query(conn,
+            "SELECT p.revision_id,p.source_unit_id,p.target_slot_id AS target_fragment_id,p.target_slot_id,
+             p.translated_text,'LEGACY' AS alignment_kind,'legacy' AS origin,
+             substr(u.source_text_hash,1,12) AS source_hash_short,'' AS target_dom_path,
+             0 AS part_index,NULL AS metadata_json,u.source_text,u.unit_index,u.raw_unit_id,
+             u.translation_order,u.dom_path AS source_dom_path,u.unit_kind,u.classification_reason,
+             u.classification_confidence FROM translation_provenance p
+             JOIN source_units u ON u.source_unit_id=p.source_unit_id
+             WHERE p.revision_id=? ORDER BY u.unit_index",
+            [revision])?;
+    }
+    for item in &mut rows {
+        let raw = item
+            .as_object_mut()
+            .ok_or("invalid provenance row")?
+            .remove("metadata_json");
+        let metadata: Value = match raw.as_ref().and_then(Value::as_str) {
+            Some(text) if !text.is_empty() => serde_json::from_str(text)?,
+            _ => json!({}),
+        };
+        item["part_count"] = json!(metadata["part_count"].as_i64().unwrap_or(1));
+        item["marker_repair"] = metadata
+            .get("marker_repair")
+            .filter(|value| !value.is_null())
+            .cloned()
+            .unwrap_or_else(marker);
+    }
+    Ok(rows)
 }
