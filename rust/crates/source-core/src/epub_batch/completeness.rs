@@ -129,7 +129,10 @@ pub fn validate_completeness(marked_source: &str, translated_html: &str) -> (boo
 
 /// Canonical target marker IDs are derived only from a complete, validated
 /// sequence. The repair report is retained for alignment-edge metadata.
-pub(super) fn canonicalize(source: &str, target: &str) -> crate::book_text::Result<(String, serde_json::Value)> {
+pub(super) fn canonicalize(
+    source: &str,
+    target: &str,
+) -> crate::book_text::Result<(String, serde_json::Value)> {
     let (ok, reason) = validate_completeness(source, target);
     if !ok {
         return Err(reason.into());

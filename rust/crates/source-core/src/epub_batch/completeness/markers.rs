@@ -195,7 +195,11 @@ pub(super) fn canonicalize(source: &str, target: &str) -> Option<(String, Value)
     let expected = parse(source, true)?;
     let mut actual = parse(target, false)?;
     let report = repair_report(&expected, &mut actual)?;
-    if !expected.iter().map(|r| r.id).eq(actual.iter().map(|r| r.id)) {
+    if !expected
+        .iter()
+        .map(|r| r.id)
+        .eq(actual.iter().map(|r| r.id))
+    {
         return None;
     }
     let mut out = String::new();

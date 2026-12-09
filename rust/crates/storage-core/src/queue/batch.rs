@@ -51,16 +51,31 @@ fn commit_partition(
     successful: &[(String, String)],
     failed: &[String],
 ) -> Result<()> {
-    for (id,chapter) in successful {
-        tx.execute("INSERT INTO tasks(task_id,payload,status,task_type) VALUES (?,?,'completed','epub')",
-            params![id,serde_json::to_string(&json!(["epub",payload[1],chapter]))?])?;
+    for (id, chapter) in successful {
+        tx.execute(
+            "INSERT INTO tasks(task_id,payload,status,task_type) VALUES (?,?,'completed','epub')",
+            params![
+                id,
+                serde_json::to_string(&json!(["epub", payload[1], chapter]))?
+            ],
+        )?;
     }
     if failed.is_empty() {
-        tx.execute("DELETE FROM tasks WHERE task_id=?",[parent])?;
+        tx.execute("DELETE FROM tasks WHERE task_id=?", [parent])?;
     } else {
-        let (kind,rest) = if failed.len() == 1 {("epub",json!(failed[0]))} else {("epub_batch",json!(failed))};
-        tx.execute("UPDATE tasks SET payload=?,task_type=? WHERE task_id=?",
-            params![serde_json::to_string(&json!([kind,payload[1],rest]))?,kind,parent])?;
+        let (kind, rest) = if failed.len() == 1 {
+            ("epub", json!(failed[0]))
+        } else {
+            ("epub_batch", json!(failed))
+        };
+        tx.execute(
+            "UPDATE tasks SET payload=?,task_type=? WHERE task_id=?",
+            params![
+                serde_json::to_string(&json!([kind, payload[1], rest]))?,
+                kind,
+                parent
+            ],
+        )?;
     }
     Ok(())
 }
@@ -139,17 +154,31 @@ impl Queue {
             }
             let source = BatchSource::load(payload)?;
             let checkpoint = &payload[3]["recovery_checkpoint"];
-            if checkpoint["mode"] != "batch_html_v1" || checkpoint["source_hashes"] != source.hashes() {
+            if checkpoint["mode"] != "batch_html_v1"
+                || checkpoint["source_hashes"] != source.hashes()
+            {
                 return Err("missing or stale paid batch response".into());
             }
-            let raw = checkpoint["raw_response"].as_str().filter(|s| !s.trim().is_empty()).ok_or("missing paid response")?;
-            let requested = target.completed_ids.iter().cloned().zip(source.chapters.iter().map(|(path, _)| path.clone())).collect::<Vec<_>>();
+            let raw = checkpoint["raw_response"]
+                .as_str()
+                .filter(|s| !s.trim().is_empty())
+                .ok_or("missing paid response")?;
+            let requested = target
+                .completed_ids
+                .iter()
+                .cloned()
+                .zip(source.chapters.iter().map(|(path, _)| path.clone()))
+                .collect::<Vec<_>>();
             if target.completed_ids.len() != source.chapters.len() {
                 return Err("invalid completed IDs scope".into());
             }
             partition(payload, expected.parent(), &requested, &[])?;
             for (id, _) in &requested {
-                let exists: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM tasks WHERE task_id=?)", [id], |r| r.get(0))?;
+                let exists: bool = tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM tasks WHERE task_id=?)",
+                    [id],
+                    |r| r.get(0),
+                )?;
                 if exists {
                     return Err("completed task ID already exists".into());
                 }
@@ -158,10 +187,23 @@ impl Queue {
             if BatchSource::load(payload)? != source {
                 return Err("batch source changed at result commit".into());
             }
-            partition(payload, expected.parent(), &settled.successful, &settled.failed)?;
-            commit_partition(tx, payload, expected.parent(), &settled.successful, &settled.failed)?;
-            Ok(Some(json!({"status":"BATCH_SETTLED","registered":settled.registered,
-                "failed":settled.failures,"attempt":checkpoint["attempt"]})))
+            partition(
+                payload,
+                expected.parent(),
+                &settled.successful,
+                &settled.failed,
+            )?;
+            commit_partition(
+                tx,
+                payload,
+                expected.parent(),
+                &settled.successful,
+                &settled.failed,
+            )?;
+            Ok(Some(
+                json!({"status":"BATCH_SETTLED","registered":settled.registered,
+                "failed":settled.failures,"attempt":checkpoint["attempt"]}),
+            ))
         })
     }
 
@@ -188,8 +230,12 @@ impl Queue {
             return Err("batch checkpoint source changed".into());
         }
         self.write(|tx| {
-            if view(tx,expected.parent(),&expected.worker)?.as_ref() != Some(expected) {return Ok(false);}
-            if !checkpoint.is_null() && checkpoint["source_hashes"] != BatchSource::load(payload)?.hashes() {
+            if view(tx, expected.parent(), &expected.worker)?.as_ref() != Some(expected) {
+                return Ok(false);
+            }
+            if !checkpoint.is_null()
+                && checkpoint["source_hashes"] != BatchSource::load(payload)?.hashes()
+            {
                 return Err("batch source changed at result commit".into());
             }
             commit_partition(tx, payload, expected.parent(), successful, failed)?;
