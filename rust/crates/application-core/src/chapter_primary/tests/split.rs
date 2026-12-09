@@ -71,9 +71,6 @@ async fn split_partial_leaf_is_repaired_before_local_completion() {
     let queue = &fixture.queue;
     let mut sender = Recorded(None);
     run(&lease,queue,input(&fixture),&mut sender).await.unwrap();
-    sender.0 = Some(reply(queue,false));
-    run(&lease,queue,input(&fixture),&mut sender).await.unwrap();
-    run(&lease,queue,input(&fixture),&mut sender).await.unwrap();
     sender.0 = Some(reply(queue,true));
     run(&lease,queue,input(&fixture),&mut sender).await.unwrap();
     let result = run(&lease,queue,input(&fixture),&mut sender).await.unwrap();
@@ -84,9 +81,13 @@ async fn split_partial_leaf_is_repaired_before_local_completion() {
     let payload = &row["payload"];
     let accepted = json!({(row["debt_id"].as_str().unwrap()):{"scope_hash":payload["scope_hash"],
         "atom_ids":payload["atom_ids"],"segments":[{"segment_id":"s","covers":payload["atom_ids"],
-        "translation":"За окном наступил вечер."}]}});
+        "translation":"Герой вошёл в комнату."}]}});
     queue.complete_debts("repair",accepted.as_object().unwrap(),&serde_json::Map::new(),102.0).unwrap();
     queue.claim("worker").unwrap().unwrap();
+    assert_eq!(run(&lease,queue,input(&fixture),&mut sender).await.unwrap()["status"],"SPLIT_PENDING");
+    assert_eq!(fixture.count(),1);
+    sender.0 = Some(reply(queue,false));
+    assert_eq!(run(&lease,queue,input(&fixture),&mut sender).await.unwrap()["status"],"SPLIT_PENDING");
     assert_eq!(run(&lease,queue,input(&fixture),&mut sender).await.unwrap()["status"],"SPLIT_PENDING");
     let result = run(&lease,queue,input(&fixture),&mut sender).await.unwrap();
     assert_eq!(result["status"],"COMPLETED");

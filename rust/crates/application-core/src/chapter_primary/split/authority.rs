@@ -1,25 +1,24 @@
 //! Queue-owned parent, canonical source-unit preflight, local transition
 //! and final project registration through the accepted publication path.
-use super::SplitChapter;
-use crate::{chapter_primary::scope::Owned,types::{Error,Result}};
-use fuul_source_core::chapter_split::{self,Scope};
+use crate::{chapter_primary::{scope::Owned,PrimaryChapter},types::{Error,Execution,Result}};
+use fuul_source_core::{chapter_split::{self,Scope},translation_coverage};
 use fuul_storage_core::{epub_project::ProjectChapter,quality_store::QualityStore,queue::Queue};
 use serde_json::{json,Value};
 
-pub(super) fn load(owned: &Owned, input: &SplitChapter<'_>) -> Result<(Scope,Value)> {
+pub(super) fn load(owned: &Owned, input: &PrimaryChapter<'_>, soft_target: usize, log_prefix: &str) -> Result<(Scope,Value)> {
     let prior = &owned.view.payload()[3]["recovery_checkpoint"];
-    let mut store = QualityStore::open(input.primary.publication.project).map_err(|_| Error::Storage)?;
-    let snapshot = store.register_source(&owned.chapter,&owned.source,input.primary.publication.now).map_err(|_| Error::Storage)?;
+    let mut store = QualityStore::open(input.publication.project).map_err(|_| Error::Storage)?;
+    let snapshot = store.register_source(&owned.chapter,&owned.source,input.publication.now).map_err(|_| Error::Storage)?;
     let scope = if owned.saved() {
         if prior["mode"] != "split_v2" {return Err(Error::InvalidConfiguration);}
         Scope::from_checkpoint(&owned.source,&owned.chapter,&snapshot.document_id,&snapshot.units,prior)
     } else {
-        if !(1..=80).contains(&input.soft_target) || input.log_prefix.is_empty()
+        if !(1..=80).contains(&soft_target) || log_prefix.is_empty()
             || !owned.view.debts().is_empty() || !owned.view.payload()[3]["partial_translation"].is_null()
         {
             return Err(Error::InvalidConfiguration);
         }
-        Scope::new(&owned.source,&owned.chapter,&snapshot.document_id,&snapshot.units,input.log_prefix,input.soft_target)
+        Scope::new(&owned.source,&owned.chapter,&snapshot.document_id,&snapshot.units,log_prefix,soft_target)
     }.map_err(|_| Error::InvalidConfiguration)?;
     let mut checkpoint = if owned.saved() {
         chapter_split::restore(scope.input(),prior)
@@ -28,17 +27,6 @@ pub(super) fn load(owned: &Owned, input: &SplitChapter<'_>) -> Result<(Scope,Val
     }.map_err(|_| Error::InvalidConfiguration)?;
     checkpoint["source_hash"] = json!(owned.hash);
     Ok((scope,checkpoint))
-}
-
-pub(super) fn check_leaf(prepared: &Value, node: &Value, scope: &Scope) -> Result<()> {
-    let atoms = prepared["atoms"].as_array().ok_or(Error::InvalidConfiguration)?;
-    let ids = node["source_unit_ids"].as_array().ok_or(Error::InvalidConfiguration)?;
-    if atoms.is_empty() || atoms.len() != ids.len() || atoms.len() > scope.input().soft_target
-        || prepared["cleaned_source"] != node["source_html"]
-    {
-        return Err(Error::InvalidEnvelope);
-    }
-    Ok(())
 }
 
 pub(super) fn stage(queue: &Queue, owned: &Owned, checkpoint: &Value, jobs: &[Value], now: f64, status: &str) -> Result<Value> {
@@ -55,7 +43,7 @@ pub(super) fn settle(queue: &Queue, owned: &Owned, result: &Value, now: f64) -> 
     stage(queue,owned,&result["checkpoint"],jobs,now,status)
 }
 
-pub(super) fn publish(queue: &Queue, owned: &Owned, input: &SplitChapter<'_>, scope: &Scope, checkpoint: &Value) -> Result<Value> {
+pub(super) fn publish(queue: &Queue, owned: &Owned, input: &PrimaryChapter<'_>, scope: &Scope, checkpoint: &Value) -> Result<Value> {
     let mut review = scope.review(&owned.source,checkpoint).map_err(|_| Error::InvalidConfiguration)?
         .ok_or(Error::InvalidConfiguration)?;
     let epub = owned.view.payload()[1].as_str().ok_or(Error::InvalidConfiguration)?;
@@ -64,9 +52,37 @@ pub(super) fn publish(queue: &Queue, owned: &Owned, input: &SplitChapter<'_>, sc
     review["chapter_path"] = json!(owned.chapter);
     review["epub_path"] = json!(epub);
     review["status"] = json!("READY_FOR_REVIEW");
-    let p = &input.primary.publication;
+    let p = &input.publication;
     queue.publish_finalization(&owned.view,ProjectChapter {
         project:p.project,output_directory:p.output_directory,epub,chapter:&owned.chapter,
         suffix:p.suffix,provider:p.provider,source:&owned.source,review:&review,overwrite:p.overwrite,now:p.now,
     }).map(|result| result.unwrap_or_else(|| json!({"status":"STALE_OWNER"}))).map_err(|_| Error::Storage)
+}
+
+pub(super) fn save(queue: &Queue, owned: &Owned, scope: &chapter_split::Scope, checkpoint: &Value,
+    prepared: &Value, execution: &Execution, now: f64) -> Result<Value> {
+    let outcome = &execution.attempt.outcome;
+    let ok = outcome["status"] == "ok";
+    let partial = outcome["kind"] == "PARTIAL_GENERATION";
+    let attempt = json!({"model_id":execution.model_id,"http_status":execution.attempt.http_status,
+        "status":outcome["status"],"kind":outcome["kind"],"reason":outcome["reason"],
+        "network_partial":outcome["network_partial"],"delay_seconds":outcome["delay_seconds"],
+        "remaining_before":execution.remaining_before,"remaining_after":execution.remaining_after,
+        "key_status_saved":execution.key_status_saved});
+    if !ok && !partial {
+        return Ok(json!({"status":"PROVIDER_STOP","attempt":attempt}));
+    }
+    let raw = outcome[if ok {"text"} else {"partial_text"}].as_str().unwrap_or("");
+    let atoms = prepared["atoms"].as_array().ok_or(Error::InvalidConfiguration)?;
+    let job = prepared["job_id"].as_str().ok_or(Error::InvalidConfiguration)?;
+    let coverage = translation_coverage::reconcile(raw,atoms,job,true).map_err(|_| Error::InvalidConfiguration)?;
+    translation_coverage::assert_scope(&coverage,atoms).map_err(|_| Error::InvalidConfiguration)?;
+    if partial && coverage.segments.is_empty() {
+        return Ok(json!({"status":"PROVIDER_STOP","attempt":attempt}));
+    }
+    let next = chapter_split::save_paid(scope.input(),checkpoint,&translation_coverage::checkpoint(&coverage))
+        .map_err(|_| Error::InvalidConfiguration)?;
+    let mut result = stage(queue,owned,&next,&[],now,"SPLIT_PENDING")?;
+    result["attempt"] = attempt;
+    Ok(result)
 }
