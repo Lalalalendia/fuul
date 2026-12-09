@@ -9,7 +9,7 @@ use std::{collections::HashMap, sync::OnceLock};
 
 mod payload;
 mod policy;
-pub use payload::build_payload;
+pub use payload::{build_payload, build_payload_from_units};
 
 const INSTRUCTION: &str = r#"You are a bilingual Chinese-to-Russian semantic fidelity auditor.
 Compare SOURCE_UNITS with their explicitly paired TARGET_SLOTS. Report only meaning-transfer problems. Do not rewrite the translation.
