@@ -50,7 +50,11 @@ fn closest(weights: &[usize], target: Target) -> Option<usize> {
     };
     let mut left = 0usize;
     let mut best: Option<(f64, usize)> = None;
-    for (i, &weight) in weights.iter().enumerate().take(weights.len().saturating_sub(1)) {
+    for (i, &weight) in weights
+        .iter()
+        .enumerate()
+        .take(weights.len().saturating_sub(1))
+    {
         left += weight;
         if left > 0 && left < total {
             let score = (left as f64 - desired).abs();
@@ -64,8 +68,12 @@ fn closest(weights: &[usize], target: Target) -> Option<usize> {
 
 fn text_unit_offset(text: &str, target: usize) -> Result<Option<usize>> {
     let parts = units(text)?;
-    let meaningful = parts.iter().enumerate().filter(|(_, s)| !trim(s).is_empty())
-        .map(|(i, _)| i).collect::<Vec<_>>();
+    let meaningful = parts
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| !trim(s).is_empty())
+        .map(|(i, _)| i)
+        .collect::<Vec<_>>();
     if meaningful.len() < 2 {
         return Ok(None);
     }
@@ -106,36 +114,62 @@ fn text_ratio_offset(text: &str, ratio: f64) -> Option<usize> {
     let radius = (chars.len() / 10).clamp(32, 1200);
     let start = mid.saturating_sub(radius).max(1);
     let end = mid.saturating_add(radius).min(chars.len() - 1);
-    Some(separator_offsets(&chars, mid, start, end).into_iter()
-        .filter(|offset| *offset > 0 && *offset < chars.len())
-        .min_by_key(|offset| offset.abs_diff(mid)).unwrap_or(mid))
+    Some(
+        separator_offsets(&chars, mid, start, end)
+            .into_iter()
+            .filter(|offset| *offset > 0 && *offset < chars.len())
+            .min_by_key(|offset| offset.abs_diff(mid))
+            .unwrap_or(mid),
+    )
 }
 
-pub(super) fn find(f: &Fragment, container: usize, target: Target, depth: usize) -> Result<Option<Boundary>> {
+pub(super) fn find(
+    f: &Fragment,
+    container: usize,
+    target: Target,
+    depth: usize,
+) -> Result<Option<Boundary>> {
     if depth > 128 {
         return Err("split DOM depth limit".into());
     }
     let children = &f.nodes[container].children;
-    let weights = children.iter().map(|id| weight(f, *id, target)).collect::<Result<Vec<_>>>()?;
+    let weights = children
+        .iter()
+        .map(|id| weight(f, *id, target))
+        .collect::<Result<Vec<_>>>()?;
     let target = match target {
-        Target::Units(n) => Target::Units(n.max(1).min(weights.iter().sum::<usize>().saturating_sub(1).max(1))),
+        Target::Units(n) => Target::Units(
+            n.max(1)
+                .min(weights.iter().sum::<usize>().saturating_sub(1).max(1)),
+        ),
         _ => target,
     };
     if let Some(i) = closest(&weights, target) {
-        return Ok(Some(Boundary { container, cut: Cut::Between(i) }));
+        return Ok(Some(Boundary {
+            container,
+            cut: Cut::Between(i),
+        }));
     }
     for (i, &child) in children.iter().enumerate() {
-        let Kind::Text(text) = &f.nodes[child].kind else { continue };
+        let Kind::Text(text) = &f.nodes[child].kind else {
+            continue;
+        };
         let offset = match target {
             Target::Units(n) => text_unit_offset(text, n)?,
             Target::Ratio(ratio) => text_ratio_offset(text, ratio),
         };
-        if let Some(offset) = offset.filter(|offset| *offset > 0 && *offset < text.chars().count()) {
-            return Ok(Some(Boundary { container, cut: Cut::Text(i, offset) }));
+        if let Some(offset) = offset.filter(|offset| *offset > 0 && *offset < text.chars().count())
+        {
+            return Ok(Some(Boundary {
+                container,
+                cut: Cut::Text(i, offset),
+            }));
         }
     }
     for (i, &child) in children.iter().enumerate() {
-        if !matches!(f.nodes[child].kind, Kind::Tag(..)) || matches!(name(&f.nodes[child].kind), "script" | "style") {
+        if !matches!(f.nodes[child].kind, Kind::Tag(..))
+            || matches!(name(&f.nodes[child].kind), "script" | "style")
+        {
             continue;
         }
         let nested = match target {

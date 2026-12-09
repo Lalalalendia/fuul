@@ -7,7 +7,7 @@ mod leaf;
 mod tree;
 
 pub use dom::{by_ratio, by_units, merge, Split};
-pub use tree::{build, pending, record, restore, ready, PlanInput};
+pub use tree::{build, pending, ready, record, restore, PlanInput};
 
 #[cfg(test)]
 mod tests;
