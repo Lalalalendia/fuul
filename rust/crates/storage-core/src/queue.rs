@@ -18,6 +18,7 @@ pub mod glossary;
 mod identity;
 mod planning;
 mod primary;
+mod raw_text;
 mod recovery_view;
 pub mod repair_tasks;
 mod residual;

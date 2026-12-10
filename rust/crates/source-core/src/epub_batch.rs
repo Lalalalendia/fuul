@@ -15,7 +15,7 @@ pub use boundaries::{extract, validate_sequence};
 pub use completeness::validate_completeness;
 pub use context::BatchGlossary;
 pub use preparation::{combined, prepare};
-pub use prompt::build_prompt;
+pub use prompt::{build_prompt, build_raw_prompt};
 pub use provenance::{build_provenance, finalize_marked};
 pub use qa::{lexical_gates, lexical_probe};
 

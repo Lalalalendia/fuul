@@ -120,6 +120,16 @@ pub fn build_prompt(combined: &str, custom: &str, glossary: &str) -> Result<Stri
         return Err("missing original batch instruction".into());
     }
     let text = safe_format(&tpl, &[("full_text_for_api".into(), combined.into())]);
+    Ok(format_html_prompt(&text, custom, glossary))
+}
+
+/// Direct text translation uses the same standard HTML prompt without
+/// the batch protocol or chapter markers.
+pub fn build_raw_prompt(source: &str, custom: &str, glossary: &str) -> String {
+    format_html_prompt(&format!("\n```html\n{source}\n```\n"), custom, glossary)
+}
+
+fn format_html_prompt(text: &str, custom: &str, glossary: &str) -> String {
     let tseg = text.contains("<!-- TSEG_");
     let glossary = if glossary.contains("Глоссарий пуст") {
         ""
@@ -129,9 +139,9 @@ pub fn build_prompt(combined: &str, custom: &str, glossary: &str) -> Result<Stri
     let mut prompt = safe_format(
         custom,
         &[
-            ("text".into(), text.clone()),
+            ("text".into(), text.to_owned()),
             ("glossary".into(), glossary.into()),
-            ("format_examples".into(), examples(&text, tseg)),
+            ("format_examples".into(), examples(text, tseg)),
         ],
     );
     if tseg {
@@ -144,5 +154,5 @@ pub fn build_prompt(combined: &str, custom: &str, glossary: &str) -> Result<Stri
     if tseg {
         prompt.push_str(TSEG);
     }
-    Ok(prompt)
+    prompt
 }

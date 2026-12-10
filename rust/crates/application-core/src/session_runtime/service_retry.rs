@@ -33,7 +33,10 @@ impl Retries {
     ) -> Result<Option<WorkerExit>> {
         match result["status"].as_str() {
             Some(
-                "GLOSSARY_DISCOVERY_SETTLED" | "GLOSSARY_CANONIZATION_SETTLED" | "CONTEXT_SETTLED",
+                "GLOSSARY_DISCOVERY_SETTLED"
+                    | "GLOSSARY_CANONIZATION_SETTLED"
+                    | "CONTEXT_SETTLED"
+                    | "RAW_TEXT_SETTLED",
             ) => {
                 *self = Self::default();
                 Ok(None)
@@ -43,7 +46,8 @@ impl Retries {
                 "PROVIDER_STOP"
                 | "GLOSSARY_INVALID_REPLY"
                 | "CONTEXT_INVALID_REPLY"
-                | "CONTEXT_INCOMPLETE",
+                | "CONTEXT_INCOMPLETE"
+                | "RAW_TEXT_INVALID_REPLY",
             ) => self.failure(ctx, settings, task, &result).await,
             _ => Ok(Some(WorkerExit::Blocked)),
         }
@@ -69,7 +73,7 @@ impl Retries {
         let attempt = &result["attempt"];
         let error = if matches!(
             result["status"].as_str(),
-            Some("GLOSSARY_INVALID_REPLY" | "CONTEXT_INVALID_REPLY" | "CONTEXT_INCOMPLETE")
+            Some("GLOSSARY_INVALID_REPLY" | "CONTEXT_INVALID_REPLY" | "CONTEXT_INCOMPLETE" | "RAW_TEXT_INVALID_REPLY")
         ) {
             json!({"kind":"VALIDATION"})
         } else {

@@ -41,6 +41,7 @@ pub mod primary_debts;
 pub mod publication_gate;
 pub mod publish_text;
 pub mod quality;
+pub mod raw_text;
 mod quality_chapter;
 mod quality_common;
 mod quality_project;
