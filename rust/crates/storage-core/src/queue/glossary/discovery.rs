@@ -1,25 +1,15 @@
 //! Save only source-evidenced entries from the exact owned discovery reply.
 use super::super::{finalization::Finalization, state::Queue};
 use super::{
-    history,
     ownership::{complete, owned},
     phase,
+    selection::{self, DiscoveryReply},
     source::DiscoverySource,
 };
 use crate::Result;
-use fuul_source_core::{glossary_batch::decode_reply, glossary_discovery as g};
+use fuul_source_core::glossary_discovery as g;
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
-
-pub struct DiscoveryReply<'a> {
-    pub raw: &'a str,
-    pub partial: bool,
-    pub network_partial: bool,
-    pub initial: &'a [Value],
-    pub non_terms: &'a [Value],
-    pub mode: &'a str,
-    pub canonization_batch_size: i64,
-}
 
 fn save(conn: &Connection, task: &str, candidates: &[Value], partial: bool) -> Result<()> {
     conn.execute(
@@ -46,21 +36,7 @@ fn settle(
     source: &DiscoverySource,
     reply: DiscoveryReply<'_>,
 ) -> Result<Value> {
-    let (payload, partial) = decode_reply(reply.raw, reply.partial, reply.network_partial)?;
-    let (valid, rejected) = g::validate_discovery(&payload, source.documents());
-    let db = history::rows(conn, reply.mode, false)?;
-    let context = if reply.initial.is_empty() {
-        db
-    } else {
-        g::merge(reply.initial, &db, reply.mode)
-    };
-    let (mut existing, new, skipped) = g::partition(&valid, &context, reply.non_terms);
-    if reply.mode == "supplement" {
-        existing.clear();
-    }
-    let stats = json!({"existing":existing.len(),"new":new.len(),"total":existing.len()+new.len(),
-        "partial":partial,"skipped_non_terms":skipped.len(),"rejected":rejected});
-    existing.extend(new);
+    let (existing, partial, stats) = selection::prepare(conn, source, &reply)?;
     save(conn, expected.parent(), &existing, partial)?;
     complete(conn, expected)?;
     let transition = phase::enqueue(conn, reply.canonization_batch_size)?;
@@ -77,7 +53,7 @@ impl Queue {
         source: &DiscoverySource,
         reply: DiscoveryReply<'_>,
     ) -> Result<Option<Value>> {
-        history::mode(reply.mode)?;
+        selection::mode(reply.mode)?;
         self.write(|tx| {
             if !owned(tx, expected, "discovery")? {
                 return Ok(None);

@@ -11,6 +11,6 @@ use crate::html_dom::Fragment;
 /// For a fragment without a body it sends the original HTML verbatim.
 pub fn visible_source(raw: &str) -> String {
     let tree = Fragment::new(raw);
-    tree.first(tree.root(), &["body"])
+    tree.first(0, &["body"])
         .map_or_else(|| raw.to_owned(), |body| tree.text(body, "\n"))
 }

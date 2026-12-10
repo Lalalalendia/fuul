@@ -4,10 +4,11 @@ mod discovery;
 mod history;
 mod ownership;
 mod phase;
+mod selection;
 mod source;
 
-pub use discovery::DiscoveryReply;
 pub use history::CanonizationReply;
+pub use selection::DiscoveryReply;
 pub use source::DiscoverySource;
 
 #[cfg(test)]
