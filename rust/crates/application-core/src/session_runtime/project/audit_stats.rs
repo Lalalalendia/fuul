@@ -18,7 +18,9 @@ pub(super) struct AuditStats {
 
 impl AuditStats {
     pub fn reserve(&self, revision: i64) -> bool {
-        self.state.lock().is_ok_and(|mut state| state.revisions.insert(revision))
+        self.state
+            .lock()
+            .is_ok_and(|mut state| state.revisions.insert(revision))
     }
 
     pub fn record(&self, outcome: &'static str) {

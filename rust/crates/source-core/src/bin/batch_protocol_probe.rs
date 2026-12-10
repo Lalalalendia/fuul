@@ -75,7 +75,9 @@ fn context_prompt(v: &Value) -> Result<Value> {
         advisory_limit: 24,
     };
     if v["op"] == "context_authority" {
-        let [(path, source)] = chapters.as_slice() else { return Err("single chapter required".into()); };
+        let [(path, source)] = chapters.as_slice() else {
+            return Err("single chapter required".into());
+        };
         context.chapter_authority(path, source)
     } else {
         Ok(json!(context.prompt(&chapters)?))

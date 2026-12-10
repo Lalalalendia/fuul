@@ -20,10 +20,15 @@ fn entry<'a>(path: &'a Value, result: &'a Value) -> Option<Registration<'a>> {
 pub(super) fn collect<'a>(payload: &'a Value, result: &'a Value) -> Vec<Registration<'a>> {
     let result = result.get("processor_result").unwrap_or(result);
     match result["status"].as_str() {
-        Some("COMPLETED") if payload[0] == "epub" => entry(&payload[2], result).into_iter().collect(),
+        Some("COMPLETED") if payload[0] == "epub" => {
+            entry(&payload[2], result).into_iter().collect()
+        }
         Some("BATCH_SETTLED") if payload[0] == "epub_batch" => result["registered"]
-            .as_array().into_iter().flatten()
-            .filter_map(|row| entry(&row["path"], &row["result"])).collect(),
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|row| entry(&row["path"], &row["result"]))
+            .collect(),
         _ => Vec::new(),
     }
 }

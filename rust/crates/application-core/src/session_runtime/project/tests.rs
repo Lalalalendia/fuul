@@ -160,7 +160,10 @@ async fn retained_batch_runs_through_real_manager_to_registered_chapters_without
     assert_eq!(result["work"]["tasks"]["completed"], 2);
     assert_eq!(result["snapshot_saved"], true);
     assert_eq!(result["active_workers"], 0);
-    assert_eq!(result["driver_report"]["semantic_audit"]["outcomes"]["deferred"], 2);
+    assert_eq!(
+        result["driver_report"]["semantic_audit"]["outcomes"]["deferred"],
+        2
+    );
     let store = QualityStore::open(&f.0).unwrap();
     assert_eq!(store.revisions("OEBPS/one.xhtml").unwrap().len(), 1);
     assert_eq!(store.revisions("OEBPS/two.xhtml").unwrap().len(), 1);
