@@ -21,14 +21,21 @@ pub struct FailureSettings<'a> {
 }
 
 fn action<'a>(decision: &Value, options: FailureSettings<'a>) -> Result<FailureAction<'a>> {
-    if decision["exhausted"] == true {return Ok(FailureAction::StopWorker);}
+    if decision["exhausted"] == true {
+        return Ok(FailureAction::StopWorker);
+    }
     match decision["action"].as_str() {
         Some("RETRY_COUNTABLE") => Ok(FailureAction::RetryCountable),
         Some("RETRY_NON_COUNTABLE") => Ok(FailureAction::RetryNonCountable),
         Some("FAIL_PERMANENTLY") => Ok(FailureAction::Fail),
         Some("ABORT_WORKER") => Ok(FailureAction::StopWorker),
-        Some("RETRY_FRESH_ONCE") => Ok(FailureAction::Fresh {budget_ok:options.fresh_budget_ok,reason:"terminal_targeted_recovery"}),
-        Some("FAIL_AND_ATTEMPT_CHUNK") => Ok(FailureAction::Emergency {ids:options.emergency_ids}),
+        Some("RETRY_FRESH_ONCE") => Ok(FailureAction::Fresh {
+            budget_ok: options.fresh_budget_ok,
+            reason: "terminal_targeted_recovery",
+        }),
+        Some("FAIL_AND_ATTEMPT_CHUNK") => Ok(FailureAction::Emergency {
+            ids: options.emergency_ids,
+        }),
         _ => Err(Error::InvalidConfiguration),
     }
 }
@@ -45,8 +52,12 @@ impl KeyLease<'_> {
     /// Apply one original failure decision. Local I/O/configuration errors
     /// must not be classified as paid provider failures.
     pub fn commit_worker_failure(
-        &self, queue: &Queue, claim: &FailureClaim, model: &str,
-        error: &Value, options: FailureSettings<'_>,
+        &self,
+        queue: &Queue,
+        claim: &FailureClaim,
+        model: &str,
+        error: &Value,
+        options: FailureSettings<'_>,
     ) -> Result<Value> {
         self.session.model(model)?;
         if error["recovery_checkpoint"].is_object()
@@ -58,34 +69,52 @@ impl KeyLease<'_> {
             "chunk_on_error":options.chunk_on_error,"fresh_budget_ok":options.fresh_budget_ok,
             "network_warnings":options.network_warnings});
         let decision = worker_policy::decide(&input);
-        let transition = action(&decision,options)?;
+        let transition = action(&decision, options)?;
         let recorded = decision["recorded"].as_str();
-        let Some(queue_result) = queue.settle_worker_failure(claim,transition,recorded,options.now)
-            .map_err(|_|Error::Storage)? else {
-                return Ok(json!({"status":"STALE_OWNER"}));
-            };
+        let Some(queue_result) = queue
+            .settle_worker_failure(claim, transition, recorded, options.now)
+            .map_err(|_| Error::Storage)?
+        else {
+            return Ok(json!({"status":"STALE_OWNER"}));
+        };
         // Apply model/key effects only after the queue CAS. If effects fail,
         // the manager must stop, not replay the counted decision.
-        let effects = self.apply_worker_effects(model,&input,decision)?;
+        let effects = self.apply_worker_effects(model, &input, decision)?;
         Ok(json!({"status":queue_result["status"],"queue":queue_result,"decision":effects}))
     }
 }
 
 fn network_partial(attempt: &Value) -> bool {
-    attempt["kind"] == "PARTIAL_GENERATION" &&
-        (attempt["network_partial"] == true || matches!(attempt["reason"].as_str(),
-            Some("NETWORK_ERROR" | "TRANSPORT_STALLED" | "TRANSPORT_TRUNCATED" |
-                "STREAM_TRUNCATED" | "CONNECTION_RESET")))
+    attempt["kind"] == "PARTIAL_GENERATION"
+        && (attempt["network_partial"] == true
+            || matches!(
+                attempt["reason"].as_str(),
+                Some(
+                    "NETWORK_ERROR"
+                        | "TRANSPORT_STALLED"
+                        | "TRANSPORT_TRUNCATED"
+                        | "STREAM_TRUNCATED"
+                        | "CONNECTION_RESET"
+                )
+            ))
 }
 
 pub(super) fn processor_error(result: &Value) -> Option<Value> {
     let attempt = &result["attempt"];
     match result["status"].as_str()? {
         "PROVIDER_STOP" => Some(attempt.clone()),
-        "BATCH_SETTLED" if result["failed"].as_array().is_some_and(|rows| !rows.is_empty()) => {
-            if network_partial(attempt) || (attempt["status"] == "error" && attempt["kind"] != "PARTIAL_GENERATION") {
+        "BATCH_SETTLED"
+            if result["failed"]
+                .as_array()
+                .is_some_and(|rows| !rows.is_empty()) =>
+        {
+            if network_partial(attempt)
+                || (attempt["status"] == "error" && attempt["kind"] != "PARTIAL_GENERATION")
+            {
                 Some(attempt.clone())
-            } else {Some(json!({"kind":"VALIDATION"}))}
+            } else {
+                Some(json!({"kind":"VALIDATION"}))
+            }
         }
         _ => None,
     }

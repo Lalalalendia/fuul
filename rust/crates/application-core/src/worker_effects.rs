@@ -13,7 +13,12 @@ impl KeyLease<'_> {
         self.apply_worker_effects(actual_model, input, decision)
     }
 
-    pub(crate) fn apply_worker_effects(&self, actual_model: &str, input: &Value, mut decision: Value) -> Result<Value> {
+    pub(crate) fn apply_worker_effects(
+        &self,
+        actual_model: &str,
+        input: &Value,
+        mut decision: Value,
+    ) -> Result<Value> {
         self.session.model(actual_model)?;
         if decision["failover"] == true {
             let mut error = input["error"].clone();

@@ -1,8 +1,9 @@
 //! Owned queue transitions. The caller supplies stable task IDs and validated
 //! JSON payloads; no provider request is made by this storage layer.
 use super::{
-    emergency, fresh_retry,
+    emergency,
     finalization::{view, Finalization},
+    fresh_retry,
     schema::task_type,
     state::{Claim, Queue, Requeue},
 };
@@ -153,12 +154,20 @@ impl Queue {
 }
 
 fn claim_next(conn: &Connection, worker: &str) -> Result<Option<Claim>> {
-    let next = conn.query_row(
-        "SELECT task_id,payload,estimated_request_cost FROM tasks WHERE status='pending'
+    let next = conn
+        .query_row(
+            "SELECT task_id,payload,estimated_request_cost FROM tasks WHERE status='pending'
          ORDER BY priority DESC,sequence ASC LIMIT 1",
-        [],
-        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, i64>(2)?)),
-    ).optional()?;
+            [],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, i64>(2)?,
+                ))
+            },
+        )
+        .optional()?;
     let Some((task_id, data, cost)) = next else {
         return Ok(None);
     };
@@ -175,14 +184,14 @@ fn claim_next(conn: &Connection, worker: &str) -> Result<Option<Claim>> {
         payload,
         request_cost: cost.max(1),
     }))
-
 }
 
 fn has_active(conn: &Connection, worker: &str) -> Result<bool> {
     Ok(conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM tasks WHERE worker_id=?1 AND status='in_progress')
          OR EXISTS(SELECT 1 FROM translation_debts WHERE worker_id=?1 AND status='in_progress')",
-        [worker], |row| row.get(0),
+        [worker],
+        |row| row.get(0),
     )?)
 }
 
@@ -199,7 +208,6 @@ fn rescue_owned(conn: &Connection, worker: &str, now: f64) -> Result<(usize, usi
         params![now, worker],
     )?;
     Ok((tasks, debts))
-
 }
 
 fn read_history(conn: &Connection, id: &str) -> Result<Value> {
@@ -216,7 +224,6 @@ fn read_history(conn: &Connection, id: &str) -> Result<Value> {
         errors.insert(name, json!(count));
     }
     Ok(json!({"errors":errors,"total_count":total}))
-
 }
 
 fn front(conn: &Connection, id: &str) -> Result<()> {
@@ -243,7 +250,6 @@ fn retry(conn: &Connection, id: &str, replacement: Option<&Value>) -> Result<()>
     Ok(())
 }
 
-
 /// Coherent snapshot used by worker policy. One unique worker generation
 /// must process each claim serially.
 #[derive(PartialEq)]
@@ -253,9 +259,15 @@ pub struct FailureClaim {
 }
 
 impl FailureClaim {
-    pub fn payload(&self) -> &Value { self.owned.payload() }
-    pub fn history(&self) -> &Value { &self.history }
-    pub fn task_id(&self) -> &str { self.owned.parent() }
+    pub fn payload(&self) -> &Value {
+        self.owned.payload()
+    }
+    pub fn history(&self) -> &Value {
+        &self.history
+    }
+    pub fn task_id(&self) -> &str {
+        self.owned.parent()
+    }
 }
 
 pub enum FailureAction<'a> {
@@ -268,8 +280,13 @@ pub enum FailureAction<'a> {
 }
 
 fn failure_claim(conn: &Connection, id: &str, worker: &str) -> Result<Option<FailureClaim>> {
-    let Some(owned) = view(conn, id, worker)? else {return Ok(None)};
-    Ok(Some(FailureClaim { owned, history: read_history(conn, id)? }))
+    let Some(owned) = view(conn, id, worker)? else {
+        return Ok(None);
+    };
+    Ok(Some(FailureClaim {
+        owned,
+        history: read_history(conn, id)?,
+    }))
 }
 
 fn has_checkpoint(payload: &Value) -> bool {
@@ -282,14 +299,28 @@ fn has_checkpoint(payload: &Value) -> bool {
 }
 
 fn terminal_failure(conn: &Connection, claim: &FailureClaim) -> Result<Value> {
-    if claim.owned.debts().iter().any(|debt| matches!(debt["status"].as_str(), Some("pending" | "in_progress"))) {
+    if claim
+        .owned
+        .debts()
+        .iter()
+        .any(|debt| matches!(debt["status"].as_str(), Some("pending" | "in_progress")))
+    {
         return Err("active recovery debt must be settled before terminal failure".into());
     }
-    conn.execute("UPDATE tasks SET status='failed' WHERE task_id=?", [claim.task_id()])?;
+    conn.execute(
+        "UPDATE tasks SET status='failed' WHERE task_id=?",
+        [claim.task_id()],
+    )?;
     Ok(json!({"status":"PERMANENT_FAILURE"}))
 }
 
-fn apply_failure(conn: &Connection, claim: &FailureClaim, action: FailureAction<'_>, error: Option<&str>, now: f64) -> Result<Value> {
+fn apply_failure(
+    conn: &Connection,
+    claim: &FailureClaim,
+    action: FailureAction<'_>,
+    error: Option<&str>,
+    now: f64,
+) -> Result<Value> {
     let id = claim.task_id();
     // Insert the counted error exactly once with the selected transition.
     failure(conn, id, error, now)?;
@@ -299,7 +330,11 @@ fn apply_failure(conn: &Connection, claim: &FailureClaim, action: FailureAction<
             Ok(json!({"status":"REQUEUED_COUNTABLE"}))
         }
         FailureAction::RetryNonCountable => {
-            if has_checkpoint(claim.payload()) {retry(conn,id,None)?;} else {front(conn,id)?;}
+            if has_checkpoint(claim.payload()) {
+                retry(conn, id, None)?;
+            } else {
+                front(conn, id)?;
+            }
             Ok(json!({"status":"REQUEUED_NON_COUNTABLE"}))
         }
         FailureAction::Fail => terminal_failure(conn, claim),
@@ -308,18 +343,19 @@ fn apply_failure(conn: &Connection, claim: &FailureClaim, action: FailureAction<
             Ok(json!({"status":"WORKER_STOPPED","rescued_tasks":tasks,"rescued_debts":debts}))
         }
         FailureAction::Fresh { budget_ok, reason } => {
-            let result = fresh_retry::apply(conn,id,claim.payload(),budget_ok,reason,None,now)?;
+            let result =
+                fresh_retry::apply(conn, id, claim.payload(), budget_ok, reason, None, now)?;
             if result["allowed"] == true {
                 Ok(json!({"status":"REQUEUED_FRESH_ONCE","fresh":result}))
             } else {
-                terminal_failure(conn,claim).map(|mut failed| {
+                terminal_failure(conn, claim).map(|mut failed| {
                     failed["fresh"] = result;
                     failed
                 })
             }
         }
         FailureAction::Emergency { ids } => {
-            emergency::apply(conn,&claim.owned,ids,now)?;
+            emergency::apply(conn, &claim.owned, ids, now)?;
             Ok(json!({"status":"EMERGENCY_SPLIT","children":ids.len()}))
         }
     }
@@ -327,18 +363,28 @@ fn apply_failure(conn: &Connection, claim: &FailureClaim, action: FailureAction<
 
 impl Queue {
     pub fn worker_failure_claim(&self, id: &str, worker: &str) -> Result<Option<FailureClaim>> {
-        self.read(|conn| failure_claim(conn,id,worker))
+        self.read(|conn| failure_claim(conn, id, worker))
     }
 
     /// Compare ownership, exact payload/debts and failure history before
     /// any write. No arbitrary exception checkpoint is installed here.
-    pub fn settle_worker_failure(&self, expected: &FailureClaim, action: FailureAction<'_>, recorded: Option<&str>, now: f64) -> Result<Option<Value>> {
-        if !now.is_finite() {return Err("invalid worker failure timestamp".into());}
+    pub fn settle_worker_failure(
+        &self,
+        expected: &FailureClaim,
+        action: FailureAction<'_>,
+        recorded: Option<&str>,
+        now: f64,
+    ) -> Result<Option<Value>> {
+        if !now.is_finite() {
+            return Err("invalid worker failure timestamp".into());
+        }
         self.write(|tx| {
-            if failure_claim(tx,expected.task_id(),&expected.owned.worker)?.as_ref() != Some(expected) {
+            if failure_claim(tx, expected.task_id(), &expected.owned.worker)?.as_ref()
+                != Some(expected)
+            {
                 return Ok(None);
             }
-            apply_failure(tx,expected,action,recorded,now).map(Some)
+            apply_failure(tx, expected, action, recorded, now).map(Some)
         })
     }
 }

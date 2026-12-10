@@ -40,8 +40,18 @@ fn denied(reason: &str, active: i64) -> Value {
     json!({"allowed":false,"deleted":0,"active":active,"reason":reason})
 }
 
-pub(super) fn apply(conn: &Connection, parent: &str, payload: &Value, budget_ok: bool, reason: &str, recorded_error: Option<&str>, now: f64) -> Result<Value> {
-    if !budget_ok {return Ok(denied("budget", 0));}
+pub(super) fn apply(
+    conn: &Connection,
+    parent: &str,
+    payload: &Value,
+    budget_ok: bool,
+    reason: &str,
+    recorded_error: Option<&str>,
+    now: f64,
+) -> Result<Value> {
+    if !budget_ok {
+        return Ok(denied("budget", 0));
+    }
     let Some(fresh) = fresh_payload(payload, reason) else {
         return Ok(denied("checkpoint_or_marker", 0));
     };
@@ -54,7 +64,10 @@ pub(super) fn apply(conn: &Connection, parent: &str, payload: &Value, budget_ok:
     if active > 0 {
         return Ok(denied("active_debt", active));
     }
-    let deleted = conn.execute("DELETE FROM translation_debts WHERE parent_task_id=?", [parent])?;
+    let deleted = conn.execute(
+        "DELETE FROM translation_debts WHERE parent_task_id=?",
+        [parent],
+    )?;
     if let Some(error) = recorded_error {
         conn.execute(
             "INSERT INTO task_errors(task_id,error_type,timestamp) VALUES (?,?,?)",
