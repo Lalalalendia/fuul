@@ -62,7 +62,8 @@ impl ProjectStore {
             return Err("missing advertisement write intent".into());
         }
         let id = existing["id"].as_i64().ok_or("missing ad journal ID")?;
-        let (ids, stale) = verified_mapping(&tx, task, a["ads_settings_revision"] != task.revision)?;
+        let (ids, stale) =
+            verified_mapping(&tx, task, a["ads_settings_revision"] != task.revision)?;
         tx.execute("UPDATE chapter_ads SET ad_html=?,chapter_url=?,needs_regen=?,last_action=?,last_error='',
             updated_at=CURRENT_TIMESTAMP WHERE id=?",params![task.html,task.url,i64::from(stale),action,id])?;
         tx.execute(
