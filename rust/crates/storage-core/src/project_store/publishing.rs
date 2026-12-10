@@ -2,6 +2,7 @@
 mod commit;
 mod plan;
 mod reupload;
+pub mod sync;
 mod state;
 
 pub use plan::{

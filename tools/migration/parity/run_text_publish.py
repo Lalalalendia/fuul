@@ -66,6 +66,32 @@ def main():
         try:expected=build_file_new_publish_rows(files,assignment,positions,options=options)
         except ValueError:err("file_new",**kw)
         else:add("file_new",expected,**kw)
+    from datetime import datetime
+    from dataclasses import asdict
+    from full_cycle_app.rulate.schedule import parse_rulate_schedule_text
+    from full_cycle_app.rulate.book_snapshot import rulate_lifecycle_from_site_status, normalize_rulate_book_snapshot
+    from full_cycle_app.rulate.chapter_structure import inspect_chapter_html
+    now=datetime(2026,12,10,12,0)
+    stamp=now.isoformat()
+    for text in ["11 декабря в 9:30","1 янв. в 12 ч","5 мая 2027, 8:05","10 декабря в 11:30",
+                 "29 февраля","31 апреля","12 сент 2026","17 октября 2028","нет даты",""]:
+        add("rulate_schedule",parse_rulate_schedule_text(text,now=now),text=text,now=stamp)
+    for text in ["В работе","  завершён  ","Заброшена","неизвестно","в процессе",""]:
+        add("rulate_lifecycle",rulate_lifecycle_from_site_status(text),text=text)
+    for html in ["", "<p>Привет</p><p>Мир</p>","a\n\nb","<div>甲<br>乙</div>",
+                 "<p>"+("слово "*400)+"</p>","<p>"+("甲"*1300)+"</p>",
+                 "<p>"+("甲"*900)+"</p><p>"+("乙"*900)+"</p><p>конец</p>",
+                 "<p>А &amp; Б</p><script>hidden</script>"]:
+        add("rulate_structure",asdict(inspect_chapter_html(html)),html=html)
+    snapshot=dict(bookDetected=True,tocComplete=True,rowCount=2,siteStatus="В работе",
+        coverUrl="/i/book/1/2/3.jpg",bookmarkCount=18,genres=["Фэнтези"],tags=[],
+        items=[dict(dataId="41",title="Глава 4",href="/book/1/41",isPaid=False,isDelayed=False,chapterStatus="3"),
+               dict(rowId="chapter_42",title="Пролог",href="/book/1/42",isPaid=True,isDelayed=True,scheduleText="11 декабря 2027 в 12:00",chapterStatus="3")])
+    chapters,cover,status,lifecycle=normalize_rulate_book_snapshot(snapshot)
+    add("rulate_snapshot",dict(chapters=chapters,cover_url=cover,site_status=status,lifecycle_status=lifecycle,
+        bookmark_count=18,genres=["Фэнтези"],tags=[]),snapshot=snapshot,book=1,now=stamp)
+    for changes in [dict(rowCount=3),dict(tocComplete=False),dict(bookDetected=False)]:
+        err("rulate_snapshot",snapshot=dict(snapshot,**changes),book=1,now=stamp)
     titles=["Глава 301. Имя","Chapter 009","Chapter IX","Chapter Twenty One","第十二章","第302章","제5장","章12","卷 5","第七次","2024-01-12","12:34","https://example.com/12","50%","Chapter ４２","Пролог","001","第 一百二十 回","Глава четырнадцатая","Chapter １２: hi"]
     for title in titles:
         add("number",env["smart_extract_number_from_title"](title),title=title)
