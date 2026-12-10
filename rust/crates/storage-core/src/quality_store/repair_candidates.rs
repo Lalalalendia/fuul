@@ -9,6 +9,7 @@ use fuul_source_core::{epub_batch::BatchGlossary, publication_gate, quality::rep
 use rusqlite::{params, Connection, TransactionBehavior};
 use serde_json::{json, Value};
 
+mod promotion;
 mod row;
 mod scope;
 pub use scope::RepairDraft;
@@ -227,4 +228,68 @@ impl QualityStore {
         tx.commit()?;
         Ok(json!({"status":status,"candidate_id":expected.candidate_id(),"verification":result}))
     }
+}
+
+
+impl QualityStore {
+    /// Register the verified revision and repair lineage atomically. The
+    /// project owner must check the mapped file and original EPUB first.
+    /// On a failed file replacement, the same accepted candidate can be
+    /// replayed through its existing lineage without new API calls.
+    pub(crate) fn promote_repair(
+        &mut self,
+        expected: &Value,
+        context: &BatchGlossary<'_>,
+        now: f64,
+    ) -> Result<Value> {
+        time(now)?;
+        let id = expected["candidate_id"].as_i64().ok_or("missing candidate ID")?;
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let candidate = row::get(&tx,id)?.ok_or("missing candidate")?;
+        if &candidate != expected {
+            return Err("repair candidate changed before commit".into());
+        }
+        let revision = candidate["draft_revision_id"].as_i64().ok_or("missing draft revision")?;
+        let result = match candidate["verification_status"].as_str() {
+            Some("accepted") => {
+                let draft = super::revisions::read_snapshot(&tx,revision)?.ok_or("missing draft")?;
+                let html = required(&candidate,"candidate_content")?;
+                check_final(draft.row(),html,context)?;
+                promotion::accepted(&tx,&candidate,&draft)?
+            }
+            Some("pending") => {
+                let verified = read_context(&tx,id)?.ok_or("missing verified context")?;
+                let proof = verified.verified().ok_or("repair has no resolved verifier proof")?;
+                let edges = candidate["candidate_provenance"].as_array().ok_or("missing candidate provenance")?;
+                let changes = replacements(&verified.draft,edges)?;
+                let (html,_) = checked_candidate(&verified.draft,&changes,context)?;
+                check_final(verified.draft.snapshot.row(),&html,context)?;
+                let result = promotion::commit(&tx,&verified.draft,&candidate,&proof,now)?;
+                // Preserve the full proof (including exact verifier scope) for
+                // recovery after the local DB transaction and before file I/O.
+                row::update(&tx,id,"accepted",&candidate["verification_result"],now)?;
+                quality(&tx,revision,"rejected")?;
+                result
+            }
+            _ => return Err("repair candidate is not eligible for promotion".into()),
+        };
+        let row = super::revisions::read_revision(&tx,result)?.ok_or("missing final revision")?;
+        tx.commit()?;
+        Ok(json!({"status":"REPAIR_REGISTERED","candidate_id":id,"revision_id":result,
+            "quality_status":row["quality_status"]}))
+    }
+}
+
+fn check_final(draft: &Value, html: &str, context: &BatchGlossary<'_>) -> Result<()> {
+    let source = required(draft,"source_content")?;
+    let path = required(draft,"original_path")?;
+    if context.check_chapter(path,source,html)?["status"] != "CHECKED" {
+        return Err("current chapter context rejected verified repair".into());
+    }
+    // Finalization is allowed to validate but not silently change the text or
+    // invalidate the verified target paths. Review such cases separately.
+    if publication_gate::finalize(source,html,path)? != html {
+        return Err("final cleanup changes verified candidate; review required".into());
+    }
+    Ok(())
 }

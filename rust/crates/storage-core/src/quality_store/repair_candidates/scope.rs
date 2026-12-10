@@ -29,7 +29,7 @@ impl RepairDraft {
     }
 }
 
-fn decode(row: &Value) -> Result<Value> {
+pub(super) fn decode(row: &Value) -> Result<Value> {
     let evidence: Value = match row["evidence_json"].as_str() {
         Some(text) if !text.is_empty() => serde_json::from_str(text)?,
         _ => json!({}),
