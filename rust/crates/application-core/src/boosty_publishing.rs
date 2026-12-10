@@ -1,8 +1,10 @@
 //! Journaled Boosty submission protocol; site DOM adapter is a separate boundary.
 mod form;
+mod native;
 mod page;
 mod runner;
 
+pub use native::BoostyForm;
 pub use page::{Access, BoostyPage, Control, FormIdentity, FormSnapshot, Receipt};
 pub use runner::{publish_one, PublishResult};
 
