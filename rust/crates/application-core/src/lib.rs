@@ -14,6 +14,7 @@ mod quota;
 pub mod recovery_policy;
 pub mod semantic_audit;
 mod session;
+pub mod session_runtime;
 mod session_settings;
 pub mod targeted_repair;
 mod types;
