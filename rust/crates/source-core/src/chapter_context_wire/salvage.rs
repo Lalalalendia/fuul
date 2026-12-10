@@ -55,7 +55,10 @@ fn entry(text: &str) -> Option<(String, Option<Value>, &str)> {
 }
 
 pub(super) fn salvage(text: &str) -> Result<Value> {
-    let mut tail = text.trim().strip_prefix('{').ok_or("partial context is not a JSON object")?;
+    let mut tail = text
+        .trim()
+        .strip_prefix('{')
+        .ok_or("partial context is not a JSON object")?;
     let mut out = Map::new();
     while let Some((key, parsed, next)) = entry(tail) {
         if let Some(value) = parsed {

@@ -21,14 +21,18 @@ fn damaged_middle_entry_does_not_hide_later_complete_chapter() {
 
 #[test]
 fn no_positional_mapping_and_no_invented_semantic_keys() {
-    let docs = documents(&[("a.xhtml".into(), "<p>林月 北冥宗</p>".into())], &json!({})).unwrap();
+    let docs = documents(
+        &[("a.xhtml".into(), "<p>林月 北冥宗</p>".into())],
+        &json!({}),
+    )
+    .unwrap();
     let payload = json!([{"summary":"no identity"}]);
-    assert_eq!(validate_response(&payload,&docs).unwrap().1,vec!["c0"]);
+    assert_eq!(validate_response(&payload, &docs).unwrap().1, vec!["c0"]);
     let payload = json!({"data":[{"chapter_path":"a.xhtml","context":{"summary":"scene"},
         "semantic_terms":[{"source":"林月","suggested_ru":"Линь Юэ","aliases":["北冥宗","伪"]},
             {"source":"伪","suggested_ru":"Ложный"},{"source":"北冥宗","suggested_ru":"北冥宗"}]}]});
-    let (rows, missing) = validate_response(&payload,&docs).unwrap();
+    let (rows, missing) = validate_response(&payload, &docs).unwrap();
     assert!(missing.is_empty());
-    assert_eq!(rows[0]["semantic_terms"].as_array().unwrap().len(),1);
-    assert_eq!(rows[0]["semantic_terms"][0]["aliases"],json!(["北冥宗"]));
+    assert_eq!(rows[0]["semantic_terms"].as_array().unwrap().len(), 1);
+    assert_eq!(rows[0]["semantic_terms"][0]["aliases"], json!(["北冥宗"]));
 }

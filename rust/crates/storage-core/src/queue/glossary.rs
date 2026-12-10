@@ -5,11 +5,13 @@ mod discovery;
 mod history;
 mod ownership;
 mod phase;
+mod project_export;
 mod selection;
 mod session;
 mod source;
 
 pub use history::CanonizationReply;
+pub use project_export::GlossaryExport;
 pub use selection::DiscoveryReply;
 pub use source::DiscoverySource;
 

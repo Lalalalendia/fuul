@@ -31,6 +31,12 @@ pub fn build_prompt(documents: &[Value], glossary: &str, anchor: &Value) -> Resu
     let documents = documents.iter().map(public_document).collect::<Vec<_>>();
     Ok(template
         .replace("{glossary_context}", glossary)
-        .replace("{predecessor_anchor_json}", &serde_json::to_string_pretty(&anchor)?)
-        .replace("{documents_json}", &serde_json::to_string_pretty(&documents)?))
+        .replace(
+            "{predecessor_anchor_json}",
+            &serde_json::to_string_pretty(&anchor)?,
+        )
+        .replace(
+            "{documents_json}",
+            &serde_json::to_string_pretty(&documents)?,
+        ))
 }

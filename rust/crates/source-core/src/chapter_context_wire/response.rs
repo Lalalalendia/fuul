@@ -32,7 +32,9 @@ impl Identities {
         for doc in documents {
             let id = field(doc, "id");
             let chapter = path(&field(doc, "chapter_path"));
-            if id.is_empty() || chapter.is_empty() || !ids.insert(id.clone())
+            if id.is_empty()
+                || chapter.is_empty()
+                || !ids.insert(id.clone())
                 || paths.insert(chapter, id).is_some()
             {
                 return Err("duplicate or empty context identity".into());
@@ -58,7 +60,13 @@ impl Identities {
                 return Some(id.to_owned());
             }
         }
-        for key in ["chapter_path", "chapterPath", "document_path", "documentPath", "path"] {
+        for key in [
+            "chapter_path",
+            "chapterPath",
+            "document_path",
+            "documentPath",
+            "path",
+        ] {
             let raw = field(value, key);
             if let Some(id) = self.paths.get(&path(trim(&raw))) {
                 return Some(id.clone());
@@ -73,12 +81,17 @@ fn context(value: &Value) -> Option<Value> {
     for key in ["context", "chapter_context", "chapterContext"] {
         if let Some(mut nested) = value[key].as_object().cloned() {
             if let Some(terms) = fields.get("semantic_terms") {
-                nested.entry("semantic_terms").or_insert_with(|| terms.clone());
+                nested
+                    .entry("semantic_terms")
+                    .or_insert_with(|| terms.clone());
             }
             return Some(Value::Object(nested));
         }
     }
-    MODEL_FIELDS.iter().any(|key| fields.contains_key(*key)).then(|| value.clone())
+    MODEL_FIELDS
+        .iter()
+        .any(|key| fields.contains_key(*key))
+        .then(|| value.clone())
 }
 
 fn observe(found: &mut HashMap<String, Value>, id: Option<String>, row: Option<Value>) {
@@ -109,7 +122,10 @@ fn visit(node: &Value, depth: usize, ids: &Identities, found: &mut HashMap<Strin
     }
 }
 
-pub fn validate_response(payload: &Value, documents: &[Value]) -> Result<(Vec<Value>, Vec<String>)> {
+pub fn validate_response(
+    payload: &Value,
+    documents: &[Value],
+) -> Result<(Vec<Value>, Vec<String>)> {
     if !payload.is_object() && !payload.is_array() {
         return Err("context response must be an object or array".into());
     }

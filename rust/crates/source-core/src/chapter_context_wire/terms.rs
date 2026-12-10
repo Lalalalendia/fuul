@@ -12,7 +12,8 @@ fn hangul(c: char) -> bool {
 }
 
 fn target_residue(c: char) -> bool {
-    hangul(c) || matches!(c, '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}' |
+    hangul(c)
+        || matches!(c, '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}' |
         '\u{f900}'..='\u{faff}' | '\u{fffd}')
 }
 
@@ -28,8 +29,12 @@ fn confidence(value: &Value) -> f64 {
     }
     .filter(|n| n.is_finite())
     .unwrap_or(0.75);
-    (if number > 1.0 && number <= 100.0 { number / 100.0 } else { number })
-        .clamp(0.0, 1.0)
+    (if number > 1.0 && number <= 100.0 {
+        number / 100.0
+    } else {
+        number
+    })
+    .clamp(0.0, 1.0)
 }
 
 fn kind(value: &Value) -> String {
@@ -43,7 +48,8 @@ fn kind(value: &Value) -> String {
         "person" | "alias" | "place" | "organization" | "event" | "technique" | "title"
         | "item" | "rank" | "concept" | "other" => &folded,
         _ => "other",
-    }.to_owned()
+    }
+    .to_owned()
 }
 
 fn candidates(raw: &Value) -> Vec<Value> {
@@ -51,34 +57,49 @@ fn candidates(raw: &Value) -> Vec<Value> {
         return rows.clone();
     }
     if let Some(map) = raw.as_object() {
-        for key in ["semantic_terms", "terms", "glossary_candidates", "candidates"] {
+        for key in [
+            "semantic_terms",
+            "terms",
+            "glossary_candidates",
+            "candidates",
+        ] {
             if let Some(rows) = raw[key].as_array() {
                 return rows.clone();
             }
         }
-        return map.iter().filter_map(|(source, value)| {
-            if let Some(fields) = value.as_object() {
-                let mut row = json!({"source":source});
-                row.as_object_mut().unwrap().extend(fields.clone());
-                Some(row)
-            } else if !value.is_null() {
-                Some(json!({"source":source,"suggested_ru":string(value)}))
-            } else {
-                None
-            }
-        }).collect();
+        return map
+            .iter()
+            .filter_map(|(source, value)| {
+                if let Some(fields) = value.as_object() {
+                    let mut row = json!({"source":source});
+                    row.as_object_mut().unwrap().extend(fields.clone());
+                    Some(row)
+                } else if !value.is_null() {
+                    Some(json!({"source":source,"suggested_ru":string(value)}))
+                } else {
+                    None
+                }
+            })
+            .collect();
     }
     Vec::new()
 }
 
 fn aliases(raw: &Value, source: &str, text: &str) -> Vec<String> {
-    let values = if raw.is_string() { vec![raw.clone()] } else { list(raw).to_vec() };
+    let values = if raw.is_string() {
+        vec![raw.clone()]
+    } else {
+        list(raw).to_vec()
+    };
     let mut result = Vec::new();
     for value in values {
         let value = or_string(&value, "");
         let alias = trim(&value);
-        if !alias.is_empty() && alias != source && alias.chars().count() <= 120
-            && (text.is_empty() || text.contains(alias)) && !result.iter().any(|a| a == alias)
+        if !alias.is_empty()
+            && alias != source
+            && alias.chars().count() <= 120
+            && (text.is_empty() || text.contains(alias))
+            && !result.iter().any(|a| a == alias)
         {
             result.push(alias.to_owned());
         }
@@ -94,23 +115,31 @@ fn term(item: &Value, text: &str) -> Option<Value> {
     let source = trim(&source);
     let target = first(item, &["suggested_ru", "rus", "translation", "target"], "");
     let target = trim(&target);
-    if source.is_empty() || target.is_empty() || source.chars().count() > 120
-        || target.chars().count() > 180 || target.chars().any(target_residue)
-        || source.chars().any(control) || (!text.is_empty() && !text.contains(source))
+    if source.is_empty()
+        || target.is_empty()
+        || source.chars().count() > 120
+        || target.chars().count() > 180
+        || target.chars().any(target_residue)
+        || source.chars().any(control)
+        || (!text.is_empty() && !text.contains(source))
     {
         return None;
     }
     let note = first(item, &["note", "role"], "");
     let note = trim(&note).chars().take(500).collect::<String>();
-    Some(json!({"source":source,"suggested_ru":target,"kind":kind(item),
+    Some(
+        json!({"source":source,"suggested_ru":target,"kind":kind(item),
         "aliases":aliases(&item["aliases"],source,text),"note":note,
         "confidence":confidence(&item["confidence"]),
-        "suspicious_source":source.chars().any(|c|hangul(c)||c=='\u{fffd}') }))
+        "suspicious_source":source.chars().any(|c|hangul(c)||c=='\u{fffd}') }),
+    )
 }
 
 pub fn normalize_terms(raw: &Value, source_text: &str) -> Vec<Value> {
     let mut seen = HashSet::new();
-    candidates(raw).iter().filter_map(|row| term(row, source_text))
+    candidates(raw)
+        .iter()
+        .filter_map(|row| term(row, source_text))
         .filter(|row| seen.insert((string(&row["source"]), string(&row["suggested_ru"]))))
         .collect()
 }
