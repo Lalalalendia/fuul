@@ -2,6 +2,7 @@
 //! The caller owns a batch-local health registry and supplies timestamps and fingerprints.
 
 pub mod book_text;
+pub mod boosty;
 pub mod chapter_context;
 pub mod chapter_context_wire;
 pub mod chapter_exchange;
