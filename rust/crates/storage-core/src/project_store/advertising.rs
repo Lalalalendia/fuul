@@ -1,6 +1,6 @@
 //! Account-owned internal advertising plans and exact mapping settlements.
-mod pool;
 mod plan;
+mod pool;
 mod settings;
 mod settlement;
 

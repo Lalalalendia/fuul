@@ -114,28 +114,40 @@ fn sync_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> {
 
 fn ad_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> {
     use fuul_storage_core::project_store::advertising::AdSettingsPatch;
-    let account=id(v,"account")?;
-    match text(v,"op")? {
-        "ad_settings"=>store.save_ad_settings(account,&AdSettingsPatch{
-            mode:v["mode"].as_str().map(str::to_owned),minimum:v["minimum"].as_i64(),
-            projects:v["changes"].as_array().cloned().unwrap_or_default(),
-        }),
-        "ad_pool"=>Ok(json!(store.ad_candidates(account,id(v,"project")?)?)),
-        "ad_counts"=>store.ad_counts(id(v,"project")?),
-        "ad_write"=>{
-            let task=store.plan_chapter_ad(account,id(v,"project")?,id(v,"remote")?)?;
+    let account = id(v, "account")?;
+    match text(v, "op")? {
+        "ad_settings" => store.save_ad_settings(
+            account,
+            &AdSettingsPatch {
+                mode: v["mode"].as_str().map(str::to_owned),
+                minimum: v["minimum"].as_i64(),
+                projects: v["changes"].as_array().cloned().unwrap_or_default(),
+            },
+        ),
+        "ad_pool" => Ok(json!(store.ad_candidates(account, id(v, "project")?)?)),
+        "ad_counts" => store.ad_counts(id(v, "project")?),
+        "ad_write" => {
+            let task = store.plan_chapter_ad(account, id(v, "project")?, id(v, "remote")?)?;
             store.begin_ad_write(&task)?;
-            let id=store.record_verified_ad(&task,"create")?;
+            let id = store.record_verified_ad(&task, "create")?;
             Ok(json!(id))
         }
-        "ad_bulk"=>{
-            let plan=store.plan_bulk_ads(account,&indexes(&json!({"indexes":v["owners"]}))?,
-                &indexes(&json!({"indexes":v["advertised"]}))?,text(v,"position")?)?;
-            Ok(json!(plan.tasks.iter().map(|t|json!({
-                "owner":t.owner(),"chapter":t.chapter(),"html":t.html(),"chosen":t.chosen()
-            })).collect::<Vec<_>>()))
+        "ad_bulk" => {
+            let plan = store.plan_bulk_ads(
+                account,
+                &indexes(&json!({"indexes":v["owners"]}))?,
+                &indexes(&json!({"indexes":v["advertised"]}))?,
+                text(v, "position")?,
+            )?;
+            Ok(json!(plan
+                .tasks
+                .iter()
+                .map(|t| json!({
+                    "owner":t.owner(),"chapter":t.chapter(),"html":t.html(),"chosen":t.chosen()
+                }))
+                .collect::<Vec<_>>()))
         }
-        _=>Err("unknown ad fixture".into()),
+        _ => Err("unknown ad fixture".into()),
     }
 }
 
@@ -144,7 +156,7 @@ fn execute(store: &mut ProjectStore, v: &Value) -> Result<Value> {
         "publication_fixture" => publication_fixture(store, v)?,
         "reupload_fixture" => reupload_fixture(store, v)?,
         "sync_toc" | "sync_text" => sync_fixture(store, v)?,
-        "ad_settings" | "ad_pool" | "ad_counts" | "ad_write" | "ad_bulk" => ad_fixture(store,v)?,
+        "ad_settings" | "ad_pool" | "ad_counts" | "ad_write" | "ad_bulk" => ad_fixture(store, v)?,
         "accounts" => json!(store.list_accounts()?),
         "add_account" => json!(store.add_account(
             text(v, "login")?,

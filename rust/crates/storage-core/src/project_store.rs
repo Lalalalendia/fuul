@@ -239,8 +239,8 @@ mod chapter_ops;
 pub use chapter_ops::PreparedTranslation;
 mod source_ops;
 pub use source_ops::{normalize_source_url, source_url_identity, SourceBinding};
-mod automation_ops;
 pub mod advertising;
+mod automation_ops;
 
 mod exchange_ops;
 mod glossary_ops;

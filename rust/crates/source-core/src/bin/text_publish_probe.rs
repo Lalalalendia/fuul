@@ -48,10 +48,13 @@ fn run(v: &Value) -> Result<Value> {
         )?,
         "ad_block" => json!(fuul_source_core::advertising::build(
             v["projects"].as_array().ok_or("missing projects")?,
-            s(v,"seed"), v["limit"].as_i64().unwrap_or(4)
+            s(v, "seed"),
+            v["limit"].as_i64().unwrap_or(4)
         )?),
         "ad_reason" => json!(fuul_source_core::advertising::pool_reason(
-            &v["project"],s(v,"mode"),v["minimum"].as_i64().unwrap_or(0),
+            &v["project"],
+            s(v, "mode"),
+            v["minimum"].as_i64().unwrap_or(0),
             v["require_cover"].as_bool().unwrap_or(true)
         )),
         "ad_marker" => json!(fuul_source_core::advertising::looks_like_ad(html)),
