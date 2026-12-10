@@ -7,9 +7,8 @@ use crate::{
     book_text::{trim, Result},
     chapter_context as c,
     glossary_discovery::OrderedObject,
-    translation_unicode::casefold,
 };
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashSet};
 
 pub fn build(
@@ -53,10 +52,4 @@ pub fn build(
     Ok(json!({"schema_version":1,"created_at":now,"chapter_paths":paths,
         "project_glossary_fingerprint":glossary_hash,"ledger_fingerprint":c::sha(&body.to_string()),
         "bindings":bindings,"conflicts":conflicts,"suspicious_observations":suspicious}))
-}
-
-fn sorted_keys(map: &Map<String, Value>) -> Vec<&String> {
-    let mut keys = map.keys().collect::<Vec<_>>();
-    keys.sort_by(|a, b| (casefold(a), *a).cmp(&(casefold(b), *b)));
-    keys
 }

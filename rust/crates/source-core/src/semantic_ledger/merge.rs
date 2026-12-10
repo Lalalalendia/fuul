@@ -1,10 +1,10 @@
 //! Session-only authority and explicit promotion policy, never implicit persistence.
-use super::{sorted_keys, votes::confidence};
+use super::votes::confidence;
 use crate::{
     book_text::trim, chapter_context as c, glossary_discovery::OrderedObject,
     glossary_enforcement, translation_unicode::casefold,
 };
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 
 pub fn normalize_glossary(glossary: &OrderedObject) -> OrderedObject {
@@ -14,15 +14,13 @@ pub fn normalize_glossary(glossary: &OrderedObject) -> OrderedObject {
         if key.is_empty() || value.is_null() {
             continue;
         }
-        let mut row = if value.is_object() {
+        let row = if value.is_object() {
             let mut row = json!({"original":key});
             row.as_object_mut().unwrap().extend(value.as_object().unwrap().clone());
             row
         } else {
             json!({"original":key,"rus":c::string(value),"note":""})
         };
-        // Map identity remains the original glossary key.
-        row["original"] = json!(key);
         put(&mut out, key.to_owned(), row);
     }
     out
@@ -41,12 +39,12 @@ pub fn merge_session(glossary: &OrderedObject, ledger: &Value) -> OrderedObject 
     let Some(bindings) = ledger["bindings"].as_object() else {
         return out;
     };
-    for key in sorted_keys(bindings) {
-        let key = trim(key);
+    for original in sorted_keys(bindings) {
+        let key = trim(original);
         if key.is_empty() {
             continue;
         }
-        let value = &bindings[key];
+        let value = &bindings[original];
         if !value.is_object() || trim(&c::first(value, &["rus", "translation"], "")).is_empty() {
             continue;
         }
@@ -131,4 +129,10 @@ pub fn promote(existing: &[Value], ledger: &Value, limit: usize) -> (Vec<Value>,
         "skipped_invalid":skipped_invalid,"withheld_session":withheld,"truncated":available-promoted,
         "total":rows.len()});
     (rows,stats)
+}
+
+fn sorted_keys(map: &Map<String, Value>) -> Vec<&String> {
+    let mut keys = map.keys().collect::<Vec<_>>();
+    keys.sort_by(|a, b| (casefold(a), *a).cmp(&(casefold(b), *b)));
+    keys
 }

@@ -19,6 +19,7 @@ use tokio::{
 
 mod context_run;
 mod glossary_run;
+mod preflight_run;
 
 pub struct SessionRuntime {
     session: Arc<Session>,
@@ -241,6 +242,9 @@ impl SessionRuntime {
     /// Connect the actual project dispatcher to this runtime. The runtime
     /// itself supplies the sole project and EPUB identity.
     pub async fn run_project(self, settings: ProjectSettings) -> Result<Value> {
+        if self.queue.has_translation_preflight().map_err(|_| Error::Storage)? {
+            return Err(Error::InvalidConfiguration);
+        }
         let driver = ProjectDriver::new(&self.target.config, settings)?;
         self.run(Arc::new(driver)).await
     }
