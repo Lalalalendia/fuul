@@ -50,7 +50,7 @@ fn write_toc(
     Ok(())
 }
 
-fn refresh(conn: &Connection, project: i64) -> Result<()> {
+pub(super) fn refresh(conn: &Connection, project: i64) -> Result<()> {
     conn.execute("UPDATE projects SET rulate_chapter_count=(SELECT COUNT(*) FROM rulate_chapters WHERE project_id=?1),
          updated_at=CURRENT_TIMESTAMP WHERE id=?1",[project])?;
     conn.execute(

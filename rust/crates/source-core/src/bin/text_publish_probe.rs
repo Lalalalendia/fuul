@@ -20,6 +20,19 @@ fn run(v: &Value) -> Result<Value> {
             v["total"].as_u64().ok_or("invalid total")? as usize,
             v["duration"].as_f64().ok_or("missing duration")?,
         )?),
+        "file_pairs" => json!(p::reupload::pairs(
+            v["targets"].as_array().ok_or("missing targets")?,
+            v["files"].as_array().ok_or("missing files")?, &v["assignments"]
+        )?),
+        "file_tail" => json!(p::reupload::trailing_positions(
+            usize::try_from(v["count"].as_u64().ok_or("invalid count")?)?,
+            v["assignments"].as_array().ok_or("missing assignments")?
+        )),
+        "file_new" => json!(p::reupload::new_rows(
+            v["files"].as_array().ok_or("missing files")?,
+            v["assignments"].as_array().ok_or("missing assignments")?,
+            v["positions"].as_array().ok_or("missing positions")?,&v["options"]
+        )?),
         "number" => json!(t::number(title)),
         "renumber" => json!(t::replace_number(title, v["number"].as_i64().unwrap_or(1))),
         "discover" => json!(t::discover(text)),

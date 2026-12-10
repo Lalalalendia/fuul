@@ -2,11 +2,13 @@
 //! A platform-specific browser adapter must supply the page contract.
 mod browser;
 mod flow;
+mod reupload;
 mod runner;
 mod upload;
 mod webdriver;
 
 pub use browser::{Command, RulatePage};
+pub use reupload::{ReuploadPolicy, reupload};
 pub use runner::{publish, PublishClock, PublishPolicy};
 pub use webdriver::RulateBrowser;
 
