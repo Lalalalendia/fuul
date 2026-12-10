@@ -7,6 +7,7 @@ mod chapter_publish;
 mod chapter_residual;
 mod debt_dispatch;
 mod executor;
+pub mod glossary_worker;
 mod key_admission;
 mod model_state;
 mod policy;
