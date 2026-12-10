@@ -37,6 +37,7 @@ pub(super) fn summary(execution: &Execution) -> Value {
     json!({"model_id":execution.model_id,"http_status":execution.attempt.http_status,
         "status":outcome["status"],"kind":outcome["kind"],"reason":outcome["reason"],
         "network_partial":outcome["network_partial"],"delay_seconds":outcome["delay_seconds"],
+        "partial_nonempty":outcome["partial_text"].as_str().is_some_and(|text| !text.trim().is_empty()),
         "remaining_before":execution.remaining_before,"remaining_after":execution.remaining_after,
         "key_status_saved":execution.key_status_saved})
 }

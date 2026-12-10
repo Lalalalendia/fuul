@@ -25,6 +25,12 @@ pub struct DebtDispatch<'a> {
     pub context: &'a (dyn Fn(&Value) -> (String, String) + Send + Sync),
 }
 
+pub(crate) struct ScopedDebtDispatch<'a> {
+    pub worker: &'a str,
+    pub request: Request<'a>,
+    pub context: &'a (dyn Fn(&Value) -> Result<(String, String)> + Send + Sync),
+}
+
 #[derive(Default)]
 pub struct DebtReport {
     pub claimed: usize,
@@ -58,12 +64,36 @@ impl KeyLease<'_> {
     ) -> Result<DebtReport> {
         dispatch(self, queue, input, &mut Live(observer)).await
     }
+
+    pub(crate) async fn process_debts_scoped(
+        &self,
+        queue: &Queue,
+        input: ScopedDebtDispatch<'_>,
+        observer: &mut (dyn FnMut(Value) + Send),
+    ) -> Result<DebtReport> {
+        dispatch_scoped(self, queue, input, &mut Live(observer)).await
+    }
 }
 
 async fn dispatch(
     lease: &KeyLease<'_>,
     queue: &Queue,
     input: DebtDispatch<'_>,
+    sender: &mut impl Sender,
+) -> Result<DebtReport> {
+    let context = |pack: &Value| Ok((input.context)(pack));
+    dispatch_scoped(
+        lease,
+        queue,
+        ScopedDebtDispatch { worker: input.worker, request: input.request, context: &context },
+        sender,
+    ).await
+}
+
+async fn dispatch_scoped(
+    lease: &KeyLease<'_>,
+    queue: &Queue,
+    input: ScopedDebtDispatch<'_>,
     sender: &mut impl Sender,
 ) -> Result<DebtReport> {
     input.request.allowed()?;
@@ -93,7 +123,7 @@ async fn dispatch(
     while let Some(pack) = packs.pop_front() {
         let ids = shape::ids(&pack);
         let role = format!("{}_repair", pack["kind"].as_str().unwrap_or(""));
-        let (glossary, style) = (input.context)(&pack);
+        let (glossary, style) = (input.context)(&pack)?;
         let settings = shape::settings(input.request.settings, &pack, &glossary, &style)?;
         let request = Request {
             role: &role,

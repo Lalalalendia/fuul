@@ -23,7 +23,7 @@ mod schema;
 mod snapshots;
 mod split;
 mod state;
-mod tasks;
+pub mod tasks;
 
 pub use checkpoint::Checkpoint;
 pub use chunk_assembly::AssemblyTarget;

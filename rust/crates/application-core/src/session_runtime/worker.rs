@@ -28,8 +28,15 @@ pub struct WorkerContext<'a> {
 /// The concrete task/debt dispatcher supplies this loop. Driver must use
 /// the runtime's generation ID and signals for every claim and request.
 pub trait WorkerDriver: Send + Sync + 'static {
-    fn run<'a>(&'a self, context: WorkerContext<'a>)
-        -> impl Future<Output=Result<WorkerExit>> + Send + 'a;
+    fn run<'a>(
+        &'a self,
+        context: WorkerContext<'a>,
+    ) -> impl Future<Output = Result<WorkerExit>> + Send + 'a;
+
+    /// Local terminal assembly/report work, after all futures have joined.
+    fn finish(&self, _queue: &Queue) -> Result<()> {
+        Ok(())
+    }
 }
 
 struct Rescue<'a> {
@@ -39,9 +46,12 @@ struct Rescue<'a> {
 }
 
 impl Rescue<'_> {
-    fn finish(&mut self) -> Result<(usize,usize)> {
-        let rescued = self.queue.rescue(self.worker,wall_time()?).map_err(|_|Error::Storage)?;
-        self.armed=false;
+    fn finish(&mut self) -> Result<(usize, usize)> {
+        let rescued = self
+            .queue
+            .rescue(self.worker, wall_time()?)
+            .map_err(|_| Error::Storage)?;
+        self.armed = false;
         Ok(rescued)
     }
 }
@@ -49,8 +59,8 @@ impl Rescue<'_> {
 impl Drop for Rescue<'_> {
     fn drop(&mut self) {
         if self.armed {
-            if let Ok(now)=wall_time() {
-                let _=self.queue.rescue(self.worker,now);
+            if let Ok(now) = wall_time() {
+                let _ = self.queue.rescue(self.worker, now);
             }
         }
     }
@@ -63,19 +73,41 @@ pub(super) async fn execute<D: WorkerDriver>(
     driver: Arc<D>,
     worker: String,
 ) -> Result<WorkerExit> {
-    if control.draining() || control.cancelled() {return Ok(WorkerExit::Idle);}
-    let Some(lease)=session.lease_key()? else {return Ok(WorkerExit::Idle)};
-    let mut rescue=Rescue{queue:&queue,worker:&worker,armed:true};
-    let exit=driver.run(WorkerContext{worker_id:&worker,lease:&lease,queue:&queue,control:&control}).await;
-    let rescued=rescue.finish()?;
-    let exit=exit?;
+    if control.draining() || control.cancelled() {
+        return Ok(WorkerExit::Idle);
+    }
+    let Some(lease) = session.lease_key()? else {
+        return Ok(WorkerExit::Idle);
+    };
+    let mut rescue = Rescue {
+        queue: &queue,
+        worker: &worker,
+        armed: true,
+    };
+    let exit = driver
+        .run(WorkerContext {
+            worker_id: &worker,
+            lease: &lease,
+            queue: &queue,
+            control: &control,
+        })
+        .await;
+    let rescued = rescue.finish()?;
+    let exit = exit?;
     if control.draining() || control.cancelled() {
         return Ok(exit);
     }
     // A worker returning Idle with outstanding claims is not successful.
     // Avoid an endless restart/rescue loop.
-    if exit==WorkerExit::Idle && rescued!=(0,0) {return Ok(WorkerExit::Blocked);}
-    if exit==WorkerExit::Retire && session.pool.check(&lease.key).map_err(|_|Error::Admission)? {
+    if exit == WorkerExit::Idle && rescued != (0, 0) {
+        return Ok(WorkerExit::Blocked);
+    }
+    if exit == WorkerExit::Retire
+        && session
+            .pool
+            .check(&lease.key)
+            .map_err(|_| Error::Admission)?
+    {
         return Ok(WorkerExit::Blocked);
     }
     Ok(exit)

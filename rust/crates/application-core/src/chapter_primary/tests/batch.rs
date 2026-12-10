@@ -248,3 +248,5 @@ async fn scoped_batch_reuses_paid_response_and_blocks_only_wrong_chapter() {
         .unwrap()
         .is_some());
 }
+
+mod dispatch;

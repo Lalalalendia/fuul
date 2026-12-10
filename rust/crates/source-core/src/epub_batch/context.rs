@@ -45,6 +45,13 @@ impl BatchGlossary<'_> {
         )
     }
 
+    /// Single-chapter prompt uses the same scoped compiler, without the
+    /// batch wrapper or any neighboring chapter's binding.
+    pub fn chapter_prompt(&self, path: &str, source: &str) -> Result<String> {
+        let compiled = self.compile(path, &source_nodes(source), &self.matcher())?;
+        translation_context::format(&compiled)
+    }
+
     /// Same numbering and section boundaries as Python's batch prompt.
     pub fn prompt(&self, chapters: &[(String, String)]) -> Result<String> {
         let matcher = self.matcher();
