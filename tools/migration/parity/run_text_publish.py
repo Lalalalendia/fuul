@@ -92,6 +92,31 @@ def main():
         bookmark_count=18,genres=["Фэнтези"],tags=[]),snapshot=snapshot,book=1,now=stamp)
     for changes in [dict(rowCount=3),dict(tocComplete=False),dict(bookDetected=False)]:
         err("rulate_snapshot",snapshot=dict(snapshot,**changes),book=1,now=stamp)
+    from full_cycle_app.advertising.block import build_ad_block
+    from full_cycle_app.advertising.policy import ad_pool_reason
+    # Load pure fragment recognizer without importing browser/Qt dependencies.
+    marker_src=ROOT/"src/full_cycle_app/advertising/fragment.py"
+    node=next(n for n in ast.parse(marker_src.read_text(encoding="utf-8")).body if isinstance(n,ast.FunctionDef) and n.name=="_looks_like_ad_block")
+    marker_env={"AD_BLOCK_MARKER":"FULL_CYCLE_PROJECT_ADS_V1"}
+    exec(compile(ast.Module(body=[node],type_ignores=[]),str(marker_src),"exec"),marker_env)
+    pool=[dict(id=i,rulate_book_id=100+i,rulate_url=f"https://tl.rulate.ru/book/{100+i}",
+               title_ru=f"Книга {i} & <текст>",ad_title="Другое \"название\"" if i==2 else "",
+               cover_url=f"/i/book/1/2/{i}.jpg",ads_excluded=0,ads_is_new=int(i%2==0),
+               ads_new_excluded=0,ads_settings_revision=4) for i in range(1,10)]
+    for seed in ["","https://tl.rulate.ru/book/7/88","🐼","second","тест"]:
+        for limit in [1,2,4]:
+            add("ad_block",build_ad_block(pool,seed_text=seed,limit=limit),projects=pool,seed=seed,limit=limit)
+    duplicate=dict(pool[1],cover_url="/i/book/1/2/1-400400.jpg")
+    for group in [[],[pool[0]], [pool[0],duplicate,pool[2]], [dict(pool[0],cover_url=""),pool[1]]]:
+        add("ad_block",build_ad_block(group,seed_text="fixture"),projects=group,seed="fixture",limit=4)
+    for project in [pool[0],pool[1],dict(pool[0],ads_excluded=1),dict(pool[1],ads_new_excluded=1),dict(pool[0],cover_url=""),dict(pool[0],rulate_book_id=0)]:
+        for mode,minimum,require_cover in [("all",0,True),("new",0,True),("new",101,False),("unknown",0,True)]:
+            add("ad_reason",ad_pool_reason(project,mode=mode,min_book_id=minimum,require_cover=require_cover),
+                project=project,mode=mode,minimum=minimum,require_cover=require_cover)
+    for html in ["", "<p>text</p>", "<!-- FULL_CYCLE_PROJECT_ADS_V1 -->",
+                 "<!-- FULL_CYCLE_PROJECT_ADS_V1 --> erolate.org/book/1",
+                 build_ad_block(pool,seed_text="fixture")[0].replace("FULL_CYCLE_PROJECT_ADS_V1","legacy")]:
+        add("ad_marker",marker_env["_looks_like_ad_block"](html),html=html)
     from dataclasses import asdict
     from datetime import datetime
     from full_cycle_app.boosty.builder import build_chapter_block,build_post_plan

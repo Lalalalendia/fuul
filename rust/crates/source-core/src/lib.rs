@@ -1,6 +1,7 @@
 //! Pure SOURCE-002 candidate. No I/O, browser, clock, globals, or persistent state.
 //! The caller owns a batch-local health registry and supplies timestamps and fingerprints.
 
+pub mod advertising;
 pub mod book_text;
 pub mod boosty;
 pub mod chapter_context;

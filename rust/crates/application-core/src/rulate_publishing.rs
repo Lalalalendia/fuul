@@ -1,5 +1,6 @@
 //! Rulate visual publishing protocol and journaled queue.
 //! A platform-specific browser adapter must supply the page contract.
+pub mod ads;
 mod browser;
 mod flow;
 mod reupload;

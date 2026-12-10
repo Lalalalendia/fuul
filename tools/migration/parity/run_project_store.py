@@ -66,6 +66,31 @@ def sync_fixture(store,v):
         store.apply_rulate_text_sync_batch(pid,failures=[(v["remote"],v["error"])])
     return store.rulate_sync_counts(pid)
 
+def ad_fixture(store,v):
+    from full_cycle_app.advertising.block import build_ad_block
+    from full_cycle_app.advertising.bulk import prepare_bulk_chapter_ads
+    op=v["op"];aid=v["account"];pid=v.get("project")
+    if op=="ad_settings":
+        return store.save_account_ad_settings(aid,pool_mode=v.get("mode"),
+            min_book_id=v.get("minimum"),project_changes=v.get("changes"))
+    if op=="ad_pool":return store.list_ad_projects(account_id=aid,exclude_project_id=pid)
+    if op=="ad_counts":
+        summary=store.get_project_ad_summary(pid)
+        return {key:summary[key] for key in ("usage_count","mapped_chapters","pending_regen")}
+    if op=="ad_write":
+        chapter=next(row for row in store.list_project_ad_chapter_targets(pid,mode="all")
+            if row["rulate_chapter_id"]==v["remote"])
+        url=chapter["chapter_url"]
+        html,chosen=build_ad_block(store.list_ad_projects(account_id=aid,exclude_project_id=pid),seed_text=url)
+        return store.upsert_chapter_ad(owner_project_id=pid,rulate_chapter_id=v["remote"],
+            chapter_url=url,ad_html=html,chosen_projects=chosen,last_action="create")
+    if op=="ad_bulk":
+        plan=prepare_bulk_chapter_ads(store,account_id=aid,owner_project_ids=v["owners"],
+            advertised_project_ids=v["advertised"],position=v["position"])
+        return [dict(owner=t["owner_project_id"],chapter=t["rulate_chapter_id"],html=t["ad_html"],
+            chosen=t["chosen_projects"]) for t in plan["tasks"]]
+    raise ValueError(op)
+
 def boosty_fixture(store,v):
     from datetime import datetime
     from dataclasses import asdict
@@ -107,6 +132,7 @@ def run_python(store,v):
     if op=="publication_fixture":return publication_fixture(store,v)
     if op=="reupload_fixture":return reupload_fixture(store,v)
     if op in {"sync_toc","sync_text"}:return sync_fixture(store,v)
+    if op.startswith("ad_"):return ad_fixture(store,v)
     if op.startswith("boosty_"):return boosty_fixture(store,v)
     if op=="accounts":return store.list_accounts()
     if op=="add_account":return store.add_account(login=v["login"],site_user_id=v["site_id"],account_url=v["url"],user_agent=v["agent"])
@@ -318,6 +344,22 @@ def main():
             dict(op="sync_text",project=project,account=account,remote=504,success=True,html="<p>Сохранённый текст пролога.</p>"),
             dict(op="sync_toc",project=project,account=account,snapshot=dict(snapshot,genres=None,tags=None,bookmark_count=None)),
         ])
+        commands.extend([
+            dict(op="add_project",book=3,url="https://tl.rulate.ru/book/3",title="Реклама A",account=account,count=0),
+            dict(op="add_project",book=4,url="https://tl.rulate.ru/book/4",title="Реклама B",account=account,count=0),
+            dict(op="sync_toc",project=3,account=account,snapshot=dict(snapshot,chapters=[],cover_url="https://tl.rulate.ru/i/book/1/2/30-220220.jpg")),
+            dict(op="sync_toc",project=4,account=account,snapshot=dict(snapshot,chapters=[],cover_url="https://tl.rulate.ru/i/book/1/2/40-220220.jpg")),
+            dict(op="ad_pool",account=account,project=project),
+            dict(op="ad_bulk",account=account,owners=[project],advertised=[3,4],position="last"),
+            dict(op="ad_write",account=account,project=project,remote=501),
+            dict(op="ad_counts",account=account,project=3),
+            dict(op="ad_settings",account=account,changes=[dict(id=3,ad_title="Другое название")]),
+            dict(op="ad_counts",account=account,project=project),
+            dict(op="ad_settings",account=account,mode="new",minimum=4,changes=[dict(id=3,ads_is_new=True)]),
+            dict(op="ad_pool",account=account,project=project),
+            dict(op="ad_settings",account=account,changes=[dict(id=2,ad_title="wrong account")]),
+            dict(op="ad_bulk",account=account,owners=[project],advertised=[3,4],position="first"),
+        ])
         settings=dict(project_id=project,account_id=1,project_source_id=source,book_title="Первая книга",
             first_part_number=1,first_publish_at="2027-01-10T18:00",interval_days=2,
             access_mode="subscribers",subscription_level_id=1,char_limit=90000,max_chapters_per_part=2)
@@ -381,11 +423,11 @@ def main():
         assert check.get_automation_run(1)["status"]=="completed"
         assert check.get_source_chapter(source,7) is None
         check.close()
-        tables=("rulate_accounts","projects","project_sources","source_chapters","project_glossary","automation_project_state","automation_runs","automation_run_events","rulate_chapters","source_rulate_links","project_runtime_summary","rulate_rescued_chapters","boosty_accounts","boosty_subscription_levels","boosty_posts","boosty_post_chapters","boosty_publish_events")
+        tables=("rulate_accounts","projects","project_sources","source_chapters","project_glossary","automation_project_state","automation_runs","automation_run_events","rulate_chapters","source_rulate_links","project_runtime_summary","rulate_rescued_chapters","chapter_ads","chapter_ad_projects","boosty_accounts","boosty_subscription_levels","boosty_posts","boosty_post_chapters","boosty_publish_events")
         with closing(sqlite3.connect(py)) as a,closing(sqlite3.connect(rs)) as b:
             a.row_factory=b.row_factory=sqlite3.Row
             for table in tables:
-                order="boosty_post_id, position" if table=="boosty_post_chapters" else "project_id, rulate_chapter_id" if table=="rulate_rescued_chapters" else "project_id" if table in {"automation_project_state","project_runtime_summary"} else "id"
+                order="boosty_post_id, position" if table=="boosty_post_chapters" else "chapter_ad_id, position" if table=="chapter_ad_projects" else "project_id, rulate_chapter_id" if table=="rulate_rescued_chapters" else "project_id" if table in {"automation_project_state","project_runtime_summary"} else "id"
                 left=normalize([dict(r) for r in a.execute(f"SELECT * FROM {table} ORDER BY {order}")])
                 right=normalize([dict(r) for r in b.execute(f"SELECT * FROM {table} ORDER BY {order}")])
                 assert left==right,(table,left,right)
