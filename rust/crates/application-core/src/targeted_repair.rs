@@ -7,7 +7,7 @@ use crate::{
 use fuul_source_core::{epub_batch::BatchGlossary, quality::repair};
 use fuul_storage_core::{
     quality_store::{QualityStore, RepairDraft, RepairVerification},
-    queue::{Finalization, Queue, RepairTaskReply},
+    queue::{repair_tasks::RepairTaskReply, Finalization, Queue},
 };
 use serde_json::{json, Value};
 
@@ -55,12 +55,24 @@ impl VerifyReport {
         project: &std::path::Path,
         now: f64,
     ) -> Result<Value> {
-        let transient = matches!(self.result["attempt"]["kind"].as_str(),
-            Some("TEMPORARY_LIMIT" | "NETWORK" | "TRANSPORT_STALLED"))
-            || self.result["attempt"]["status"] == "transport_error";
-        queue.save_owned_repair_verdict(expected,project,RepairTaskReply {
-            verification:&self.context,raw:self.raw.as_deref(),error:self.error.as_deref(),transient,now,
-        }).map_err(|_|Error::Storage).map(|result|result.unwrap_or_else(||json!({"status":"STALE_OWNER"})))
+        let transient = matches!(
+            self.result["attempt"]["kind"].as_str(),
+            Some("TEMPORARY_LIMIT" | "NETWORK" | "TRANSPORT_STALLED")
+        ) || self.result["attempt"]["status"] == "transport_error";
+        queue
+            .save_owned_repair_verdict(
+                expected,
+                project,
+                RepairTaskReply {
+                    verification: &self.context,
+                    raw: self.raw.as_deref(),
+                    error: self.error.as_deref(),
+                    transient,
+                    now,
+                },
+            )
+            .map_err(|_| Error::Storage)
+            .map(|result| result.unwrap_or_else(|| json!({"status":"STALE_OWNER"})))
     }
 
     pub fn persist(&self, store: &mut QualityStore, now: f64) -> Result<Value> {

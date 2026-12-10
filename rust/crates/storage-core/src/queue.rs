@@ -17,7 +17,7 @@ mod identity;
 mod planning;
 mod primary;
 mod recovery_view;
-mod repair_tasks;
+pub mod repair_tasks;
 mod residual;
 mod schema;
 mod snapshots;
@@ -32,7 +32,6 @@ pub use chunk_source::emergency_source;
 pub use finalization::Finalization;
 pub use identity::{epub_signature, BatchSource};
 pub use planning::SeedReport;
-pub use repair_tasks::RepairTaskReply;
 pub use state::{Claim, Queue, Requeue};
 
 #[cfg(test)]

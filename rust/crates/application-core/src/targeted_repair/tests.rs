@@ -319,7 +319,6 @@ async fn verifier_rejection_preserves_original_revision() {
     assert_eq!(f.count(), 2);
 }
 
-
 #[tokio::test]
 async fn session_repair_tasks_deduplicate_and_reject_rescued_worker_result() {
     use fuul_storage_core::queue::Queue;
@@ -327,33 +326,93 @@ async fn session_repair_tasks_deduplicate_and_reject_rescued_worker_result() {
     let lease = f.session.as_ref().unwrap().lease_key().unwrap().unwrap();
     let mut store = QualityStore::open(&f.root).unwrap();
     let draft = store.prepare_repair(f.revision).unwrap().unwrap();
-    let generated = generate(&lease,draft,f.request(),true,&mut generation()).await.unwrap().unwrap();
-    let saved = generated.persist(&mut store,&context(),4.0).unwrap();
+    let generated = generate(&lease, draft, f.request(), true, &mut generation())
+        .await
+        .unwrap()
+        .unwrap();
+    let saved = generated.persist(&mut store, &context(), 4.0).unwrap();
     let id = saved["candidate_id"].as_i64().unwrap();
     let queue = Queue::new().unwrap();
-    queue.add("regular",&json!(["epub","book.epub","one.xhtml"]),0,0.0).unwrap();
-    assert_eq!(queue.schedule_pending_repairs(&store,"session-a").unwrap(),1);
-    assert_eq!(queue.schedule_pending_repairs(&store,"session-a").unwrap(),0);
-    let claim=queue.claim("old-worker").unwrap().unwrap();
-    assert_eq!(claim.payload,json!(["repair_verify_task",id]));
-    let expected=queue.finalization_view(&claim.task_id,"old-worker").unwrap().unwrap();
-    let verification=store.prepare_repair_verification(id).unwrap().unwrap();
-    let report=verify(&lease,verification,f.request(),&mut verifier("RESOLVED")).await.unwrap();
-    queue.rescue("old-worker",5.0).unwrap();
-    assert_eq!(queue.schedule_pending_repairs(&store,"session-b").unwrap(),0);
-    let current=queue.claim("new-worker").unwrap().unwrap();
-    assert_eq!(current.task_id,claim.task_id);
-    assert_eq!(report.persist_owned(&queue,&expected,&f.root,5.0).unwrap()["status"],"STALE_OWNER");
-    assert!(store.prepare_repair_verification(id).unwrap().unwrap().verified().is_none());
-    let expected=queue.finalization_view(&claim.task_id,"new-worker").unwrap().unwrap();
-    let verification=store.prepare_repair_verification(id).unwrap().unwrap();
-    let mut partial=Recorded{role:"repair_verify",tokens:2048,outcome:Some(json!({"status":"error","kind":"PARTIAL_GENERATION",
-        "partial_text":"{\"verdicts\":[]}"}))};
-    let report=verify(&lease,verification,f.request(),&mut partial).await.unwrap();
-    assert_eq!(report.persist_owned(&queue,&expected,&f.root,6.0).unwrap()["status"],"QUALITY_PENDING_VERIFY");
-    assert!(queue.finalization_view(&claim.task_id,"new-worker").unwrap().is_none());
-    assert_eq!(queue.schedule_pending_repairs(&store,"session-a").unwrap(),0);
-    assert_eq!(queue.schedule_pending_repairs(&store,"session-c").unwrap(),1);
-    assert_eq!(queue.claim("next").unwrap().unwrap().payload,json!(["repair_verify_task",id]));
-    assert_eq!(f.count(),3);
+    queue
+        .add(
+            "regular",
+            &json!(["epub", "book.epub", "one.xhtml"]),
+            0,
+            0.0,
+        )
+        .unwrap();
+    assert_eq!(
+        queue.schedule_pending_repairs(&store, "session-a").unwrap(),
+        1
+    );
+    assert_eq!(
+        queue.schedule_pending_repairs(&store, "session-a").unwrap(),
+        0
+    );
+    let claim = queue.claim("old-worker").unwrap().unwrap();
+    assert_eq!(claim.payload, json!(["repair_verify_task", id]));
+    let expected = queue
+        .finalization_view(&claim.task_id, "old-worker")
+        .unwrap()
+        .unwrap();
+    let verification = store.prepare_repair_verification(id).unwrap().unwrap();
+    let report = verify(&lease, verification, f.request(), &mut verifier("RESOLVED"))
+        .await
+        .unwrap();
+    queue.rescue("old-worker", 5.0).unwrap();
+    assert_eq!(
+        queue.schedule_pending_repairs(&store, "session-b").unwrap(),
+        0
+    );
+    let current = queue.claim("new-worker").unwrap().unwrap();
+    assert_eq!(current.task_id, claim.task_id);
+    assert_eq!(
+        report
+            .persist_owned(&queue, &expected, &f.root, 5.0)
+            .unwrap()["status"],
+        "STALE_OWNER"
+    );
+    assert!(store
+        .prepare_repair_verification(id)
+        .unwrap()
+        .unwrap()
+        .verified()
+        .is_none());
+    let expected = queue
+        .finalization_view(&claim.task_id, "new-worker")
+        .unwrap()
+        .unwrap();
+    let verification = store.prepare_repair_verification(id).unwrap().unwrap();
+    let mut partial = Recorded {
+        role: "repair_verify",
+        tokens: 2048,
+        outcome: Some(json!({"status":"error","kind":"PARTIAL_GENERATION",
+        "partial_text":"{\"verdicts\":[]}"})),
+    };
+    let report = verify(&lease, verification, f.request(), &mut partial)
+        .await
+        .unwrap();
+    assert_eq!(
+        report
+            .persist_owned(&queue, &expected, &f.root, 6.0)
+            .unwrap()["status"],
+        "QUALITY_PENDING_VERIFY"
+    );
+    assert!(queue
+        .finalization_view(&claim.task_id, "new-worker")
+        .unwrap()
+        .is_none());
+    assert_eq!(
+        queue.schedule_pending_repairs(&store, "session-a").unwrap(),
+        0
+    );
+    assert_eq!(
+        queue.schedule_pending_repairs(&store, "session-c").unwrap(),
+        1
+    );
+    assert_eq!(
+        queue.claim("next").unwrap().unwrap().payload,
+        json!(["repair_verify_task", id])
+    );
+    assert_eq!(f.count(), 3);
 }
