@@ -1,8 +1,5 @@
 use super::{run, CanonizationContext, GlossaryRequest, Sender};
-use crate::{
-    types::Result,
-    Execution, KeyLease, Request, Session,
-};
+use crate::{types::Result, Execution, KeyLease, Request, Session};
 use fuul_provider_core::{
     network::Config,
     transport::{Attempt, Cancellation},
@@ -65,7 +62,10 @@ impl Sender for Recorded {
         assert_eq!(request.role, "glossary");
         assert_eq!(request.settings["allow_incomplete"], false);
         assert_eq!(request.settings["system_instruction"], "Glossary only");
-        assert!(request.settings["prompt"].as_str().unwrap().contains("林月"));
+        assert!(request.settings["prompt"]
+            .as_str()
+            .unwrap()
+            .contains("林月"));
         lease
             .execute_with(request, |_| {
                 let outcome = self.0.take().expect("unexpected provider start");
@@ -127,7 +127,10 @@ async fn canonical_reply_charges_once_and_commits_only_the_owned_task() {
         .unwrap();
     assert_eq!(report.status(), "GLOSSARY_REPLY_READY");
     assert_eq!(report.persist(&queue, 1.0).unwrap()["stats"]["new"], 1);
-    assert_eq!(report.persist(&queue, 2.0).unwrap()["status"], "STALE_OWNER");
+    assert_eq!(
+        report.persist(&queue, 2.0).unwrap()["status"],
+        "STALE_OWNER"
+    );
     assert_eq!(queue.glossary_rows("supplement", false).unwrap().len(), 1);
     assert_eq!(
         fixture

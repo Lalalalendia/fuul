@@ -1,5 +1,5 @@
 //! A returned reply can be persisted repeatedly without starting a new request.
-use super::prepare::Phase;
+use super::contract::Phase;
 use crate::types::{Error, Execution, Result};
 use fuul_source_core::glossary_batch::decode_reply;
 use fuul_storage_core::queue::{

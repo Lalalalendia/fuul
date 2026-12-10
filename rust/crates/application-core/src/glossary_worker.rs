@@ -1,8 +1,9 @@
 //! Admitted two-phase glossary requests; retain the paid reply for local commit.
+mod contract;
 mod prepare;
 mod report;
 
-pub use prepare::CanonizationContext;
+pub use contract::{CanonizationContext, GlossaryRequest};
 pub use report::GlossaryReport;
 
 use crate::{
@@ -11,19 +12,6 @@ use crate::{
 };
 use fuul_storage_core::queue::Queue;
 use serde_json::Value;
-
-pub struct GlossaryRequest<'a> {
-    pub task: &'a str,
-    pub worker: &'a str,
-    pub request: Request<'a>,
-    pub prompt_settings: &'a Value,
-    pub use_system_instruction: bool,
-    pub force_accept: bool,
-    pub canonization_batch_size: i64,
-    /// The original filter/formatter is a caller-owned boundary, not a
-    /// substitute exact-only matcher. Required for nonempty canonization.
-    pub canonization_context: Option<CanonizationContext<'a>>,
-}
 
 trait Sender {
     async fn send(&mut self, lease: &KeyLease<'_>, request: Request<'_>) -> Result<Execution>;

@@ -1,5 +1,5 @@
 //! Build original phase-specific prompts from the owned queue payload.
-use super::GlossaryRequest;
+use super::contract::{GlossaryRequest, Phase, Prepared};
 use crate::types::{Error, Result};
 use fuul_source_core::{glossary_discovery, translation_prompt};
 use fuul_storage_core::queue::{glossary::DiscoverySource, Finalization, Queue};
@@ -8,30 +8,6 @@ use serde_json::{json, Value};
 const DEFAULT_PROMPT: &str = include_str!(
     "../../../../../src/full_cycle_app/resources/translation/default_glossary_prompt.txt"
 );
-
-#[derive(Clone, Copy)]
-pub struct CanonizationContext<'a> {
-    pub formatted: &'a str,
-    pub filtered_count: usize,
-}
-
-pub(super) enum Phase {
-    Discovery {
-        source: DiscoverySource,
-        initial: Vec<Value>,
-        non_terms: Vec<Value>,
-        mode: String,
-        batch_size: i64,
-    },
-    Canonization {
-        force: bool,
-    },
-}
-
-pub(super) struct Prepared {
-    pub(super) phase: Phase,
-    pub(super) settings: Option<Value>,
-}
 
 fn rows(value: &Value) -> Vec<Value> {
     value.as_array().cloned().unwrap_or_default()
@@ -66,11 +42,15 @@ fn discovery(
     {
         None
     } else {
-        let documents = serde_json::to_string(source.documents())
-            .map_err(|_| Error::InvalidConfiguration)?;
-        let prompt =
-            translation_prompt::discovery_prompt(&documents, config, db, input.use_system_instruction)
-                .map_err(|_| Error::InvalidConfiguration)?;
+        let documents =
+            serde_json::to_string(source.documents()).map_err(|_| Error::InvalidConfiguration)?;
+        let prompt = translation_prompt::discovery_prompt(
+            &documents,
+            config,
+            db,
+            input.use_system_instruction,
+        )
+        .map_err(|_| Error::InvalidConfiguration)?;
         Some(envelope(input, prompt)?)
     };
     Ok(Prepared {
