@@ -48,6 +48,10 @@ fn value(v: &Value) -> String {
         _ => v.to_string(),
     }
 }
+pub(crate) fn internal_template(name: &str) -> String {
+    template(&prompts()[name])
+}
+
 pub fn safe_format(template: &str, args: &[(String, String)]) -> String {
     if template.is_empty() {
         return String::new();

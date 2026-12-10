@@ -30,6 +30,103 @@ def normalize_prompt(s):
     # All prose, section ordering and JSON values are compared.
     return re.sub(r"\x60\x60\x60json\n(.*?)\n\x60\x60\x60",lambda m:json.dumps(json.loads(m.group(1)),ensure_ascii=False,sort_keys=True),s,flags=re.S)
 
+def normalize_context_prompt(value):
+    # Compare prose verbatim and the two public JSON blocks semantically.
+    prefix, anchor_and_docs = value.split("PREDECESSOR_SOURCE_ANCHOR JSON:\n", 1)
+    anchor, documents = anchor_and_docs.split("\n\nORDERED SOURCE DOCUMENTS JSON:\n", 1)
+    return [prefix, json.loads(anchor), json.loads(documents)]
+
+def add_context_wire_cases(add, err):
+    from full_cycle_app.translation.gemini.core.prepared_chapter import prepare_source_chapter
+    from full_cycle_app.translation.gemini.utils.semantic_preflight import normalize_semantic_terms
+    from full_cycle_app.translation.gemini.utils.text import clean_html_content
+    from full_cycle_app.translation.gemini.api.errors import ValidationFailedError
+    source_path=ROOT/"src/full_cycle_app/translation/gemini/core/worker_helpers/taskers/chapter_context_processor.py"
+    tree=ast.parse(source_path.read_text(encoding="utf-8"))
+    cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=="ChapterContextProcessor")
+    method=next(n for n in cls.body if isinstance(n,ast.FunctionDef) and n.name=="_salvage_complete_entries")
+    method.decorator_list=[]
+    env=dict(json=json,ValidationFailedError=ValidationFailedError)
+    exec(compile(ast.Module(body=[method],type_ignores=[]),str(source_path),"exec"),env)
+    salvage=env["_salvage_complete_entries"]
+    sources=[["a.xhtml","<body><p>林月走进北冥宗。</p><p>本章完</p></body>"],
+             ["part\\b.xhtml","<p>北冥宗遇见甲。</p>"],
+             ["c.xhtml","<p>乙</p><p>한글</p>"]]
+    upstream={"part/b.xhtml":{"chapter_path":"a.xhtml","source_hash":"abc",
+        "translation_tail_hash":"def","translation_tail":"  Конец главы.  "}}
+    docs=[]
+    for i,(path,html) in enumerate(sources):
+        path=path.replace("\\","/")
+        prepared=prepare_source_chapter(html,original_path=path)
+        docs.append(dict(id=f"c{i}",chapter_path=path,source_hash=prepared.source_hash,
+            text="\n".join(prepared.visible_text_nodes),
+            predecessor=c.normalize_predecessor_dependency(upstream.get(path))))
+    add("context_documents",docs,sources=sources,predecessor=upstream)
+    err("context_documents",sources=[sources[0],sources[0]],predecessor={})
+    anchor={"chapter_path":"a.xhtml","source":docs[0]["text"],"translation_tail":"Конец главы."}
+    add("context_anchor",anchor,documents=docs,pending=docs[1:],anchor={})
+    add("context_anchor",{},documents=docs,pending=docs[:1],anchor={})
+    add("context_anchor",dict(anchor,source="saved"),documents=docs[1:],pending=docs[1:],
+        anchor={"chapter_path":"a.xhtml","source":"saved"})
+    config=json.loads((ROOT/"src/full_cycle_app/resources/translation/internal_prompts.json").read_text(encoding="utf-8"))
+    template="\n".join(config["chapter_context_extraction_prompt"])
+    with patch.object(c.api_config,"internal_prompts",return_value={"chapter_context_extraction_prompt":template}):
+        for pending,glossary,prior in [(docs,"",{}),(docs[1:],"Линь Юэ",anchor),(docs[:1],"Канон",{})]:
+            expected=c.build_chapter_context_prompt(pending,glossary,predecessor_anchor=prior)
+            add("context_prompt",normalize_context_prompt(expected),documents=pending,glossary_text=glossary,anchor=prior)
+    terms=[
+        {"source":"林月","suggested_ru":"Линь Юэ","kind":"character","aliases":["北冥宗","伪","林月"],"confidence":"94"},
+        {"original":"北冥宗","rus":"Секта Бэймин","type":"org","confidence":101},
+        {"source":"林月","suggested_ru":"Линь Юэ","confidence":0.2},
+        {"source":"林月","suggested_ru":"林月"},
+        {"source":"林月","suggested_ru":"한글"},
+        {"source":"伪","suggested_ru":"Фальшивый"},
+        {"source":"한글","suggested_ru":"Хангыль","confidence":-1},
+        {"source":"甲","target":"Цзя","kind":"unknown","confidence":"nan"},
+        {"source":"乙","suggested_ru":"И","note":"н"*600},
+    ]
+    text="林月 北冥宗 甲 乙 한글"
+    for raw,source in [(terms,text),(terms,""),({"candidates":terms},text),
+        ({"林月":{"rus":"Линь Юэ","kind":"person"}},text),
+        ({"北冥宗":"Секта"},text),(None,text),([{"source":"x"*121,"rus":"Нет"}],"")]:
+        add("semantic_terms",normalize_semantic_terms(raw,source_text=source),terms=raw,text=source)
+    row={"summary":" Кратко ","active_entities":{"source_name":"林月"},"semantic_terms":terms}
+    for payload in [
+        {"c0":row,"c2":{"summary":"Последняя"}},
+        {"contexts":{"c1":{"context":row}}},
+        [{"chapterPath":"part\\b.xhtml","chapter_context":row}],
+        {"data":{"results":[{"documentId":"c2","chapterContext":row,"semantic_terms":terms}]}},
+        [{"summary":"positional forbidden"}],
+        {"c99":row},
+        {"a.xhtml":row},
+        {"c0":{"context":{},"semantic_terms":terms}},
+        {"c0":42,"c1":{"setting":"город"}},
+    ]:
+        add("context_response",c.validate_context_response(payload,docs),payload=payload,documents=docs)
+    err("context_response",payload=42,documents=docs)
+    raw_cases=[
+        ('{"c0":{"summary":"ok"}}',False),
+        ('{"c0":{"summary":"ok"},"c1":{"summary":INVALID},"c2":{"summary":"later"}}',False),
+        ('{"c0":{"summary":"ok"},"c1":{"summary":',True),
+        ('[{"id":"c0","summary":"ok"}]',False),
+        ('```json\n{"c0":{"summary":"ok"}}\n```',False),
+    ]
+    for raw,partial in raw_cases:
+        clean=clean_html_content(raw)
+        try:
+            payload=json.loads(clean)
+            salvaged=partial
+        except json.JSONDecodeError:
+            payload=salvage(clean)
+            salvaged=True
+        add("context_decode",[payload,salvaged],raw=raw,partial=partial,network=False)
+    for raw in ['{"c0":', '42', '[]']:
+        if raw=="[]":
+            add("context_decode",[[],True],raw=raw,partial=True,network=False)
+        else:
+            err("context_decode",raw=raw,partial=True,network=False)
+    err("context_decode",raw='{"c0":{"summary":"ok"}}',partial=True,network=True)
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
@@ -105,6 +202,7 @@ def main():
         with patch.object(t,"_visible_text_nodes",return_value=nodes):
             compiled=t._compile_translation_context_uncached(ctx,"unused",["a.xhtml"],advisory_limit=limit)
         add("compile",[compiled,normalize_prompt(t.format_translation_context(compiled))],glossary=compact(base),authority={"status":"READY"},snapshots=snapshots,enabled=True,chapters=["a.xhtml"],nodes=nodes,advisory_limit=limit)
+    add_context_wire_cases(add,err)
     payload="".join(json.dumps(case,ensure_ascii=False)+"\n" for case,_ in cases)
     run=subprocess.run([str(args.candidate.resolve())],input=payload,encoding="utf-8",capture_output=True,check=True)
     actual=[json.loads(line) for line in run.stdout.splitlines()]
@@ -112,6 +210,7 @@ def main():
     failures=[]
     for (case,expected),received in zip(cases,actual):
         if case["op"]=="compile" and received["ok"]:received["data"][1]=normalize_prompt(received["data"][1])
+        if case["op"]=="context_prompt" and received["ok"]:received["data"]=normalize_context_prompt(received["data"])
         if received==expected or (not expected["ok"] and not received["ok"]):continue
         failures.append({"case":case,"expected":expected,"actual":received})
     report={"status":"FAIL" if failures else "PASS","cases":len(cases),"expected_errors":sum(not r["ok"] for _,r in cases),"failures":failures,"scope":"original compiled matcher, chapter versions, snapshot and context authority; supplied visible nodes; JSON prompt order normalized"}
