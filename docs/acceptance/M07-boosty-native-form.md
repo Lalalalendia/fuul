@@ -1,0 +1,7 @@
+# M07 Boosty native pre-submit form — candidate
+
+Concrete Chromium commands for the original new-post URL, visible uniquely scoped title/editor controls, explicit UTF-16 title limit and settled title readback; public/subscriber radio selection and independent checked-state readback; role-scoped subscription option observation, exact-name selection and readback. Native Chrome text insertion supports supplementary Unicode; Enter creates separate editor blocks, including blank lines. A nonempty draft is refused instead of globally cleared. Stop is checked between lines; a paragraph mismatch is an error.
+
+The native form deliberately has no submit API and does not implement BoostyPage yet. Seeing the form is not authenticated-creator proof. Schedule control/readback, optional tags, legacy profile binding, independent creator identity, and verified post permalink/title/schedule receipt are pending. The role-based selectors are derived from the frozen Python browser code; ambiguous/non-role layouts are rejected, and live Boosty DOM compatibility has not been demonstrated. No account or real post was used. No new dependencies or schema changes.
+
+Three ordinary tests cover access labels, strict paragraph decoding and subscription text parsing; an ignored local Chromium fixture exercises title limits, Unicode title/body, access and nonempty-draft refusal. The fixture requires a compatible installed ChromeDriver and Chrome, and does not validate real Editor.js or the live site. CI acceptance pending.

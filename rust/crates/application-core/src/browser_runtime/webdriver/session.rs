@@ -68,6 +68,36 @@ impl WebDriver {
         Ok(())
     }
 
+    /// Chrome-only text insertion; handles supplementary Unicode without key synthesis.
+    pub fn insert_text(&self, text: &str) -> Result<()> {
+        self.call(
+            "POST",
+            "/goog/cdp/execute",
+            Some(json!({"cmd":"Input.insertText","params":{"text":text}})),
+        )?;
+        Ok(())
+    }
+
+    pub fn clear(&self, element: &Value) -> Result<()> {
+        self.call(
+            "POST",
+            &format!("/element/{}/clear", element_id(element)?),
+            Some(json!({})),
+        )?;
+        Ok(())
+    }
+
+    /// W3C Enter key on the active element, not an arbitrary script event.
+    pub fn press_enter(&self) -> Result<()> {
+        let element = self.call("GET", "/element/active", None)?;
+        self.call(
+            "POST",
+            &format!("/element/{}/value", element_id(&element)?),
+            Some(json!({"text":"\u{e007}"})),
+        )?;
+        Ok(())
+    }
+
     pub fn in_frame(&self, frame: &Value, script: &str, args: Vec<Value>) -> Result<Value> {
         element_id(frame)?;
         self.call("POST", "/frame", Some(json!({"id":frame})))?;
