@@ -15,6 +15,7 @@ mod policy;
 mod quota;
 pub mod raw_text_worker;
 pub mod recovery_policy;
+pub mod rulate_publishing;
 pub mod semantic_audit;
 mod session;
 pub mod session_runtime;

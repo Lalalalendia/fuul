@@ -14,11 +14,32 @@ def normalize(value):
     # Timestamps may differ by seconds across independent processes. Preserve
     # empty/nonempty state and all other data.
     if isinstance(value,dict):
-        return {k: ("<timestamp>" if v else v) if k in {"created_at","updated_at","edited_at","translated_at","translation_edited_at","normalized_at"} else json.loads(v) if k=="plan_json" and isinstance(v,str) else normalize(v) for k,v in value.items()}
+        return {k: ("<timestamp>" if v else v) if k in {"created_at","updated_at","edited_at","translated_at","translation_edited_at","normalized_at","published_at","fetched_at"} else json.loads(v) if k=="plan_json" and isinstance(v,str) else normalize(v) for k,v in value.items()}
     if isinstance(value,list):return [normalize(v) for v in value]
     return value
+def publication_fixture(store,v):
+    from full_cycle_app.publishing.content import prepare_chapter_for_publish
+    import re
+    source,index,remote=v["source"],v["index"],v["remote"]
+    row=store.get_source_chapter(source,index)
+    item=prepare_chapter_for_publish(row)
+    assert store.mark_publish_pending(project_source_id=source,chapter_indexes=[index])==1
+    if remote>0:
+        store.mark_chapter_remote_created(project_source_id=source,chapter_index=index,rulate_chapter_id=remote)
+    if v["terminal"]=="published":
+        match=re.search(r"(?:глава|chapter)\s*№?\s*(\d+)",item["title"],flags=re.IGNORECASE)
+        store.record_published_rulate_chapter(project_id=v["project"],project_source_id=source,
+            chapter_index=index,rulate_chapter_id=remote,chapter_number=int(match.group(1)) if match else None,
+            chapter_title=item["title"],chapter_html=item["html"],is_paid=v["paid"],is_delayed=v["delayed"])
+    elif v["terminal"]=="failed":
+        store.mark_chapter_publish_failed(project_source_id=source,chapter_index=index,error="fixture save failure")
+    else:
+        store.finish_publish_pending(project_source_id=source,chapter_indexes=[index],stopped=True)
+    return store.get_source_chapter(source,index)
+
 def run_python(store,v):
     op=v["op"]
+    if op=="publication_fixture":return publication_fixture(store,v)
     if op=="accounts":return store.list_accounts()
     if op=="add_account":return store.add_account(login=v["login"],site_user_id=v["site_id"],account_url=v["url"],user_agent=v["agent"])
     if op=="projects":return store.list_project_ids(v.get("account"))
@@ -192,6 +213,22 @@ def main():
             {"op":"auto_runs","limit":50},
             {"op":"auto_run","run":1},
         ])
+        commands.extend([
+            {"op":"save_source","source":source,"items":[
+                {"chapter_index":10,"chapter_title":"Chapter 10","source_text":"甲"},
+                {"chapter_index":11,"chapter_title":"Chapter 11","source_text":"乙"},
+                {"chapter_index":12,"chapter_title":"Chapter 12","source_text":"丙"}]},
+            {"op":"save_translations","source":source,"items":[
+                {"chapter_index":n,"translated_html":f"<h1>Глава {n}</h1><p>Перевод главы 🐼</p>",
+                 "translated_text":f"Глава {n}\nПеревод главы 🐼"} for n in (10,11,12)]},
+        ])
+        for index,remote,paid,delayed,terminal in [
+            (6,501,True,True,"published"),(10,502,False,False,"failed"),
+            (10,502,False,False,"published"),(11,0,False,True,"stopped"),
+            (12,503,True,True,"published"),
+        ]:
+            commands.append(dict(op="publication_fixture",project=project,source=source,index=index,
+                remote=remote,paid=paid,delayed=delayed,terminal=terminal))
         expected=[];store=ProjectStore(py)
         for command in commands:
             try:expected.append({"ok":True,"value":normalize(run_python(store,command))})
@@ -221,11 +258,11 @@ def main():
         assert check.get_automation_run(1)["status"]=="completed"
         assert check.get_source_chapter(source,7) is None
         check.close()
-        tables=("rulate_accounts","projects","project_sources","source_chapters","project_glossary","automation_project_state","automation_runs","automation_run_events")
+        tables=("rulate_accounts","projects","project_sources","source_chapters","project_glossary","automation_project_state","automation_runs","automation_run_events","rulate_chapters","source_rulate_links","project_runtime_summary")
         with closing(sqlite3.connect(py)) as a,closing(sqlite3.connect(rs)) as b:
             a.row_factory=b.row_factory=sqlite3.Row
             for table in tables:
-                order="project_id" if table=="automation_project_state" else "id"
+                order="project_id" if table in {"automation_project_state","project_runtime_summary"} else "id"
                 left=normalize([dict(r) for r in a.execute(f"SELECT * FROM {table} ORDER BY {order}")])
                 right=normalize([dict(r) for r in b.execute(f"SELECT * FROM {table} ORDER BY {order}")])
                 assert left==right,table
