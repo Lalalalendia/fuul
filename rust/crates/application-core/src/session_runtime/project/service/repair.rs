@@ -8,23 +8,41 @@ use crate::{
 };
 
 impl ProjectDriver {
-    pub(super) async fn generate_repair(&self, ctx: &WorkerContext<'_>, chapter: &str, revision: i64) {
-        let status = self.generate_repair_with(ctx, chapter, revision, &mut Live(&mut |_| {}))
-            .await.unwrap_or("local_error");
+    pub(super) async fn generate_repair(
+        &self,
+        ctx: &WorkerContext<'_>,
+        chapter: &str,
+        revision: i64,
+    ) {
+        let status = self
+            .generate_repair_with(ctx, chapter, revision, &mut Live(&mut |_| {}))
+            .await
+            .unwrap_or("local_error");
         self.audit.repair_record(status);
     }
 
     pub(in super::super) async fn generate_repair_with(
-        &self, ctx: &WorkerContext<'_>, chapter: &str, revision: i64, sender: &mut impl Sender,
+        &self,
+        ctx: &WorkerContext<'_>,
+        chapter: &str,
+        revision: i64,
+        sender: &mut impl Sender,
     ) -> Result<&'static str> {
-        if !self.settings.targeted_repair_enabled || !self.settings.allow_provider || ctx.control.draining() {
+        if !self.settings.targeted_repair_enabled
+            || !self.settings.allow_provider
+            || ctx.control.draining()
+        {
             return Ok("deferred");
         }
         let location = self.audit_location(chapter);
-        let Some(draft) = location.prepare_repair(revision).map_err(|_| Error::Storage)? else {
+        let Some(draft) = location
+            .prepare_repair(revision)
+            .map_err(|_| Error::Storage)?
+        else {
             return Ok("not_eligible");
         };
-        let report = targeted_repair::generate(ctx.lease, draft, self.request(ctx), true, sender).await;
+        let report =
+            targeted_repair::generate(ctx.lease, draft, self.request(ctx), true, sender).await;
         let report = match report {
             Ok(Some(report)) => report,
             Err(Error::Budget { .. }) => return Ok("quota_deferred"),

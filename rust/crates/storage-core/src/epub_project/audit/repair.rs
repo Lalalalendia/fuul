@@ -15,8 +15,10 @@ impl AuditLocation<'_> {
         let Some(snapshot) = store.audit_snapshot(revision)? else {
             return Ok(None);
         };
-        if !matches!(snapshot.row()["quality_status"].as_str(), Some("rejected" | "review_required"))
-            || snapshot.provenance().is_empty()
+        if !matches!(
+            snapshot.row()["quality_status"].as_str(),
+            Some("rejected" | "review_required")
+        ) || snapshot.provenance().is_empty()
             || store.has_repair_candidate(revision)?
             || !self.current(&target, &snapshot)?
         {
@@ -26,7 +28,11 @@ impl AuditLocation<'_> {
     }
 
     pub fn persist_repair(
-        &self, draft: &RepairDraft, changes: &Value, context: &BatchGlossary<'_>, now: f64,
+        &self,
+        draft: &RepairDraft,
+        changes: &Value,
+        context: &BatchGlossary<'_>,
+        now: f64,
     ) -> Result<Option<Value>> {
         let target = self.target()?;
         let _lock = settings_io::lock(&target.map)?;
@@ -37,6 +43,8 @@ impl AuditLocation<'_> {
         if !self.current(&target, &snapshot)? {
             return Ok(None);
         }
-        store.save_repair_candidate(draft, changes, context, now).map(Some)
+        store
+            .save_repair_candidate(draft, changes, context, now)
+            .map(Some)
     }
 }

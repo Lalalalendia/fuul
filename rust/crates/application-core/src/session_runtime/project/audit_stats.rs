@@ -55,7 +55,9 @@ impl AuditStats {
     }
 
     pub fn has_work(&self) -> bool {
-        self.state.lock().is_ok_and(|state| !state.pending.is_empty())
+        self.state
+            .lock()
+            .is_ok_and(|state| !state.pending.is_empty())
     }
 
     pub fn next(&self) -> Option<Work> {

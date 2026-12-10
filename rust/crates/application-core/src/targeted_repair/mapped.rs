@@ -7,7 +7,10 @@ use serde_json::{json, Value};
 
 impl RepairGeneration {
     pub(crate) fn persist_mapped(
-        &self, location: &AuditLocation<'_>, context: &BatchGlossary<'_>, now: f64,
+        &self,
+        location: &AuditLocation<'_>,
+        context: &BatchGlossary<'_>,
+        now: f64,
     ) -> Result<Value> {
         match &self.replacements {
             Some(changes) => location

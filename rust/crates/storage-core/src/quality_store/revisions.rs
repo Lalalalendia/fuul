@@ -189,7 +189,6 @@ pub(super) fn read_snapshot(conn: &Connection, revision: i64) -> Result<Option<A
     }))
 }
 
-
 impl QualityStore {
     /// Metadata-only quality continuation for the selected provider/version.
     /// Historical superseded revisions and terminal repair candidates are

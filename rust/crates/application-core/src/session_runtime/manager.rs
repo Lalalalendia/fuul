@@ -69,7 +69,8 @@ fn auxiliary_ready(queue: &Queue, driver: &impl WorkerDriver) -> Result<bool> {
 
 fn executable(queue: &Queue, driver: &impl WorkerDriver) -> Result<bool> {
     let view = queue.recovery_view(false).map_err(|_| Error::Storage)?;
-    Ok(view["executable"] == true || (driver.has_auxiliary_work() && view["primary_active"] != true))
+    Ok(view["executable"] == true
+        || (driver.has_auxiliary_work() && view["primary_active"] != true))
 }
 
 fn nonterminal(counts: &Value) -> bool {
@@ -159,6 +160,18 @@ impl SessionRuntime {
         Ok(())
     }
 
+    fn finish_if_idle(&self, state: &mut Running, driver: &impl WorkerDriver) -> Result<bool> {
+        if state.jobs.is_empty() && !executable(&self.queue, driver)? {
+            self.target.schedule(&self.queue)?;
+            if !executable(&self.queue, driver)? {
+                let work = self.queue.session_work().map_err(|_| Error::Storage)?;
+                state.stop(&self.control, outcome(&work));
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     async fn tick<D: WorkerDriver>(&self, state: &mut Running, driver: &Arc<D>) -> Result<()> {
         if self.control.cancelled() {
             state.stop(&self.control, "CANCELLED");
@@ -169,13 +182,8 @@ impl SessionRuntime {
             return Ok(());
         }
         self.save_if_due(state).await?;
-        if state.jobs.is_empty() && !executable(&self.queue, driver.as_ref())? {
-            self.target.schedule(&self.queue)?;
-            if !executable(&self.queue, driver.as_ref())? {
-                let work = self.queue.session_work().map_err(|_| Error::Storage)?;
-                state.stop(&self.control, outcome(&work));
-                return Ok(());
-            }
+        if self.finish_if_idle(state, driver.as_ref())? {
+            return Ok(());
         }
         if !executable(&self.queue, driver.as_ref())? {
             return Ok(());

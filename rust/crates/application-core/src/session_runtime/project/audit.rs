@@ -51,13 +51,22 @@ impl ProjectDriver {
     }
 
     pub(super) async fn continue_audit(
-        &self, ctx: &WorkerContext<'_>, chapter: &str, revision: i64, sender: &mut impl Sender,
+        &self,
+        ctx: &WorkerContext<'_>,
+        chapter: &str,
+        revision: i64,
+        sender: &mut impl Sender,
     ) {
-        self.assess_registration(ctx, &Registration {chapter, revision}, true, sender).await;
+        self.assess_registration(ctx, &Registration { chapter, revision }, true, sender)
+            .await;
     }
 
     async fn assess_registration(
-        &self, ctx: &WorkerContext<'_>, item: &Registration<'_>, resume: bool, sender: &mut impl Sender,
+        &self,
+        ctx: &WorkerContext<'_>,
+        item: &Registration<'_>,
+        resume: bool,
+        sender: &mut impl Sender,
     ) {
         if !self.audit.reserve(item.revision) {
             return;
@@ -65,7 +74,9 @@ impl ProjectDriver {
         let status = if !self.settings.allow_provider || ctx.control.draining() {
             "deferred"
         } else {
-            self.audit_one(ctx, item, resume, sender).await.unwrap_or("local_error")
+            self.audit_one(ctx, item, resume, sender)
+                .await
+                .unwrap_or("local_error")
         };
         if matches!(status, "rejected" | "review_required") {
             self.enqueue_repair(item.chapter, item.revision);
