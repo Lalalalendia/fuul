@@ -1,6 +1,7 @@
 //! Single-use session supervisor; terminal report only after every join.
 use super::{
     control::SessionControl,
+    glossary::{GlossaryDriver, GlossarySettings},
     project::{config::ProjectSettings, ProjectDriver},
     snapshot::{wall_time, RuntimeConfig, Target},
     worker::{execute, WorkerDriver, WorkerExit},
@@ -233,6 +234,23 @@ impl SessionRuntime {
             }
             Err(_) => state.stop(&self.control, "WORKER_FAILED"),
         }
+    }
+
+    /// Glossary sessions are isolated from chapter translation and repair.
+    /// Return the effective canonical rows; explicit project promotion is
+    /// a separate application operation.
+    pub async fn run_glossary(self, settings: GlossarySettings) -> Result<Value> {
+        if self.target.config.continue_repairs {
+            return Err(Error::InvalidConfiguration);
+        }
+        let driver = GlossaryDriver::new(&self.target.config, settings, &self.queue)?;
+        let mode = driver.mode().to_owned();
+        let queue = self.queue.clone();
+        let mut report = self.run(Arc::new(driver)).await?;
+        report["canonical_glossary"] = json!(queue
+            .glossary_rows(&mode, false)
+            .map_err(|_| Error::Storage)?);
+        Ok(report)
     }
 
     /// Connect the actual project dispatcher to this runtime. The runtime

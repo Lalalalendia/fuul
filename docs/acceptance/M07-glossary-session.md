@@ -1,0 +1,7 @@
+# M07 managed glossary session — candidate
+
+The original two-phase queue now runs in the bounded SessionRuntime under an explicit glossary-only driver, with normal exclusive key leases, worker strategy, failure policy, terminal discovery barrier and graceful drain. Mixed translation/repair tasks are rejected before admission. Start or resume rechecks the barrier; the last terminal discovery failure also releases it. The canonical rows are returned for explicit project-level promotion; no automatic overwrite of project authority.
+
+Usable responses are staged under the exact owned task before settlement. The checkpoint stores the task-scope hash, raw complete/salvaged response, captured merge/force options and exact discovery chapter hashes. Restore validates the checkpoint and source before replay; successful atomic settlement removes it. No paid call is needed to settle a saved checkpoint. The existing periodic/final SQLite snapshot is the durability boundary: this does not guarantee recovery of a response lost before the next successful snapshot (or before checkpoint staging). No new tables, dependencies, frozen Python edits, paid live calls or publication.
+
+Two real manager/EPUB/SQLite tests exercise both saved phases with provider disabled, zero RPD consumption, and mixed-session rejection. CI pending. UI task creation, promotion into persistent project glossary, arbitrary legacy task shapes and hard process death before snapshot remain outside this candidate.

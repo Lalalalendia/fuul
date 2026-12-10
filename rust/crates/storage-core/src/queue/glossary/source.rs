@@ -28,6 +28,10 @@ impl DiscoverySource {
         &self.documents
     }
 
+    pub fn hashes(&self) -> Value {
+        self.source.hashes()
+    }
+
     pub(super) fn check(&self, payload: &Value) -> Result<()> {
         if self != &Self::load(payload)? {
             return Err("glossary discovery source changed after request".into());

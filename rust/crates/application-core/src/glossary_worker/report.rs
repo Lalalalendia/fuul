@@ -1,5 +1,5 @@
 //! A returned reply can be persisted repeatedly without starting a new request.
-use super::contract::Phase;
+use super::{checkpoint, contract::Phase};
 use crate::types::{Error, Execution, Result};
 use fuul_source_core::glossary_batch::decode_reply;
 use fuul_storage_core::queue::{
@@ -18,7 +18,18 @@ pub struct GlossaryReport {
 }
 
 fn reply(outcome: &Value) -> (Option<String>, bool, &'static str) {
-    if outcome["network_partial"] == true {
+    if outcome["network_partial"] == true
+        || matches!(
+            outcome["reason"].as_str(),
+            Some(
+                "NETWORK_ERROR"
+                    | "TRANSPORT_STALLED"
+                    | "TRANSPORT_TRUNCATED"
+                    | "STREAM_TRUNCATED"
+                    | "CONNECTION_RESET"
+            )
+        )
+    {
         return (None, false, "PROVIDER_STOP");
     }
     let partial = outcome["kind"] == "PARTIAL_GENERATION";
@@ -64,6 +75,39 @@ impl GlossaryReport {
             attempt,
             status,
         }
+    }
+
+    /// Store the usable response in its owned payload before local settlement.
+    /// The ordinary queue snapshot preserves the checkpoint across restart.
+    pub fn retain(&self, queue: &Queue) -> Result<Option<Self>> {
+        let raw = self.raw.as_deref().ok_or(Error::InvalidConfiguration)?;
+        let reply = checkpoint::encode(&self.phase, raw, self.partial, &self.attempt);
+        let Some(owned) = queue
+            .stage_glossary_reply(&self.owned, &reply)
+            .map_err(|_| Error::Storage)?
+        else {
+            return Ok(None);
+        };
+        Self::restore(owned)
+    }
+
+    pub fn restore(owned: Finalization) -> Result<Option<Self>> {
+        let Some(reply) = owned.glossary_checkpoint().map_err(|_| Error::Storage)? else {
+            return Ok(None);
+        };
+        let phase = checkpoint::phase(&owned, reply)?;
+        let raw = reply["raw"].as_str().ok_or(Error::Storage)?.to_owned();
+        let partial = reply["partial"].as_bool().ok_or(Error::Storage)?;
+        decode_reply(&raw, partial, false).map_err(|_| Error::Storage)?;
+        let attempt = reply["attempt"].clone();
+        Ok(Some(Self {
+            owned,
+            phase,
+            raw: Some(raw),
+            partial,
+            attempt,
+            status: "GLOSSARY_REPLY_READY",
+        }))
     }
 
     pub fn status(&self) -> &str {

@@ -1,4 +1,5 @@
 //! Admitted two-phase glossary requests; retain the paid reply for local commit.
+mod checkpoint;
 mod contract;
 mod prepare;
 mod report;
