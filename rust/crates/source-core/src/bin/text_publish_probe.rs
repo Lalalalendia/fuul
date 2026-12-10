@@ -58,6 +58,24 @@ fn run(v: &Value) -> Result<Value> {
             v["require_cover"].as_bool().unwrap_or(true)
         )),
         "ad_marker" => json!(fuul_source_core::advertising::looks_like_ad(html)),
+        "boosty_block" => json!(fuul_source_core::boosty::build_block(
+            &v["row"],
+            v["source"].as_i64().ok_or("source")?
+        )?),
+        "boosty_plan" => json!(fuul_source_core::boosty::build_plan(
+            &serde_json::from_value(v["settings"].clone())?,
+            v["rows"].as_array().ok_or("rows")?
+        )?),
+        "boosty_title" => json!(fuul_source_core::boosty::fit_title(
+            title,
+            v["limit"].as_u64().ok_or("limit")? as usize
+        )?),
+        "boosty_lines" => json!(fuul_source_core::boosty::normalized_lines(text)),
+        "boosty_tag" => json!(fuul_source_core::boosty::tag(title)?),
+        "boosty_url" => json!(fuul_source_core::boosty::canonical_url(
+            s(v, "url"),
+            s(v, "slug")
+        )?),
         "number" => json!(t::number(title)),
         "renumber" => json!(t::replace_number(title, v["number"].as_i64().unwrap_or(1))),
         "discover" => json!(t::discover(text)),

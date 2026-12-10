@@ -117,6 +117,51 @@ def main():
                  "<!-- FULL_CYCLE_PROJECT_ADS_V1 --> erolate.org/book/1",
                  build_ad_block(pool,seed_text="fixture")[0].replace("FULL_CYCLE_PROJECT_ADS_V1","legacy")]:
         add("ad_marker",marker_env["_looks_like_ad_block"](html),html=html)
+    from dataclasses import asdict
+    from datetime import datetime
+    from full_cycle_app.boosty.builder import build_chapter_block,build_post_plan
+    rows=[dict(chapter_index=i,chapter_title=f"第{i}章",translated_text=f"Глава {i}\n\nТекст {i} 🐼",
+               translated_html=f"<h2>Глава {i}</h2><p>Текст {i} 🐼</p>") for i in range(1,7)]
+    for row in rows+[dict(chapter_index=7,translated_text="Тело перевода.",translated_html="<h2>Глава 7. Название</h2><p>Тело <em>перевода</em>.</p>"),
+               dict(chapter_index=8,translated_text="Глава 8\nПервый Второй",translated_html="<h2>Глава 8</h2><p>Первый</p><p>Второй</p>"),
+               dict(chapter_index=9,translated_text="",translated_html="<h2>Глава 9</h2><p>Первый<br>Второй</p>"),
+               dict(chapter_index=10,translated_text="",translated_html=""),dict(chapter_index=0)]:
+        try:expected=asdict(build_chapter_block(row,project_source_id=7))
+        except ValueError:err("boosty_block",row=row,source=7)
+        else:add("boosty_block",expected,row=row,source=7)
+    for limit,max_parts in [(90000,None),(50,None),(80,2),(90000,1),(1,None),(0,None),(90000,0)]:
+        settings=dict(project_id=5,account_id=1,project_source_id=7,book_title="Книга 🐼",
+            first_part_number=21,first_publish_at="2027-01-10T18:00",interval_days=2,
+            access_mode="subscribers",subscription_level_id=3,char_limit=limit,max_chapters_per_part=max_parts)
+        kw={**settings,"first_publish_at":datetime.fromisoformat(settings["first_publish_at"]),"chapter_rows":rows[::-1]}
+        try:
+            expected=[asdict(p) for p in build_post_plan(**kw)]
+            for p in expected:p["scheduled_at"]=p["scheduled_at"].isoformat(timespec="minutes")
+        except ValueError:err("boosty_plan",settings=settings,rows=rows[::-1])
+        else:add("boosty_plan",expected,settings=settings,rows=rows[::-1])
+    # Extract the pure original browser functions without importing Qt/Playwright.
+    source=ROOT/"src/full_cycle_app/boosty/browser.py"
+    names={"normalized_boosty_lines","boosty_tag_from_post_title","_utf16_units","_utf16_prefix","boosty_title_for_limit"}
+    funcs=[n for n in ast.parse(source.read_text(encoding="utf-8")).body if isinstance(n,ast.FunctionDef) and n.name in names]
+    browser={"re":re,"BoostyDomError":ValueError}
+    exec(compile(ast.Module(body=funcs,type_ignores=[]),str(source),"exec"),browser)
+    for title in ["Книга(12)","🐼🐼🐼(123)","Длинное название (4)","Без части",""]:
+        for limit in [1,5,8,12,100]:
+            try:expected=browser["boosty_title_for_limit"](title,limit)
+            except ValueError:err("boosty_title",title=title,limit=limit)
+            else:add("boosty_title",expected,title=title,limit=limit)
+        try:expected=browser["boosty_tag_from_post_title"](title)
+        except ValueError:err("boosty_tag",title=title)
+        else:add("boosty_tag",expected,title=title)
+    for text in ["","\nГлава\n\nДиалог\r\nКонец\n","a\u2028b\u2029c","  ","甲 🐼"]:
+        add("boosty_lines",browser["normalized_boosty_lines"](text),text=text)
+    from full_cycle_app.boosty.manager import canonical_boosty_post_url
+    for url,slug in [("https://boosty.to/owner/posts/abcdef1234","owner"),("https://www.boosty.to/owner/posts/abcdef1234?x=1","OWNER"),
+                     ("https://boosty.to/other/posts/abcdef1234","owner"),("http://boosty.to/owner/posts/abcdef1234","owner"),
+                     ("https://boosty.to/owner/posts/new","owner"),("https://boosty.to:443/owner/posts/abcdef1234","owner")]:
+        try:expected=canonical_boosty_post_url(url,creator_slug=slug)
+        except ValueError:err("boosty_url",url=url,slug=slug)
+        else:add("boosty_url",expected,url=url,slug=slug)
     titles=["Глава 301. Имя","Chapter 009","Chapter IX","Chapter Twenty One","第十二章","第302章","제5장","章12","卷 5","第七次","2024-01-12","12:34","https://example.com/12","50%","Chapter ４２","Пролог","001","第 一百二十 回","Глава четырнадцатая","Chapter １２: hi"]
     for title in titles:
         add("number",env["smart_extract_number_from_title"](title),title=title)
