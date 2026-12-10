@@ -163,9 +163,12 @@ fn verify_link(link: &Value, candidate: &Value) -> Result<()> {
         &json!({"verdicts":stored["verdicts"]}).to_string(),
         payload,
     )?;
-    if proof != parsed || parsed["status"] != "resolved"
-        || serde_json::from_str::<Value>(required(link,"source_unit_ids_json")?)? != candidate["source_unit_ids"]
-        || serde_json::from_str::<Value>(required(link,"target_slot_ids_json")?)? != candidate["target_slot_ids"]
+    if proof != parsed
+        || parsed["status"] != "resolved"
+        || serde_json::from_str::<Value>(required(link, "source_unit_ids_json")?)?
+            != candidate["source_unit_ids"]
+        || serde_json::from_str::<Value>(required(link, "target_slot_ids_json")?)?
+            != candidate["target_slot_ids"]
     {
         return Err("accepted repair proof is inconsistent".into());
     }
