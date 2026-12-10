@@ -177,8 +177,18 @@ pub fn strip_leading_title(plain: &str, title: &str) -> String {
 }
 
 /// Original monotonic publishing schedule; late first attempts start immediately.
-pub fn spread_publish_deadline(started: f64, slot: usize, total: usize, duration: f64) -> Result<f64> {
-    if !started.is_finite() || !duration.is_finite() || duration < 0.0 || total == 0 || slot >= total {
+pub fn spread_publish_deadline(
+    started: f64,
+    slot: usize,
+    total: usize,
+    duration: f64,
+) -> Result<f64> {
+    if !started.is_finite()
+        || !duration.is_finite()
+        || duration < 0.0
+        || total == 0
+        || slot >= total
+    {
         return Err("invalid publication schedule".into());
     }
     let deadline = started + duration * slot as f64 / total as f64;

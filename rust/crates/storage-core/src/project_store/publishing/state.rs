@@ -1,6 +1,11 @@
 //! Durable local state transitions around non-transactional remote mutations.
-use super::plan::{current, PublicationItem, PublicationPlan, PublicationTarget, CREATE_UNCERTAIN, PENDING};
-use crate::{project_store::base::{changed, ProjectStore}, Result};
+use super::plan::{
+    current, PublicationItem, PublicationPlan, PublicationTarget, CREATE_UNCERTAIN, PENDING,
+};
+use crate::{
+    project_store::base::{changed, ProjectStore},
+    Result,
+};
 use rusqlite::{params, Connection, TransactionBehavior};
 use serde_json::Value;
 
@@ -15,7 +20,12 @@ pub(super) fn publishing(row: &Value) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn unique_remote(conn: &Connection, target: &PublicationTarget, item: &PublicationItem, id: i64) -> Result<()> {
+pub(super) fn unique_remote(
+    conn: &Connection,
+    target: &PublicationTarget,
+    item: &PublicationItem,
+    id: i64,
+) -> Result<()> {
     if id <= 0 {
         return Err("invalid remote chapter ID".into());
     }
@@ -31,12 +41,15 @@ pub(super) fn unique_remote(conn: &Connection, target: &PublicationTarget, item:
 }
 
 fn begin_one(conn: &Connection, target: &PublicationTarget, item: &PublicationItem) -> Result<()> {
-    let row = current(conn,target,item)?;
+    let row = current(conn, target, item)?;
     if remote(&row) != item.remote_id {
         return Err("publication plan remote ID changed".into());
     }
     if remote(&row) == 0 {
-        if row["publish_error"].as_str().unwrap_or("").starts_with(CREATE_UNCERTAIN)
+        if row["publish_error"]
+            .as_str()
+            .unwrap_or("")
+            .starts_with(CREATE_UNCERTAIN)
             || (row["publish_status"] == "publishing" && row["publish_error"] != PENDING)
         {
             return Err("unresolved remote create".into());
@@ -47,7 +60,7 @@ fn begin_one(conn: &Connection, target: &PublicationTarget, item: &PublicationIt
             return Err("source already has remote link but no chapter ID".into());
         }
     } else {
-        unique_remote(conn,target,item,item.remote_id)?;
+        unique_remote(conn, target, item, item.remote_id)?;
     }
     changed(conn.execute("UPDATE source_chapters SET publish_status='publishing',publish_error=?,updated_at=CURRENT_TIMESTAMP WHERE project_source_id=? AND chapter_index=?",
         params![PENDING,target.source,item.index])?,"publication begin failed")
@@ -58,20 +71,26 @@ impl ProjectStore {
         if plan.items.is_empty() || (!plan.gaps.is_empty() && !allow_gaps) {
             return Err("no ready chapters or unresolved publication gaps".into());
         }
-        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
         for item in &plan.items {
-            begin_one(&tx,&plan.target,item)?;
+            begin_one(&tx, &plan.target, item)?;
         }
         tx.commit()?;
         Ok(())
     }
 
-    pub fn publication_remote(&self, target: &PublicationTarget, item: &PublicationItem) -> Result<i64> {
-        let row = current(&self.conn,target,item)?;
+    pub fn publication_remote(
+        &self,
+        target: &PublicationTarget,
+        item: &PublicationItem,
+    ) -> Result<i64> {
+        let row = current(&self.conn, target, item)?;
         publishing(&row)?;
         let id = remote(&row);
         if id > 0 {
-            unique_remote(&self.conn,target,item,id)?;
+            unique_remote(&self.conn, target, item, id)?;
         } else if row["publish_error"] != PENDING {
             return Err("remote create is uncertain".into());
         }
@@ -80,9 +99,15 @@ impl ProjectStore {
 
     /// Write intent before clicking any create form. A crash or lost remote
     /// response cannot silently permit a second create on the next launch.
-    pub fn start_remote_create(&mut self, target: &PublicationTarget, item: &PublicationItem) -> Result<()> {
-        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let row = current(&tx,target,item)?;
+    pub fn start_remote_create(
+        &mut self,
+        target: &PublicationTarget,
+        item: &PublicationItem,
+    ) -> Result<()> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let row = current(&tx, target, item)?;
         publishing(&row)?;
         if remote(&row) != 0 || row["publish_error"] != PENDING {
             return Err("remote create is not safe to start".into());
@@ -93,11 +118,18 @@ impl ProjectStore {
         Ok(())
     }
 
-    pub fn record_remote_created(&mut self, target: &PublicationTarget, item: &PublicationItem, id: i64) -> Result<()> {
-        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let row = current(&tx,target,item)?;
+    pub fn record_remote_created(
+        &mut self,
+        target: &PublicationTarget,
+        item: &PublicationItem,
+        id: i64,
+    ) -> Result<()> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let row = current(&tx, target, item)?;
         publishing(&row)?;
-        unique_remote(&tx,target,item,id)?;
+        unique_remote(&tx, target, item, id)?;
         if remote(&row) == id && row["publish_error"] == PENDING {
             return Ok(());
         }
@@ -111,11 +143,24 @@ impl ProjectStore {
     }
 
     /// Preserve the unknown-create marker even after failure or stop.
-    pub fn finish_publication_item(&mut self, target: &PublicationTarget, item: &PublicationItem, stopped: bool, error: &str) -> Result<()> {
-        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let row = current(&tx,target,item)?;
+    pub fn finish_publication_item(
+        &mut self,
+        target: &PublicationTarget,
+        item: &PublicationItem,
+        stopped: bool,
+        error: &str,
+    ) -> Result<()> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let row = current(&tx, target, item)?;
         publishing(&row)?;
-        let error = if remote(&row)==0 && row["publish_error"].as_str().unwrap_or("").starts_with(CREATE_UNCERTAIN) {
+        let error = if remote(&row) == 0
+            && row["publish_error"]
+                .as_str()
+                .unwrap_or("")
+                .starts_with(CREATE_UNCERTAIN)
+        {
             format!("{CREATE_UNCERTAIN}: {error}")
         } else {
             error.to_owned()

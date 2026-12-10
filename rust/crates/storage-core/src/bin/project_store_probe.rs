@@ -31,33 +31,49 @@ fn indexes(v: &Value) -> Result<Vec<i64>> {
 }
 fn publication_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> {
     use fuul_storage_core::project_store::publishing::ChapterSelection;
-    let project = id(v,"project")?;
-    let source = id(v,"source")?;
-    let index = id(v,"index")?;
-    let remote = id(v,"remote")?;
-    let plan = store.plan_publication(project,source,&[ChapterSelection{
-        index,paid:flag(v,"paid")?,delayed:flag(v,"delayed")?,
-    }])?;
-    store.begin_publication(&plan,true)?;
-    let item = plan.items.first().ok_or("missing selected fixture chapter")?;
-    if remote>0 && item.remote_id==0 {
-        store.start_remote_create(&plan.target,item)?;
-        store.record_remote_created(&plan.target,item,remote)?;
+    let project = id(v, "project")?;
+    let source = id(v, "source")?;
+    let index = id(v, "index")?;
+    let remote = id(v, "remote")?;
+    let plan = store.plan_publication(
+        project,
+        source,
+        &[ChapterSelection {
+            index,
+            paid: flag(v, "paid")?,
+            delayed: flag(v, "delayed")?,
+        }],
+    )?;
+    store.begin_publication(&plan, true)?;
+    let item = plan
+        .items
+        .first()
+        .ok_or("missing selected fixture chapter")?;
+    if remote > 0 && item.remote_id == 0 {
+        store.start_remote_create(&plan.target, item)?;
+        store.record_remote_created(&plan.target, item, remote)?;
     } else if remote != item.remote_id {
         return Err("fixture remote ID mismatch".into());
     }
-    match text(v,"terminal")? {
-        "published"=>store.record_verified_publication(&plan.target,item,remote)?,
-        "failed"=>store.finish_publication_item(&plan.target,item,false,"fixture save failure")?,
-        "stopped"=>store.finish_publication_item(&plan.target,item,true,"Выкладка остановлена пользователем")?,
-        _=>return Err("unknown terminal state".into()),
+    match text(v, "terminal")? {
+        "published" => store.record_verified_publication(&plan.target, item, remote)?,
+        "failed" => {
+            store.finish_publication_item(&plan.target, item, false, "fixture save failure")?
+        }
+        "stopped" => store.finish_publication_item(
+            &plan.target,
+            item,
+            true,
+            "Выкладка остановлена пользователем",
+        )?,
+        _ => return Err("unknown terminal state".into()),
     }
-    store.get_chapter(source,index)
+    store.get_chapter(source, index)
 }
 
 fn execute(store: &mut ProjectStore, v: &Value) -> Result<Value> {
     Ok(match text(v, "op")? {
-        "publication_fixture" => publication_fixture(store,v)?,
+        "publication_fixture" => publication_fixture(store, v)?,
         "accounts" => json!(store.list_accounts()?),
         "add_account" => json!(store.add_account(
             text(v, "login")?,

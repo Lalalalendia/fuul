@@ -242,6 +242,16 @@ def main():
         actual=[{"ok":True,"value":normalize(v["value"])} if v["ok"] else {"ok":False} for v in actual]
         assert len(actual)==len(expected)
         for i,(a,b) in enumerate(zip(actual,expected)):assert a==b,(commands[i],a,b)
+        # Compare the summary before either database is reopened: Python startup
+        # backfills summary rows for newly added projects on open.
+        with closing(sqlite3.connect(py)) as a,closing(sqlite3.connect(rs)) as b:
+            a.row_factory=b.row_factory=sqlite3.Row
+            sql="SELECT * FROM project_runtime_summary ORDER BY project_id"
+            left=normalize([dict(r) for r in a.execute(sql)])
+            right=normalize([dict(r) for r in b.execute(sql)])
+            assert left==right,("pre-reopen summary",left,right)
+        reopened=ProjectStore(py)
+        reopened.close()
         # Re-open the Rust-written DB using the real Python application.
         check=ProjectStore(rs)
         assert check.get_project(project)["account_id"]==account
@@ -265,7 +275,7 @@ def main():
                 order="project_id" if table in {"automation_project_state","project_runtime_summary"} else "id"
                 left=normalize([dict(r) for r in a.execute(f"SELECT * FROM {table} ORDER BY {order}")])
                 right=normalize([dict(r) for r in b.execute(f"SELECT * FROM {table} ORDER BY {order}")])
-                assert left==right,table
+                assert left==right,(table,left,right)
             assert b.execute("PRAGMA quick_check").fetchone()[0]=="ok"
         report={"status":"PASS","operations":len(commands),"errors_checked":sum(not r["ok"] for r in expected),"tables_compared":list(tables),"scope":"existing current Python schema, prepared chapter snapshots, standard URL identity and durable automation journal; no full file parser, live automation, HTML cleanup or GUI"}
     (args.out/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")

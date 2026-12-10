@@ -3,7 +3,7 @@ use crate::project_store::ProjectStore;
 use rusqlite::Connection;
 
 fn fixture() -> ProjectStore {
-    let conn=Connection::open_in_memory().unwrap();
+    let conn = Connection::open_in_memory().unwrap();
     conn.execute_batch(r#"
         CREATE TABLE rulate_accounts(id INTEGER PRIMARY KEY,site_user_id INTEGER);
         CREATE TABLE projects(id INTEGER PRIMARY KEY,rulate_book_id INTEGER,rulate_url TEXT,account_id INTEGER);
@@ -23,44 +23,86 @@ fn fixture() -> ProjectStore {
         INSERT INTO source_chapters VALUES(3,2,'Chapter 2','乙','','','saved','Другой текст',12,'<p>Другой текст</p>',
             'translated','','source2',1,'','',0,'');
     "#).unwrap();
-    ProjectStore{conn}
+    ProjectStore { conn }
 }
 
 fn plan(store: &ProjectStore, index: i64) -> PublicationPlan {
-    store.plan_publication(2,3,&[ChapterSelection{index,paid:false,delayed:false}]).unwrap()
+    store
+        .plan_publication(
+            2,
+            3,
+            &[ChapterSelection {
+                index,
+                paid: false,
+                delayed: false,
+            }],
+        )
+        .unwrap()
 }
 
 #[test]
 fn unknown_create_survives_failure_and_blocks_automatic_recreation() {
-    let mut store=fixture();
-    let plan=plan(&store,1);
-    let item=&plan.items[0];
-    store.begin_publication(&plan,false).unwrap();
-    store.start_remote_create(&plan.target,item).unwrap();
-    assert!(store.start_remote_create(&plan.target,item).is_err());
-    store.finish_publication_item(&plan.target,item,false,"lost receipt").unwrap();
-    let row=store.get_chapter(3,1).unwrap();
-    assert_eq!(row["publish_status"],"failed");
-    assert!(row["publish_error"].as_str().unwrap().starts_with(CREATE_UNCERTAIN));
-    assert!(store.plan_publication(2,3,&[ChapterSelection{index:1,paid:false,delayed:false}]).is_err());
+    let mut store = fixture();
+    let plan = plan(&store, 1);
+    let item = &plan.items[0];
+    store.begin_publication(&plan, false).unwrap();
+    store.start_remote_create(&plan.target, item).unwrap();
+    assert!(store.start_remote_create(&plan.target, item).is_err());
+    store
+        .finish_publication_item(&plan.target, item, false, "lost receipt")
+        .unwrap();
+    let row = store.get_chapter(3, 1).unwrap();
+    assert_eq!(row["publish_status"], "failed");
+    assert!(row["publish_error"]
+        .as_str()
+        .unwrap()
+        .starts_with(CREATE_UNCERTAIN));
+    assert!(store
+        .plan_publication(
+            2,
+            3,
+            &[ChapterSelection {
+                index: 1,
+                paid: false,
+                delayed: false
+            }]
+        )
+        .is_err());
 }
 
 #[test]
 fn known_remote_is_reused_and_stale_plan_is_rejected() {
-    let mut store=fixture();
-    let first=plan(&store,1);
-    let item=&first.items[0];
-    store.begin_publication(&first,false).unwrap();
-    store.start_remote_create(&first.target,item).unwrap();
-    store.record_remote_created(&first.target,item,45).unwrap();
-    store.finish_publication_item(&first.target,item,false,"editor error").unwrap();
-    let retry=plan(&store,1);
-    assert_eq!(retry.items[0].remote_id,45);
-    store.begin_publication(&retry,false).unwrap();
-    assert_eq!(store.publication_remote(&retry.target,&retry.items[0]).unwrap(),45);
-    store.conn.execute("UPDATE source_chapters SET translated_text='new' WHERE chapter_index=1",[]).unwrap();
-    assert!(store.publication_remote(&retry.target,&retry.items[0]).is_err());
-    let second=plan(&store,2);
-    assert_eq!(second.gaps[0]["chapter_index"],1);
-    assert!(store.begin_publication(&second,false).is_err());
+    let mut store = fixture();
+    let first = plan(&store, 1);
+    let item = &first.items[0];
+    store.begin_publication(&first, false).unwrap();
+    store.start_remote_create(&first.target, item).unwrap();
+    store
+        .record_remote_created(&first.target, item, 45)
+        .unwrap();
+    store
+        .finish_publication_item(&first.target, item, false, "editor error")
+        .unwrap();
+    let retry = plan(&store, 1);
+    assert_eq!(retry.items[0].remote_id, 45);
+    store.begin_publication(&retry, false).unwrap();
+    assert_eq!(
+        store
+            .publication_remote(&retry.target, &retry.items[0])
+            .unwrap(),
+        45
+    );
+    store
+        .conn
+        .execute(
+            "UPDATE source_chapters SET translated_text='new' WHERE chapter_index=1",
+            [],
+        )
+        .unwrap();
+    assert!(store
+        .publication_remote(&retry.target, &retry.items[0])
+        .is_err());
+    let second = plan(&store, 2);
+    assert_eq!(second.gaps[0]["chapter_index"], 1);
+    assert!(store.begin_publication(&second, false).is_err());
 }
