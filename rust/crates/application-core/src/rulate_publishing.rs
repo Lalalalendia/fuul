@@ -8,7 +8,7 @@ mod upload;
 mod webdriver;
 
 pub use browser::{Command, RulatePage};
-pub use reupload::{ReuploadPolicy, reupload};
+pub use reupload::{reupload, ReuploadPolicy};
 pub use runner::{publish, PublishClock, PublishPolicy};
 pub use webdriver::RulateBrowser;
 

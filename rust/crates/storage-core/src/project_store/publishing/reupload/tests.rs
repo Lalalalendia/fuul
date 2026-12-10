@@ -1,4 +1,4 @@
-use super::{ReuploadSelection, ReuploadPlan};
+use super::{ReuploadPlan, ReuploadSelection};
 use crate::project_store::ProjectStore;
 use rusqlite::Connection;
 use serde_json::Value;
@@ -39,82 +39,123 @@ fn fixture() -> ProjectStore {
         INSERT INTO source_rulate_links VALUES(2,3,2,45);
         INSERT INTO chapter_ads VALUES(2,45,0,'','');
     "#).unwrap();
-    ProjectStore{conn}
+    ProjectStore { conn }
 }
 
 fn linked(store: &ProjectStore) -> ReuploadPlan {
-    store.plan_reupload(2,1,&[ReuploadSelection::Linked{remote_id:45}]).unwrap()
+    store
+        .plan_reupload(2, 1, &[ReuploadSelection::Linked { remote_id: 45 }])
+        .unwrap()
 }
 
 fn file(store: &ProjectStore) -> ReuploadPlan {
-    store.plan_reupload(2,1,&[ReuploadSelection::File{remote_id:45,title:"Глава 77".into(),
-        html:"<p>Файловая замена</p>".into()}]).unwrap()
+    store
+        .plan_reupload(
+            2,
+            1,
+            &[ReuploadSelection::File {
+                remote_id: 45,
+                title: "Глава 77".into(),
+                html: "<p>Файловая замена</p>".into(),
+            }],
+        )
+        .unwrap()
 }
 
 #[test]
 fn linked_reupload_preserves_settings_and_settles_all_selected_parts() {
-    let mut store=fixture();
-    let plan=linked(&store);
-    let item=&plan.items()[0];
-    assert_eq!(item.title(),"Глава 1");
-    assert_eq!(item.html(),"<p>Новая часть</p>\n\n<p>Вторая часть</p>");
-    store.record_verified_reupload(&plan,item).unwrap();
-    let row=&store.published_toc(2).unwrap()[0];
-    assert_eq!(row["rulate_chapter_id"],45);
-    assert_eq!(row["is_paid"],1);
-    assert_eq!(row["is_delayed"],1);
-    assert_eq!(row["scheduled_at"],"2027-01-01");
-    assert_eq!(row["chapter_status"],"3");
-    assert_eq!(row["chapter_html"],item.html());
-    assert_eq!(store.get_chapter(3,1).unwrap()["publish_status"],"published");
-    assert_eq!(store.get_chapter(3,2).unwrap()["publish_status"],"published");
-    assert_eq!(store.conn.query_row("SELECT needs_regen FROM chapter_ads",[],|r|r.get::<_,i64>(0)).unwrap(),1);
-    assert!(store.record_verified_reupload(&plan,item).is_err());
+    let mut store = fixture();
+    let plan = linked(&store);
+    let item = &plan.items()[0];
+    assert_eq!(item.title(), "Глава 1");
+    assert_eq!(item.html(), "<p>Новая часть</p>\n\n<p>Вторая часть</p>");
+    store.record_verified_reupload(&plan, item).unwrap();
+    let row = &store.published_toc(2).unwrap()[0];
+    assert_eq!(row["rulate_chapter_id"], 45);
+    assert_eq!(row["is_paid"], 1);
+    assert_eq!(row["is_delayed"], 1);
+    assert_eq!(row["scheduled_at"], "2027-01-01");
+    assert_eq!(row["chapter_status"], "3");
+    assert_eq!(row["chapter_html"], item.html());
+    assert_eq!(
+        store.get_chapter(3, 1).unwrap()["publish_status"],
+        "published"
+    );
+    assert_eq!(
+        store.get_chapter(3, 2).unwrap()["publish_status"],
+        "published"
+    );
+    assert_eq!(
+        store
+            .conn
+            .query_row("SELECT needs_regen FROM chapter_ads", [], |r| r
+                .get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
+    assert!(store.record_verified_reupload(&plan, item).is_err());
 }
 
 #[test]
 fn file_replacement_does_not_change_source_rows_or_accept_stale_identity() {
-    let mut store=fixture();
-    let before=store.list_chapters(3).unwrap();
-    let plan=file(&store);
-    store.record_verified_reupload(&plan,&plan.items()[0]).unwrap();
-    assert_eq!(store.list_chapters(3).unwrap(),before);
-    assert_eq!(store.published_toc(2).unwrap()[0]["chapter_number"],77);
-    let stale=file(&store);
-    store.conn.execute("UPDATE rulate_chapters SET chapter_url='https://tl.rulate.ru/book/999/45'",[]).unwrap();
-    assert!(store.check_reupload(&stale,&stale.items()[0]).is_err());
-    assert!(store.plan_reupload(2,1,&[ReuploadSelection::Linked{remote_id:45}]).is_err());
+    let mut store = fixture();
+    let before = store.list_chapters(3).unwrap();
+    let plan = file(&store);
+    store
+        .record_verified_reupload(&plan, &plan.items()[0])
+        .unwrap();
+    assert_eq!(store.list_chapters(3).unwrap(), before);
+    assert_eq!(store.published_toc(2).unwrap()[0]["chapter_number"], 77);
+    let stale = file(&store);
+    store
+        .conn
+        .execute(
+            "UPDATE rulate_chapters SET chapter_url='https://tl.rulate.ru/book/999/45'",
+            [],
+        )
+        .unwrap();
+    assert!(store.check_reupload(&stale, &stale.items()[0]).is_err());
+    assert!(store
+        .plan_reupload(2, 1, &[ReuploadSelection::Linked { remote_id: 45 }])
+        .is_err());
 }
 
 struct Backup(PathBuf);
 impl Backup {
     fn new() -> Self {
-        Self(std::env::temp_dir().join(format!("fuul-reupload-{}-{}.json",std::process::id(),
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos())))
+        Self(std::env::temp_dir().join(
+            format!("fuul-reupload-{}-{}.json",std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()),
+        ))
     }
 }
 impl Drop for Backup {
-    fn drop(&mut self) {let _=fs::remove_file(&self.0);}
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
 }
 
 #[test]
 fn backup_is_non_overwriting_and_missing_old_body_requires_explicit_approval() {
-    let store=fixture();
-    let backup=Backup::new();
-    let plan=file(&store);
-    store.backup_reupload(&plan,&backup.0,false).unwrap();
-    let bytes=fs::read(&backup.0).unwrap();
-    let record:Value=serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(record["chapters"][0]["old_html"],"<p>Old body</p>");
-    assert_eq!(record["chapters"][0]["old_body_available"],true);
-    assert!(store.backup_reupload(&plan,&backup.0,false).is_err());
-    assert_eq!(fs::read(&backup.0).unwrap(),bytes);
-    store.conn.execute("UPDATE rulate_chapters SET chapter_html=''",[]).unwrap();
-    let missing=file(&store);
-    let second=Backup::new();
-    assert!(store.backup_reupload(&missing,&second.0,false).is_err());
+    let store = fixture();
+    let backup = Backup::new();
+    let plan = file(&store);
+    store.backup_reupload(&plan, &backup.0, false).unwrap();
+    let bytes = fs::read(&backup.0).unwrap();
+    let record: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(record["chapters"][0]["old_html"], "<p>Old body</p>");
+    assert_eq!(record["chapters"][0]["old_body_available"], true);
+    assert!(store.backup_reupload(&plan, &backup.0, false).is_err());
+    assert_eq!(fs::read(&backup.0).unwrap(), bytes);
+    store
+        .conn
+        .execute("UPDATE rulate_chapters SET chapter_html=''", [])
+        .unwrap();
+    let missing = file(&store);
+    let second = Backup::new();
+    assert!(store.backup_reupload(&missing, &second.0, false).is_err());
     assert!(!second.0.exists());
-    store.backup_reupload(&missing,&second.0,true).unwrap();
-    let record:Value=serde_json::from_slice(&fs::read(&second.0).unwrap()).unwrap();
-    assert_eq!(record["chapters"][0]["old_body_available"],false);
+    store.backup_reupload(&missing, &second.0, true).unwrap();
+    let record: Value = serde_json::from_slice(&fs::read(&second.0).unwrap()).unwrap();
+    assert_eq!(record["chapters"][0]["old_body_available"], false);
 }
