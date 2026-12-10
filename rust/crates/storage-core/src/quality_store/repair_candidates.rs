@@ -1,5 +1,8 @@
 //! Stage a paid local repair before verification; rebuild scope after restart.
-use super::{base::{time, QualityStore}, findings::audit_status};
+use super::{
+    base::{time, QualityStore},
+    findings::audit_status,
+};
 use crate::Result;
 use fuul_source_core::epub_batch::BatchGlossary;
 use rusqlite::TransactionBehavior;
@@ -9,9 +12,9 @@ mod promotion;
 mod row;
 mod scope;
 mod verification;
+use scope::read_draft;
 pub use scope::RepairDraft;
 pub use verification::RepairVerification;
-use scope::read_draft;
 use verification::{checked_candidate, read_context, verification_result};
 
 impl QualityStore {

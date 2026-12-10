@@ -1,6 +1,9 @@
 //! Candidate identity, deterministic gates and exact scoped proof.
-use super::{row, scope::{materialize, read_draft, replacements, RepairDraft}};
 use super::super::base::required;
+use super::{
+    row,
+    scope::{materialize, read_draft, replacements, RepairDraft},
+};
 use crate::Result;
 use fuul_source_core::{epub_batch::BatchGlossary, publication_gate, quality::repair};
 use rusqlite::Connection;
@@ -37,7 +40,10 @@ impl RepairVerification {
     }
 }
 
-pub(super) fn read_context(conn: &Connection, candidate_id: i64) -> Result<Option<RepairVerification>> {
+pub(super) fn read_context(
+    conn: &Connection,
+    candidate_id: i64,
+) -> Result<Option<RepairVerification>> {
     let Some(candidate) = row::get(conn, candidate_id)? else {
         return Ok(None);
     };
@@ -103,7 +109,6 @@ pub(super) fn verification_result(
     result["verification_payload"] = context.payload.clone();
     result
 }
-
 
 pub(super) fn check_final(draft: &Value, html: &str, context: &BatchGlossary<'_>) -> Result<()> {
     let source = required(draft, "source_content")?;
