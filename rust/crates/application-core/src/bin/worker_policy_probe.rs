@@ -10,7 +10,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             fuul_application_core::worker_dispatch::strategy(
                 input["task"].as_str().unwrap_or(""),
                 input["failures"].as_u64().unwrap_or(0),
-            ).unwrap_or_else(|_|serde_json::json!({"error":"unknown task type"}))
+            )
+            .unwrap_or_else(|_| serde_json::json!({"error":"unknown task type"}))
         } else {
             worker_policy::decide(&input)
         };
