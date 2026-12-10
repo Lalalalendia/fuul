@@ -13,6 +13,7 @@ mod key_admission;
 mod model_state;
 mod policy;
 mod quota;
+pub mod raw_text_worker;
 pub mod recovery_policy;
 pub mod semantic_audit;
 mod session;

@@ -1,5 +1,7 @@
 //! One runtime-owned worker future and exclusive key lease.
 use super::{control::SessionControl, snapshot::wall_time};
+
+pub(super) mod service_retry;
 use crate::{
     session::{KeyLease, Session},
     types::{Error, Result},

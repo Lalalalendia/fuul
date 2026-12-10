@@ -44,6 +44,7 @@ pub mod quality;
 mod quality_chapter;
 mod quality_common;
 mod quality_project;
+pub mod raw_text;
 pub mod ready_translation;
 pub mod request_budget;
 pub mod semantic_ledger;

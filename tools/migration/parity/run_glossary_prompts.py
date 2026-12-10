@@ -35,6 +35,59 @@ def oracle():
     compile_nodes(p,[cls],env)
     return env,default
 
+def add_raw_cases(add, err):
+    # Execute the frozen RawTextProcessor with a recorded API response.
+    import asyncio
+    from full_cycle_app.translation.gemini.utils.text import clean_html_content, safe_format
+    class Partial(Exception):
+        def __init__(self, text, network):
+            self.partial_text=text
+            self.is_network_partial=network
+            self.reason="fixture"
+    path,tree=source_tree("core/worker_helpers/taskers/raw_text_processor.py")
+    cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=="RawTextProcessor")
+    env=dict(BaseTaskProcessor=object,ValidationFailedError=ValueError,
+             PartialGenerationError=Partial,clean_html_content=clean_html_content,safe_format=safe_format)
+    compile_nodes(path,[cls],env)
+    async def execute(raw,partial,network,source,custom):
+        seen={}
+        async def api(prompt,log,use_stream=True,allow_incomplete=False):
+            seen["prompt"]=prompt
+            assert allow_incomplete
+            if partial:
+                raise Partial(raw,network)
+            return raw
+        builder=SimpleNamespace(system_instruction="system")
+        processor=env["RawTextProcessor"]()
+        processor.worker=SimpleNamespace(api_key="fixture",prompt_builder=builder,
+            api_handler_instance=SimpleNamespace(execute_api_call=api),_post_event=lambda *_:None)
+        result=await processor.execute(("id",["raw_text_translation",source,custom]))
+        assert result[1] and result[2]=="SUCCESS"
+        assert builder.system_instruction is None
+        return seen["prompt"],result[0][1]
+    fence=chr(96)*3
+    for raw,partial,network in [
+        ("Простой текст",False,False),
+        ("<html><body><p>Перевод</p></body></html>",False,False),
+        (fence+"html\n<p>Перевод</p>\n"+fence,False,False),
+        ("<p>Готово</p><p>Обрыв",True,False),
+        ("<p>Готово</p>",True,True),
+        ("Обрыв без абзаца",True,False),
+        ("",False,False),("",True,False),
+        (fence+"html\n<p>Готово</p><p>Обрыв",True,False),
+        ("<p>Первый</p><p>Второй</p>хвост",True,False),
+    ]:
+        try:
+            _,out=asyncio.run(execute(raw,partial,network,"林月","Переведи: {text}"))
+        except (Partial,ValueError):
+            err("raw_response",text=raw,partial=partial,network_partial=network)
+        else:
+            add("raw_response",out,text=raw,partial=partial,network_partial=network)
+    for source,custom in [("林月","Переведи: {text}"),("<p>甲</p>","Только текст"),
+        ("line 1\nline 2","{text}\n{text}"),("林月","<suppress_text_injection/>Инструкция")]:
+        prompt,_=asyncio.run(execute("Ответ",False,False,source,custom))
+        add("raw_prompt",prompt,text=source,task_prompt=custom,default_prompt="unused",glossary_text="unused")
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
@@ -212,6 +265,7 @@ def main():
                 result=formatter(None,reference,text,notes,settings)
                 add("reference_format",result,text=text,settings=settings,glossary=reference)
 
+    add_raw_cases(add,err)
     payload="".join(json.dumps(case,ensure_ascii=False)+"\n" for case,_ in cases)
     run=subprocess.run([str(args.candidate.resolve())],input=payload,encoding="utf-8",capture_output=True,check=True)
     actual=[json.loads(line) for line in run.stdout.splitlines()]

@@ -1,4 +1,5 @@
 //! Leaf glossary session configuration.
+pub use fuul_storage_core::project_store::GlossaryProject;
 use serde_json::Value;
 use std::time::Duration;
 

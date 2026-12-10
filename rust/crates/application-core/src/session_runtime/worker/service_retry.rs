@@ -1,9 +1,7 @@
 //! Original worker error policy, bounded transient retries and key rotation.
+use super::super::snapshot::wall_time;
+use super::{WorkerContext, WorkerExit};
 use crate::{
-    session_runtime::{
-        snapshot::wall_time,
-        worker::{WorkerContext, WorkerExit},
-    },
     types::{Error, Result},
     worker_lifecycle::FailureSettings,
 };
@@ -11,20 +9,20 @@ use serde_json::{json, Value};
 use std::time::Duration;
 
 #[derive(Clone, Copy)]
-pub(super) struct RetryOptions<'a> {
+pub(crate) struct RetryOptions<'a> {
     pub model_id: &'a str,
     pub retry_delay: Duration,
     pub max_transient_retries: u32,
 }
 
 #[derive(Default)]
-pub(super) struct Retries {
+pub(crate) struct Retries {
     warnings: i64,
     transient: u32,
 }
 
 impl Retries {
-    pub(super) async fn handle(
+    pub(crate) async fn handle(
         &mut self,
         ctx: &WorkerContext<'_>,
         settings: &RetryOptions<'_>,
@@ -33,7 +31,10 @@ impl Retries {
     ) -> Result<Option<WorkerExit>> {
         match result["status"].as_str() {
             Some(
-                "GLOSSARY_DISCOVERY_SETTLED" | "GLOSSARY_CANONIZATION_SETTLED" | "CONTEXT_SETTLED",
+                "GLOSSARY_DISCOVERY_SETTLED"
+                | "GLOSSARY_CANONIZATION_SETTLED"
+                | "CONTEXT_SETTLED"
+                | "RAW_TEXT_SETTLED",
             ) => {
                 *self = Self::default();
                 Ok(None)
@@ -43,7 +44,8 @@ impl Retries {
                 "PROVIDER_STOP"
                 | "GLOSSARY_INVALID_REPLY"
                 | "CONTEXT_INVALID_REPLY"
-                | "CONTEXT_INCOMPLETE",
+                | "CONTEXT_INCOMPLETE"
+                | "RAW_TEXT_INVALID_REPLY",
             ) => self.failure(ctx, settings, task, &result).await,
             _ => Ok(Some(WorkerExit::Blocked)),
         }
@@ -69,7 +71,12 @@ impl Retries {
         let attempt = &result["attempt"];
         let error = if matches!(
             result["status"].as_str(),
-            Some("GLOSSARY_INVALID_REPLY" | "CONTEXT_INVALID_REPLY" | "CONTEXT_INCOMPLETE")
+            Some(
+                "GLOSSARY_INVALID_REPLY"
+                    | "CONTEXT_INVALID_REPLY"
+                    | "CONTEXT_INCOMPLETE"
+                    | "RAW_TEXT_INVALID_REPLY"
+            )
         ) {
             json!({"kind":"VALIDATION"})
         } else {

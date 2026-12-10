@@ -20,6 +20,7 @@ use tokio::{
 mod context_run;
 mod glossary_run;
 mod preflight_run;
+mod raw_run;
 
 pub struct SessionRuntime {
     session: Arc<Session>,
