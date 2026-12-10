@@ -4,6 +4,7 @@ use fuul_storage_core::{quality_store::QualityStore, queue::Queue};
 use serde_json::json;
 
 mod fixture;
+mod seed;
 
 #[tokio::test]
 async fn empty_translation_queue_resumes_audit_and_preserves_quota_denial() {
@@ -101,7 +102,7 @@ async fn successful_resumed_audit_resolves_only_prior_infrastructure_warning() {
 async fn recorded_repair_is_staged_without_changing_published_file_and_deduplicates() {
     let f = Fixture::new();
     let queue = fixture::registered(&f);
-    let (revision, slot) = fixture::seed_repair(&f);
+    let (revision, slot) = seed::seed_repair(&f);
     let driver = fixture::driver(&f, true);
     let session = f.session_with_rpd(10);
     assert_eq!(

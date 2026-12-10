@@ -5,14 +5,10 @@ use crate::{
     types::Result,
     Session,
 };
-use fuul_storage_core::{
-    epub_project::BatchPublication, queue::Queue,
-};
+use fuul_storage_core::{epub_project::BatchPublication, queue::Queue};
 use std::path::Path;
 
 mod recorded;
-mod seed;
-pub(super) use seed::seed_repair;
 
 pub(super) fn registered(f: &Fixture) -> Queue {
     let queue = f.paid_batch_with_first("Он вышел из комнаты.");

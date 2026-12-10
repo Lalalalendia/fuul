@@ -1,8 +1,8 @@
-use super::Fixture;
+use super::super::Fixture;
 use fuul_storage_core::quality_store::QualityStore;
 use serde_json::json;
 
-pub(in super::super) fn seed_repair(f: &Fixture) -> (i64, String) {
+pub(super) fn seed_repair(f: &Fixture) -> (i64, String) {
     let mut store = QualityStore::open(&f.0).unwrap();
     let revision = store.revisions("OEBPS/one.xhtml").unwrap()[0]["revision_id"]
         .as_i64()
