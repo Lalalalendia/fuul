@@ -15,6 +15,7 @@ pub mod recovery_policy;
 pub mod semantic_audit;
 mod session;
 mod session_settings;
+pub mod targeted_repair;
 mod types;
 mod worker_effects;
 pub mod worker_policy;

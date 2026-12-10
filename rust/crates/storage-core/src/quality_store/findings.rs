@@ -142,7 +142,11 @@ fn audit_findings(audit: &Value) -> Result<Vec<Value>> {
     Ok(findings)
 }
 
-fn audit_status(conn: &Connection, revision: i64, completed: bool) -> Result<&'static str> {
+pub(super) fn audit_status(
+    conn: &Connection,
+    revision: i64,
+    completed: bool,
+) -> Result<&'static str> {
     if !completed {
         return Ok("audit_unavailable");
     }
