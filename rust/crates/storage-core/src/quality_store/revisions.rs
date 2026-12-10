@@ -188,3 +188,36 @@ pub(super) fn read_snapshot(conn: &Connection, revision: i64) -> Result<Option<A
         provenance,
     }))
 }
+
+impl QualityStore {
+    /// Metadata-only quality continuation for the selected provider/version.
+    /// Historical superseded revisions and terminal repair candidates are
+    /// excluded; the caller must still check exact mapped XHTML and EPUB.
+    pub fn quality_continuation(&self, suffix: &str, provider: &str) -> Result<Vec<Value>> {
+        query(
+            &self.conn,
+            "SELECT r.revision_id,d.original_path,r.quality_status
+             FROM translation_revisions r JOIN source_documents d ON d.document_id=r.document_id
+             WHERE r.version_suffix=?1 AND r.provider_id=?2
+             AND r.quality_status IN ('pending','deterministic_accepted','audit_unavailable','rejected','review_required')
+             AND EXISTS (SELECT 1 FROM translation_alignment_edges e WHERE e.revision_id=r.revision_id)
+             AND NOT EXISTS (
+                 SELECT 1 FROM translation_revisions n JOIN source_documents nd ON nd.document_id=n.document_id
+                 WHERE nd.original_path=d.original_path AND n.version_suffix=r.version_suffix
+                 AND n.revision_id>r.revision_id
+             )
+             AND (r.quality_status IN ('pending','deterministic_accepted','audit_unavailable')
+                 OR NOT EXISTS (SELECT 1 FROM repair_candidates c WHERE c.draft_revision_id=r.revision_id))
+             ORDER BY r.revision_id",
+            params![suffix, provider],
+        )
+    }
+
+    pub fn has_repair_candidate(&self, revision: i64) -> Result<bool> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM repair_candidates WHERE draft_revision_id=?)",
+            [revision],
+            |row| row.get(0),
+        )?)
+    }
+}

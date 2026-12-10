@@ -7,6 +7,7 @@ pub mod config;
 mod context;
 mod progress;
 mod recovery;
+mod service;
 mod step;
 
 use audit_stats::AuditStats;
@@ -48,12 +49,13 @@ impl ProjectDriver {
                 )
             })
             .collect();
+        let audit = Self::load_quality_work(config, &settings)?;
         Ok(Self {
             project: config.project.clone(),
             epub,
             numbers,
             settings,
-            audit: AuditStats::default(),
+            audit,
         })
     }
 
@@ -105,6 +107,10 @@ impl WorkerDriver for ProjectDriver {
 
     fn finish(&self, queue: &Queue) -> Result<()> {
         self.finish_chunks(queue)
+    }
+
+    fn has_auxiliary_work(&self) -> bool {
+        self.audit.has_work()
     }
 
     fn report(&self) -> serde_json::Value {

@@ -14,10 +14,11 @@ impl ProjectDriver {
         state: &mut RunState,
     ) -> Result<Option<WorkerExit>> {
         let view = ctx.queue.recovery_view(false).map_err(|_| Error::Storage)?;
-        if view["summary"]["pending_count"].as_i64().unwrap_or(0) == 0
-            || view["primary_active"] == true
-        {
+        if view["primary_active"] == true {
             return Ok(Some(WorkerExit::Idle));
+        }
+        if view["summary"]["pending_count"].as_i64().unwrap_or(0) == 0 {
+            return self.quality_service_step(ctx).await;
         }
         if !self.settings.allow_provider {
             return Ok(Some(WorkerExit::Blocked));

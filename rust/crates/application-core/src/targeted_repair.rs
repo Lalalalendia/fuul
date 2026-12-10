@@ -11,6 +11,8 @@ use fuul_storage_core::{
 };
 use serde_json::{json, Value};
 
+mod mapped;
+
 pub struct RepairGeneration {
     draft: RepairDraft,
     result: Value,
@@ -87,11 +89,11 @@ impl VerifyReport {
     }
 }
 
-trait Sender {
+pub(crate) trait Sender {
     async fn send(&mut self, lease: &KeyLease<'_>, request: Request<'_>) -> Result<Execution>;
 }
 
-struct Live<'a>(&'a mut (dyn FnMut(Value) + Send));
+pub(crate) struct Live<'a>(pub(crate) &'a mut (dyn FnMut(Value) + Send));
 impl Sender for Live<'_> {
     async fn send(&mut self, lease: &KeyLease<'_>, request: Request<'_>) -> Result<Execution> {
         lease.execute(request, self.0).await
@@ -179,7 +181,7 @@ async fn call(
     }
 }
 
-async fn generate(
+pub(crate) async fn generate(
     lease: &KeyLease<'_>,
     draft: RepairDraft,
     request: Request<'_>,
