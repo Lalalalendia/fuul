@@ -61,7 +61,6 @@ impl ProjectDriver {
             drain: ctx.control.drain_signal(),
         }
     }
-
 }
 
 impl WorkerDriver for ProjectDriver {
