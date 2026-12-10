@@ -1,0 +1,156 @@
+//! Fail closed before any remote submission.
+use super::page::{Access, BoostyPage, BrowserResult, Control, FormIdentity, FormSnapshot};
+use chrono::{NaiveDateTime, TimeDelta};
+use fuul_source_core::boosty::{editor_lines_match, fit_title, normalized_lines};
+use serde_json::Value;
+
+pub(super) struct Post<'a> {
+    pub creator: &'a str,
+    pub title: &'a str,
+    pub lines: Vec<String>,
+    pub access: Access,
+    pub level: Option<&'a str>,
+    pub date: NaiveDateTime,
+}
+
+fn field<'a>(row: &'a Value, key: &str) -> BrowserResult<&'a str> {
+    row[key]
+        .as_str()
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| format!("missing Boosty {key}"))
+}
+
+fn access(row: &Value) -> BrowserResult<(Access, Option<&str>)> {
+    match row["access_mode"].as_str() {
+        Some("public") if row["subscription_level_id"].is_null() => Ok((Access::Public, None)),
+        Some("subscribers") => Ok((
+            Access::Subscribers,
+            Some(field(row, "subscription_level_name")?),
+        )),
+        _ => Err("Boosty access or one-time price not supported by this protocol".into()),
+    }
+}
+
+impl<'a> Post<'a> {
+    pub(super) fn from_row(creator: &'a str, row: &'a Value) -> BrowserResult<Self> {
+        if creator.is_empty()
+            || !creator
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+        {
+            return Err("invalid Boosty creator".into());
+        }
+        let title = field(row, "title")?.trim();
+        let body = field(row, "body_text")?;
+        let size = body.chars().count();
+        let lines = normalized_lines(body);
+        if lines.is_empty() || size > 90_000 || row["char_count"].as_u64() != Some(size as u64) {
+            return Err("invalid Boosty body or character count".into());
+        }
+        let (access, level) = access(row)?;
+        let date = NaiveDateTime::parse_from_str(field(row, "scheduled_at")?, "%Y-%m-%dT%H:%M")
+            .map_err(|_| "invalid Boosty local schedule")?;
+        Ok(Self {
+            creator,
+            title,
+            lines,
+            access,
+            level,
+            date,
+        })
+    }
+
+    pub(super) fn check_date(&self, control: &dyn Control) -> BrowserResult<()> {
+        let minimum = control
+            .local_now()
+            .checked_add_signed(TimeDelta::minutes(1))
+            .ok_or("Boosty local clock overflow")?;
+        if self.date <= minimum {
+            return Err("Boosty schedule is too close or expired; never publish immediately".into());
+        }
+        Ok(())
+    }
+}
+
+fn identity(value: &FormIdentity, creator: &str) -> BrowserResult<()> {
+    let expected = format!("https://boosty.to/{creator}/new-post");
+    if !value.authenticated
+        || !value.creator.eq_ignore_ascii_case(creator)
+        || value.url.trim_end_matches('/') != expected
+    {
+        return Err("Boosty creator or authenticated form mismatch".into());
+    }
+    Ok(())
+}
+
+fn fitted(title: &str, limit: usize) -> BrowserResult<String> {
+    fit_title(title, limit).map_err(|e| e.to_string())
+}
+
+fn enter_title(page: &mut impl BoostyPage, original: &str) -> BrowserResult<String> {
+    let desired = match page.title_limit()? {
+        Some(limit) => fitted(original, limit)?,
+        None => original.to_owned(),
+    };
+    let observed = page.set_title(&desired)?;
+    if observed == desired {
+        return Ok(desired);
+    }
+    // Only a strict prefix proves an undisclosed title length cap.
+    if observed.is_empty() || !desired.starts_with(&observed) {
+        return Err("Boosty title mutated unexpectedly".into());
+    }
+    let corrected = fitted(original, observed.encode_utf16().count())?;
+    if page.set_title(&corrected)? != corrected {
+        return Err("Boosty shortened title not confirmed".into());
+    }
+    Ok(corrected)
+}
+
+fn checkpoint(control: &dyn Control) -> BrowserResult<()> {
+    if control.stopped() {
+        return Err("Boosty preparation cancelled".into());
+    }
+    Ok(())
+}
+
+pub(super) fn prepare(
+    page: &mut impl BoostyPage,
+    control: &dyn Control,
+    post: &Post<'_>,
+) -> BrowserResult<String> {
+    checkpoint(control)?;
+    post.check_date(control)?;
+    identity(&page.open_form(post.creator)?, post.creator)?;
+    checkpoint(control)?;
+    let title = enter_title(page, post.title)?;
+    checkpoint(control)?;
+    page.set_access(post.access)?;
+    checkpoint(control)?;
+    if let Some(level) = post.level {
+        page.set_level(level)?;
+        checkpoint(control)?;
+    }
+    page.set_schedule(post.date)?;
+    checkpoint(control)?;
+    // Write the book last: access and date can re-render the editor.
+    page.set_body(&post.lines, control)?;
+    checkpoint(control)?;
+    validate(&page.snapshot()?, post, &title)?;
+    post.check_date(control)?;
+    Ok(title)
+}
+
+fn validate(snapshot: &FormSnapshot, post: &Post<'_>, title: &str) -> BrowserResult<()> {
+    identity(&snapshot.identity, post.creator)?;
+    if snapshot.title != title || !editor_lines_match(&post.lines, &snapshot.blocks) {
+        return Err("Boosty title or paragraph readback mismatch".into());
+    }
+    if snapshot.access != post.access || snapshot.level.as_deref() != post.level {
+        return Err("Boosty access or subscription readback mismatch".into());
+    }
+    if snapshot.scheduled_at != Some(post.date) || !snapshot.submit_ready {
+        return Err("Boosty schedule or submit control not confirmed".into());
+    }
+    Ok(())
+}
