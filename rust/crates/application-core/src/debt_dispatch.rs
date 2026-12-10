@@ -85,9 +85,22 @@ async fn dispatch(
     dispatch_scoped(
         lease,
         queue,
-        ScopedDebtDispatch { worker: input.worker, request: input.request, context: &context },
+        ScopedDebtDispatch {
+            worker: input.worker,
+            request: input.request,
+            context: &context,
+        },
         sender,
-    ).await
+    )
+    .await
+}
+
+fn validate_dispatch(input: &ScopedDebtDispatch<'_>) -> Result<()> {
+    input.request.allowed()?;
+    if !input.request.settings.is_object() || input.worker.is_empty() {
+        return Err(Error::InvalidConfiguration);
+    }
+    Ok(())
 }
 
 async fn dispatch_scoped(
@@ -96,10 +109,7 @@ async fn dispatch_scoped(
     input: ScopedDebtDispatch<'_>,
     sender: &mut impl Sender,
 ) -> Result<DebtReport> {
-    input.request.allowed()?;
-    if !input.request.settings.is_object() || input.worker.is_empty() {
-        return Err(Error::InvalidConfiguration);
-    }
+    validate_dispatch(&input)?;
     let session = lease.session;
     let active = session
         .models

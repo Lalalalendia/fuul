@@ -7,6 +7,6 @@ mod worker;
 
 pub use control::SessionControl;
 pub use manager::SessionRuntime;
-pub use project::ProjectSettings;
+pub use project::config::ProjectSettings;
 pub use snapshot::RuntimeConfig;
 pub use worker::{WorkerContext, WorkerDriver, WorkerExit};

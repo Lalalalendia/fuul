@@ -1,7 +1,7 @@
 //! Single-use session supervisor; terminal report only after every join.
 use super::{
     control::SessionControl,
-    project::{ProjectDriver, ProjectSettings},
+    project::{config::ProjectSettings, ProjectDriver},
     snapshot::{wall_time, RuntimeConfig, Target},
     worker::{execute, WorkerDriver, WorkerExit},
 };
@@ -252,7 +252,12 @@ impl SessionRuntime {
             state.end = Some("LOCAL_STORAGE_BLOCKED");
         } else if matches!(
             state.end,
-            Some("EXECUTION_FINISHED" | "EXECUTION_FINISHED_WITH_FAILURES" | "LOCAL_ASSEMBLY_PENDING" | "UNFINISHED_WORK")
+            Some(
+                "EXECUTION_FINISHED"
+                    | "EXECUTION_FINISHED_WITH_FAILURES"
+                    | "LOCAL_ASSEMBLY_PENDING"
+                    | "UNFINISHED_WORK"
+            )
         ) {
             state.end = Some(outcome(&work));
         }

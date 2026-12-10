@@ -22,47 +22,65 @@ impl ProjectDriver {
     pub(super) fn glossary_rows(&self, chapter: &str) -> Result<Vec<Value>> {
         let context = self.bindings()?;
         let rows = translation_context::apply_versioning(
-            context.glossary, context.versions, &[chapter.to_owned()], context.folder,
-        ).map_err(|_| Error::InvalidConfiguration)?;
-        Ok(rows.into_iter().map(|(key, mut value)| {
-            if !value.is_object() {
-                value = json!({"rus":value});
-            }
-            value["original"] = json!(key);
-            value
-        }).collect())
+            context.glossary,
+            context.versions,
+            &[chapter.to_owned()],
+            context.folder,
+        )
+        .map_err(|_| Error::InvalidConfiguration)?;
+        Ok(rows
+            .into_iter()
+            .map(|(key, mut value)| {
+                if !value.is_object() {
+                    value = json!({"rus":value});
+                }
+                value["original"] = json!(key);
+                value
+            })
+            .collect())
     }
 
     pub(super) fn debt_context(&self, pack: &Value) -> Result<(String, String)> {
-        let items = pack["items"].as_array().ok_or(Error::InvalidConfiguration)?;
+        let items = pack["items"]
+            .as_array()
+            .ok_or(Error::InvalidConfiguration)?;
         let mut chapters = Vec::new();
         let mut nodes = Vec::new();
         for item in items {
-            let path = item["chapter_id"].as_str().ok_or(Error::InvalidConfiguration)?;
+            let path = item["chapter_id"]
+                .as_str()
+                .ok_or(Error::InvalidConfiguration)?;
             if !self.numbers.contains_key(path) {
                 return Err(Error::InvalidConfiguration);
             }
             if !chapters.iter().any(|chapter| chapter == path) {
                 chapters.push(path.to_owned());
             }
-            let texts = item["payload"]["source_texts"].as_array().ok_or(Error::InvalidConfiguration)?;
+            let texts = item["payload"]["source_texts"]
+                .as_array()
+                .ok_or(Error::InvalidConfiguration)?;
             for text in texts {
                 nodes.push(text.as_str().ok_or(Error::InvalidConfiguration)?.to_owned());
             }
         }
         let context = self.bindings()?;
-        let compiled = translation_context::compile(&translation_context::Scope {
-            glossary: context.glossary,
-            versions: context.versions,
-            folder: context.folder,
-            authority: context.authority,
-            snapshots: context.snapshots,
-            chapter_context_enabled: context.enabled,
-            chapters: &chapters,
-            nodes: &nodes,
-            advisory_limit: context.advisory_limit,
-        }, None).map_err(|_| Error::InvalidConfiguration)?;
-        let prompt = translation_context::format(&compiled).map_err(|_| Error::InvalidConfiguration)?;
+        let compiled = translation_context::compile(
+            &translation_context::Scope {
+                glossary: context.glossary,
+                versions: context.versions,
+                folder: context.folder,
+                authority: context.authority,
+                snapshots: context.snapshots,
+                chapter_context_enabled: context.enabled,
+                chapters: &chapters,
+                nodes: &nodes,
+                advisory_limit: context.advisory_limit,
+            },
+            None,
+        )
+        .map_err(|_| Error::InvalidConfiguration)?;
+        let prompt =
+            translation_context::format(&compiled).map_err(|_| Error::InvalidConfiguration)?;
         Ok((prompt, self.settings.custom_prompt.clone()))
     }
 }
