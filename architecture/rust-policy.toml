@@ -51,6 +51,7 @@ integrations = ["core", "publication", "integrations"]
 book_text = "document"
 chapter_context = "translation"
 chapter_context_wire = "application"
+semantic_ledger = "translation"
 chapter_exchange = "document"
 exchange_common = "document"
 exchange_docx = "document"

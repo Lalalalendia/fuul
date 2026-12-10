@@ -1,4 +1,5 @@
 mod fixture;
+mod preflight;
 mod recovery;
 
 use self::fixture::Fixture;

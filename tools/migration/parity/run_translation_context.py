@@ -127,6 +127,39 @@ def add_context_wire_cases(add, err):
             err("context_decode",raw=raw,partial=True,network=False)
     err("context_decode",raw='{"c0":{"summary":"ok"}}',partial=True,network=True)
 
+def add_semantic_ledger_cases(add):
+    from full_cycle_app.translation.gemini.utils import semantic_preflight as sp
+    existing = [
+        {"original":"旧","rus":"Старый","note":"","authority":"required"},
+        {"original":"北冥宗","rus":"Чужая секта","note":"","authority":"advisory","scope":"global"},
+    ]
+    def term(s,t,k,conf,**kwargs):
+        return dict(source=s,suggested_ru=t,kind=k,confidence=conf,**kwargs)
+    rows = [
+        {"chapter_path":"a.xhtml","context_fingerprint":"aaa","semantic_terms":[
+            term("旧","Не заменять","person",1),
+            term("北冥宗","Секта Бэймин","organization",0.9,note="место",aliases=["北冥"]),
+            term("林月","Линь Юэ","person",0.8),term("气","Ци","concept",0.8),
+            term("한글","Хангыль","person",0.9,suspicious_source=True),
+            term("甲","Цзя","other",0.1)]},
+        {"chapter_path":"b.xhtml","context_fingerprint":"bbb","semantic_terms":[
+            term("林月","Линь Юэ","person",0.9),term("北冥宗","Северная секта","organization",0.95),
+            term("气","Ци","concept",0.8),term("剑","Меч","item",0.7),
+            term("乙","Бета","person",0.9),term("乙","Альфа","person",0.9)]},
+    ]
+    base={row["original"]:row for row in existing}
+    for selected in [[],["a.xhtml"],["a.xhtml","b.xhtml"],["missing.xhtml"]]:
+        for minimum in [0.65,0.9]:
+            with patch.object(sp.time,"time",return_value=1.0):
+                ledger=sp.build_session_canonical_ledger(rows,base,chapter_paths=selected,minimum_confidence=minimum)
+            add("session_ledger",ledger,rows=rows,glossary=existing,chapters=selected,minimum=minimum,generated_at=1.0)
+            add("merge_session",sp.merge_session_ledger(base,ledger),glossary=existing,ledger=ledger)
+            for limit in [0,1]:
+                result=sp.promote_session_ledger_to_project_glossary(existing,ledger,new_terms_limit=limit)
+                add("promote_session",list(result),glossary=existing,ledger=ledger,limit=limit)
+    add("merge_session",sp.merge_session_ledger(base,{}),glossary=existing,ledger={})
+    add("promote_session",list(sp.promote_session_ledger_to_project_glossary(existing,{})),glossary=existing,ledger={})
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
@@ -203,6 +236,7 @@ def main():
             compiled=t._compile_translation_context_uncached(ctx,"unused",["a.xhtml"],advisory_limit=limit)
         add("compile",[compiled,normalize_prompt(t.format_translation_context(compiled))],glossary=compact(base),authority={"status":"READY"},snapshots=snapshots,enabled=True,chapters=["a.xhtml"],nodes=nodes,advisory_limit=limit)
     add_context_wire_cases(add,err)
+    add_semantic_ledger_cases(add)
     payload="".join(json.dumps(case,ensure_ascii=False)+"\n" for case,_ in cases)
     run=subprocess.run([str(args.candidate.resolve())],input=payload,encoding="utf-8",capture_output=True,check=True)
     actual=[json.loads(line) for line in run.stdout.splitlines()]

@@ -27,6 +27,7 @@ mod snapshots;
 mod split;
 mod state;
 pub mod tasks;
+pub mod translation_preflight;
 
 pub use checkpoint::Checkpoint;
 pub use chunk_assembly::AssemblyTarget;
