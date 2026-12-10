@@ -266,7 +266,7 @@ impl SessionRuntime {
             json!({"status":if saved {state.end.unwrap_or("WORKER_FAILED")}else{"SNAPSHOT_FAILED"},
             "execution_status":state.end,"snapshot_saved":saved,"workers_started":state.launched,
             "peak_workers":state.peak,"active_workers":state.jobs.len(),"work":work,
-            "pending_repair_candidates":pending}),
+            "pending_repair_candidates":pending,"driver_report":driver.report()}),
         )
     }
 }

@@ -256,6 +256,16 @@ def scoped_context_cases(add):
     from full_cycle_app.translation.gemini.core.prepared_chapter import clear_prepared_chapter_cache
     from run_translation_context import version_method, normalize_prompt
 
+    # Execute the actual original semantic-authority adapter with the
+    # original context compiler; no provider call or model approximation.
+    import ast
+    from pathlib import Path
+    from full_cycle_app.translation.gemini.utils.translation_context import compile_translation_context
+    from full_cycle_app.translation.gemini.utils import semantic_auditor as auditor
+    tree = ast.parse(Path(auditor.__file__).read_text(encoding="utf-8"))
+    fn = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "_semantic_authority")
+    env = {"compile_translation_context": compile_translation_context}
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), auditor.__file__, "exec"), env)
     method = version_method()
     glossary = {
         "宫殿": {"rus":"Дворец","note":"локация","authority":"required","scope":"project"},
@@ -286,6 +296,11 @@ def scoped_context_cases(add):
         add("context_prompt", normalize_prompt(expected), chapters=selected,
             glossary=json.dumps(glossary,ensure_ascii=False), versions=json.dumps(versions,ensure_ascii=False),
             authority=authority, folder="fixture-output", snapshots={}, enabled=False)
+        for path, source in selected:
+            expected_authority = env["_semantic_authority"](ctx, source, [path])
+            add("context_authority", expected_authority, chapters=[(path,source)],
+                glossary=json.dumps(glossary,ensure_ascii=False), versions=json.dumps(versions,ensure_ascii=False),
+                authority=authority, folder="fixture-output", snapshots={}, enabled=False)
 
 
 

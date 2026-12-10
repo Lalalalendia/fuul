@@ -44,11 +44,11 @@ impl AuditReport {
     }
 }
 
-trait Sender {
+pub(crate) trait Sender {
     async fn send(&mut self, lease: &KeyLease<'_>, request: Request<'_>) -> Result<Execution>;
 }
 
-struct Live<'a>(&'a mut (dyn FnMut(Value) + Send));
+pub(crate) struct Live<'a>(pub(crate) &'a mut (dyn FnMut(Value) + Send));
 
 impl Sender for Live<'_> {
     async fn send(&mut self, lease: &KeyLease<'_>, request: Request<'_>) -> Result<Execution> {
@@ -108,7 +108,7 @@ fn attempt(execution: &Execution) -> Value {
         "key_status_saved":execution.key_status_saved})
 }
 
-async fn run(
+pub(crate) async fn run(
     lease: &KeyLease<'_>,
     snapshot: AuditSnapshot,
     input: AuditRequest<'_>,

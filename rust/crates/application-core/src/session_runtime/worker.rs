@@ -37,6 +37,11 @@ pub trait WorkerDriver: Send + Sync + 'static {
     fn finish(&self, _queue: &Queue) -> Result<()> {
         Ok(())
     }
+
+    /// Auxiliary quality outcome, separate from translation task completion.
+    fn report(&self) -> serde_json::Value {
+        serde_json::Value::Null
+    }
 }
 
 struct Rescue<'a> {

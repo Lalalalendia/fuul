@@ -67,9 +67,42 @@ impl Fixture {
             continue_repairs: true,
         }
     }
+    fn paid_batch(&self) -> Queue {
+        let queue = Queue::new().unwrap();
+        queue
+            .add(
+                "batch",
+                &json!([
+                    "epub_batch",
+                    self.0.join("book.epub"),
+                    ["OEBPS/one.xhtml", "OEBPS/two.xhtml"]
+                ]),
+                0,
+                0.0,
+            )
+            .unwrap();
+        queue.claim("old").unwrap().unwrap();
+        let owned = queue.finalization_view("batch", "old").unwrap().unwrap();
+        let source = BatchSource::load(owned.payload()).unwrap();
+        let prepared = epub_batch::prepare(&source.chapters).unwrap();
+        let first = prepared[0]["provider_html"]
+            .as_str()
+            .unwrap()
+            .replace("他走进房间。", "Он вошёл в комнату.");
+        let second = prepared[1]["provider_html"]
+            .as_str()
+            .unwrap()
+            .replace("她打开窗户。", "Она открыла окно.");
+        let raw = format!("<!-- 0 -->{first}<!-- 1 -->{second}<!-- 2 -->");
+        assert!(queue.save_batch_response(&owned, &source, &raw).unwrap());
+        queue
+    }
     fn session(&self) -> Session {
+        self.session_with_rpd(4)
+    }
+    fn session_with_rpd(&self, rpd: i64) -> Session {
         Session::open(
-            json!({"models":{"test":{"id":"m","rpd":4,"rpm":0,"max_output_tokens":8192}},
+            json!({"models":{"test":{"id":"m","rpd":rpd,"rpm":0,"max_output_tokens":8192}},
             "base_timeout":1}),
             &json!({"enabled":true,"type":"http","host":"127.0.0.1","port":1}),
             vec!["synthetic-key".into()],
@@ -89,6 +122,7 @@ impl Fixture {
             provider_suffixes: json!({"Gemini":"_ru.xhtml"}),
             overwrite: false,
             allow_provider: false,
+            semantic_audit_enabled: true,
             glossary: Vec::new(),
             versions: Vec::new(),
             authority: json!({"status":"EMPTY_EXPECTED"}),
@@ -116,33 +150,7 @@ impl Drop for Fixture {
 #[tokio::test]
 async fn retained_batch_runs_through_real_manager_to_registered_chapters_without_provider() {
     let f = Fixture::new();
-    let queue = Queue::new().unwrap();
-    queue
-        .add(
-            "batch",
-            &json!([
-                "epub_batch",
-                f.0.join("book.epub"),
-                ["OEBPS/one.xhtml", "OEBPS/two.xhtml"]
-            ]),
-            0,
-            0.0,
-        )
-        .unwrap();
-    queue.claim("old").unwrap().unwrap();
-    let owned = queue.finalization_view("batch", "old").unwrap().unwrap();
-    let source = BatchSource::load(owned.payload()).unwrap();
-    let prepared = epub_batch::prepare(&source.chapters).unwrap();
-    let first = prepared[0]["provider_html"]
-        .as_str()
-        .unwrap()
-        .replace("他走进房间。", "Он вошёл в комнату.");
-    let second = prepared[1]["provider_html"]
-        .as_str()
-        .unwrap()
-        .replace("她打开窗户。", "Она открыла окно.");
-    let raw = format!("<!-- 0 -->{first}<!-- 1 -->{second}<!-- 2 -->");
-    assert!(queue.save_batch_response(&owned, &source, &raw).unwrap());
+    let queue = f.paid_batch();
     queue.rescue("old", 1.0).unwrap();
     let session = f.session();
     let ledger = session.ledger.clone();
@@ -152,6 +160,10 @@ async fn retained_batch_runs_through_real_manager_to_registered_chapters_without
     assert_eq!(result["work"]["tasks"]["completed"], 2);
     assert_eq!(result["snapshot_saved"], true);
     assert_eq!(result["active_workers"], 0);
+    assert_eq!(
+        result["driver_report"]["semantic_audit"]["outcomes"]["deferred"],
+        2
+    );
     let store = QualityStore::open(&f.0).unwrap();
     assert_eq!(store.revisions("OEBPS/one.xhtml").unwrap().len(), 1);
     assert_eq!(store.revisions("OEBPS/two.xhtml").unwrap().len(), 1);
@@ -181,3 +193,5 @@ async fn local_only_fresh_task_remains_pending_without_provider() {
     assert_eq!(result["work"]["tasks"]["pending"], 1);
     assert_eq!(ledger.timestamps("synthetic-key", "m").unwrap().len(), 0);
 }
+
+mod audit;

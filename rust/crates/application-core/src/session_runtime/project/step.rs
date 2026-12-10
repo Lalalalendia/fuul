@@ -64,6 +64,9 @@ impl ProjectDriver {
                 .map_err(|_| Error::Storage)?
                 .ok_or(Error::Storage)?;
             let result = self.step(ctx, &owned, state.warnings).await?;
+            // Registration is already committed. Audit failures must not
+            // turn a completed translation into a retry of the provider.
+            self.audit_after_step(ctx, owned.payload(), &result).await;
             if let Some(exit) = state.task_result(ctx, &self.settings, &result).await? {
                 return Ok(Some(exit));
             }

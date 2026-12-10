@@ -1,12 +1,15 @@
 //! Concrete owned project worker. Retain all unsupported work, never fake a
 //! completed task. Provider starts are still admitted by the original executor.
 mod assembly;
+mod audit;
+mod audit_stats;
 pub mod config;
 mod context;
 mod progress;
 mod recovery;
 mod step;
 
+use audit_stats::AuditStats;
 use config::ProjectSettings;
 
 use super::{
@@ -23,6 +26,7 @@ pub(super) struct ProjectDriver {
     epub: String,
     numbers: HashMap<String, i64>,
     settings: ProjectSettings,
+    audit: AuditStats,
 }
 
 impl ProjectDriver {
@@ -49,6 +53,7 @@ impl ProjectDriver {
             epub,
             numbers,
             settings,
+            audit: AuditStats::default(),
         })
     }
 
@@ -100,6 +105,10 @@ impl WorkerDriver for ProjectDriver {
 
     fn finish(&self, queue: &Queue) -> Result<()> {
         self.finish_chunks(queue)
+    }
+
+    fn report(&self) -> serde_json::Value {
+        self.audit.report(self.settings.semantic_audit_enabled)
     }
 }
 
