@@ -1,5 +1,5 @@
 //! Original worker error policy, bounded transient retries and key rotation.
-use super::GlossarySettings;
+use super::config::GlossarySettings;
 use crate::{
     session_runtime::{
         snapshot::wall_time,
@@ -61,9 +61,7 @@ impl Retries {
         } else {
             attempt.clone()
         };
-        let model = attempt["model_id"]
-            .as_str()
-            .unwrap_or(&settings.model_id);
+        let model = attempt["model_id"].as_str().unwrap_or(&settings.model_id);
         let settled = ctx.lease.commit_worker_failure(
             ctx.queue,
             &claim,
@@ -82,9 +80,17 @@ impl Retries {
         }
         match settled["status"].as_str() {
             Some("WORKER_STOPPED") => {
-                let usable = ctx.lease.session.pool.check(&ctx.lease.key)
+                let usable = ctx
+                    .lease
+                    .session
+                    .pool
+                    .check(&ctx.lease.key)
                     .map_err(|_| Error::Admission)?;
-                Ok(Some(if usable { WorkerExit::Blocked } else { WorkerExit::Retire }))
+                Ok(Some(if usable {
+                    WorkerExit::Blocked
+                } else {
+                    WorkerExit::Retire
+                }))
             }
             Some("REQUEUED_NON_COUNTABLE") => {
                 self.warnings = settled["decision"]["network_warnings"]
@@ -107,7 +113,10 @@ impl Retries {
         delay: &Value,
     ) -> Option<WorkerExit> {
         self.transient = self.transient.saturating_add(1);
-        let seconds = delay.as_f64().filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(0.0);
+        let seconds = delay
+            .as_f64()
+            .filter(|v| v.is_finite() && *v >= 0.0)
+            .unwrap_or(0.0);
         if self.transient >= settings.max_transient_retries || seconds > 3600.0 {
             return Some(WorkerExit::Blocked);
         }

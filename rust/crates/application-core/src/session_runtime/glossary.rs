@@ -1,4 +1,5 @@
 //! The normal supervisor owns workers, keys and snapshots for a glossary-only run.
+mod config;
 mod failure;
 mod task;
 
@@ -11,17 +12,7 @@ use fuul_storage_core::queue::Queue;
 use serde_json::Value;
 use std::time::Duration;
 
-pub struct GlossarySettings {
-    pub model_id: String,
-    pub request: Value,
-    pub prompt_settings: Value,
-    pub use_system_instruction: bool,
-    pub force_accept: bool,
-    pub canonization_batch_size: i64,
-    pub allow_provider: bool,
-    pub retry_delay: Duration,
-    pub max_transient_retries: u32,
-}
+pub use config::GlossarySettings;
 
 pub(super) struct GlossaryDriver {
     settings: GlossarySettings,

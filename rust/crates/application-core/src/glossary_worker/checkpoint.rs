@@ -36,7 +36,10 @@ pub(super) fn phase(owned: &Finalization, reply: &Value) -> Result<Phase> {
             Ok(Phase::Discovery {
                 source,
                 initial: reply["initial"].as_array().cloned().ok_or(Error::Storage)?,
-                non_terms: reply["non_terms"].as_array().cloned().ok_or(Error::Storage)?,
+                non_terms: reply["non_terms"]
+                    .as_array()
+                    .cloned()
+                    .ok_or(Error::Storage)?,
                 mode: mode.to_owned(),
                 batch_size: reply["batch_size"].as_i64().ok_or(Error::Storage)?,
             })

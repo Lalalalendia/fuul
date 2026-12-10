@@ -26,8 +26,8 @@ impl GlossaryDriver {
         let history = ctx.queue.history(task).map_err(|_| Error::Storage)?;
         let attempts = history["total_count"].as_u64().ok_or(Error::Storage)?;
         let mut settings = self.settings.request.clone();
-        settings["stream"] = worker_dispatch::strategy("glossary_batch_task", attempts)?["stream"]
-            .clone();
+        settings["stream"] =
+            worker_dispatch::strategy("glossary_batch_task", attempts)?["stream"].clone();
         let request = GlossaryRequest {
             task,
             worker: ctx.worker_id,
@@ -38,13 +38,21 @@ impl GlossaryDriver {
             canonization_batch_size: self.settings.canonization_batch_size,
             canonization_context: None,
         };
-        let report = match ctx.lease.request_glossary(ctx.queue, request, &mut |_| {}).await {
+        let report = match ctx
+            .lease
+            .request_glossary(ctx.queue, request, &mut |_| {})
+            .await
+        {
             Ok(Some(report)) => report,
             Ok(None) => return Ok(json!({"status":"STALE_OWNER"})),
             Err(Error::Cancelled | Error::Draining) => return Ok(json!({"status":"STOP"})),
-            Err(Error::Transport) => return Ok(json!({"status":"PROVIDER_STOP","attempt":{"kind":"NETWORK"}})),
-            Err(Error::Budget { remaining, .. }) => return Ok(json!({"status":"PROVIDER_STOP",
-                "attempt":{"kind":"REQUEST_BUDGET","remaining":remaining}})),
+            Err(Error::Transport) => {
+                return Ok(json!({"status":"PROVIDER_STOP","attempt":{"kind":"NETWORK"}}))
+            }
+            Err(Error::Budget { remaining, .. }) => {
+                return Ok(json!({"status":"PROVIDER_STOP",
+                "attempt":{"kind":"REQUEST_BUDGET","remaining":remaining}}))
+            }
             Err(error) => return Err(error),
         };
         if report.status() != "GLOSSARY_REPLY_READY" {
