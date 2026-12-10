@@ -16,6 +16,10 @@ pub struct ProjectSettings {
     pub allow_provider: bool,
     /// Effective session audit flag (explicit; local-only always wins).
     pub semantic_audit_enabled: bool,
+    /// Retry registered unaudited/unavailable revisions at this session's tail.
+    pub continue_audits: bool,
+    /// Generate scoped candidates only; verification remains a separate task.
+    pub targeted_repair_enabled: bool,
     pub glossary: Vec<(String, Value)>,
     pub versions: Vec<(String, Value)>,
     pub authority: Value,

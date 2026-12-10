@@ -46,21 +46,34 @@ impl ProjectDriver {
             return;
         }
         for item in registered::collect(payload, result) {
-            if !self.audit.reserve(item.revision) {
-                continue;
-            }
-            let status = if !self.settings.allow_provider || ctx.control.draining() {
-                "deferred"
-            } else {
-                self.audit_one(ctx, &item, sender)
-                    .await
-                    .unwrap_or("local_error")
-            };
-            self.audit.record(status);
+            self.assess_registration(ctx, &item, false, sender).await;
         }
     }
 
-    fn audit_location<'a>(&'a self, chapter: &'a str) -> AuditLocation<'a> {
+    pub(super) async fn continue_audit(
+        &self, ctx: &WorkerContext<'_>, chapter: &str, revision: i64, sender: &mut impl Sender,
+    ) {
+        self.assess_registration(ctx, &Registration {chapter, revision}, true, sender).await;
+    }
+
+    async fn assess_registration(
+        &self, ctx: &WorkerContext<'_>, item: &Registration<'_>, resume: bool, sender: &mut impl Sender,
+    ) {
+        if !self.audit.reserve(item.revision) {
+            return;
+        }
+        let status = if !self.settings.allow_provider || ctx.control.draining() {
+            "deferred"
+        } else {
+            self.audit_one(ctx, item, resume, sender).await.unwrap_or("local_error")
+        };
+        if matches!(status, "rejected" | "review_required") {
+            self.enqueue_repair(item.chapter, item.revision);
+        }
+        self.audit.record(status);
+    }
+
+    pub(super) fn audit_location<'a>(&'a self, chapter: &'a str) -> AuditLocation<'a> {
         AuditLocation {
             project: &self.project,
             output_directory: &self.settings.output_directory,
@@ -74,16 +87,17 @@ impl ProjectDriver {
         &self,
         ctx: &WorkerContext<'_>,
         item: &Registration<'_>,
+        resume: bool,
         sender: &mut impl Sender,
     ) -> Result<&'static str> {
         let location = self.audit_location(item.chapter);
         let Some(snapshot) = location.load(item.revision).map_err(|_| Error::Storage)? else {
             return Ok("stale_revision");
         };
-        if !matches!(
-            snapshot.row()["quality_status"].as_str(),
-            Some("pending" | "deterministic_accepted")
-        ) {
+        let status = snapshot.row()["quality_status"].as_str();
+        if !matches!(status, Some("pending" | "deterministic_accepted"))
+            && !(resume && status == Some("audit_unavailable"))
+        {
             return Ok("already_assessed");
         }
         let source = snapshot.row()["source_content"]

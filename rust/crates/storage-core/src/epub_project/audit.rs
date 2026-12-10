@@ -9,6 +9,8 @@ use fuul_source_core::epub_import;
 use serde_json::Value;
 use std::path::Path;
 
+mod repair;
+
 pub struct AuditLocation<'a> {
     pub project: &'a Path,
     pub output_directory: &'a Path,

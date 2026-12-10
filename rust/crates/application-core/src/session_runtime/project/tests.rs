@@ -68,6 +68,9 @@ impl Fixture {
         }
     }
     fn paid_batch(&self) -> Queue {
+        self.paid_batch_with_first("Он вошёл в комнату.")
+    }
+    fn paid_batch_with_first(&self, first_translation: &str) -> Queue {
         let queue = Queue::new().unwrap();
         queue
             .add(
@@ -88,7 +91,7 @@ impl Fixture {
         let first = prepared[0]["provider_html"]
             .as_str()
             .unwrap()
-            .replace("他走进房间。", "Он вошёл в комнату.");
+            .replace("他走进房间。", first_translation);
         let second = prepared[1]["provider_html"]
             .as_str()
             .unwrap()
@@ -123,6 +126,8 @@ impl Fixture {
             overwrite: false,
             allow_provider: false,
             semantic_audit_enabled: true,
+            continue_audits: false,
+            targeted_repair_enabled: false,
             glossary: Vec::new(),
             versions: Vec::new(),
             authority: json!({"status":"EMPTY_EXPECTED"}),
@@ -195,3 +200,4 @@ async fn local_only_fresh_task_remains_pending_without_provider() {
 }
 
 mod audit;
+mod continuation;

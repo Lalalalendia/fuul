@@ -224,6 +224,15 @@ impl QualityStore {
         if read_snapshot(&tx, expected.revision)?.as_ref() != Some(expected) {
             return Ok(None);
         }
+        // A successful retry supersedes only the previous infrastructure
+        // warning; semantic findings and all historical evidence remain.
+        if expected.row()["quality_status"] == "audit_unavailable" && audit["completed"] == true {
+            tx.execute(
+                "UPDATE quality_findings SET resolved_at=?1 WHERE revision_id=?2
+                 AND check_code='SEMANTIC_AUDIT_UNAVAILABLE' AND resolved_at IS NULL",
+                params![now, expected.revision],
+            )?;
+        }
         let ids = persist_audit(&tx, expected.revision, audit, now)?;
         tx.commit()?;
         Ok(Some(ids))
