@@ -1,10 +1,10 @@
 //! Original worker error policy, bounded transient retries and key rotation.
+use super::super::snapshot::wall_time;
+use super::{WorkerContext, WorkerExit};
 use crate::{
     types::{Error, Result},
     worker_lifecycle::FailureSettings,
 };
-use super::{WorkerContext, WorkerExit};
-use super::super::snapshot::wall_time;
 use serde_json::{json, Value};
 use std::time::Duration;
 

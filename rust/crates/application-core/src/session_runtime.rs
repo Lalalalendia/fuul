@@ -10,8 +10,7 @@ mod worker;
 
 pub use context::ContextSettings;
 pub use control::SessionControl;
-pub use fuul_storage_core::project_store::GlossaryProject;
-pub use glossary::GlossarySettings;
+pub use glossary::{GlossaryProject, GlossarySettings};
 pub use manager::SessionRuntime;
 pub use project::config::ProjectSettings;
 pub use raw_text::RawTextSettings;

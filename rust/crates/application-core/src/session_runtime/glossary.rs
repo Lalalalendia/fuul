@@ -12,7 +12,7 @@ use fuul_storage_core::queue::Queue;
 use serde_json::Value;
 use std::time::Duration;
 
-pub use config::GlossarySettings;
+pub use config::{GlossaryProject, GlossarySettings};
 
 pub(super) struct GlossaryDriver {
     settings: GlossarySettings,
