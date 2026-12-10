@@ -7,7 +7,7 @@ use crate::{
     project_store::base::{one, ProjectStore},
     Result,
 };
-use rusqlite::{params, TransactionBehavior};
+use rusqlite::{params, Connection, TransactionBehavior};
 
 const UNCERTAIN: &str = "AD_WRITE_UNCERTAIN";
 
@@ -62,24 +62,7 @@ impl ProjectStore {
             return Err("missing advertisement write intent".into());
         }
         let id = existing["id"].as_i64().ok_or("missing ad journal ID")?;
-        let current = pool::projects(&tx, task.account)?;
-        let mut stale = a["ads_settings_revision"] != task.revision;
-        let mut ids = Vec::new();
-        for item in &task.chosen {
-            let pid = item["id"].as_i64().ok_or("missing advertised ID")?;
-            if let Some(live) = current.iter().find(|r| r["id"] == pid) {
-                if fuul_source_core::advertising::pool_reason(live, "all", 0, true).is_empty() {
-                    ids.push(pid);
-                } else {
-                    stale = true;
-                }
-                let (_, normalized) =
-                    fuul_source_core::advertising::build(&[live.clone()], &task.url, 1)?;
-                stale |= normalized.first() != Some(item);
-            } else {
-                stale = true;
-            }
-        }
+        let (ids, stale) = verified_mapping(&tx, task, a["ads_settings_revision"] != task.revision)?;
         tx.execute("UPDATE chapter_ads SET ad_html=?,chapter_url=?,needs_regen=?,last_action=?,last_error='',
             updated_at=CURRENT_TIMESTAMP WHERE id=?",params![task.html,task.url,i64::from(stale),action,id])?;
         tx.execute(
@@ -93,4 +76,26 @@ impl ProjectStore {
         tx.commit()?;
         Ok(id)
     }
+}
+
+fn verified_mapping(conn: &Connection, task: &AdTask, stale: bool) -> Result<(Vec<i64>, bool)> {
+    let current = pool::projects(conn, task.account)?;
+    let mut stale = stale;
+    let mut ids = Vec::new();
+    for item in &task.chosen {
+        let pid = item["id"].as_i64().ok_or("missing advertised ID")?;
+        if let Some(live) = current.iter().find(|r| r["id"] == pid) {
+            if fuul_source_core::advertising::pool_reason(live, "all", 0, true).is_empty() {
+                ids.push(pid);
+            } else {
+                stale = true;
+            }
+            let (_, normalized) =
+                fuul_source_core::advertising::build(&[live.clone()], &task.url, 1)?;
+            stale |= normalized.first() != Some(item);
+        } else {
+            stale = true;
+        }
+    }
+    Ok((ids, stale))
 }

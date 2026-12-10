@@ -2,7 +2,7 @@
 mod patch;
 use super::pool;
 use crate::{project_store::base::ProjectStore, Result};
-use rusqlite::{params, TransactionBehavior};
+use rusqlite::{params, Connection, TransactionBehavior};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
@@ -30,31 +30,9 @@ impl ProjectStore {
         if !matches!(mode, "all" | "new") || !(0..=2_147_483_647).contains(&minimum) {
             return Err("invalid advertising pool settings".into());
         }
-        let mut pool_changed = mode != old_mode || (mode == "new" && minimum != old_min);
-        let mut changed = 0usize;
-        let mut titles = Vec::new();
-        let mut excluded = Vec::new();
-        let mut seen = HashSet::new();
-        for change in &settings.projects {
-            let id = change["id"]
-                .as_i64()
-                .filter(|n| *n > 0)
-                .ok_or("invalid project patch ID")?;
-            if !seen.insert(id) {
-                return Err("duplicate project patch".into());
-            }
-            let delta = patch::apply(&tx, account, id, change, mode, minimum)?;
-            if delta.changed {
-                changed += 1;
-            }
-            if delta.title {
-                titles.push(id);
-            }
-            if delta.excluded {
-                excluded.push(id);
-            }
-            pool_changed |= delta.membership;
-        }
+        let (changed, titles, excluded, membership) =
+            apply_patches(&tx, account, mode, minimum, &settings.projects)?;
+        let pool_changed = mode != old_mode || (mode == "new" && minimum != old_min) || membership;
         if changed > 0 || mode != old_mode || minimum != old_min {
             tx.execute("UPDATE rulate_accounts SET ads_pool_mode=?,ads_new_min_book_id=?,
                 ads_settings_revision=ads_settings_revision+1,updated_at=CURRENT_TIMESTAMP WHERE id=?",
@@ -64,4 +42,39 @@ impl ProjectStore {
         tx.commit()?;
         Ok(json!({"changed_projects":changed,"marked_regen":marked}))
     }
+}
+
+fn apply_patches(
+    conn: &Connection,
+    account: i64,
+    mode: &str,
+    minimum: i64,
+    patches: &[Value],
+) -> Result<(usize, Vec<i64>, Vec<i64>, bool)> {
+    let mut pool_changed = false;
+    let mut changed = 0usize;
+    let mut titles = Vec::new();
+    let mut excluded = Vec::new();
+    let mut seen = HashSet::new();
+    for change in patches {
+        let id = change["id"]
+            .as_i64()
+            .filter(|n| *n > 0)
+            .ok_or("invalid project patch ID")?;
+        if !seen.insert(id) {
+            return Err("duplicate project patch".into());
+        }
+        let delta = patch::apply(conn, account, id, change, mode, minimum)?;
+        if delta.changed {
+            changed += 1;
+        }
+        if delta.title {
+            titles.push(id);
+        }
+        if delta.excluded {
+            excluded.push(id);
+        }
+        pool_changed |= delta.membership;
+    }
+    Ok((changed, titles, excluded, pool_changed))
 }
