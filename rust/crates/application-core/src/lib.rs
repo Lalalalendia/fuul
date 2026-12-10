@@ -1,6 +1,7 @@
 //! Session-owned Gemini attempt executor. A worker leases a key across tasks;
 //! this layer owns the request gates, never hidden retries or chapter writes.
 mod admission;
+pub mod boosty_publishing;
 pub mod browser_runtime;
 mod chapter_finalize;
 mod chapter_primary;
