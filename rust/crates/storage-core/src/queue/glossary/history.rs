@@ -1,5 +1,6 @@
 //! Canonical history is the original SQLite glossary_results table.
-use super::{complete, owned, Finalization, Queue};
+use super::super::{finalization::Finalization, state::Queue};
+use super::ownership::{complete, owned};
 use crate::Result;
 use fuul_source_core::{glossary_batch::decode_reply, glossary_discovery::validate_canonization};
 use rusqlite::{params, Connection};
@@ -15,15 +16,24 @@ pub struct CanonizationReply<'a> {
 }
 
 pub(super) fn mode(mode: &str) -> Result<()> {
-    if matches!(mode,"supplement"|"update"|"accumulate") {Ok(())} else {Err("unknown glossary merge mode".into())}
+    if matches!(mode, "supplement" | "update" | "accumulate") {
+        Ok(())
+    } else {
+        Err("unknown glossary merge mode".into())
+    }
 }
 
 pub(super) fn rows(conn: &Connection, mode_name: &str, raw: bool) -> Result<Vec<Value>> {
     mode(mode_name)?;
     let sql = if raw && mode_name == "accumulate" {
-        "SELECT original,rus,note,timestamp FROM glossary_results ORDER BY timestamp ASC,id ASC".to_owned()
+        "SELECT original,rus,note,timestamp FROM glossary_results ORDER BY timestamp ASC,id ASC"
+            .to_owned()
     } else {
-        let direction = if mode_name=="supplement" {"ASC"} else {"DESC"};
+        let direction = if mode_name == "supplement" {
+            "ASC"
+        } else {
+            "DESC"
+        };
         format!("WITH RankedTerms AS (
             SELECT id,original,rus,note,timestamp,ROW_NUMBER() OVER (
             PARTITION BY LOWER(TRIM(original)) ORDER BY timestamp {direction},id {direction}) rn
@@ -34,22 +44,25 @@ pub(super) fn rows(conn: &Connection, mode_name: &str, raw: bool) -> Result<Vec<
     let mut cursor = stmt.query([])?;
     let mut result = Vec::new();
     while let Some(row) = cursor.next()? {
-        result.push(json!({"original":row.get::<_,String>(0)?,"rus":row.get::<_,Option<String>>(1)?,
-            "note":row.get::<_,Option<String>>(2)?,"timestamp":row.get::<_,f64>(3)?}));
+        result.push(
+            json!({"original":row.get::<_,String>(0)?,"rus":row.get::<_,Option<String>>(1)?,
+            "note":row.get::<_,Option<String>>(2)?,"timestamp":row.get::<_,f64>(3)?}),
+        );
     }
     Ok(result)
 }
 
-fn prior(conn: &Connection, key: &str, task: &str, term: &Value) -> Result<(bool,bool)> {
+fn prior(conn: &Connection, key: &str, task: &str, term: &Value) -> Result<(bool, bool)> {
     let existing: bool = conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM glossary_results WHERE LOWER(TRIM(original))=?)",
-        [key],|row|row.get(0),
+        [key],
+        |row| row.get(0),
     )?;
     let duplicate: bool = conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM glossary_results WHERE LOWER(TRIM(original))=? AND task_id=? AND rus=? AND note=?)",
         params![key,task,term["rus"].as_str(),term["note"].as_str()],|row|row.get(0),
     )?;
-    Ok((existing,duplicate))
+    Ok((existing, duplicate))
 }
 
 fn save(conn: &Connection, expected: &Finalization, terms: &[Value], now: f64) -> Result<Value> {
@@ -57,14 +70,24 @@ fn save(conn: &Connection, expected: &Finalization, terms: &[Value], now: f64) -
     let mut updated = HashSet::new();
     let mut insert = Vec::new();
     let task = expected.parent();
-    let chapters = expected.payload()[2].as_array().ok_or("missing canonization chapters")?;
+    let chapters = expected.payload()[2]
+        .as_array()
+        .ok_or("missing canonization chapters")?;
     let chapters_json = serde_json::to_string(chapters)?;
     for term in terms {
-        let original = term["original"].as_str().ok_or("missing canonical original")?;
+        let original = term["original"]
+            .as_str()
+            .ok_or("missing canonical original")?;
         let key = original.trim().to_lowercase();
-        let (existing,duplicate) = prior(conn,&key,task,term)?;
-        if existing {updated.insert(key);} else {new.insert(key);}
-        if !duplicate {insert.push(term);}
+        let (existing, duplicate) = prior(conn, &key, task, term)?;
+        if existing {
+            updated.insert(key);
+        } else {
+            new.insert(key);
+        }
+        if !duplicate {
+            insert.push(term);
+        }
     }
     for term in insert {
         conn.execute(
@@ -77,10 +100,14 @@ fn save(conn: &Connection, expected: &Finalization, terms: &[Value], now: f64) -
 
 impl Queue {
     pub fn glossary_rows(&self, mode: &str, raw: bool) -> Result<Vec<Value>> {
-        self.read(|conn| rows(conn,mode,raw))
+        self.read(|conn| rows(conn, mode, raw))
     }
 
-    pub fn settle_glossary_canonization(&self, expected: &Finalization, reply: CanonizationReply<'_>) -> Result<Option<Value>> {
+    pub fn settle_glossary_canonization(
+        &self,
+        expected: &Finalization,
+        reply: CanonizationReply<'_>,
+    ) -> Result<Option<Value>> {
         if !reply.now.is_finite() {
             return Err("invalid glossary timestamp".into());
         }

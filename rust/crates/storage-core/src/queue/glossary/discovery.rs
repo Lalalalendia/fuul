@@ -1,5 +1,11 @@
 //! Save only source-evidenced entries from the exact owned discovery reply.
-use super::{complete, history, owned, phase, DiscoverySource, Finalization, Queue};
+use super::super::{finalization::Finalization, state::Queue};
+use super::{
+    history,
+    ownership::{complete, owned},
+    phase,
+    source::DiscoverySource,
+};
 use crate::Result;
 use fuul_source_core::{glossary_batch::decode_reply, glossary_discovery as g};
 use rusqlite::{params, Connection};
@@ -16,7 +22,10 @@ pub struct DiscoveryReply<'a> {
 }
 
 fn save(conn: &Connection, task: &str, candidates: &[Value], partial: bool) -> Result<()> {
-    conn.execute("DELETE FROM glossary_discovery_results WHERE task_id=?", [task])?;
+    conn.execute(
+        "DELETE FROM glossary_discovery_results WHERE task_id=?",
+        [task],
+    )?;
     for (index, candidate) in candidates.iter().enumerate() {
         let key = g::source_key(candidate["original"].as_str().ok_or("missing original")?);
         if key.is_empty() {
@@ -31,11 +40,20 @@ fn save(conn: &Connection, task: &str, candidates: &[Value], partial: bool) -> R
     Ok(())
 }
 
-fn settle(conn: &Connection, expected: &Finalization, source: &DiscoverySource, reply: DiscoveryReply<'_>) -> Result<Value> {
+fn settle(
+    conn: &Connection,
+    expected: &Finalization,
+    source: &DiscoverySource,
+    reply: DiscoveryReply<'_>,
+) -> Result<Value> {
     let (payload, partial) = decode_reply(reply.raw, reply.partial, reply.network_partial)?;
     let (valid, rejected) = g::validate_discovery(&payload, source.documents());
     let db = history::rows(conn, reply.mode, false)?;
-    let context = if reply.initial.is_empty() {db} else {g::merge(reply.initial,&db,reply.mode)};
+    let context = if reply.initial.is_empty() {
+        db
+    } else {
+        g::merge(reply.initial, &db, reply.mode)
+    };
     let (mut existing, new, skipped) = g::partition(&valid, &context, reply.non_terms);
     if reply.mode == "supplement" {
         existing.clear();
@@ -54,7 +72,10 @@ impl Queue {
     /// completion. Stale workers never write, and a failed commit leaves the
     /// original task available for retry of the retained reply.
     pub fn settle_glossary_discovery(
-        &self, expected: &Finalization, source: &DiscoverySource, reply: DiscoveryReply<'_>,
+        &self,
+        expected: &Finalization,
+        source: &DiscoverySource,
+        reply: DiscoveryReply<'_>,
     ) -> Result<Option<Value>> {
         history::mode(reply.mode)?;
         self.write(|tx| {

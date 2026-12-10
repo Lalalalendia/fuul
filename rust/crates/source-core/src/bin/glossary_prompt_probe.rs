@@ -23,7 +23,9 @@ fn run(v: &Value) -> Result<Value> {
     Ok(match s(v, "op") {
         "visible_source" => json!(fuul_source_core::glossary_batch::visible_source(text)),
         "decode_reply" => json!(fuul_source_core::glossary_batch::decode_reply(
-            text, v["partial"] == true, v["network_partial"] == true
+            text,
+            v["partial"] == true,
+            v["network_partial"] == true
         )?),
         "merge_occurrences" => {
             let rows: Vec<(Value, bool)> = serde_json::from_value(v["occurrences"].clone())?;

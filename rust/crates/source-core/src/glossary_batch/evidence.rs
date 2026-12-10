@@ -19,7 +19,10 @@ impl Contexts {
         let evidence = field(primary, "evidence").to_owned();
         Self {
             seen: HashSet::from([(chapter.clone(), evidence)]),
-            chapters: (!chapter.is_empty()).then_some(chapter).into_iter().collect(),
+            chapters: (!chapter.is_empty())
+                .then_some(chapter)
+                .into_iter()
+                .collect(),
             additional: Vec::new(),
         }
     }
@@ -33,7 +36,9 @@ impl Contexts {
         if !chapter.is_empty() {
             self.chapters.insert(chapter.to_owned());
         }
-        self.additional.push(json!({"type":field(candidate,"type"),"evidence":evidence,"chapter_path":chapter}));
+        self.additional.push(
+            json!({"type":field(candidate,"type"),"evidence":evidence,"chapter_path":chapter}),
+        );
     }
 
     fn fill(&mut self, occurrences: &[(Value, bool)], distinct_chapters: bool) {

@@ -16,13 +16,17 @@ fn prefix<T: DeserializeOwned>(text: &str) -> Option<(T, &str)> {
 
 fn entry(text: &str) -> Option<((String, Value), &str)> {
     let (key, rest) = prefix::<String>(text)?;
-    let rest = rest.trim_start_matches(char::is_whitespace).strip_prefix(':')?;
+    let rest = rest
+        .trim_start_matches(char::is_whitespace)
+        .strip_prefix(':')?;
     let (value, rest) = prefix::<Value>(rest)?;
     Some(((key, value), rest))
 }
 
 fn salvage(raw: &str) -> Result<OrderedObject> {
-    let mut rest = trim(raw).strip_prefix('{').ok_or("partial glossary reply is not a JSON object")?;
+    let mut rest = trim(raw)
+        .strip_prefix('{')
+        .ok_or("partial glossary reply is not a JSON object")?;
     let mut entries: OrderedObject = Vec::new();
     while let Some(((key, value), tail)) = entry(rest) {
         if let Some((_, old)) = entries.iter_mut().find(|(existing, _)| *existing == key) {
@@ -30,7 +34,10 @@ fn salvage(raw: &str) -> Result<OrderedObject> {
         } else {
             entries.push((key, value));
         }
-        let Some(next) = tail.trim_start_matches(char::is_whitespace).strip_prefix(',') else {
+        let Some(next) = tail
+            .trim_start_matches(char::is_whitespace)
+            .strip_prefix(',')
+        else {
             break;
         };
         rest = next;
@@ -43,7 +50,11 @@ fn salvage(raw: &str) -> Result<OrderedObject> {
 
 /// A network-interrupted response is deliberately not salvaged, even if it
 /// contains an apparently complete prefix. Other truncated JSON may be used.
-pub fn decode_reply(raw: &str, partial: bool, network_partial: bool) -> Result<(OrderedObject, bool)> {
+pub fn decode_reply(
+    raw: &str,
+    partial: bool,
+    network_partial: bool,
+) -> Result<(OrderedObject, bool)> {
     if network_partial {
         return Err("network partial glossary reply".into());
     }
