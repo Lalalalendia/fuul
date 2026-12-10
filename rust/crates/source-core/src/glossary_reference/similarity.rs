@@ -34,8 +34,18 @@ pub(super) fn token_set_ratio(a: &str, b: &str) -> f64 {
     if !common.is_empty() && (common.len() == a.len() || common.len() == b.len()) {
         return 100.0;
     }
-    let left = common.iter().copied().chain(a.difference(&b).copied()).collect::<Vec<_>>().join(" ");
-    let right = common.iter().copied().chain(b.difference(&a).copied()).collect::<Vec<_>>().join(" ");
+    let left = common
+        .iter()
+        .copied()
+        .chain(a.difference(&b).copied())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let right = common
+        .iter()
+        .copied()
+        .chain(b.difference(&a).copied())
+        .collect::<Vec<_>>()
+        .join(" ");
     let intersection = common.join(" ");
     ratio(&left, &right)
         .max(ratio(&intersection, &left))

@@ -92,7 +92,9 @@ fn canonization(
             let initial = config
                 .get("reference_glossary_list")
                 .unwrap_or(&config["initial_glossary_list"]);
-            let mode = config["glossary_merge_mode"].as_str().unwrap_or("supplement");
+            let mode = config["glossary_merge_mode"]
+                .as_str()
+                .unwrap_or("supplement");
             let merged = if rows(initial).is_empty() {
                 db.to_vec()
             } else {

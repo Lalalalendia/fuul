@@ -25,7 +25,12 @@ fn stem(word: &str) -> &str {
 fn ordered_term(term: &str) -> String {
     words(&nfkc(term))
         .iter()
-        .filter(|w| !matches!(w.as_str(), "the" | "a" | "an" | "to" | "in" | "on" | "of" | "for" | "with" | "am" | "i"))
+        .filter(|w| {
+            !matches!(
+                w.as_str(),
+                "the" | "a" | "an" | "to" | "in" | "on" | "of" | "for" | "with" | "am" | "i"
+            )
+        })
         .map(|w| stem(w))
         .filter(|w| !w.is_empty())
         .collect::<Vec<_>>()
@@ -87,13 +92,15 @@ impl Term {
         let length = self.len as f64;
         let ratio = 0.94;
         let leeway = 1.0 - ratio;
-        if size < length * (ratio - leeway * 0.5)
-            || size > length * (1.0 + leeway * 0.5) * 1.2
-        {
+        if size < length * (ratio - leeway * 0.5) || size > length * (1.0 + leeway * 0.5) * 1.2 {
             return None;
         }
         let actual = counts(&joined);
-        let shared = self.counts.keys().filter(|c| actual.contains_key(c)).count();
+        let shared = self
+            .counts
+            .keys()
+            .filter(|c| actual.contains_key(c))
+            .count();
         if (shared as f64) / (self.counts.len() as f64) < ratio * 0.75 {
             return None;
         }
@@ -117,7 +124,10 @@ impl Term {
             return true;
         }
         let expanded_start = anchor.saturating_sub(2);
-        let expanded_end = anchor.saturating_add(self.words.len()).saturating_add(2).min(text.len());
+        let expanded_end = anchor
+            .saturating_add(self.words.len())
+            .saturating_add(2)
+            .min(text.len());
         token_set_ratio(&self.clean, &text[expanded_start..expanded_end].join(" ")) + 5.0 >= 94.0
     }
 

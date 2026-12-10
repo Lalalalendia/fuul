@@ -21,11 +21,15 @@ fn entries(rows: &[Value]) -> Vec<(String, Value)> {
 }
 
 fn value(row: &Value, key: &str, default: &str) -> Value {
-    row.get(key).cloned().unwrap_or_else(|| Value::String(default.into()))
+    row.get(key)
+        .cloned()
+        .unwrap_or_else(|| Value::String(default.into()))
 }
 
 fn advisory(row: &Value) -> bool {
-    row["authority"].as_str().is_some_and(|s| s.trim().eq_ignore_ascii_case("advisory"))
+    row["authority"]
+        .as_str()
+        .is_some_and(|s| s.trim().eq_ignore_ascii_case("advisory"))
 }
 
 fn py_string(v: &Value) -> String {
@@ -63,10 +67,18 @@ fn warning(original: &str, rus: &Value) -> Option<String> {
             .map(|c| c.to_string())
             .collect();
         if !missing.is_empty() {
-            warnings.push(format!("Structural mismatch (check symbols: {}).", missing.join(" ")));
+            warnings.push(format!(
+                "Structural mismatch (check symbols: {}).",
+                missing.join(" ")
+            ));
         }
     }
-    (!warnings.is_empty()).then(|| format!("{} Fix if error, ignore if intentional.", warnings.join(" ")))
+    (!warnings.is_empty()).then(|| {
+        format!(
+            "{} Fix if error, ignore if intentional.",
+            warnings.join(" ")
+        )
+    })
 }
 
 fn json_line(key: &str, row: &Value, update: bool) -> String {
@@ -87,7 +99,11 @@ fn json_line(key: &str, row: &Value, update: bool) -> String {
             fields.push(("__WARNING__", Value::String(warning)));
         }
     }
-    let body = fields.iter().map(|(k, v)| format!("\"{k}\": {v}")).collect::<Vec<_>>().join(", ");
+    let body = fields
+        .iter()
+        .map(|(k, v)| format!("\"{k}\": {v}"))
+        .collect::<Vec<_>>()
+        .join(", ");
     format!("  {}: {{{body}}}", Value::String(key.to_owned()))
 }
 
@@ -106,7 +122,10 @@ pub fn format_reference(rows: &[Value], text: &str, settings: &Value) -> (String
             } else if advisory(row) {
                 None
             } else {
-                row["rus"].as_str().filter(|s| !s.is_empty()).map(|rus| format!("* \"{key}\": \"{rus}\""))
+                row["rus"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .map(|rus| format!("* \"{key}\": \"{rus}\""))
             }
         })
         .collect();

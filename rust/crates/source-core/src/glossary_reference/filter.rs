@@ -12,7 +12,11 @@ pub(super) fn select(keys: &[String], text: &str) -> HashSet<String> {
     }
     let mut found = candidate_matches(keys, text);
     if !found.is_empty() {
-        let wall = found.iter().map(String::as_str).collect::<Vec<_>>().join("\0");
+        let wall = found
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join("\0");
         for key in keys {
             if wall.contains(key) {
                 found.insert(key.clone());
