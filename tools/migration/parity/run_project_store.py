@@ -14,7 +14,7 @@ def normalize(value):
     # Timestamps may differ by seconds across independent processes. Preserve
     # empty/nonempty state and all other data.
     if isinstance(value,dict):
-        return {k: ("<timestamp>" if v else v) if k in {"created_at","updated_at","edited_at","translated_at","translation_edited_at","normalized_at","published_at","fetched_at","rescued_at","rulate_bookmark_checked_at","rulate_metadata_checked_at"} else json.loads(v) if k=="plan_json" and isinstance(v,str) else normalize(v) for k,v in value.items()}
+        return {k: ("<timestamp>" if v else v) if k in {"created_at","updated_at","edited_at","translated_at","translation_edited_at","normalized_at","published_at","fetched_at","rescued_at","rulate_bookmark_checked_at","rulate_metadata_checked_at","last_level_sync_at","discovered_at","confirmed_at"} else json.loads(v) if k=="plan_json" and isinstance(v,str) else normalize(v) for k,v in value.items()}
     if isinstance(value,list):return [normalize(v) for v in value]
     return value
 def publication_fixture(store,v):
@@ -66,11 +66,48 @@ def sync_fixture(store,v):
         store.apply_rulate_text_sync_batch(pid,failures=[(v["remote"],v["error"])])
     return store.rulate_sync_counts(pid)
 
+def boosty_fixture(store,v):
+    from datetime import datetime
+    from dataclasses import asdict
+    from full_cycle_app.boosty.builder import build_post_plan
+    from full_cycle_app.boosty.service import BoostyPlanningService
+    op=v["op"]
+    if op=="boosty_account":return store.ensure_boosty_account(creator_slug=v["slug"],profile_dir=v["profile"])
+    if op=="boosty_auth":return store.set_boosty_account_auth_status(v["account"],v["status"])
+    if op=="boosty_levels":return store.replace_boosty_subscription_levels(account_id=v["account"],levels=v["levels"])
+    if op=="boosty_plan":
+        settings=dict(v["settings"]);settings["first_publish_at"]=datetime.fromisoformat(settings["first_publish_at"])
+        posts=build_post_plan(chapter_rows=v["rows"],**settings)
+        return store.merge_boosty_post_plan(project_id=settings["project_id"],posts=posts)
+    if op=="boosty_preview":
+        settings=dict(v["settings"]);settings["first_publish_at"]=datetime.fromisoformat(settings["first_publish_at"])
+        settings.pop("project_source_id");settings.pop("book_title")
+        posts=BoostyPlanningService(store).preview_project(start_chapter_index=v["start"],end_chapter_index=v.get("end"),**settings)
+        result=[asdict(p) for p in posts]
+        for p in result:p["scheduled_at"]=p["scheduled_at"].isoformat(timespec="minutes")
+        return json.loads(json.dumps(result,ensure_ascii=False))
+    if op=="boosty_upload":
+        pid=v["post"];row=store.get_boosty_post(pid)
+        if not row or row["account_id"]!=v["account"] or row["status"]!="ready" or row["remote_url"]:
+            raise ValueError("fixture admission")
+        store.set_boosty_post_status(pid,status="uploading")
+        outcome=v["outcome"]
+        if outcome=="uncertain":store.set_boosty_post_status(pid,status="uncertain",last_error="fixture review")
+        elif outcome=="cancelled":store.set_boosty_post_status(pid,status="ready")
+        elif outcome=="failed":store.set_boosty_post_status(pid,status="failed",last_error="fixture form error",increment_retry=True)
+        elif outcome=="scheduled":store.set_boosty_post_status(pid,status="scheduled",remote_url=v["url"],confirmation_method="browser")
+        return store.get_boosty_post(pid)
+    if op=="boosty_recover":return store.recover_interrupted_boosty_posts()
+    if op=="boosty_retry":return store.retry_boosty_post_after_review(v["post"])
+    if op=="boosty_posts":return store.list_boosty_posts(project_id=v["project"])
+    raise ValueError(op)
+
 def run_python(store,v):
     op=v["op"]
     if op=="publication_fixture":return publication_fixture(store,v)
     if op=="reupload_fixture":return reupload_fixture(store,v)
     if op in {"sync_toc","sync_text"}:return sync_fixture(store,v)
+    if op.startswith("boosty_"):return boosty_fixture(store,v)
     if op=="accounts":return store.list_accounts()
     if op=="add_account":return store.add_account(login=v["login"],site_user_id=v["site_id"],account_url=v["url"],user_agent=v["agent"])
     if op=="projects":return store.list_project_ids(v.get("account"))
@@ -281,6 +318,30 @@ def main():
             dict(op="sync_text",project=project,account=account,remote=504,success=True,html="<p>Сохранённый текст пролога.</p>"),
             dict(op="sync_toc",project=project,account=account,snapshot=dict(snapshot,genres=None,tags=None,bookmark_count=None)),
         ])
+        settings=dict(project_id=project,account_id=1,project_source_id=source,book_title="Первая книга",
+            first_part_number=1,first_publish_at="2027-01-10T18:00",interval_days=2,
+            access_mode="subscribers",subscription_level_id=1,char_limit=90000,max_chapters_per_part=2)
+        boosty_rows=[dict(chapter_index=i,translated_text=f"Глава {i}\n\nТекст {i}",translated_html=f"<h2>Глава {i}</h2><p>Текст {i}</p>") for i in range(1,5)]
+        commands.extend([
+            dict(op="boosty_account",slug="fixture-creator",profile="fixture-profile"),
+            dict(op="boosty_auth",account=1,status="authorized"),
+            dict(op="boosty_levels",account=1,levels=[dict(name="Базовый",price_text="100 ₽",remote_key="level1"),dict(name="Премиум",price_text="200 ₽",remote_key="level2")]),
+            dict(op="boosty_plan",settings=settings,rows=boosty_rows),
+            dict(op="boosty_plan",settings=settings,rows=boosty_rows),
+            dict(op="boosty_plan",settings=dict(settings,first_part_number=3),rows=boosty_rows),
+            dict(op="boosty_upload",account=1,post=1,outcome="cancelled"),
+            dict(op="boosty_upload",account=1,post=1,outcome="scheduled",url="https://boosty.to/fixture-creator/posts/abcdef1234"),
+            dict(op="boosty_upload",account=1,post=1,outcome="interrupted"),
+            dict(op="boosty_upload",account=1,post=2,outcome="interrupted"),
+            dict(op="boosty_recover"),
+            dict(op="boosty_posts",project=project),
+            dict(op="boosty_retry",post=2),
+            dict(op="boosty_upload",account=1,post=2,outcome="uncertain"),
+            dict(op="boosty_retry",post=2),
+            dict(op="boosty_upload",account=1,post=2,outcome="failed"),
+            dict(op="boosty_levels",account=1,levels=[dict(name="Базовый",price_text="120 ₽",remote_key="level1")]),
+            dict(op="boosty_levels",account=1,levels=[]),
+        ])
         expected=[];store=ProjectStore(py)
         for command in commands:
             try:expected.append({"ok":True,"value":normalize(run_python(store,command))})
@@ -320,11 +381,11 @@ def main():
         assert check.get_automation_run(1)["status"]=="completed"
         assert check.get_source_chapter(source,7) is None
         check.close()
-        tables=("rulate_accounts","projects","project_sources","source_chapters","project_glossary","automation_project_state","automation_runs","automation_run_events","rulate_chapters","source_rulate_links","project_runtime_summary","rulate_rescued_chapters")
+        tables=("rulate_accounts","projects","project_sources","source_chapters","project_glossary","automation_project_state","automation_runs","automation_run_events","rulate_chapters","source_rulate_links","project_runtime_summary","rulate_rescued_chapters","boosty_accounts","boosty_subscription_levels","boosty_posts","boosty_post_chapters","boosty_publish_events")
         with closing(sqlite3.connect(py)) as a,closing(sqlite3.connect(rs)) as b:
             a.row_factory=b.row_factory=sqlite3.Row
             for table in tables:
-                order="project_id, rulate_chapter_id" if table=="rulate_rescued_chapters" else "project_id" if table in {"automation_project_state","project_runtime_summary"} else "id"
+                order="boosty_post_id, position" if table=="boosty_post_chapters" else "project_id, rulate_chapter_id" if table=="rulate_rescued_chapters" else "project_id" if table in {"automation_project_state","project_runtime_summary"} else "id"
                 left=normalize([dict(r) for r in a.execute(f"SELECT * FROM {table} ORDER BY {order}")])
                 right=normalize([dict(r) for r in b.execute(f"SELECT * FROM {table} ORDER BY {order}")])
                 assert left==right,(table,left,right)

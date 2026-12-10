@@ -19,7 +19,12 @@ impl ProjectStore{
         let tx=self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let rows=query(&tx,"SELECT id FROM boosty_posts WHERE status='uploading'",[])?;
         for row in &rows{
-            finish(&tx,row["id"].as_i64().ok_or("invalid post ID")?,"uncertain","interrupted upload; verify remote post","","",0)?;
+            let id=row["id"].as_i64().ok_or("invalid post ID")?;
+            changed(tx.execute("UPDATE boosty_posts SET status='uncertain',
+                last_error='Программа завершилась во время отправки; проверьте Boosty перед повтором',
+                updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='uploading'",[id])?,"upload recovery lost")?;
+            tx.execute("INSERT INTO boosty_publish_events(boosty_post_id,event,details)
+                VALUES(?,'recovered_uncertain','interrupted')",[id])?;
         }
         tx.commit()?;Ok(rows.len())
     }

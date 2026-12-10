@@ -112,11 +112,48 @@ fn sync_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> {
     store.rulate_sync_counts(project)
 }
 
+fn boosty_fixture(store: &mut ProjectStore,v:&Value)->Result<Value>{
+    use fuul_source_core::boosty::{build_plan,PlanSettings};
+    use fuul_storage_core::project_store::boosty::{Outcome,PreviewRequest};
+    match text(v,"op")?{
+        "boosty_account"=>store.ensure_boosty_account(text(v,"slug")?,text(v,"profile")?),
+        "boosty_auth"=>{store.boosty_auth_status(id(v,"account")?,text(v,"status")?)?;Ok(Value::Null)}
+        "boosty_levels"=>Ok(json!(store.replace_boosty_levels(id(v,"account")?,v["levels"].as_array().ok_or("missing levels")?)?)),
+        "boosty_plan"=> {
+            let settings:PlanSettings=serde_json::from_value(v["settings"].clone())?;
+            let posts=build_plan(&settings,v["rows"].as_array().ok_or("missing rows")?)?;
+            Ok(json!(store.merge_boosty_plan(settings.project_id,&posts)?))
+        }
+        "boosty_preview"=>{
+            let settings:PlanSettings=serde_json::from_value(v["settings"].clone())?;
+            Ok(json!(store.preview_boosty(&PreviewRequest{settings,start:id(v,"start")?,end:v["end"].as_i64()})?))
+        }
+        "boosty_upload"=>{
+            let claim=store.claim_boosty_post(id(v,"post")?,id(v,"account")?)?;
+            match text(v,"outcome")?{
+                "interrupted"=>{},
+                "uncertain"=>store.finish_boosty_post(&claim,Outcome::Uncertain("fixture review"))?,
+                "cancelled"=>store.finish_boosty_post(&claim,Outcome::CancelledBeforeClick)?,
+                "failed"=>store.finish_boosty_post(&claim,Outcome::FailedBeforeClick("fixture form error"))?,
+                "scheduled"=>store.finish_boosty_post(&claim,Outcome::Confirmed{url:text(v,"url")?,scheduled:true})?,
+                _=>return Err("unknown fixture outcome".into()),
+            }
+            store.boosty_post(id(v,"post")?)
+        }
+        "boosty_recover"=>Ok(json!(store.recover_boosty_uploads()?)),
+        "boosty_retry"=>{store.retry_boosty_after_review(id(v,"post")?,true)?;Ok(Value::Null)}
+        "boosty_posts"=>Ok(json!(store.boosty_posts(id(v,"project")?)?)),
+        _=>Err("unknown Boosty fixture".into())
+    }
+}
+
 fn execute(store: &mut ProjectStore, v: &Value) -> Result<Value> {
     Ok(match text(v, "op")? {
         "publication_fixture" => publication_fixture(store, v)?,
         "reupload_fixture" => reupload_fixture(store, v)?,
         "sync_toc" | "sync_text" => sync_fixture(store, v)?,
+        "boosty_account" | "boosty_auth" | "boosty_levels" | "boosty_plan" | "boosty_preview" |
+        "boosty_upload" | "boosty_recover" | "boosty_retry" | "boosty_posts" => boosty_fixture(store,v)?,
         "accounts" => json!(store.list_accounts()?),
         "add_account" => json!(store.add_account(
             text(v, "login")?,

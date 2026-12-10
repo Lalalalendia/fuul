@@ -7,12 +7,12 @@ use serde_json::Value;
 use std::collections::HashSet;
 
 pub(super) fn level(conn:&Connection,account:i64,level:Option<i64>,access:&str)->Result<()>{
-    if !matches!(access,"public"|"subscribers"|"level"){return Err("unsupported Boosty access mode".into());}
+    if !matches!(access,"public"|"subscribers"|"subscribers_or_once"|"once"){return Err("unsupported Boosty access mode".into());}
     if let Some(id)=level{
         let row=one(conn,"SELECT account_id,active FROM boosty_subscription_levels WHERE id=?",[id])?;
         if row["account_id"]!=account || row["active"]!=1{return Err("inactive or foreign subscription level".into());}
     }
-    if access=="level" && level.is_none(){return Err("subscription level required".into());}
+    if matches!(access,"subscribers"|"subscribers_or_once") && level.is_none(){return Err("subscription level required".into());}
     Ok(())
 }
 fn validate(conn:&Connection,project:i64,account:i64,post:&PlannedPost)->Result<()>{

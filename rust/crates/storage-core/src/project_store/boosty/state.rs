@@ -60,6 +60,9 @@ impl ProjectStore{
         };
         if !url.is_empty() && !one(&tx,"SELECT id FROM boosty_posts WHERE remote_url=? AND id<>?",
             params![url,id])?.is_null(){return Err("remote Boosty post already linked".into());}
+        if !url.is_empty() && !one(&tx,"SELECT id FROM boosty_external_posts WHERE remote_url=?",[&url])?.is_null(){
+            return Err("remote Boosty post already linked externally".into());
+        }
         transitions::finish(&tx,id,status,error,&url,method,retry)?;
         tx.commit()?;Ok(())
     }
