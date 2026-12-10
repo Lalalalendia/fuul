@@ -31,6 +31,7 @@ pub mod glossary_batch;
 pub mod glossary_discovery;
 pub mod glossary_enforcement;
 pub mod glossary_matcher;
+pub mod glossary_reference;
 mod html_dom;
 mod html_markers;
 mod html_media;

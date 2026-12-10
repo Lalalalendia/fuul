@@ -81,6 +81,9 @@ fn run(v: &Value) -> Result<Value> {
         "discovery_prompt" => {
             p::discovery_prompt(s(v, "documents_json"), settings, glossary, system)?
         }
+        "reference_format" => json!(fuul_source_core::glossary_reference::format_reference(
+            glossary, text, settings
+        )),
         "generation_prompt" => p::generation_prompt(
             text,
             settings,

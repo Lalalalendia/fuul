@@ -111,6 +111,33 @@ pub struct Match {
     pub end: usize,
     pub original: String,
 }
+/// Legacy candidate search, distinct from strict source-owned binding spans.
+pub fn candidate_matches(keys: &[String], text: &str) -> HashSet<String> {
+    let normalized = nfkc(text);
+    let mut cjk = Trie::new(false, false, false);
+    let mut alpha = Trie::new(true, true, true);
+    for original in keys {
+        if trim(original).is_empty() {
+            continue;
+        }
+        let norm = nfkc(original);
+        if norm.chars().any(language_cjk) {
+            let clean: String = norm.chars().filter(|c| is_word(*c)).collect();
+            if !clean.is_empty() {
+                cjk.insert(&clean, original);
+            }
+        } else {
+            alpha.insert(&norm, original);
+        }
+    }
+    let wall: Vec<char> = normalized.chars().filter(|c| is_word(*c)).collect();
+    let raw: Vec<char> = normalized.chars().collect();
+    let mut found = Vec::new();
+    cjk.matches(&wall, 0, &mut found);
+    alpha.matches(&raw, 0, &mut found);
+    found.into_iter().map(|m| m.original).collect()
+}
+
 pub struct Matcher {
     keys: HashSet<String>,
     groups: Vec<Trie>,

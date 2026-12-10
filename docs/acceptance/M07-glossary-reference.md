@@ -1,0 +1,5 @@
+# M07 canonization reference filter — candidate
+
+The original ContextManager calls SmartGlossaryFilter at threshold 94, with Jieba disabled and embedded subterms enabled. Port the legacy candidate clean-wall search (separate from strict binding spans), nested-term expansion, fixed-profile ordered morphology, sliding window frequency gate and RapidFuzz-style token-set scoring. CJK at this profile retains anchors without segmentation or similarity-map expansion. Preserve advisory markers and exclusion from no-notes mode, update diagnostics, original row order and duplicate-key replacement. Sort structural-warning symbols for deterministic output (Python set order varies).
+
+The admitted glossary worker now automatically formats canonization reference rows unless an explicit caller override is supplied. No dependency, schema, Python baseline or live API changes. Candidate parity: 36 direct calls to the frozen original formatter/SmartGlossaryFilter in the existing Linux/Windows probe. Full generic threshold/Jieba/similarity-map modes, exotic Unicode/pattern ties, legacy difflib backend parity, load tests and manager dispatch remain unaccepted. CI pending.
