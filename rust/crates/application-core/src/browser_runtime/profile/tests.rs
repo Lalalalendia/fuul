@@ -66,3 +66,40 @@ fn uncertain_or_unmarked_profile_is_not_destroyed() {
     assert!(Profile::acquire(&f.0, f.1, "owner").is_err());
     assert_eq!(fs::read(path.join(".lock")).unwrap(), lock);
 }
+
+#[test]
+fn explicit_legacy_profile_preserves_marker_data_and_lock() {
+    let f = Fixture::new();
+    let path = f.0.join("boosty_creator");
+    assert!(Profile::acquire_existing(&path, f.1).is_err());
+    assert!(!path.exists());
+    fs::create_dir(&path).unwrap();
+    let marker = path.join(".my_project_profile.json");
+    let payload = format!(r#"{{"schema":1,"account_id":{},"created_at":"legacy"}}"#, f.1);
+    fs::write(&marker, &payload).unwrap();
+    let data = path.join("existing-session");
+    fs::write(&data, b"preserve").unwrap();
+    let profile = Profile::acquire_existing(&path, f.1).unwrap();
+    assert_eq!(profile.path, path.canonicalize().unwrap());
+    assert!(Profile::acquire_existing(&path, f.1).is_err());
+    assert!(Profile::acquire_existing(&path, f.1 + 1_000_000).is_err());
+    drop(profile);
+    assert!(Profile::acquire_existing(&path, f.1 + 1_000_000).is_err());
+    assert_eq!(fs::read_to_string(marker).unwrap(), payload);
+    assert_eq!(fs::read(data).unwrap(), b"preserve");
+    assert!(!path.join(".lock").exists());
+    assert!(Profile::acquire_existing(&path, f.1).is_ok());
+}
+
+#[test]
+fn explicit_unmarked_nonempty_profile_is_never_reset() {
+    let f = Fixture::new();
+    let path = f.0.join("boosty_unmarked");
+    fs::create_dir(&path).unwrap();
+    let data = path.join("existing-session");
+    fs::write(&data, b"preserve").unwrap();
+    assert!(Profile::acquire_existing(&path, f.1).is_err());
+    assert_eq!(fs::read(data).unwrap(), b"preserve");
+    assert!(!path.join(".my_project_profile.json").exists());
+    assert!(!path.join(".lock").exists());
+}
