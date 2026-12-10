@@ -5,7 +5,10 @@ use crate::{
     types::{Error, Execution, Request, Result},
 };
 use fuul_source_core::{epub_batch::BatchGlossary, quality::repair};
-use fuul_storage_core::quality_store::{QualityStore, RepairDraft, RepairVerification};
+use fuul_storage_core::{
+    quality_store::{QualityStore, RepairDraft, RepairVerification},
+    queue::{Finalization, Queue, RepairTaskReply},
+};
 use serde_json::{json, Value};
 
 pub struct RepairGeneration {
@@ -44,6 +47,22 @@ impl VerifyReport {
     pub fn result(&self) -> &Value {
         &self.result
     }
+    /// Commit only while the original queue claim is still owned.
+    pub fn persist_owned(
+        &self,
+        queue: &Queue,
+        expected: &Finalization,
+        project: &std::path::Path,
+        now: f64,
+    ) -> Result<Value> {
+        let transient = matches!(self.result["attempt"]["kind"].as_str(),
+            Some("TEMPORARY_LIMIT" | "NETWORK" | "TRANSPORT_STALLED"))
+            || self.result["attempt"]["status"] == "transport_error";
+        queue.save_owned_repair_verdict(expected,project,RepairTaskReply {
+            verification:&self.context,raw:self.raw.as_deref(),error:self.error.as_deref(),transient,now,
+        }).map_err(|_|Error::Storage).map(|result|result.unwrap_or_else(||json!({"status":"STALE_OWNER"})))
+    }
+
     pub fn persist(&self, store: &mut QualityStore, now: f64) -> Result<Value> {
         store
             .save_repair_verdict(
@@ -206,6 +225,8 @@ async fn verify(
         result: json!({"verification":result,"attempt":attempt}),
     })
 }
+
+pub mod continuation;
 
 #[cfg(test)]
 mod tests;
