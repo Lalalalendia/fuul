@@ -1,6 +1,7 @@
 //! Python-compatible in-memory translation queue and recovery snapshots.
 mod batch;
 mod checkpoint;
+pub mod context_tasks;
 mod chunk_assembly;
 mod chunk_recovery;
 mod chunk_rows;

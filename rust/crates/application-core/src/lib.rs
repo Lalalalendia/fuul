@@ -5,6 +5,7 @@ mod chapter_finalize;
 mod chapter_primary;
 mod chapter_publish;
 mod chapter_residual;
+pub mod context_worker;
 mod debt_dispatch;
 mod executor;
 pub mod glossary_worker;
