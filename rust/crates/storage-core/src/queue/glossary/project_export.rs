@@ -12,6 +12,7 @@ pub struct GlossaryExport {
     rows: Vec<Value>,
     paths: Vec<String>,
     scope: String,
+    mode: String,
 }
 
 impl GlossaryExport {
@@ -29,6 +30,10 @@ impl GlossaryExport {
 
     pub fn scope(&self) -> &str {
         &self.scope
+    }
+
+    pub fn mode(&self) -> &str {
+        &self.mode
     }
 }
 
@@ -136,6 +141,7 @@ impl Queue {
                 rows: history::rows(conn, mode, true)?,
                 paths: paths(conn)?,
                 scope: scope.to_owned(),
+                mode: mode.to_owned(),
             })
         })
     }

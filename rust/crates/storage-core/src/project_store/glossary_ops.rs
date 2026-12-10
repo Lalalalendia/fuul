@@ -17,12 +17,16 @@ pub struct GlossaryProject {
 }
 
 impl GlossaryProject {
-    pub fn scope(&self, folder: &Path) -> Result<String> {
+    pub fn scope(&self, folder: &Path, mode: &str) -> Result<String> {
+        if !matches!(mode, "supplement" | "update" | "accumulate") {
+            return Err("invalid glossary merge mode".into());
+        }
         Ok(sha(&json!([
             folder.canonicalize()?,
             self.database.canonicalize()?,
             self.project_id,
-            self.source_id
+            self.source_id,
+            mode
         ]).to_string()))
     }
 
@@ -40,13 +44,13 @@ impl GlossaryProject {
     /// Validate both current mirrors against the captured initial or intended
     /// terminal rows. Either prior partial commit can be resumed from the queue.
     pub fn promote(&self, folder: &Path, export: &GlossaryExport) -> Result<Value> {
-        if export.scope() != self.scope(folder)? {
+        if export.scope() != self.scope(folder, export.mode())? {
             return Err("project promotion scope mismatch".into());
         }
         let mut store = ProjectStore::open_existing(&self.database)?;
         let current = files::glossary(folder)?;
         let mut generated = files::generation_map(folder)?;
-        mirror::check(&current, export)?;
+        mirror::check_file(&current, export)?;
         let tx = store.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         verify_source(&tx, self)?;
         let db = rows(&tx, self.project_id)?;

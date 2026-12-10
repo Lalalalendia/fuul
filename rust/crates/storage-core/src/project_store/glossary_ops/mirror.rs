@@ -34,6 +34,19 @@ pub(super) fn signature(rows: &[Value]) -> Signature {
     result
 }
 
+/// File history may contain multiple versions with identical source keys.
+/// Compare every normalized row in order, not only the SQL projection.
+pub(super) fn check_file(current: &[Value], export: &GlossaryExport) -> Result<()> {
+    let current = normalized(current)?;
+    if current.is_empty()
+        || current == normalized(export.initial())?
+        || current == normalized(export.rows())?
+    {
+        return Ok(());
+    }
+    Err("project glossary history changed since session start".into())
+}
+
 pub(super) fn check(current: &[Value], export: &GlossaryExport) -> Result<()> {
     let actual = normalized(current)?;
     let before = signature(export.initial());

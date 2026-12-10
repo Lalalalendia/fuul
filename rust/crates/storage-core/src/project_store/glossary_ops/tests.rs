@@ -51,7 +51,7 @@ impl Fixture {
         let queue = Queue::new().unwrap();
         queue.add("discovery",&json!(["glossary_batch_task",self.0.join("book.epub"),["OEBPS/chapter_2.xhtml"],{"phase":"discovery"}]),0,0.0).unwrap();
         let target = self.target();
-        queue.bind_glossary_project(&target.scope(&self.0).unwrap(), &target.initial_rows(&self.0).unwrap()).unwrap();
+        queue.bind_glossary_project(&target.scope(&self.0,"supplement").unwrap(), &target.initial_rows(&self.0).unwrap()).unwrap();
         queue
     }
 
@@ -84,9 +84,11 @@ impl Drop for Fixture {
 fn promotion_preserves_initial_terms_coverage_and_other_project() {
     let f=Fixture::new();
     let target=f.target();
-    let scope=target.scope(&f.0).unwrap();
+    let scope=target.scope(&f.0,"supplement").unwrap();
     let queue=f.queue();
     assert!(queue.export_project_glossary(&scope,"supplement").is_err());
+    let changed_mode=target.scope(&f.0,"update").unwrap();
+    assert!(queue.check_glossary_project(&changed_mode).is_err());
     f.complete(&queue);
     let snapshot=f.0.join("queue.sqlite");
     queue.save_for_epub(&snapshot,&f.0.join("book.epub")).unwrap();
@@ -110,7 +112,7 @@ fn edited_mirror_and_wrong_source_are_rejected_without_overwrite() {
     let target=f.target();
     let queue=f.queue();
     f.complete(&queue);
-    let export=queue.export_project_glossary(&target.scope(&f.0).unwrap(),"supplement").unwrap();
+    let export=queue.export_project_glossary(&target.scope(&f.0,"supplement").unwrap(),"supplement").unwrap();
     let edited=r#"[{"original":"旧","rus":"Ручная правка","note":""}]"#;
     fs::write(f.0.join("project_glossary.json"),edited).unwrap();
     assert!(target.promote(&f.0,&export).is_err());
