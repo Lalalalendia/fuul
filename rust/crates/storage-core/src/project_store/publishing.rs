@@ -2,8 +2,8 @@
 mod commit;
 mod plan;
 mod reupload;
-pub mod sync;
 mod state;
+pub mod sync;
 
 pub use plan::{
     ChapterSelection, PublicationItem, PublicationPlan, PublicationTarget, CREATE_UNCERTAIN,

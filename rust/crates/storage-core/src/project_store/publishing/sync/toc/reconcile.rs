@@ -1,6 +1,6 @@
 //! Rescue cached chapters before removal; never release an uncertain or active create journal.
 use crate::Result;
-use rusqlite::{params,Connection};
+use rusqlite::{params, Connection};
 
 pub(super) fn rescue(conn: &Connection, project: i64, id: i64) -> Result<()> {
     conn.execute("INSERT INTO rulate_rescued_chapters(project_id,rulate_chapter_id,toc_order,chapter_number,
@@ -15,8 +15,14 @@ pub(super) fn rescue(conn: &Connection, project: i64, id: i64) -> Result<()> {
         sync_status=CASE WHEN LENGTH(TRIM(excluded.chapter_html))>0 THEN excluded.sync_status ELSE rulate_rescued_chapters.sync_status END,
         fetched_at=CASE WHEN LENGTH(TRIM(excluded.chapter_html))>0 THEN excluded.fetched_at ELSE rulate_rescued_chapters.fetched_at END,
         rescued_at=CURRENT_TIMESTAMP",params![project,id])?;
-    conn.execute("DELETE FROM chapter_ads WHERE owner_project_id=?1 AND rulate_chapter_id=?2",params![project,id])?;
-    conn.execute("DELETE FROM rulate_chapters WHERE project_id=?1 AND rulate_chapter_id=?2",params![project,id])?;
+    conn.execute(
+        "DELETE FROM chapter_ads WHERE owner_project_id=?1 AND rulate_chapter_id=?2",
+        params![project, id],
+    )?;
+    conn.execute(
+        "DELETE FROM rulate_chapters WHERE project_id=?1 AND rulate_chapter_id=?2",
+        params![project, id],
+    )?;
     Ok(())
 }
 

@@ -6,4 +6,3 @@ mod snapshot;
 
 pub use collect::{sync_texts, TextSyncPolicy};
 pub use snapshot::sync_toc;
-

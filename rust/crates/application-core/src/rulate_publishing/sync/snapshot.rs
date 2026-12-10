@@ -1,9 +1,15 @@
 //! A stable, account-bound TOC snapshot is required before local replacement.
-use super::access::{authorized,evaluate};
-use crate::rulate_publishing::{browser::{self as b,RulatePage}, runner::PublishClock};
+use super::access::{authorized, evaluate};
+use crate::rulate_publishing::{
+    browser::{self as b, RulatePage},
+    runner::PublishClock,
+};
 use chrono::NaiveDateTime;
 use fuul_source_core::rulate_snapshot::normalize;
-use fuul_storage_core::{project_store::{publishing::sync::SyncScope,ProjectStore},Result};
+use fuul_storage_core::{
+    project_store::{publishing::sync::SyncScope, ProjectStore},
+    Result,
+};
 use serde_json::Value;
 
 const SNAPSHOT: &str = r####"() => {
@@ -166,21 +172,38 @@ const SNAPSHOT: &str = r####"() => {
             return {siteStatus, coverUrl, bookmarkCount, items, bookDetected, rowCount:rows.length,tocComplete,...taxonomy};
         }"####;
 
-pub fn sync_toc(store: &mut ProjectStore,page: &mut impl RulatePage,clock: &mut impl PublishClock,
-    scope: &SyncScope,now: NaiveDateTime,allow_removed: bool) -> Result<Value> {
-    if clock.stopped() {return Err("TOC sync stopped".into());}
-    let url=b::book_url(scope.book);
-    authorized(page,scope,&url)?;
-    if !clock.wait(1.5) || clock.stopped() {return Err("TOC sync stopped".into());}
-    let first=evaluate(page,SNAPSHOT,Value::Null)?;
-    if !clock.wait(0.35) || clock.stopped() {return Err("TOC sync stopped".into());}
-    let second=evaluate(page,SNAPSHOT,Value::Null)?;
-    if first["items"]!=second["items"] || first["rowCount"]!=second["rowCount"]
-        || first["tocComplete"]!=true || second["tocComplete"]!=true
-        || b::bare_url(&b::current_url(page)?)!=url {
+pub fn sync_toc(
+    store: &mut ProjectStore,
+    page: &mut impl RulatePage,
+    clock: &mut impl PublishClock,
+    scope: &SyncScope,
+    now: NaiveDateTime,
+    allow_removed: bool,
+) -> Result<Value> {
+    if clock.stopped() {
+        return Err("TOC sync stopped".into());
+    }
+    let url = b::book_url(scope.book);
+    authorized(page, scope, &url)?;
+    if !clock.wait(1.5) || clock.stopped() {
+        return Err("TOC sync stopped".into());
+    }
+    let first = evaluate(page, SNAPSHOT, Value::Null)?;
+    if !clock.wait(0.35) || clock.stopped() {
+        return Err("TOC sync stopped".into());
+    }
+    let second = evaluate(page, SNAPSHOT, Value::Null)?;
+    if first["items"] != second["items"]
+        || first["rowCount"] != second["rowCount"]
+        || first["tocComplete"] != true
+        || second["tocComplete"] != true
+        || b::bare_url(&b::current_url(page)?) != url
+    {
         return Err("Rulate TOC has not stabilized; cached data retained".into());
     }
-    let normalized=normalize(&second,scope.book,now)?;
-    if clock.stopped() {return Err("TOC sync stopped".into());}
-    store.apply_rulate_snapshot(scope,&normalized,allow_removed)
+    let normalized = normalize(&second, scope.book, now)?;
+    if clock.stopped() {
+        return Err("TOC sync stopped".into());
+    }
+    store.apply_rulate_snapshot(scope, &normalized, allow_removed)
 }
