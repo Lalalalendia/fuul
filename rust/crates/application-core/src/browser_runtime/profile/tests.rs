@@ -75,7 +75,10 @@ fn explicit_legacy_profile_preserves_marker_data_and_lock() {
     assert!(!path.exists());
     fs::create_dir(&path).unwrap();
     let marker = path.join(".my_project_profile.json");
-    let payload = format!(r#"{{"schema":1,"account_id":{},"created_at":"legacy"}}"#, f.1);
+    let payload = format!(
+        r#"{{"schema":1,"account_id":{},"created_at":"legacy"}}"#,
+        f.1
+    );
     fs::write(&marker, &payload).unwrap();
     let data = path.join("existing-session");
     fs::write(&data, b"preserve").unwrap();
