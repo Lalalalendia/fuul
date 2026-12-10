@@ -116,6 +116,105 @@ def normalize_semantic_prompt(prompt):
     return [prefix,json.loads(authority),json.loads(source),json.loads(target)]
 
 
+
+def targeted_cases(add, err):
+    from full_cycle_app.translation.gemini.utils import targeted_repair as tr
+    from full_cycle_app.translation.gemini.utils import semantic_auditor as sem
+    source = "<body><p>李明没有开门。</p><p>她离开了。</p><p>他站了起来。</p></body>"
+    html = "<body><p>Ли Мин открыл дверь.</p><p>Она осталась.</p><p>Он встал.</p></body>"
+    doc = "repair-fixture"
+    base = sem.build_semantic_audit_payload(source,html,doc)
+    texts = ["Ли Мин открыл дверь.","Она осталась.","Он встал."]
+    provenance = [dict(source_unit_id=u["source_unit_id"],source_text=u["source_text"],
+        target_slot_id=f"S{i}",target_fragment_id=f"F{i}",translated_text=texts[i],
+        target_dom_path=f"/body/p[{i}]/text()[0]") for i,u in enumerate(base["source_units"])]
+    def finding(i, **kwargs):
+        evidence = dict(target_slot_id=f"S{i}", confidence=0.99, uncertain=False,
+            repair_allowed=True, source_excerpt=base["source_units"][i]["source_text"],
+            translation_excerpt=texts[i], effective_evidence_basis="SOURCE_EXPLICIT")
+        row = dict(code="SEMANTIC_NEGATION" if i==0 else "SEMANTIC_MEANING",
+            severity="high", source_unit_id=base["source_units"][i]["source_unit_id"],
+            message="Ошибка смысла.", evidence=evidence)
+        return dict(row,**kwargs)
+    first, second = finding(0),finding(1)
+    audit = dict(completed=True,findings=[second,first])
+    variants = [
+        audit, None, dict(completed=False,findings=[first]),
+        dict(completed=True,findings=[finding(0,severity="critical")]),
+        dict(completed=True,findings=[finding(0,severity="medium")]),
+        dict(completed=True,findings=[finding(0,severity="medium",evidence=dict(first["evidence"],confidence=0.95))]),
+        dict(completed=True,findings=[finding(0,severity="medium",evidence=dict(first["evidence"],confidence=0.949))]),
+        dict(completed=True,findings=[finding(0,severity="medium",evidence=dict(first["evidence"],uncertain=True))]),
+        dict(completed=True,findings=[finding(0,severity="warning")]),
+        dict(completed=True,findings=[finding(0,repair_allowed=False)]),
+        dict(completed=True,findings=[finding(0,evidence=dict(first["evidence"],repair_allowed=False))]),
+        dict(completed=True,findings=[finding(0,evidence=dict(first["evidence"],target_slot_id="foreign"))]),
+        dict(completed=True,findings=[finding(0,finding_key="legacy-key"),second]),
+        dict(completed=True,findings=[first,finding(0,code="SEMANTIC_ADDITION",message="Другая ошибка.")]),
+    ]
+    for result in variants:
+        _,payload = tr.build_targeted_repair_prompt(source,html,result,doc,provenance)
+        add("repair_plan",payload,source=source,html=html,audit=result,document=doc,provenance=provenance)
+    prompt,payload = tr.build_targeted_repair_prompt(source,html,audit,doc,provenance)
+    add("repair_prompt",normalize_repair_prompt(prompt,"REPAIR_TARGETS:\n"),payload=payload)
+    replacements = {"S0":"Ли Мин не открыл дверь.","S1":"Она ушла."}
+    rows = [dict(target_slot_id=k,replacement=v) for k,v in replacements.items()]
+    encode=lambda v:json.dumps(v,ensure_ascii=False)
+    for raw in [encode({"repairs":rows}),encode({"repairs":list(reversed(rows))}),
+                chr(96)*3+"json\n"+encode({"repairs":rows})+"\n"+chr(96)*3]:
+        add("repair_parse",tr.parse_targeted_repair_response(raw,payload),raw=raw,payload=payload)
+    for value in [None,{},{"repairs":{}},{"repairs":[]},{"repairs":rows[:1]},
+                  {"repairs":rows+[rows[0]]},{"repairs":[dict(rows[0],target_slot_id="S2"),rows[1]]},
+                  {"repairs":[dict(rows[0],replacement="<b>Текст</b>"),rows[1]]},
+                  {"repairs":[dict(rows[0],replacement=" "),rows[1]]},
+                  {"repairs":[dict(rows[0],replacement=42),rows[1]]},
+                  {"repairs":[rows[0],None]}]:
+        err("repair_parse",raw=encode(value),payload=payload)
+    err("repair_parse",raw='{"repairs":[',payload=payload)
+    prompt,verification = tr.build_scoped_repair_verification_prompt(payload,replacements)
+    add("repair_verification",verification,payload=payload,replacements=replacements)
+    err("repair_verification",payload=payload,replacements={"S0":replacements["S0"]})
+    add("repair_verify_prompt",normalize_repair_prompt(prompt,"VERIFICATION_TARGETS:\n"),payload=verification)
+    good = [dict(finding_key=t["finding_key"],target_slot_id=t["target_slot_id"],status="RESOLVED",
+        repaired_excerpt=t["repaired_translation"],reason="Исправлено.") for t in verification["verification_targets"]]
+    for statuses in [("RESOLVED","RESOLVED"),("resolved","UNCERTAIN"),("RESOLVED","NOT_RESOLVED"),
+                     ("NEW_LOCAL_REGRESSION","UNCERTAIN"),("UNCERTAIN","UNCERTAIN")]:
+        verdicts = [dict(row,status=status,repaired_excerpt="" if status=="UNCERTAIN" else row["repaired_excerpt"]) for row,status in zip(good,statuses)]
+        raw = encode({"verdicts":list(reversed(verdicts))})
+        parsed = tr.parse_scoped_repair_verification_response(raw,verification)
+        add("repair_verify_parse",parsed,raw=raw,payload=verification)
+        add("repair_audit_after",tr._audit_after_scoped_verification(audit,parsed),audit=audit,verification=parsed)
+    for row in [dict(good[0],finding_key="foreign"),dict(good[0],target_slot_id="S1"),
+                dict(good[0],status="PASS"),dict(good[0],repaired_excerpt="не в тексте"),
+                dict(good[0],repaired_excerpt=""),dict(good[0],reason=" ")]:
+        err("repair_verify_parse",raw=encode({"verdicts":[row,good[1]]}),payload=verification)
+    for invalid in [None,{},{"verdicts":[]},{"verdicts":good[:1]},{"verdicts":good+[good[0]]}]:
+        err("repair_verify_parse",raw=encode(invalid),payload=verification)
+    for markup, changes, edges in [
+        (html,replacements,provenance),(html,{"S0":replacements["S0"]},provenance),
+        (html,{"TGT_000001":"Она ушла."},[]),(html,{},[]),
+        ("<body><p>Да.</p><p>Да.</p></body>",{"S":"Нет."},[dict(target_slot_id="S",translated_text="Да.",target_dom_path="/body/p[1]/text()[0]")]),
+        ("<body><p>Первый второй.</p></body>",{"S":"третий"},[dict(target_slot_id="S",translated_text="второй")]),
+        ("<body><p>Он <em>пришёл</em>.</p></body>",{"TGT_000001":"ушёл"},[]),
+        ("<body><p>Слова &amp; текст.</p><script>hidden</script></body>",{"TGT_000000":"Слова & числа."},[]),
+    ]:
+        result = tr.apply_targeted_replacements(markup,changes,edges)
+        add("repair_apply",str(BeautifulSoup(result,"html.parser")),html=markup,replacements=changes,provenance=edges)
+        add("repair_provenance",tr._updated_provenance(edges,changes),provenance=edges,replacements=changes)
+    for markup, changes, edges in [
+        (html,{"S2":"Иное."},provenance[:2]),
+        (html,{"TGT_000009":"Иное."},[]),
+        ("<body><p>Да.</p><p>Да.</p></body>",{"S":"Нет."},[dict(target_slot_id="S",translated_text="Да.")]),
+        ("<body><p>Да.</p><p>Нет.</p></body>",{"S":"Иное."},[dict(target_slot_id="S",translated_text="Нет.",target_dom_path="/body/p[0]/text()[0]")]),
+        (html,{"S0":"Иное."},provenance+[dict(provenance[0],translated_text="конфликт")]),
+    ]:
+        err("repair_apply",html=markup,replacements=changes,provenance=edges)
+
+def normalize_repair_prompt(prompt, marker):
+    prefix,data=prompt.split(marker,1)
+    return [prefix,json.loads(data)]
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
@@ -256,6 +355,7 @@ def main():
         add("finish",finish("",state["checkpoint"],[repair]),raw="",checkpoint=state["checkpoint"],repairs=[repair],**kw)
         err("finish",raw=raw,**dict(kw,source_hash="changed"))
     semantic_cases(add,err)
+    targeted_cases(add,err)
     payload="".join(json.dumps(case,ensure_ascii=False)+"\n" for case,_ in cases)
     run=subprocess.run([str(args.candidate.resolve())],input=payload,encoding="utf-8",capture_output=True,check=True)
     actual=[json.loads(line) for line in run.stdout.splitlines()]
@@ -264,6 +364,11 @@ def main():
     for (case,expected),received in zip(cases,actual):
         if case["op"]=="semantic_prompt" and received["ok"]:
             received["data"]=normalize_semantic_prompt(received["data"])
+        if case["op"] in ("repair_prompt","repair_verify_prompt") and received["ok"]:
+            marker="REPAIR_TARGETS:\n" if case["op"]=="repair_prompt" else "VERIFICATION_TARGETS:\n"
+            received["data"]=normalize_repair_prompt(received["data"],marker)
+        if case["op"]=="repair_apply" and received["ok"]:
+            received["data"]=str(BeautifulSoup(received["data"],"html.parser"))
         if received==expected or (not expected["ok"] and not received["ok"]):continue
         failures.append({"case":case,"expected":expected,"actual":received})
     report={"status":"FAIL" if failures else "PASS","cases":len(cases),"expected_errors":sum(not r["ok"] for _,r in cases),"failures":failures,"scope":"original chapter/project QC and fingerprints, publication gate, connected recorded-provider chapter prepare/repair/render/finalize/QC"}

@@ -19,6 +19,28 @@ fn run(v: &Value) -> Result<Value> {
     let path = s(v, "path");
     let job = s(v, "job");
     Ok(match s(v, "op") {
+        "repair_plan" => q::repair::build_plan(
+            source,
+            html,
+            &v["audit"],
+            s(v, "document"),
+            a(v, "provenance"),
+        )?,
+        "repair_prompt" => json!(q::repair::repair_prompt(&v["payload"])?),
+        "repair_parse" => q::repair::parse_replacements(s(v, "raw"), &v["payload"])?,
+        "repair_verification" => q::repair::build_verification(&v["payload"], &v["replacements"])?,
+        "repair_verify_prompt" => json!(q::repair::verification_prompt(&v["payload"])?),
+        "repair_verify_parse" => q::repair::parse_verification(s(v, "raw"), &v["payload"])?,
+        "repair_apply" => json!(q::repair::apply_replacements(
+            html,
+            &v["replacements"],
+            a(v, "provenance")
+        )?),
+        "repair_provenance" => json!(q::repair::updated_provenance(
+            a(v, "provenance"),
+            &v["replacements"]
+        )),
+        "repair_audit_after" => q::repair::after_verification(&v["audit"], &v["verification"]),
         "semantic_payload" => q::semantic::build_payload(
             source,
             html,

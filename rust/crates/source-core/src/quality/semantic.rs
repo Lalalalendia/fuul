@@ -38,7 +38,7 @@ pub fn finding_key(unit: &str, slot: &str, code: &str, source: &str, target: &st
     format!("SF_{}", &hash[..20])
 }
 
-fn clean(raw: &str) -> String {
+pub(super) fn clean(raw: &str) -> String {
     static RE: OnceLock<Regex> = OnceLock::new();
     let text = trim(raw);
     if text.starts_with("```") {
