@@ -8,5 +8,8 @@ publish = false
 fuul-provider-core = { path = "../provider-core" }
 fuul-source-core = { path = "../source-core" }
 fuul-storage-core = { path = "../storage-core" }
+# Reuse already pinned workspace crates for local WebDriver and legacy profile metadata.
+chrono = { version = "=0.4.42", default-features = false, features = ["std"] }
+reqwest = { version = "=0.12.28", default-features = false, features = ["json"] }
 serde_json = "=1.0.157"
 tokio = { version = "=1.48.0", features = ["rt", "macros", "sync", "time"] }
