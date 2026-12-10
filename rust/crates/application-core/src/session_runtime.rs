@@ -5,7 +5,6 @@ mod glossary;
 mod manager;
 mod project;
 mod raw_text;
-mod service_retry;
 mod snapshot;
 mod worker;
 

@@ -1,30 +1,28 @@
 //! Original worker error policy, bounded transient retries and key rotation.
 use crate::{
-    session_runtime::{
-        snapshot::wall_time,
-        worker::{WorkerContext, WorkerExit},
-    },
     types::{Error, Result},
     worker_lifecycle::FailureSettings,
 };
+use super::{WorkerContext, WorkerExit};
+use super::super::snapshot::wall_time;
 use serde_json::{json, Value};
 use std::time::Duration;
 
 #[derive(Clone, Copy)]
-pub(super) struct RetryOptions<'a> {
+pub(crate) struct RetryOptions<'a> {
     pub model_id: &'a str,
     pub retry_delay: Duration,
     pub max_transient_retries: u32,
 }
 
 #[derive(Default)]
-pub(super) struct Retries {
+pub(crate) struct Retries {
     warnings: i64,
     transient: u32,
 }
 
 impl Retries {
-    pub(super) async fn handle(
+    pub(crate) async fn handle(
         &mut self,
         ctx: &WorkerContext<'_>,
         settings: &RetryOptions<'_>,

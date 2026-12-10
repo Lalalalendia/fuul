@@ -3,9 +3,8 @@ mod config;
 mod task;
 
 use super::{
-    service_retry::{Retries, RetryOptions},
     snapshot::wall_time,
-    worker::{WorkerContext, WorkerDriver, WorkerExit},
+    worker::{service_retry::{Retries, RetryOptions}, WorkerContext, WorkerDriver, WorkerExit},
 };
 use crate::types::{Error, Result};
 pub(super) use config::ContextDriver;
