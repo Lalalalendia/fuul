@@ -3,8 +3,8 @@
 mod browser;
 mod flow;
 mod runner;
-mod webdriver;
 mod upload;
+mod webdriver;
 
 pub use browser::{Command, RulatePage};
 pub use runner::{publish, PublishClock, PublishPolicy};

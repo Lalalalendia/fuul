@@ -1,11 +1,11 @@
 //! Read-only element discovery and conservative authenticated account proof.
-use super::{Result,RulateBrowser};
+use super::{Result, RulateBrowser};
 use serde_json::{json, Value};
 
 // A deliberately small selector extension for the original Playwright
 // button:has-text('...') / a:has-text('...') commands. Never construct JS
 // from selector or content strings.
-const FIND: &str=r#"
+const FIND: &str = r#"
 const selectors=arguments[0], visible=arguments[1];
 const shown=el=>!!(el.getClientRects().length &&
     getComputedStyle(el).visibility!=='hidden' && getComputedStyle(el).display!=='none');
@@ -21,7 +21,7 @@ return null;
 // Only a unique /users/<id> link in the authenticated logout menu is
 // acceptable. A public author/profile link elsewhere on a book page
 // cannot establish the signed-in identity. Unknown layouts fail closed.
-const ACCOUNT: &str=r#"
+const ACCOUNT: &str = r#"
 const logout=Array.from(document.querySelectorAll('a[href]')).filter(a=>
     a.href.includes('logout') || (a.textContent||'').trim()==='Выйти');
 if(logout.length!==1) return null;
@@ -41,25 +41,39 @@ return Number.isSafeInteger(id) && id>0 ? id : null;
 
 impl RulateBrowser<'_> {
     pub(super) fn find(&self, selectors: &[&str], visible: bool) -> Result<Option<Value>> {
-        let value=self.page.script(FIND,vec![json!(selectors),json!(visible)])?;
-        Ok(if value.is_null(){None}else{Some(value)})
+        let value = self
+            .page
+            .script(FIND, vec![json!(selectors), json!(visible)])?;
+        Ok(if value.is_null() { None } else { Some(value) })
     }
 
     pub(super) fn observed_account(&self) -> Result<Option<i64>> {
-        let value=self.page.script(ACCOUNT,Vec::new())?;
-        if value.is_null() {return Ok(None);}
-        value.as_i64().filter(|n|*n>0).map(Some).ok_or("invalid authenticated identity".into())
+        let value = self.page.script(ACCOUNT, Vec::new())?;
+        if value.is_null() {
+            return Ok(None);
+        }
+        value
+            .as_i64()
+            .filter(|n| *n > 0)
+            .map(Some)
+            .ok_or("invalid authenticated identity".into())
     }
 
     pub(super) fn account_id(&self) -> Result<Value> {
-        let value=json!(self.observed_account()?);
-        if value.as_i64()!=Some(self.site_user) {
+        let value = json!(self.observed_account()?);
+        if value.as_i64() != Some(self.site_user) {
             return Err("authenticated Rulate account not confirmed".into());
         }
         Ok(value)
     }
 
-    pub(super) fn required(&self, selectors: &[&str], visible: bool, timeout: u64) -> Result<Value> {
-        self.poll(timeout,||self.find(selectors,visible))?.ok_or("required Rulate control not found".into())
+    pub(super) fn required(
+        &self,
+        selectors: &[&str],
+        visible: bool,
+        timeout: u64,
+    ) -> Result<Value> {
+        self.poll(timeout, || self.find(selectors, visible))?
+            .ok_or("required Rulate control not found".into())
     }
 }
