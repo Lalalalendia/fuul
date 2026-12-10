@@ -75,7 +75,7 @@ fn fill_metadata(page: &mut impl RulatePage, item: &Form<'_>) -> Result<()> {
     b::click(page, META_SAVE, false)
 }
 
-fn source_import(page: &mut impl RulatePage) -> Result<()> {
+pub(super) fn source_import(page: &mut impl RulatePage) -> Result<()> {
     b::wait(page, "#TextSource_text", "visible")?;
     if b::call(
         page,

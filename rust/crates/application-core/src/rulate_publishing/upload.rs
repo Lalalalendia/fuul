@@ -32,7 +32,7 @@ const SAVED: &str = r#"(html) => {
         .some(el => normalize(el.textContent) === expected);
 }"#;
 
-fn open(page: &mut impl RulatePage, target: &PublicationTarget, id: i64) -> Result<()> {
+pub(super) fn open(page: &mut impl RulatePage, target: &PublicationTarget, id: i64) -> Result<()> {
     let url = format!("{}/{id}", b::book_url(target.book));
     b::navigate(page, &url, "domcontentloaded")?;
     identity(page, target, id)
@@ -68,7 +68,7 @@ fn saved(
     Ok(result == true)
 }
 
-fn edit(page: &mut impl RulatePage) -> Result<()> {
+pub(super) fn edit(page: &mut impl RulatePage) -> Result<()> {
     b::click(page, EDIT, true)?;
     if b::visible(page, TOGGLE)? {
         b::click(page, TOGGLE, true)?;
@@ -77,7 +77,7 @@ fn edit(page: &mut impl RulatePage) -> Result<()> {
     b::wait(page, FRAME, "visible")
 }
 
-fn insert(page: &mut impl RulatePage, html: &str) -> Result<()> {
+pub(super) fn insert(page: &mut impl RulatePage, html: &str) -> Result<()> {
     if b::call(
         page,
         Command::Evaluate {

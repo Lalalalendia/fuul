@@ -50,6 +50,22 @@ def main():
         try:expected=spread_publish_deadline(start,slot,total,duration)
         except ValueError:err("spread",**kw)
         else:add("spread",expected,**kw)
+    from full_cycle_app.publishing.file_reupload import build_file_reupload_pairs, trailing_unmatched_file_positions, build_file_new_publish_rows
+    targets=[dict(rulate_chapter_id=42,chapter_title="Глава 900"),dict(rulate_chapter_id=7,chapter_title="Пролог")]
+    files=[dict(chapter_title=f"Chapter {n}",translated_text="Текст & < >\n\nАбзац",origin="fixture") for n in (30,10,20,40)]
+    for assignment in [None,[1,0],[None,2],[0,0],[None,None],[True,1],[9,0],[0],[-1,0]]:
+        kw=dict(targets=targets,files=files,assignments=assignment)
+        try:expected=build_file_reupload_pairs(targets,files,assignment)
+        except ValueError:err("file_pairs",**kw)
+        else:add("file_pairs",expected,**kw)
+    for assignment in [[0,1],[2,0],[None,None],[0,None],[3,0],[-1,False],[0,9]]:
+        add("file_tail",trailing_unmatched_file_positions(len(files),assignment),count=len(files),assignments=assignment)
+    for positions in [[2,3],[3,2],[0,3],[2,2],[9],[],[True]]:
+        assignment=[0,1];options={2:(False,True),3:(True,False)}
+        kw=dict(files=files,assignments=assignment,positions=positions,options=options)
+        try:expected=build_file_new_publish_rows(files,assignment,positions,options=options)
+        except ValueError:err("file_new",**kw)
+        else:add("file_new",expected,**kw)
     titles=["Глава 301. Имя","Chapter 009","Chapter IX","Chapter Twenty One","第十二章","第302章","제5장","章12","卷 5","第七次","2024-01-12","12:34","https://example.com/12","50%","Chapter ４２","Пролог","001","第 一百二十 回","Глава четырнадцатая","Chapter １２: hi"]
     for title in titles:
         add("number",env["smart_extract_number_from_title"](title),title=title)

@@ -37,9 +37,25 @@ def publication_fixture(store,v):
         store.finish_publish_pending(project_source_id=source,chapter_indexes=[index],stopped=True)
     return store.get_source_chapter(source,index)
 
+def reupload_fixture(store,v):
+    from full_cycle_app.publishing.content import prepare_chapter_for_publish
+    payload=store.get_rulate_chapter_maintenance_payload(v["project"],v["remote"])
+    assert payload
+    if v["file"]:
+        title,body=v["title"],v["html"]
+    else:
+        prepared=[prepare_chapter_for_publish(p) for p in payload["translated_parts"]]
+        assert prepared
+        title=prepared[0]["title"]
+        body="\n\n".join(p["html"].strip() for p in prepared if p["html"].strip())
+    store.mark_rulate_chapter_reuploaded(v["project"],v["remote"],chapter_title=title,
+        chapter_html=body,mark_source_published=not v["file"])
+    return dict(title=title,html=body)
+
 def run_python(store,v):
     op=v["op"]
     if op=="publication_fixture":return publication_fixture(store,v)
+    if op=="reupload_fixture":return reupload_fixture(store,v)
     if op=="accounts":return store.list_accounts()
     if op=="add_account":return store.add_account(login=v["login"],site_user_id=v["site_id"],account_url=v["url"],user_agent=v["agent"])
     if op=="projects":return store.list_project_ids(v.get("account"))
@@ -102,7 +118,7 @@ def main():
         py.parent.mkdir();rs.parent.mkdir();(rs.parent/".fuul-test-profile").write_bytes(b"disposable\n")
         store=ProjectStore(py)
         account=store.add_account(login="owner",site_user_id=1001)
-        project=store.add_project(rulate_book_id=1,rulate_url="https://example.test/1",title_ru="Первая книга",account_id=account)
+        project=store.add_project(rulate_book_id=1,rulate_url="https://tl.rulate.ru/book/1",title_ru="Первая книга",account_id=account)
         source=store.add_or_update_source(project_id=project,source_book_id=10,source_url="https://example.test/book/10",domain="example.test",external_book_id="10",toc_count=2)
         store.save_source_chapters(project_source_id=source,chapters=[
             {"chapter_index":i,"chapter_title":f"第{i}章","chapter_url":f"https://example.test/{i}","source_text":f"原文 {i}","parse_status":"saved"} for i in (2,1)])
@@ -229,6 +245,14 @@ def main():
         ]:
             commands.append(dict(op="publication_fixture",project=project,source=source,index=index,
                 remote=remote,paid=paid,delayed=delayed,terminal=terminal))
+        commands.extend([
+            {"op":"edit_translation","source":source,"index":6,
+             "html":"<h1>Глава 6. Новая версия</h1><p>Исправленный перевод главы.</p>",
+             "text":"Глава 6. Новая версия\nИсправленный перевод главы."},
+            dict(op="reupload_fixture",project=project,account=account,remote=501,file=False),
+            dict(op="reupload_fixture",project=project,account=account,remote=502,file=True,
+                 title="Глава 77. Файл",html="<p>Файловая замена 🐼</p>"),
+        ])
         expected=[];store=ProjectStore(py)
         for command in commands:
             try:expected.append({"ok":True,"value":normalize(run_python(store,command))})

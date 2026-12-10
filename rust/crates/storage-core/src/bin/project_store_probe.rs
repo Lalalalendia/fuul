@@ -71,9 +71,29 @@ fn publication_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> {
     store.get_chapter(source, index)
 }
 
+fn reupload_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> {
+    use fuul_storage_core::project_store::publishing::ReuploadSelection;
+    let project = id(v, "project")?;
+    let remote_id = id(v, "remote")?;
+    let selection = if flag(v, "file")? {
+        ReuploadSelection::File {
+            remote_id,
+            title: text(v, "title")?.to_owned(),
+            html: text(v, "html")?.to_owned(),
+        }
+    } else {
+        ReuploadSelection::Linked { remote_id }
+    };
+    let plan = store.plan_reupload(project, id(v, "account")?, &[selection])?;
+    let item = &plan.items()[0];
+    store.record_verified_reupload(&plan, item)?;
+    Ok(json!({"title":item.title(),"html":item.html()}))
+}
+
 fn execute(store: &mut ProjectStore, v: &Value) -> Result<Value> {
     Ok(match text(v, "op")? {
         "publication_fixture" => publication_fixture(store, v)?,
+        "reupload_fixture" => reupload_fixture(store, v)?,
         "accounts" => json!(store.list_accounts()?),
         "add_account" => json!(store.add_account(
             text(v, "login")?,
