@@ -8,7 +8,8 @@ use crate::browser_runtime::WebDriver;
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
-const TITLE: &str = r#"[data-test-id="TITLE"]:is(input,textarea),[data-test-id="TITLE"] :is(input,textarea)"#;
+const TITLE: &str =
+    r#"[data-test-id="TITLE"]:is(input,textarea),[data-test-id="TITLE"] :is(input,textarea)"#;
 const EDITOR: &str = r#"[data-test-id="RICHEDITOR:EDITOR_JS"]"#;
 
 pub struct BoostyForm<'a> {
@@ -85,15 +86,14 @@ impl<'a> BoostyForm<'a> {
 
     pub fn title_limit(&self) -> BrowserResult<Option<usize>> {
         let title = self.required(TITLE)?;
-        let value = self.script(
-            "return arguments[0].maxLength;",
-            vec![title],
-        )?;
+        let value = self.script("return arguments[0].maxLength;", vec![title])?;
         let limit = value.as_i64().ok_or("invalid title limit")?;
         if limit < 0 {
             Ok(None)
         } else {
-            Ok(Some(usize::try_from(limit).map_err(|_| "invalid title limit")?))
+            Ok(Some(
+                usize::try_from(limit).map_err(|_| "invalid title limit")?,
+            ))
         }
     }
 

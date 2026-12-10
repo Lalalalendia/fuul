@@ -109,7 +109,10 @@ impl BoostyForm<'_> {
                return box.innerText;"#,
             vec![root],
         )?;
-        let text = value.as_str().ok_or("missing Boosty level readback")?.trim();
+        let text = value
+            .as_str()
+            .ok_or("missing Boosty level readback")?
+            .trim();
         if let Some((name, _)) = parse_level(text) {
             return Ok(name);
         }

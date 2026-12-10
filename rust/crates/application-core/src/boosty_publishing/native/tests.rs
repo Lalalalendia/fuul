@@ -40,8 +40,11 @@ fn local_form_native_controls_and_unicode_editor() {
     })
     .unwrap();
     let page = session.page().unwrap();
-    page.navigate("data:text/html,<!doctype html><meta charset=utf-8><body>", 25_000)
-        .unwrap();
+    page.navigate(
+        "data:text/html,<!doctype html><meta charset=utf-8><body>",
+        25_000,
+    )
+    .unwrap();
     page.script(include_str!("fixture.js"), Vec::new()).unwrap();
     // The local fixture is reachable only from this test; production open()
     // never accepts data URLs.

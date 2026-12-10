@@ -5,7 +5,8 @@ use fuul_source_core::boosty::editor_lines_match;
 use serde_json::{json, Value};
 use std::time::Duration;
 
-const EDITABLE: &str = r#"[data-test-id="RICHEDITOR:EDITOR_JS"] .ce-paragraph[contenteditable="true"]"#;
+const EDITABLE: &str =
+    r#"[data-test-id="RICHEDITOR:EDITOR_JS"] .ce-paragraph[contenteditable="true"]"#;
 const REDACTOR: &str = r#"[data-test-id="RICHEDITOR:EDITOR_JS"] .codex-editor__redactor"#;
 
 fn decoded_lines(value: Value) -> BrowserResult<Vec<String>> {
