@@ -1,7 +1,9 @@
 //! Native pre-submit controls. No publish command or authenticated identity claim.
 mod controls;
 mod editor;
+mod schedule;
 mod subscriptions;
+mod tags;
 
 use super::page::BrowserResult;
 use crate::browser_runtime::WebDriver;
@@ -11,6 +13,12 @@ use std::time::{Duration, Instant};
 const TITLE: &str =
     r#"[data-test-id="TITLE"]:is(input,textarea),[data-test-id="TITLE"] :is(input,textarea)"#;
 const EDITOR: &str = r#"[data-test-id="RICHEDITOR:EDITOR_JS"]"#;
+
+#[derive(Debug, Eq, PartialEq)]
+pub enum TagResult {
+    Applied(String),
+    Skipped,
+}
 
 pub struct BoostyForm<'a> {
     page: &'a WebDriver,

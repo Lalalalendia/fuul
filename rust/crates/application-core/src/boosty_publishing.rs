@@ -4,7 +4,7 @@ mod native;
 mod page;
 mod runner;
 
-pub use native::BoostyForm;
+pub use native::{BoostyForm, TagResult};
 pub use page::{Access, BoostyPage, Control, FormIdentity, FormSnapshot, Receipt};
 pub use runner::{publish_one, PublishResult};
 
