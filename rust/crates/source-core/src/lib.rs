@@ -46,6 +46,7 @@ mod quality_common;
 mod quality_project;
 pub mod ready_translation;
 pub mod request_budget;
+pub mod semantic_ledger;
 pub mod source_snapshot;
 mod text_units;
 mod text_whitespace;
