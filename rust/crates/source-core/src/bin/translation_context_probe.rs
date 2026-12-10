@@ -39,6 +39,26 @@ fn run(v: &Value) -> Result<Value> {
     let snapshot = &v["snapshot"];
     let predecessor = &v["predecessor"];
     Ok(match s(v, "op") {
+        "context_documents" => {
+            let chapters: Vec<(String, String)> = serde_json::from_value(v["sources"].clone())?;
+            json!(fuul_source_core::chapter_context_wire::documents(&chapters, predecessor)?)
+        }
+        "context_prompt" => json!(fuul_source_core::chapter_context_wire::build_prompt(
+            a(v, "documents"), s(v, "glossary_text"), &v["anchor"]
+        )?),
+        "context_anchor" => fuul_source_core::chapter_context_wire::predecessor_anchor(
+            a(v, "documents"), a(v, "pending"), &v["anchor"]
+        ),
+        "semantic_terms" => json!(fuul_source_core::chapter_context_wire::normalize_terms(
+            &v["terms"], s(v, "text")
+        )),
+        "context_response" => json!(fuul_source_core::chapter_context_wire::validate_response(
+            &v["payload"], a(v, "documents")
+        )?),
+        "context_decode" => json!(fuul_source_core::chapter_context_wire::decode_response(
+            s(v,"raw"),v["partial"].as_bool().unwrap_or(false),
+            v["network"].as_bool().unwrap_or(false)
+        )?),
         "spans" => {
             let m = Matcher::new(strings(v, "keys"));
             let mut result = m

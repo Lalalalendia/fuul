@@ -3,6 +3,7 @@
 
 pub mod book_text;
 pub mod chapter_context;
+pub mod chapter_context_wire;
 pub mod chapter_exchange;
 pub mod chapter_numbers;
 pub mod chapter_order;
