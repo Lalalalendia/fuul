@@ -1,16 +1,10 @@
 //! One bounded optional tag attempt. Never search arbitrary inputs or scroll.
-use super::{poll, BoostyForm};
+use super::{poll, BoostyForm, TagResult};
 use crate::boosty_publishing::page::BrowserResult;
 use serde_json::Value;
 use std::time::Duration;
 
 const INPUT: &str = r#"input[placeholder*="Введите теги"],input[placeholder*="тег" i],input[name*="tag" i],[data-test-id*="tag" i] input"#;
-
-#[derive(Debug, Eq, PartialEq)]
-pub enum TagResult {
-    Applied(String),
-    Skipped,
-}
 
 fn fit_tag(raw: &str, max_units: usize) -> String {
     let mut remaining = max_units.min(40);
@@ -51,7 +45,9 @@ impl BoostyForm<'_> {
         }
         self.scope()?;
         self.page.press_enter()?;
-        poll(Duration::from_secs(2), || Ok(self.tag_value(field)?.is_empty()))?;
+        poll(Duration::from_secs(2), || {
+            Ok(self.tag_value(field)?.is_empty())
+        })?;
         Ok(tag)
     }
 

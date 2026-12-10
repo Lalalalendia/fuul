@@ -30,10 +30,7 @@ impl BoostyForm<'_> {
     }
 
     fn calendar_header(&self) -> BrowserResult<Option<i64>> {
-        let value = self.script(
-            dom::HEADER,
-            vec![self.calendar_root()?, json!(HEADER)],
-        )?;
+        let value = self.script(dom::HEADER, vec![self.calendar_root()?, json!(HEADER)])?;
         if value.is_null() {
             return Ok(None);
         }
@@ -66,7 +63,9 @@ impl BoostyForm<'_> {
         }
         self.scope()?;
         self.page.click(&toggle)?;
-        poll(Duration::from_secs(3), || Ok(self.calendar_header()?.is_some()))
+        poll(Duration::from_secs(3), || {
+            Ok(self.calendar_header()?.is_some())
+        })
     }
 
     fn select_day(&self, target: NaiveDateTime, control: &dyn Control) -> BrowserResult<()> {
@@ -98,10 +97,7 @@ impl BoostyForm<'_> {
     }
 
     fn select_time(&self, index: usize, target: u32) -> BrowserResult<()> {
-        let box_element = self.script(
-            dom::TIME_BOX,
-            vec![self.calendar_root()?, json!(index)],
-        )?;
+        let box_element = self.script(dom::TIME_BOX, vec![self.calendar_root()?, json!(index)])?;
         if box_element.is_null() {
             return Err("Boosty hour/minute controls missing or ambiguous".into());
         }
@@ -118,10 +114,8 @@ impl BoostyForm<'_> {
         self.scope()?;
         self.page.click(&option)?;
         poll(Duration::from_secs(3), || {
-            let selected = self.script(
-                dom::TIME_VALUE,
-                vec![self.calendar_root()?, json!(index)],
-            )?;
+            let selected =
+                self.script(dom::TIME_VALUE, vec![self.calendar_root()?, json!(index)])?;
             Ok(selected.as_u64() == Some(u64::from(target)))
         })
     }
@@ -136,11 +130,7 @@ impl BoostyForm<'_> {
         date::parse_summary(summary.as_str().ok_or("missing Boosty schedule summary")?)
     }
 
-    pub fn set_schedule(
-        &self,
-        target: NaiveDateTime,
-        control: &dyn Control,
-    ) -> BrowserResult<()> {
+    pub fn set_schedule(&self, target: NaiveDateTime, control: &dyn Control) -> BrowserResult<()> {
         check_future(target, control)?;
         if self.read_schedule().ok().flatten() == Some(target) {
             return Ok(());

@@ -5,8 +5,6 @@ mod schedule;
 mod subscriptions;
 mod tags;
 
-pub use tags::TagResult;
-
 use super::page::BrowserResult;
 use crate::browser_runtime::WebDriver;
 use serde_json::{json, Value};
@@ -15,6 +13,12 @@ use std::time::{Duration, Instant};
 const TITLE: &str =
     r#"[data-test-id="TITLE"]:is(input,textarea),[data-test-id="TITLE"] :is(input,textarea)"#;
 const EDITOR: &str = r#"[data-test-id="RICHEDITOR:EDITOR_JS"]"#;
+
+#[derive(Debug, Eq, PartialEq)]
+pub enum TagResult {
+    Applied(String),
+    Skipped,
+}
 
 pub struct BoostyForm<'a> {
     page: &'a WebDriver,
