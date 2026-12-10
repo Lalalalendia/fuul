@@ -151,45 +151,8 @@ pub fn publish(
         return Err("invalid monotonic clock".into());
     }
     store.begin_publication(plan, policy.allow_gaps)?;
+    let (results, mut stopped) = run_queue(store, page, clock, plan, policy, start)?;
     let total = plan.items.len();
-    let mut queue = (0..total).map(|slot| (slot, 0u8)).collect::<VecDeque<_>>();
-    let mut results = Vec::new();
-    let mut stopped = false;
-    while let Some((slot, attempt)) = queue.pop_front() {
-        if !pace(clock, policy, start, slot, attempt, total)? {
-            stopped = true;
-            break;
-        }
-        let item = &plan.items[slot];
-        let result = step(store, page, clock, &plan.target, item)?;
-        let row = match result {
-            Step::Done(id) => {
-                json!({"chapter_index":item.index,"status":"published","rulate_chapter_id":id})
-            }
-            Step::Retry(_) if attempt == 0 && !clock.stopped() => {
-                queue.push_back((slot, 1));
-                continue;
-            }
-            Step::Retry(error) | Step::Uncertain(error) => {
-                let uncertain = matches!(result, Step::Uncertain(_));
-                store.finish_publication_item(&plan.target, item, false, error)?;
-                json!({"chapter_index":item.index,"status":"failed","create_uncertain":uncertain,"error":error})
-            }
-            Step::Stopped => {
-                stopped = true;
-                break;
-            }
-        };
-        results.push(row);
-        if policy.spread_seconds == 0.0
-            && policy.delay_seconds > 0.0
-            && !queue.is_empty()
-            && (!clock.wait(policy.delay_seconds) || clock.stopped())
-        {
-            stopped = true;
-            break;
-        }
-    }
     if stopped || clock.stopped() {
         close_pending(store, plan)?;
         stopped = true;
@@ -204,4 +167,78 @@ pub fn publish(
         "published":published,"failed":failed,"selected":total,"results":results,
         "skipped":plan.skipped,"gaps":plan.gaps}),
     )
+}
+
+enum Disposition {
+    Record(Value),
+    Retry,
+    Stop,
+}
+
+fn settle_step(
+    store: &mut ProjectStore,
+    plan: &PublicationPlan,
+    slot: usize,
+    attempt: u8,
+    result: Step,
+    stopped: bool,
+) -> Result<Disposition> {
+    let item = &plan.items[slot];
+    Ok(match result {
+        Step::Done(id) => Disposition::Record(
+            json!({"chapter_index":item.index,"status":"published","rulate_chapter_id":id}),
+        ),
+        Step::Retry(_) if attempt == 0 && !stopped => Disposition::Retry,
+        Step::Retry(error) | Step::Uncertain(error) => {
+            let uncertain = matches!(result, Step::Uncertain(_));
+            store.finish_publication_item(&plan.target, item, stopped, error)?;
+            Disposition::Record(
+                json!({"chapter_index":item.index,"status":if stopped {"stopped"} else {"failed"},
+                "create_uncertain":uncertain,"error":error}),
+            )
+        }
+        Step::Stopped => Disposition::Stop,
+    })
+}
+
+fn run_queue(
+    store: &mut ProjectStore,
+    page: &mut impl RulatePage,
+    clock: &mut impl PublishClock,
+    plan: &PublicationPlan,
+    policy: PublishPolicy,
+    start: f64,
+) -> Result<(Vec<Value>, bool)> {
+    let total = plan.items.len();
+    let mut queue = (0..total).map(|slot| (slot, 0u8)).collect::<VecDeque<_>>();
+    let mut results = Vec::new();
+    let mut stopped = false;
+    while let Some((slot, attempt)) = queue.pop_front() {
+        if !pace(clock, policy, start, slot, attempt, total)? {
+            stopped = true;
+            break;
+        }
+        let item = &plan.items[slot];
+        let result = step(store, page, clock, &plan.target, item)?;
+        match settle_step(store, plan, slot, attempt, result, clock.stopped())? {
+            Disposition::Record(row) => results.push(row),
+            Disposition::Retry => {
+                queue.push_back((slot, 1));
+                continue;
+            }
+            Disposition::Stop => {
+                stopped = true;
+                break;
+            }
+        }
+        if policy.spread_seconds == 0.0
+            && policy.delay_seconds > 0.0
+            && !queue.is_empty()
+            && (!clock.wait(policy.delay_seconds) || clock.stopped())
+        {
+            stopped = true;
+            break;
+        }
+    }
+    Ok((results, stopped))
 }
