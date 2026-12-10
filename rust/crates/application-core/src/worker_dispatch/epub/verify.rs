@@ -1,6 +1,13 @@
 use super::super::shape::WorkerStep;
-use crate::{session::KeyLease, targeted_repair::continuation::RepairTask, types::{Error, Result}};
-use fuul_storage_core::{epub_project::repair::RepairPublication, queue::{Finalization, Queue}};
+use crate::{
+    session::KeyLease,
+    targeted_repair::continuation::RepairTask,
+    types::{Error, Result},
+};
+use fuul_storage_core::{
+    epub_project::repair::RepairPublication,
+    queue::{Finalization, Queue},
+};
 use serde_json::Value;
 
 pub(super) async fn verify(

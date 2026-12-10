@@ -1,4 +1,4 @@
-use super::*;
+use super::{batch_book, epub_batch, json, BatchGlossary, BatchSource, Fixture};
 
 #[tokio::test]
 async fn worker_dispatch_settles_retained_batch_without_another_request() {

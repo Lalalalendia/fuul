@@ -1,6 +1,13 @@
 use super::super::shape::WorkerStep;
-use crate::{chapter_primary::BatchChapter, session::KeyLease, types::{Error, Result}};
-use fuul_storage_core::{epub_project::BatchPublication, queue::{Finalization, Queue}};
+use crate::{
+    chapter_primary::BatchChapter,
+    session::KeyLease,
+    types::{Error, Result},
+};
+use fuul_storage_core::{
+    epub_project::BatchPublication,
+    queue::{Finalization, Queue},
+};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
