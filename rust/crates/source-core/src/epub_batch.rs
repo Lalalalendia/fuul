@@ -10,6 +10,7 @@ mod provenance;
 mod qa;
 
 pub use assessment::{assess, restore_document, restore_documents, validate_structure};
+pub(crate) use boundaries::clean as clean_provider;
 pub use boundaries::{extract, validate_sequence};
 pub use completeness::validate_completeness;
 pub use context::BatchGlossary;

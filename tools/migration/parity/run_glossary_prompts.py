@@ -133,6 +133,55 @@ def main():
                 for text in ["中文 한국어 日本語","English text"]:
                     add("generation_prompt",builder.prepare_for_glossary_generation(text,gs,manager),text=text,settings=gs,glossary=glossary,default_prompt=default,formatted='{"林月":"Линь Юэ"}',filtered_count=1,system=system)
     err("discovery_prompt",documents_json="{}",settings={},glossary=[])
+
+    # Direct comparison of the original processor's clean/salvage boundary.
+    pth,tree=source_tree("core/worker_helpers/taskers/glossary_batch_processor.py")
+    cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=="GlossaryBatchProcessor")
+    salvage=next(n for n in cls.body if isinstance(n,ast.FunctionDef) and n.name=="_salvage_complete_json_entries")
+    actual_env={"json":json,"ValidationFailedError":ValueError,"re":re}
+    compile_nodes(pth,[salvage],actual_env)
+    pth,tree=source_tree("utils/text.py")
+    compile_nodes(pth,[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="clean_html_content"],actual_env)
+    for raw,partial,network in [
+        ('{}',False,False), ('{}',True,False),
+        ('{"林月":{"type":"person"},"神剑":{"evidence":"未完成',False,False),
+        ('{"B":1,"A":[2,3],"B":4,"C":',True,False),
+        ('{"A":{"x":[1,2]},"B":false,',False,False),
+        ('{"A":"引号\\\"","B":',True,False),
+        ('前言\n'+chr(96)*3+'json\n{"A":1}\n'+chr(96)*3,False,False),
+        (chr(96)*3+'json\n{"A":1,"B":',True,False),
+        ('{"A":1}',True,True), ('[]',False,False),
+        ('{"A":',True,False), ('',True,False), ('text',False,False),
+        ('{"A":1,"B":2}',True,False),
+    ]:
+        args_case=dict(text=raw,partial=partial,network_partial=network)
+        try:
+            if network: raise ValueError("network partial")
+            clean=actual_env["clean_html_content"](raw)
+            try:
+                result=json.loads(clean)
+            except json.JSONDecodeError:
+                result=actual_env["_salvage_complete_json_entries"](None,clean,"fixture")
+                partial=True
+            if not isinstance(result,dict): raise ValueError("not object")
+            add("decode_reply",(list(result.items()),partial),**args_case)
+        except ValueError:
+            err("decode_reply",**args_case)
+    from bs4 import BeautifulSoup
+    for html in ["<body><p> 林月 </p><p>神剑</p></body>","<body>A<b>B</b> C<!--hidden--><script>hidden</script></body>",
+                 "<p>无 body</p>","<html><head><title>标题</title></head><body>天&amp;地</body></html>"]:
+        soup=BeautifulSoup(html,"html.parser")
+        add("visible_source",soup.body.get_text(separator="\n",strip=True) if soup.body else html,text=html)
+    pth,tree=source_tree("core/queue/glossary.py")
+    actual_env={"_MAX_CANONIZATION_EVIDENCE":3}
+    compile_nodes(pth,[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="_merge_candidate_evidence"],actual_env)
+    rows=[({"original":"林月","type":"person","chapter_path":"a","evidence":"林月说。"},False),
+          ({"original":"林月","type":"person","chapter_path":"a","evidence":"林月走。"},True),
+          ({"original":"林月","type":"person","chapter_path":"b","evidence":"林月来。"},False),
+          ({"original":"林月","type":"person","chapter_path":"c","evidence":"林月去。"},False)]
+    for occurrences in [rows[:1],rows[:2],rows[:3],rows,rows[:1]+rows[:1]+rows[2:],rows[:1]+[({"chapter_path":"b","evidence":""},True)]]:
+        add("merge_occurrences",actual_env["_merge_candidate_evidence"](occurrences),occurrences=occurrences)
+
     payload="".join(json.dumps(case,ensure_ascii=False)+"\n" for case,_ in cases)
     run=subprocess.run([str(args.candidate.resolve())],input=payload,encoding="utf-8",capture_output=True,check=True)
     actual=[json.loads(line) for line in run.stdout.splitlines()]

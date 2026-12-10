@@ -27,6 +27,7 @@ mod exchange_docx;
 mod exchange_docx_plan;
 mod exchange_zip;
 pub mod file_identity;
+pub mod glossary_batch;
 pub mod glossary_discovery;
 pub mod glossary_enforcement;
 pub mod glossary_matcher;
