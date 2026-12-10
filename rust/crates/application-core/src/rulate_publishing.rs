@@ -4,6 +4,7 @@ mod browser;
 mod flow;
 mod reupload;
 mod runner;
+pub mod sync;
 mod upload;
 mod webdriver;
 

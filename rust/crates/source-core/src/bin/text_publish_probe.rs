@@ -35,6 +35,17 @@ fn run(v: &Value) -> Result<Value> {
             v["positions"].as_array().ok_or("missing positions")?,
             &v["options"]
         )?),
+        "rulate_schedule" => json!(fuul_source_core::rulate_snapshot::parse_schedule(
+            text,
+            chrono::NaiveDateTime::parse_from_str(s(v, "now"), "%Y-%m-%dT%H:%M:%S")?
+        )),
+        "rulate_lifecycle" => json!(fuul_source_core::rulate_snapshot::lifecycle(text)),
+        "rulate_structure" => fuul_source_core::rulate_snapshot::inspect(html),
+        "rulate_snapshot" => fuul_source_core::rulate_snapshot::normalize(
+            &v["snapshot"],
+            v["book"].as_i64().ok_or("missing book")?,
+            chrono::NaiveDateTime::parse_from_str(s(v, "now"), "%Y-%m-%dT%H:%M:%S")?,
+        )?,
         "number" => json!(t::number(title)),
         "renumber" => json!(t::replace_number(title, v["number"].as_i64().unwrap_or(1))),
         "discover" => json!(t::discover(text)),

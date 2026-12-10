@@ -90,10 +90,33 @@ fn reupload_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> {
     Ok(json!({"title":item.title(),"html":item.html()}))
 }
 
+fn sync_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> {
+    use fuul_storage_core::project_store::publishing::sync::TextObservation;
+    let project = id(v, "project")?;
+    let scope = store.sync_scope(project, id(v, "account")?)?;
+    if v["op"] == "sync_toc" {
+        store.apply_rulate_snapshot(&scope, &v["snapshot"], true)?;
+    } else {
+        let targets = store.rulate_text_targets(&scope)?;
+        let target = targets
+            .into_iter()
+            .find(|t| t.id() == v["remote"].as_i64().unwrap_or(0))
+            .ok_or("missing fixture text target")?;
+        let observation = if v["success"] == true {
+            TextObservation::Saved(target, text(v, "html")?.to_owned())
+        } else {
+            TextObservation::Failed(target, text(v, "error")?.to_owned())
+        };
+        store.apply_rulate_text_batch(&scope, &[observation])?;
+    }
+    store.rulate_sync_counts(project)
+}
+
 fn execute(store: &mut ProjectStore, v: &Value) -> Result<Value> {
     Ok(match text(v, "op")? {
         "publication_fixture" => publication_fixture(store, v)?,
         "reupload_fixture" => reupload_fixture(store, v)?,
+        "sync_toc" | "sync_text" => sync_fixture(store, v)?,
         "accounts" => json!(store.list_accounts()?),
         "add_account" => json!(store.add_account(
             text(v, "login")?,

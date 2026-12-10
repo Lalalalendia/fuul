@@ -14,7 +14,7 @@ def normalize(value):
     # Timestamps may differ by seconds across independent processes. Preserve
     # empty/nonempty state and all other data.
     if isinstance(value,dict):
-        return {k: ("<timestamp>" if v else v) if k in {"created_at","updated_at","edited_at","translated_at","translation_edited_at","normalized_at","published_at","fetched_at"} else json.loads(v) if k=="plan_json" and isinstance(v,str) else normalize(v) for k,v in value.items()}
+        return {k: ("<timestamp>" if v else v) if k in {"created_at","updated_at","edited_at","translated_at","translation_edited_at","normalized_at","published_at","fetched_at","rescued_at","rulate_bookmark_checked_at","rulate_metadata_checked_at"} else json.loads(v) if k=="plan_json" and isinstance(v,str) else normalize(v) for k,v in value.items()}
     if isinstance(value,list):return [normalize(v) for v in value]
     return value
 def publication_fixture(store,v):
@@ -52,10 +52,25 @@ def reupload_fixture(store,v):
         chapter_html=body,mark_source_published=not v["file"])
     return dict(title=title,html=body)
 
+def sync_fixture(store,v):
+    pid=v["project"]
+    if v["op"]=="sync_toc":
+        snapshot=v["snapshot"]
+        store.replace_rulate_chapter_snapshot(pid,snapshot["chapters"],
+            cover_url=snapshot["cover_url"],genres=snapshot["genres"],tags=snapshot["tags"],
+            site_status=snapshot["site_status"],lifecycle_status=snapshot["lifecycle_status"],
+            bookmark_count=snapshot["bookmark_count"])
+    elif v["success"]:
+        store.apply_rulate_text_sync_batch(pid,successes=[(v["remote"],v["html"])])
+    else:
+        store.apply_rulate_text_sync_batch(pid,failures=[(v["remote"],v["error"])])
+    return store.rulate_sync_counts(pid)
+
 def run_python(store,v):
     op=v["op"]
     if op=="publication_fixture":return publication_fixture(store,v)
     if op=="reupload_fixture":return reupload_fixture(store,v)
+    if op in {"sync_toc","sync_text"}:return sync_fixture(store,v)
     if op=="accounts":return store.list_accounts()
     if op=="add_account":return store.add_account(login=v["login"],site_user_id=v["site_id"],account_url=v["url"],user_agent=v["agent"])
     if op=="projects":return store.list_project_ids(v.get("account"))
@@ -253,6 +268,19 @@ def main():
             dict(op="reupload_fixture",project=project,account=account,remote=502,file=True,
                  title="Глава 77. Файл",html="<p>Файловая замена 🐼</p>"),
         ])
+        def remote_row(remote,order,title,number,paid=False,delayed=False):
+            return dict(rulate_chapter_id=remote,toc_order=order,chapter_number=number,chapter_title=title,
+                chapter_url=f"https://tl.rulate.ru/book/1/{remote}",is_paid=paid,is_delayed=delayed,
+                scheduled_at="2027-01-01T10:00" if delayed else "",scheduled_text="1 января 2027 в 10" if delayed else "",chapter_status="3")
+        snapshot=dict(chapters=[remote_row(501,1,"Глава 6",6),remote_row(503,2,"Глава 12",12,True,True),
+            remote_row(504,3,"Пролог",None)],cover_url="https://tl.rulate.ru/i/book/1/2/3-220220.jpg",
+            site_status="В работе",lifecycle_status="active",bookmark_count=17,genres=["Фэнтези","Приключения"],tags=[])
+        commands.extend([
+            dict(op="sync_toc",project=project,account=account,snapshot=snapshot),
+            dict(op="sync_text",project=project,account=account,remote=504,success=False,error="fixture read error"),
+            dict(op="sync_text",project=project,account=account,remote=504,success=True,html="<p>Сохранённый текст пролога.</p>"),
+            dict(op="sync_toc",project=project,account=account,snapshot=dict(snapshot,genres=None,tags=None,bookmark_count=None)),
+        ])
         expected=[];store=ProjectStore(py)
         for command in commands:
             try:expected.append({"ok":True,"value":normalize(run_python(store,command))})
@@ -292,11 +320,11 @@ def main():
         assert check.get_automation_run(1)["status"]=="completed"
         assert check.get_source_chapter(source,7) is None
         check.close()
-        tables=("rulate_accounts","projects","project_sources","source_chapters","project_glossary","automation_project_state","automation_runs","automation_run_events","rulate_chapters","source_rulate_links","project_runtime_summary")
+        tables=("rulate_accounts","projects","project_sources","source_chapters","project_glossary","automation_project_state","automation_runs","automation_run_events","rulate_chapters","source_rulate_links","project_runtime_summary","rulate_rescued_chapters")
         with closing(sqlite3.connect(py)) as a,closing(sqlite3.connect(rs)) as b:
             a.row_factory=b.row_factory=sqlite3.Row
             for table in tables:
-                order="project_id" if table in {"automation_project_state","project_runtime_summary"} else "id"
+                order="project_id, rulate_chapter_id" if table=="rulate_rescued_chapters" else "project_id" if table in {"automation_project_state","project_runtime_summary"} else "id"
                 left=normalize([dict(r) for r in a.execute(f"SELECT * FROM {table} ORDER BY {order}")])
                 right=normalize([dict(r) for r in b.execute(f"SELECT * FROM {table} ORDER BY {order}")])
                 assert left==right,(table,left,right)
