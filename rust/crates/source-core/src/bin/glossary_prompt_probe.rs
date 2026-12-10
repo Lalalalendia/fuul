@@ -21,6 +21,14 @@ fn run(v: &Value) -> Result<Value> {
     let force = v["force"].as_bool().unwrap_or(false);
     let system = v["system"].as_bool().unwrap_or(false);
     Ok(match s(v, "op") {
+        "visible_source" => json!(fuul_source_core::glossary_batch::visible_source(text)),
+        "decode_reply" => json!(fuul_source_core::glossary_batch::decode_reply(
+            text, v["partial"] == true, v["network_partial"] == true
+        )?),
+        "merge_occurrences" => {
+            let rows: Vec<(Value, bool)> = serde_json::from_value(v["occurrences"].clone())?;
+            json!(fuul_source_core::glossary_batch::merge_occurrences(&rows)?)
+        }
         "key" => json!(g::source_key(original)),
         "contains" => json!(g::exact_contains(text, original)),
         "known_terms" => json!(g::known_terms(glossary, docs)),

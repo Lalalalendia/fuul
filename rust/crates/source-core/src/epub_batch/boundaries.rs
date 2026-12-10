@@ -41,7 +41,7 @@ pub fn validate_sequence(text: &str, last: usize) -> (bool, String) {
 }
 
 /// Original clean_html_content: remove only the outer Markdown wrapper.
-fn clean(raw: &str, html: bool) -> String {
+pub(crate) fn clean(raw: &str, html: bool) -> String {
     static OPEN: OnceLock<Regex> = OnceLock::new();
     let open = OPEN.get_or_init(|| Regex::new(r"```(?:json|html|xml|xhtml)?\s*\n?").unwrap());
     let text = trim(raw);

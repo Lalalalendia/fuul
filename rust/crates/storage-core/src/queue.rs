@@ -13,6 +13,7 @@ mod debt_scope;
 mod emergency;
 mod finalization;
 mod fresh_retry;
+pub mod glossary;
 mod identity;
 mod planning;
 mod primary;
