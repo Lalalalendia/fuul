@@ -17,6 +17,8 @@ use tokio::{
     time::{Instant, MissedTickBehavior},
 };
 
+mod glossary_run;
+
 pub struct SessionRuntime {
     session: Arc<Session>,
     queue: Arc<Queue>,

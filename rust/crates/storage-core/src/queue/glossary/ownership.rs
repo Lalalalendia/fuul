@@ -17,9 +17,14 @@ pub(super) fn owned(conn: &Connection, expected: &Finalization, phase: &str) -> 
 }
 
 pub(super) fn complete(conn: &Connection, expected: &Finalization) -> Result<()> {
+    let mut payload = expected.payload().clone();
+    payload[3]
+        .as_object_mut()
+        .ok_or("missing glossary phase metadata")?
+        .remove("_fuul_glossary_reply_v1");
     if conn.execute(
-        "UPDATE tasks SET status='completed' WHERE task_id=? AND worker_id=? AND status='in_progress'",
-        params![expected.parent(), expected.worker],
+        "UPDATE tasks SET status='completed',payload=? WHERE task_id=? AND worker_id=? AND status='in_progress'",
+        params![payload.to_string(), expected.parent(), expected.worker],
     )? != 1 {
         return Err("glossary task ownership lost".into());
     }
