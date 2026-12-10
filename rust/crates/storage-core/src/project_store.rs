@@ -243,6 +243,7 @@ mod automation_ops;
 
 mod exchange_ops;
 mod glossary_ops;
+pub mod publishing;
 pub use glossary_ops::GlossaryProject;
 
 mod catalog_export;

@@ -43,6 +43,13 @@ def main():
     cases=[]
     def add(op,expected_result,**kw):cases.append((dict(op=op,**kw),{"ok":True,"data":json.loads(json.dumps(expected_result,ensure_ascii=False))}))
     def err(op,**kw):cases.append((dict(op=op,**kw),{"ok":False}))
+    from full_cycle_app.publishing.pacing import spread_publish_deadline
+    for start,slot,total,duration in [(1.0,0,1,3600.0),(10.0,1,4,3600.0),(10.0,3,4,3600.0),
+        (0.0,2,3,0.0),(1.0,2,3,7.5),(1.0,0,0,1.0),(1.0,3,3,10.0),(1.0,0,1,-1.0)]:
+        kw=dict(started=start,slot=slot,total=total,duration=duration)
+        try:expected=spread_publish_deadline(start,slot,total,duration)
+        except ValueError:err("spread",**kw)
+        else:add("spread",expected,**kw)
     titles=["Глава 301. Имя","Chapter 009","Chapter IX","Chapter Twenty One","第十二章","第302章","제5장","章12","卷 5","第七次","2024-01-12","12:34","https://example.com/12","50%","Chapter ４２","Пролог","001","第 一百二十 回","Глава четырнадцатая","Chapter １２: hi"]
     for title in titles:
         add("number",env["smart_extract_number_from_title"](title),title=title)

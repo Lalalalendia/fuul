@@ -14,6 +14,12 @@ fn run(v: &Value) -> Result<Value> {
     let text = s(v, "text");
     let html = s(v, "html");
     Ok(match s(v, "op") {
+        "spread" => json!(p::spread_publish_deadline(
+            v["started"].as_f64().ok_or("missing start")?,
+            v["slot"].as_u64().ok_or("invalid slot")? as usize,
+            v["total"].as_u64().ok_or("invalid total")? as usize,
+            v["duration"].as_f64().ok_or("missing duration")?,
+        )?),
         "number" => json!(t::number(title)),
         "renumber" => json!(t::replace_number(title, v["number"].as_i64().unwrap_or(1))),
         "discover" => json!(t::discover(text)),
