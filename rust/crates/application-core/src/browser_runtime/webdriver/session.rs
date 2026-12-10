@@ -1,0 +1,79 @@
+//! Typed W3C page, script and element commands.
+use super::{Result, WebDriver};
+use serde_json::{json, Value};
+
+const ELEMENT: &str = "element-6066-11e4-a52e-4f735466cecf";
+
+fn element_id(element: &Value) -> Result<&str> {
+    let id = element[ELEMENT]
+        .as_str()
+        .ok_or("missing WebDriver element identity")?;
+    if id.is_empty()
+        || id.len() > 512
+        || !id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    {
+        return Err("invalid WebDriver element identity".into());
+    }
+    Ok(id)
+}
+
+impl WebDriver {
+    pub fn navigate(&self, url: &str, timeout_ms: u64) -> Result<()> {
+        if !(1..=60_000).contains(&timeout_ms) {
+            return Err("invalid navigation timeout".into());
+        }
+        self.call(
+            "POST",
+            "/timeouts",
+            Some(json!({"pageLoad":timeout_ms,"script":25_000,"implicit":0})),
+        )?;
+        self.call("POST", "/url", Some(json!({"url":url})))?;
+        Ok(())
+    }
+
+    pub fn url(&self) -> Result<String> {
+        self.call("GET", "/url", None)?
+            .as_str()
+            .map(str::to_owned)
+            .ok_or("invalid WebDriver URL".into())
+    }
+
+    pub fn script(&self, script: &str, args: Vec<Value>) -> Result<Value> {
+        self.call(
+            "POST",
+            "/execute/sync",
+            Some(json!({"script":script,"args":args})),
+        )
+    }
+
+    pub fn click(&self, element: &Value) -> Result<()> {
+        self.call(
+            "POST",
+            &format!("/element/{}/click", element_id(element)?),
+            Some(json!({})),
+        )?;
+        Ok(())
+    }
+
+    pub fn fill(&self, element: &Value, text: &str) -> Result<()> {
+        let id = element_id(element)?;
+        self.call("POST", &format!("/element/{id}/clear"), Some(json!({})))?;
+        self.call(
+            "POST",
+            &format!("/element/{id}/value"),
+            Some(json!({"text":text})),
+        )?;
+        Ok(())
+    }
+
+    pub fn in_frame(&self, frame: &Value, script: &str, args: Vec<Value>) -> Result<Value> {
+        element_id(frame)?;
+        self.call("POST", "/frame", Some(json!({"id":frame})))?;
+        let result = self.script(script, args);
+        // Return to the top-level page even if the script was rejected.
+        self.call("POST", "/frame", Some(json!({"id":null})))?;
+        result
+    }
+}

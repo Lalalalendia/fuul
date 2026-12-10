@@ -349,9 +349,11 @@ dependencies = [
 name = "fuul-application-core"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "fuul-provider-core",
  "fuul-source-core",
  "fuul-storage-core",
+ "reqwest",
  "serde_json",
  "tokio",
 ]
