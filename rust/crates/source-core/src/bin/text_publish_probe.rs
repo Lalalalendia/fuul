@@ -46,6 +46,18 @@ fn run(v: &Value) -> Result<Value> {
             v["book"].as_i64().ok_or("missing book")?,
             chrono::NaiveDateTime::parse_from_str(s(v, "now"), "%Y-%m-%dT%H:%M:%S")?,
         )?,
+        "ad_block" => json!(fuul_source_core::advertising::build(
+            v["projects"].as_array().ok_or("missing projects")?,
+            s(v, "seed"),
+            v["limit"].as_i64().unwrap_or(4)
+        )?),
+        "ad_reason" => json!(fuul_source_core::advertising::pool_reason(
+            &v["project"],
+            s(v, "mode"),
+            v["minimum"].as_i64().unwrap_or(0),
+            v["require_cover"].as_bool().unwrap_or(true)
+        )),
+        "ad_marker" => json!(fuul_source_core::advertising::looks_like_ad(html)),
         "number" => json!(t::number(title)),
         "renumber" => json!(t::replace_number(title, v["number"].as_i64().unwrap_or(1))),
         "discover" => json!(t::discover(text)),
