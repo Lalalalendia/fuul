@@ -242,6 +242,8 @@ pub use source_ops::{normalize_source_url, source_url_identity, SourceBinding};
 mod automation_ops;
 
 mod exchange_ops;
+mod glossary_ops;
+pub use glossary_ops::GlossaryProject;
 
 mod catalog_export;
 mod catalog_funnel;

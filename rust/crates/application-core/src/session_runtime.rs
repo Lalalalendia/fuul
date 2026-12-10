@@ -7,6 +7,7 @@ mod snapshot;
 mod worker;
 
 pub use control::SessionControl;
+pub use fuul_storage_core::project_store::GlossaryProject;
 pub use glossary::GlossarySettings;
 pub use manager::SessionRuntime;
 pub use project::config::ProjectSettings;
