@@ -1,7 +1,11 @@
 //! Native pre-submit controls. No publish command or authenticated identity claim.
 mod controls;
 mod editor;
+mod schedule;
 mod subscriptions;
+mod tags;
+
+pub use tags::TagResult;
 
 use super::page::BrowserResult;
 use crate::browser_runtime::WebDriver;
