@@ -21,10 +21,11 @@ pub struct RawTextSettings {
 impl RawTextSettings {
     pub(crate) fn scope(&self, config: &RuntimeConfig) -> Result<String> {
         Ok(sha(&json!([
-            self.prompt.scope(&self.model_id,&self.request),
+            self.prompt.scope(&self.model_id, &self.request),
             config.project.canonicalize().map_err(|_| Error::Storage)?,
             config.epub.canonicalize().map_err(|_| Error::Storage)?
-        ]).to_string()))
+        ])
+        .to_string()))
     }
 }
 
@@ -33,21 +34,41 @@ pub(crate) struct RawDriver {
 }
 
 impl RawDriver {
-    pub(crate) fn new(config: &RuntimeConfig, settings: RawTextSettings, queue: &Queue) -> Result<Self> {
-        if config.continue_repairs || settings.model_id.is_empty() || !settings.request.is_object()
-            || !matches!(settings.prompt.authority["status"].as_str(),
-                Some("READY" | "READY_WITH_WARNINGS" | "EMPTY_EXPECTED"))
-            || settings.retry_delay.is_zero() || settings.retry_delay > Duration::from_secs(3600)
+    pub(crate) fn new(
+        config: &RuntimeConfig,
+        settings: RawTextSettings,
+        queue: &Queue,
+    ) -> Result<Self> {
+        if config.continue_repairs
+            || settings.model_id.is_empty()
+            || !settings.request.is_object()
+            || !matches!(
+                settings.prompt.authority["status"].as_str(),
+                Some("READY" | "READY_WITH_WARNINGS" | "EMPTY_EXPECTED")
+            )
+            || settings.retry_delay.is_zero()
+            || settings.retry_delay > Duration::from_secs(3600)
             || settings.max_transient_retries == 0
         {
             return Err(Error::InvalidConfiguration);
         }
-        queue.bind_raw_text_session(&settings.scope(config)?).map_err(|_| Error::InvalidConfiguration)?;
-        Ok(Self {settings})
+        queue
+            .bind_raw_text_session(&settings.scope(config)?)
+            .map_err(|_| Error::InvalidConfiguration)?;
+        Ok(Self { settings })
     }
 
-    pub(super) fn request<'a>(&'a self, ctx: &WorkerContext<'a>, settings: &'a Value) -> Request<'a> {
-        Request {model_id:&self.settings.model_id,settings,role:"translation",
-            cancel:ctx.control.cancel_signal(),drain:ctx.control.drain_signal()}
+    pub(super) fn request<'a>(
+        &'a self,
+        ctx: &WorkerContext<'a>,
+        settings: &'a Value,
+    ) -> Request<'a> {
+        Request {
+            model_id: &self.settings.model_id,
+            settings,
+            role: "translation",
+            cancel: ctx.control.cancel_signal(),
+            drain: ctx.control.drain_signal(),
+        }
     }
 }

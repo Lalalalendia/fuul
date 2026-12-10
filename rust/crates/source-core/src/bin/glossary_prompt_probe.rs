@@ -22,10 +22,15 @@ fn run(v: &Value) -> Result<Value> {
     let system = v["system"].as_bool().unwrap_or(false);
     Ok(match s(v, "op") {
         "raw_prompt" => json!(fuul_source_core::raw_text::prompt(
-            text, s(v, "task_prompt"), s(v, "default_prompt"), s(v, "glossary_text")
+            text,
+            s(v, "task_prompt"),
+            s(v, "default_prompt"),
+            s(v, "glossary_text")
         )?),
         "raw_response" => json!(fuul_source_core::raw_text::response(
-            text, v["partial"] == true, v["network_partial"] == true
+            text,
+            v["partial"] == true,
+            v["network_partial"] == true
         )?),
         "visible_source" => json!(fuul_source_core::glossary_batch::visible_source(text)),
         "decode_reply" => json!(fuul_source_core::glossary_batch::decode_reply(

@@ -67,7 +67,9 @@ pub fn response(raw: &str, partial: bool, network_partial: bool) -> Result<Strin
     }
     let cleaned = if partial {
         let clean = clean_provider(raw, false);
-        let end = clean.rfind("</p>").ok_or("raw partial has no closing paragraph")?;
+        let end = clean
+            .rfind("</p>")
+            .ok_or("raw partial has no closing paragraph")?;
         clean[..end + 4].to_owned()
     } else {
         clean_provider(raw, true)

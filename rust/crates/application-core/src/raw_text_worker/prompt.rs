@@ -13,8 +13,16 @@ pub struct RawPromptSettings {
 
 impl RawPromptSettings {
     pub(crate) fn scope(&self, model: &str, request: &Value) -> String {
-        sha(&json!([model,request,self.default_prompt,self.glossary,self.authority,
-            self.advisory_limit,self.use_system_instruction]).to_string())
+        sha(&json!([
+            model,
+            request,
+            self.default_prompt,
+            self.glossary,
+            self.authority,
+            self.advisory_limit,
+            self.use_system_instruction
+        ])
+        .to_string())
     }
 
     pub(super) fn prepare(&self, payload: &Value, request: &Value) -> Result<Value> {
@@ -24,7 +32,9 @@ impl RawPromptSettings {
         {
             return Err(Error::InvalidConfiguration);
         }
-        let source = payload[1].as_str().filter(|s| !s.trim().is_empty())
+        let source = payload[1]
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
             .ok_or(Error::InvalidConfiguration)?;
         let custom = payload[2].as_str().ok_or(Error::InvalidConfiguration)?;
         let glossary = if custom.is_empty() {

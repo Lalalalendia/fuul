@@ -17,16 +17,43 @@ pub(super) fn reply(execution: &Execution) -> Reply {
         "delay_seconds":v["delay_seconds"],"remaining_before":execution.remaining_before,
         "remaining_after":execution.remaining_after});
     let partial = v["kind"] == "PARTIAL_GENERATION";
-    let network = v["network_partial"] == true || matches!(v["reason"].as_str(),
-        Some("NETWORK_ERROR" | "TRANSPORT_STALLED" | "TRANSPORT_TRUNCATED" |
-        "STREAM_TRUNCATED" | "CONNECTION_RESET"));
+    let network = v["network_partial"] == true
+        || matches!(
+            v["reason"].as_str(),
+            Some(
+                "NETWORK_ERROR"
+                    | "TRANSPORT_STALLED"
+                    | "TRANSPORT_TRUNCATED"
+                    | "STREAM_TRUNCATED"
+                    | "CONNECTION_RESET"
+            )
+        );
     if network || (v["status"] != "ok" && !partial) {
-        return Reply {html:None,partial,status:"PROVIDER_STOP",attempt};
+        return Reply {
+            html: None,
+            partial,
+            status: "PROVIDER_STOP",
+            attempt,
+        };
     }
-    let key = if v["status"] == "ok" {"text"} else {"partial_text"};
+    let key = if v["status"] == "ok" {
+        "text"
+    } else {
+        "partial_text"
+    };
     let raw = v[key].as_str().unwrap_or("");
     match raw_text::response(raw, partial, false) {
-        Ok(html) => Reply {html:Some(html),partial,status:"RAW_TEXT_SETTLED",attempt},
-        Err(_) => Reply {html:None,partial,status:"RAW_TEXT_INVALID_REPLY",attempt},
+        Ok(html) => Reply {
+            html: Some(html),
+            partial,
+            status: "RAW_TEXT_SETTLED",
+            attempt,
+        },
+        Err(_) => Reply {
+            html: None,
+            partial,
+            status: "RAW_TEXT_INVALID_REPLY",
+            attempt,
+        },
     }
 }

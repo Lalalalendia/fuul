@@ -1,5 +1,8 @@
 //! Owned direct-text results live in the existing task payload snapshot.
-use super::{finalization::{view, Finalization}, state::Queue};
+use super::{
+    finalization::{view, Finalization},
+    state::Queue,
+};
 use crate::Result;
 use fuul_source_core::chapter_context::sha;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -22,10 +25,15 @@ fn original(payload: &Value) -> Result<Value> {
 fn result(payload: &Value) -> Result<&Value> {
     let row = &payload[3];
     let input = original(payload)?;
-    let html = row["html"].as_str().filter(|s| !s.is_empty()).ok_or("missing raw result")?;
-    let partial = row["partial"].as_bool().ok_or("missing raw result disposition")?;
+    let html = row["html"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .ok_or("missing raw result")?;
+    let partial = row["partial"]
+        .as_bool()
+        .ok_or("missing raw result disposition")?;
     if row["source_scope"] != sha(&input.to_string())
-        || row["result_hash"] != sha(&json!([html,partial]).to_string())
+        || row["result_hash"] != sha(&json!([html, partial]).to_string())
     {
         return Err("raw result scope mismatch".into());
     }
@@ -33,7 +41,8 @@ fn result(payload: &Value) -> Result<&Value> {
 }
 
 fn scope(conn: &Connection, settings: &str, bound: bool) -> Result<String> {
-    let mut stmt = conn.prepare("SELECT task_id,payload,status FROM tasks ORDER BY sequence,task_id")?;
+    let mut stmt =
+        conn.prepare("SELECT task_id,payload,status FROM tasks ORDER BY sequence,task_id")?;
     let mut rows = stmt.query([])?;
     let mut inputs = Vec::new();
     while let Some(row) = rows.next()? {
@@ -43,17 +52,16 @@ fn scope(conn: &Connection, settings: &str, bound: bool) -> Result<String> {
         let input = original(&payload)?;
         if status == "completed" && bound {
             result(&payload)?;
-        } else if payload.as_array().is_none_or(|v| v.len() != 3)
-            || (!bound && status != "pending")
+        } else if payload.as_array().is_none_or(|v| v.len() != 3) || (!bound && status != "pending")
         {
             return Err("mixed or unbound started raw session".into());
         }
-        inputs.push(json!([id,input]));
+        inputs.push(json!([id, input]));
     }
     if inputs.is_empty() {
         return Err("empty raw session".into());
     }
-    Ok(sha(&json!([settings,inputs]).to_string()))
+    Ok(sha(&json!([settings, inputs]).to_string()))
 }
 
 impl Queue {
@@ -63,19 +71,31 @@ impl Queue {
             return Err("missing raw session settings".into());
         }
         self.write(|tx| {
-            let debts: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM translation_debts)", [], |r| r.get(0))?;
+            let debts: bool =
+                tx.query_row("SELECT EXISTS(SELECT 1 FROM translation_debts)", [], |r| {
+                    r.get(0)
+                })?;
             if debts {
                 return Err("raw session cannot contain translation debts".into());
             }
-            tx.execute_batch("CREATE TABLE IF NOT EXISTS meta_info (key TEXT PRIMARY KEY,value TEXT)")?;
-            let saved: Option<String> = tx.query_row("SELECT value FROM meta_info WHERE key=?", [KEY], |r| r.get(0)).optional()?;
+            tx.execute_batch(
+                "CREATE TABLE IF NOT EXISTS meta_info (key TEXT PRIMARY KEY,value TEXT)",
+            )?;
+            let saved: Option<String> = tx
+                .query_row("SELECT value FROM meta_info WHERE key=?", [KEY], |r| {
+                    r.get(0)
+                })
+                .optional()?;
             let actual = scope(tx, settings, saved.is_some())?;
             if let Some(saved) = saved {
                 if saved != actual {
                     return Err("raw session source or settings changed".into());
                 }
             } else {
-                tx.execute("INSERT INTO meta_info(key,value) VALUES (?,?)", params![KEY,actual])?;
+                tx.execute(
+                    "INSERT INTO meta_info(key,value) VALUES (?,?)",
+                    params![KEY, actual],
+                )?;
             }
             Ok(())
         })

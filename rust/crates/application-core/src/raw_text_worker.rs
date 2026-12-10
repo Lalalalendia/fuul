@@ -2,12 +2,12 @@
 mod outcome;
 mod prompt;
 
-pub use prompt::RawPromptSettings;
 use crate::{
     session::KeyLease,
     types::{Error, Execution, Request, Result},
 };
 use fuul_storage_core::queue::Queue;
+pub use prompt::RawPromptSettings;
 use serde_json::{json, Value};
 
 pub struct RawTextRequest<'a> {
@@ -57,7 +57,9 @@ async fn run(
     if !owned.debts().is_empty() {
         return Err(Error::InvalidConfiguration);
     }
-    let settings = input.prompt.prepare(owned.payload(), input.request.settings)?;
+    let settings = input
+        .prompt
+        .prepare(owned.payload(), input.request.settings)?;
     if !input.allow_provider {
         return Ok(json!({"status":"LOCAL_ONLY_BLOCKED"}));
     }
@@ -70,11 +72,14 @@ async fn run(
         return Ok(json!({"status":"STALE_OWNER"}));
     }
     let execution = sender
-        .send(lease, Request {
-            settings: &settings,
-            role: "translation",
-            ..input.request
-        })
+        .send(
+            lease,
+            Request {
+                settings: &settings,
+                role: "translation",
+                ..input.request
+            },
+        )
         .await?;
     if execution.attempt.outcome["kind"] == "CANCEL" {
         return Err(Error::Cancelled);
@@ -83,7 +88,10 @@ async fn run(
     let Some(html) = reply.html else {
         return Ok(json!({"status":reply.status,"attempt":reply.attempt}));
     };
-    if !queue.settle_raw_text(&owned, &html, reply.partial).map_err(|_| Error::Storage)? {
+    if !queue
+        .settle_raw_text(&owned, &html, reply.partial)
+        .map_err(|_| Error::Storage)?
+    {
         return Ok(json!({"status":"STALE_OWNER"}));
     }
     Ok(json!({"status":"RAW_TEXT_SETTLED","partial":reply.partial,"attempt":reply.attempt}))

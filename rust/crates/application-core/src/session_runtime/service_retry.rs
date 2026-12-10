@@ -34,9 +34,9 @@ impl Retries {
         match result["status"].as_str() {
             Some(
                 "GLOSSARY_DISCOVERY_SETTLED"
-                    | "GLOSSARY_CANONIZATION_SETTLED"
-                    | "CONTEXT_SETTLED"
-                    | "RAW_TEXT_SETTLED",
+                | "GLOSSARY_CANONIZATION_SETTLED"
+                | "CONTEXT_SETTLED"
+                | "RAW_TEXT_SETTLED",
             ) => {
                 *self = Self::default();
                 Ok(None)
@@ -73,7 +73,12 @@ impl Retries {
         let attempt = &result["attempt"];
         let error = if matches!(
             result["status"].as_str(),
-            Some("GLOSSARY_INVALID_REPLY" | "CONTEXT_INVALID_REPLY" | "CONTEXT_INCOMPLETE" | "RAW_TEXT_INVALID_REPLY")
+            Some(
+                "GLOSSARY_INVALID_REPLY"
+                    | "CONTEXT_INVALID_REPLY"
+                    | "CONTEXT_INCOMPLETE"
+                    | "RAW_TEXT_INVALID_REPLY"
+            )
         ) {
             json!({"kind":"VALIDATION"})
         } else {
