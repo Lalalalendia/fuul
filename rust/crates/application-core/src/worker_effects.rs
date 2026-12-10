@@ -9,7 +9,17 @@ impl KeyLease<'_> {
     /// internal processor attempt. Use the actual model from Execution.
     pub fn handle_worker_failure(&self, actual_model: &str, input: &Value) -> Result<Value> {
         self.session.model(actual_model)?;
-        let mut decision = worker_policy::decide(input);
+        let decision = worker_policy::decide(input);
+        self.apply_worker_effects(actual_model, input, decision)
+    }
+
+    pub(crate) fn apply_worker_effects(
+        &self,
+        actual_model: &str,
+        input: &Value,
+        mut decision: Value,
+    ) -> Result<Value> {
+        self.session.model(actual_model)?;
         if decision["failover"] == true {
             let mut error = input["error"].clone();
             error["model_id"] = json!(actual_model);

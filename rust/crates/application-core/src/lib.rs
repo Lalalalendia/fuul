@@ -19,6 +19,7 @@ pub mod targeted_repair;
 mod types;
 pub mod worker_dispatch;
 mod worker_effects;
+pub mod worker_lifecycle;
 pub mod worker_policy;
 
 pub use chapter_finalize::{finalize_deferred_chapter, LocalChapter};
