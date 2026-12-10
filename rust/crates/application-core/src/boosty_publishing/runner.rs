@@ -51,11 +51,7 @@ pub(super) fn drive(
     }
 }
 
-fn settle(
-    store: &mut ProjectStore,
-    claim: &Claim,
-    result: PublishResult,
-) -> Result<PublishResult> {
+fn settle(store: &mut ProjectStore, claim: &Claim, result: PublishResult) -> Result<PublishResult> {
     let outcome = match &result {
         PublishResult::Cancelled => Outcome::CancelledBeforeClick,
         PublishResult::Failed(error) => Outcome::FailedBeforeClick(error),

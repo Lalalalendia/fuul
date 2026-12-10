@@ -105,7 +105,10 @@ impl BoostyPage for Page<'_> {
     }
     fn set_title(&mut self, title: &str) -> BrowserResult<String> {
         self.calls.push("title");
-        self.form.title = title.chars().take(self.implicit_limit.unwrap_or(usize::MAX)).collect();
+        self.form.title = title
+            .chars()
+            .take(self.implicit_limit.unwrap_or(usize::MAX))
+            .collect();
         Ok(self.form.title.clone())
     }
     fn set_access(&mut self, access: Access) -> BrowserResult<()> {
@@ -117,7 +120,14 @@ impl BoostyPage for Page<'_> {
     }
     fn set_level(&mut self, level: &str) -> BrowserResult<()> {
         self.calls.push("level");
-        self.form.level = Some(if self.wrong_level { "Другой" } else { level }.into());
+        self.form.level = Some(
+            if self.wrong_level {
+                "Другой"
+            } else {
+                level
+            }
+            .into(),
+        );
         Ok(())
     }
     fn set_schedule(&mut self, target: NaiveDateTime) -> BrowserResult<()> {
@@ -181,7 +191,10 @@ fn verified_form_order_and_stop_after_click_preserve_receipt() {
     let mut page = Page::new(&clock);
     page.limit = Some(12);
     page.stop_after_submit = true;
-    assert!(matches!(run(&mut page, &row()), PublishResult::Scheduled { .. }));
+    assert!(matches!(
+        run(&mut page, &row()),
+        PublishResult::Scheduled { .. }
+    ));
     assert_eq!(
         page.calls,
         ["open", "title", "access", "level", "schedule", "body", "verify", "submit", "receipt"]
@@ -195,7 +208,10 @@ fn implicit_title_limit_recomposes_part_suffix_once() {
     let clock = Clock::new();
     let mut page = Page::new(&clock);
     page.implicit_limit = Some(10);
-    assert!(matches!(run(&mut page, &row()), PublishResult::Scheduled { .. }));
+    assert!(matches!(
+        run(&mut page, &row()),
+        PublishResult::Scheduled { .. }
+    ));
     assert_eq!(page.calls.iter().filter(|c| **c == "title").count(), 2);
     assert!(page.form.title.ends_with("(17)"));
 }
@@ -243,7 +259,10 @@ fn every_post_click_error_is_uncertain_and_never_retried() {
             2 => page.wrong_receipt = true,
             _ => page.receipt_url = "https://boosty.to/other/posts/abcdef1234".into(),
         }
-        assert!(matches!(run(&mut page, &row()), PublishResult::Uncertain(_)));
+        assert!(matches!(
+            run(&mut page, &row()),
+            PublishResult::Uncertain(_)
+        ));
         assert_eq!(page.calls.iter().filter(|c| **c == "submit").count(), 1);
     }
 }

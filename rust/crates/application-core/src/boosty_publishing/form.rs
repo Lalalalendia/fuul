@@ -66,7 +66,9 @@ impl<'a> Post<'a> {
             .checked_add_signed(TimeDelta::minutes(1))
             .ok_or("Boosty local clock overflow")?;
         if self.date <= minimum {
-            return Err("Boosty schedule is too close or expired; never publish immediately".into());
+            return Err(
+                "Boosty schedule is too close or expired; never publish immediately".into(),
+            );
         }
         Ok(())
     }
