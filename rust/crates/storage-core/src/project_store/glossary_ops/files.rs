@@ -43,9 +43,15 @@ pub(super) fn glossary(folder: &Path) -> Result<Vec<Value>> {
 pub(super) fn generation_map(folder: &Path) -> Result<BTreeSet<String>> {
     match read(&folder.join(MAP))? {
         None => Ok(BTreeSet::new()),
-        Some(Value::Array(rows)) => rows.into_iter().map(|row| {
-            row.as_str().filter(|s| !s.is_empty()).map(str::to_owned).ok_or_else(|| "invalid generation map path".into())
-        }).collect(),
+        Some(Value::Array(rows)) => rows
+            .into_iter()
+            .map(|row| {
+                row.as_str()
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned)
+                    .ok_or_else(|| "invalid generation map path".into())
+            })
+            .collect(),
         _ => Err("invalid glossary generation map".into()),
     }
 }

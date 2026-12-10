@@ -11,23 +11,29 @@ fn fields(row: &Value) -> Option<(&str, &str, &str)> {
     if original.trim().is_empty() {
         return None;
     }
-    let rus = row["rus"].as_str().filter(|s| !s.is_empty())
-        .or_else(|| row["translation"].as_str()).unwrap_or("");
+    let rus = row["rus"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .or_else(|| row["translation"].as_str())
+        .unwrap_or("");
     Some((original, rus, row["note"].as_str().unwrap_or("")))
 }
 
 pub(super) fn normalized(rows: &[Value]) -> Result<Vec<Value>> {
-    rows.iter().map(|row| {
-        let (original, rus, note) = fields(row).ok_or("invalid project glossary row")?;
-        Ok(json!({"original":original,"rus":rus,"note":note}))
-    }).collect()
+    rows.iter()
+        .map(|row| {
+            let (original, rus, note) = fields(row).ok_or("invalid project glossary row")?;
+            Ok(json!({"original":original,"rus":rus,"note":note}))
+        })
+        .collect()
 }
 
 pub(super) fn signature(rows: &[Value]) -> Signature {
     let mut result = BTreeMap::new();
     for row in rows {
         if let Some((original, rus, note)) = fields(row) {
-            result.entry(original.trim().to_owned())
+            result
+                .entry(original.trim().to_owned())
                 .or_insert_with(|| (rus.to_owned(), note.to_owned()));
         }
     }
@@ -65,7 +71,7 @@ pub(super) fn replace(conn: &Connection, project: i64, target: &Signature) -> Re
     for (original, (rus, note)) in target {
         conn.execute(
             "INSERT INTO project_glossary(project_id,original,rus,note) VALUES (?,?,?,?)",
-            params![project,original,rus,note],
+            params![project, original, rus, note],
         )?;
     }
     Ok(())

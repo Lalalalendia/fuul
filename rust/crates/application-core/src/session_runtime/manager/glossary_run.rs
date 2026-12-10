@@ -23,21 +23,27 @@ impl SessionRuntime {
             .to_owned();
         let scope = project.scope(&folder, &mode).map_err(|_| Error::Storage)?;
         if self.target.config.snapshot.is_file() {
-            self.queue.check_glossary_project(&scope).map_err(|_| Error::InvalidConfiguration)?;
+            self.queue
+                .check_glossary_project(&scope)
+                .map_err(|_| Error::InvalidConfiguration)?;
         } else {
             let initial = project.initial_rows(&folder).map_err(|_| Error::Storage)?;
-            self.queue.bind_glossary_project(&scope, &initial).map_err(|_| Error::Storage)?;
+            self.queue
+                .bind_glossary_project(&scope, &initial)
+                .map_err(|_| Error::Storage)?;
         }
         let queue = self.queue.clone();
         let mut report = self.run_glossary(settings).await?;
         if report["status"] == "EXECUTION_FINISHED" && report["snapshot_saved"] == true {
-            match queue.export_project_glossary(&scope, &mode)
+            match queue
+                .export_project_glossary(&scope, &mode)
                 .and_then(|export| project.promote(&folder, &export))
             {
                 Ok(saved) => report["project_glossary"] = saved,
                 Err(error) => {
                     report["status"] = json!("GLOSSARY_PROMOTION_BLOCKED");
-                    report["project_glossary"] = json!({"status":"LOCAL_COMMIT_BLOCKED","reason":error.to_string()});
+                    report["project_glossary"] =
+                        json!({"status":"LOCAL_COMMIT_BLOCKED","reason":error.to_string()});
                 }
             }
         }

@@ -39,7 +39,9 @@ impl GlossaryExport {
 
 fn binding(conn: &Connection) -> Result<Option<String>> {
     Ok(conn
-        .query_row("SELECT value FROM meta_info WHERE key=?", [KEY], |row| row.get(0))
+        .query_row("SELECT value FROM meta_info WHERE key=?", [KEY], |row| {
+            row.get(0)
+        })
         .optional()?)
 }
 
@@ -71,7 +73,10 @@ fn paths(conn: &Connection) -> Result<Vec<String>> {
             Some("discovery") => {
                 seen = true;
                 for chapter in payload[2].as_array().ok_or("missing chapter paths")? {
-                    let chapter = chapter.as_str().filter(|s| !s.is_empty()).ok_or("invalid chapter path")?;
+                    let chapter = chapter
+                        .as_str()
+                        .filter(|s| !s.is_empty())
+                        .ok_or("invalid chapter path")?;
                     paths.insert(chapter.to_owned());
                 }
             }
