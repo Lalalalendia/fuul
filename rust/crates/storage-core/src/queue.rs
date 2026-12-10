@@ -17,6 +17,7 @@ mod identity;
 mod planning;
 mod primary;
 mod recovery_view;
+pub mod repair_tasks;
 mod residual;
 mod schema;
 mod snapshots;

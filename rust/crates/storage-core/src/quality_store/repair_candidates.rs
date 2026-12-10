@@ -22,6 +22,16 @@ impl QualityStore {
         row::get(&self.conn, id)
     }
 
+    /// Original project-wide pending candidate list, independent of the
+    /// translation session's initial chapter selection.
+    pub fn pending_repair_ids(&self) -> Result<Vec<i64>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT candidate_id FROM repair_candidates WHERE verification_status='pending' ORDER BY candidate_id",
+        )?;
+        let ids = stmt.query_map([], |row| row.get::<_, i64>(0))?;
+        Ok(ids.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
     pub fn pending_repair_candidates(&self, revision: i64) -> Result<Vec<Value>> {
         row::pending(&self.conn, revision)
     }
