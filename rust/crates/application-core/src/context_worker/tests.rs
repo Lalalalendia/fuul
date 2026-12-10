@@ -5,7 +5,10 @@ use self::fixture::Fixture;
 use super::{run, ContextRequest, Sender};
 use crate::{types::Result, Execution, KeyLease, Request};
 use fuul_provider_core::transport::{Attempt, Cancellation};
-use fuul_storage_core::queue::{context_tasks::{load_chapter_context, ContextRules}, Requeue};
+use fuul_storage_core::queue::{
+    context_tasks::{load_chapter_context, ContextRules},
+    Requeue,
+};
 use serde_json::{json, Value};
 use std::fs;
 

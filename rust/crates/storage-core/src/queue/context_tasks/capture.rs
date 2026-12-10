@@ -5,8 +5,7 @@ use super::{
 };
 use crate::Result;
 use fuul_source_core::{
-    chapter_context as c, chapter_context_wire as wire,
-    glossary_discovery::OrderedObject,
+    chapter_context as c, chapter_context_wire as wire, glossary_discovery::OrderedObject,
 };
 use serde_json::{json, Value};
 use std::path::Path;
@@ -140,5 +139,4 @@ impl<'a> ContextBatch<'a> {
         cache::write(self.rules.project, path, &snapshot)?;
         Ok(snapshot)
     }
-
 }

@@ -3,7 +3,12 @@ use fuul_provider_core::network::Config;
 use fuul_source_core::epub_export;
 use fuul_storage_core::queue::Queue;
 use serde_json::json;
-use std::{fs, path::PathBuf, sync::atomic::{AtomicU64, Ordering}, time::Duration};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
+    time::Duration,
+};
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 

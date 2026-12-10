@@ -1,7 +1,13 @@
 //! Chapter-scoped prompt and conflict projection.
-use super::{cache, capture::{chapter, ContextBatch}};
+use super::{
+    cache,
+    capture::{chapter, ContextBatch},
+};
 use crate::Result;
-use fuul_source_core::{chapter_context as c, chapter_context_wire as wire, epub_batch::BatchGlossary, translation_context};
+use fuul_source_core::{
+    chapter_context as c, chapter_context_wire as wire, epub_batch::BatchGlossary,
+    translation_context,
+};
 use serde_json::Value;
 
 impl ContextBatch<'_> {

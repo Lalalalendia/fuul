@@ -1,8 +1,6 @@
 //! Explicit preflight settings, isolated from translation and glossary workers.
-use crate::{
-    types::{Error, Request, Result},
-};
 use super::super::{snapshot::RuntimeConfig, worker::WorkerContext};
+use crate::types::{Error, Request, Result};
 use fuul_storage_core::queue::{context_tasks::ContextRules, Queue};
 use serde_json::Value;
 use std::{path::PathBuf, time::Duration};
@@ -19,14 +17,14 @@ pub struct ContextSettings {
     pub max_transient_retries: u32,
 }
 
-pub(in crate::session_runtime) struct ContextDriver {
+pub(crate) struct ContextDriver {
     pub(super) settings: ContextSettings,
     project: PathBuf,
     epub: PathBuf,
 }
 
 impl ContextDriver {
-    pub(in crate::session_runtime) fn new(
+    pub(crate) fn new(
         config: &RuntimeConfig,
         settings: ContextSettings,
         queue: &Queue,
