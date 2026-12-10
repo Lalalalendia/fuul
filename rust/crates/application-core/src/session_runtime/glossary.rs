@@ -71,6 +71,11 @@ impl GlossaryDriver {
 impl WorkerDriver for GlossaryDriver {
     async fn run<'a>(&'a self, ctx: WorkerContext<'a>) -> Result<WorkerExit> {
         let mut retries = failure::Retries::default();
+        let retry = failure::RetryOptions {
+            model_id: &self.settings.model_id,
+            retry_delay: self.settings.retry_delay,
+            max_transient_retries: self.settings.max_transient_retries,
+        };
         while !ctx.control.draining() {
             if !ctx
                 .lease
@@ -95,10 +100,7 @@ impl WorkerDriver for GlossaryDriver {
                 return Ok(WorkerExit::Idle);
             };
             let result = self.task(&ctx, &claim.task_id).await?;
-            if let Some(exit) = retries
-                .handle(&ctx, &self.settings, &claim.task_id, result)
-                .await?
-            {
+            if let Some(exit) = retries.handle(&ctx, &retry, &claim.task_id, result).await? {
                 return Ok(exit);
             }
             // Covers a terminal failed discovery as well as a normal settlement.
