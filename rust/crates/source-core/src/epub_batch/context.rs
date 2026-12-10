@@ -52,6 +52,19 @@ impl BatchGlossary<'_> {
         translation_context::format(&compiled)
     }
 
+    /// Original semantic auditor receives required, chapter-local canonical
+    /// bindings only, with the original glossary lifecycle status.
+    pub fn chapter_authority(&self, path: &str, source: &str) -> Result<Value> {
+        let compiled = self.compile(path, &source_nodes(source), &self.matcher())?;
+        let required = &compiled["required"];
+        Ok(json!({
+            "status": if list(required).is_empty() {"NO_CANONICAL_BINDINGS"} else {"HAS_CANONICAL_BINDINGS"},
+            "glossary_status": compiled["authority_status"],
+            "glossary_snapshot_hash": compiled["authority"]["snapshot_hash"],
+            "required": required,
+        }))
+    }
+
     /// Same numbering and section boundaries as Python's batch prompt.
     pub fn prompt(&self, chapters: &[(String, String)]) -> Result<String> {
         let matcher = self.matcher();

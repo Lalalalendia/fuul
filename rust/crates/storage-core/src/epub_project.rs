@@ -8,6 +8,7 @@ use fuul_source_core::{chapter_pipeline, epub_import, publication_gate};
 use serde_json::{json, Value};
 use std::path::Path;
 
+pub mod audit;
 mod paths;
 pub mod repair;
 mod split;

@@ -35,7 +35,7 @@ fn run(v: &Value) -> Result<Value> {
             &v["exact"],
             v["alignment"].as_bool(),
         ),
-        "context_prompt" => context_prompt(v)?,
+        "context_prompt" | "context_authority" => context_prompt(v)?,
         "provenance" => json!(epub_batch::build_provenance(
             v["source"].as_str().unwrap_or(""),
             raw,
@@ -74,7 +74,12 @@ fn context_prompt(v: &Value) -> Result<Value> {
         enabled: v["enabled"].as_bool().unwrap_or(false),
         advisory_limit: 24,
     };
-    Ok(json!(context.prompt(&chapters)?))
+    if v["op"] == "context_authority" {
+        let [(path, source)] = chapters.as_slice() else { return Err("single chapter required".into()); };
+        context.chapter_authority(path, source)
+    } else {
+        Ok(json!(context.prompt(&chapters)?))
+    }
 }
 
 fn main() {

@@ -14,6 +14,8 @@ pub struct ProjectSettings {
     pub overwrite: bool,
     /// Explicit local-only resume disables all new provider requests.
     pub allow_provider: bool,
+    /// Effective session audit flag (explicit; local-only always wins).
+    pub semantic_audit_enabled: bool,
     pub glossary: Vec<(String, Value)>,
     pub versions: Vec<(String, Value)>,
     pub authority: Value,
