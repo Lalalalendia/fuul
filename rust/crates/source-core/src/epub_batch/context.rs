@@ -97,6 +97,11 @@ impl BatchGlossary<'_> {
         Ok(())
     }
 
+    /// Apply the same project-local terminology gate to one repaired chapter.
+    pub fn check_chapter(&self, path: &str, source: &str, target: &str) -> Result<Value> {
+        self.check(path, source, target, &self.matcher())
+    }
+
     fn check(&self, path: &str, source: &str, target: &str, matcher: &Matcher) -> Result<Value> {
         let nodes = source_nodes(source);
         let compiled = self.compile(path, &nodes, matcher)?;
