@@ -1,7 +1,7 @@
 //! Build original phase-specific prompts from the owned queue payload.
 use super::contract::{GlossaryRequest, Phase, Prepared};
 use crate::types::{Error, Result};
-use fuul_source_core::{glossary_discovery, translation_prompt};
+use fuul_source_core::{glossary_discovery, glossary_reference, translation_prompt};
 use fuul_storage_core::queue::{glossary::DiscoverySource, Finalization, Queue};
 use serde_json::{json, Value};
 
@@ -82,20 +82,34 @@ fn canonization(
             settings: None,
         });
     }
-    let context = input
-        .canonization_context
-        .ok_or(Error::InvalidConfiguration)?;
     let target = glossary_discovery::canonization_target(candidates)
         .map_err(|_| Error::InvalidConfiguration)?;
     let mut config = input.prompt_settings.clone();
     config["glossary_runtime_mode"] = json!("canonization");
+    let (formatted, filtered_count) = match input.canonization_context {
+        Some(context) => (context.formatted.to_owned(), context.filtered_count),
+        None => {
+            let initial = config
+                .get("reference_glossary_list")
+                .unwrap_or(&config["initial_glossary_list"]);
+            let mode = config["glossary_merge_mode"]
+                .as_str()
+                .unwrap_or("supplement");
+            let merged = if rows(initial).is_empty() {
+                db.to_vec()
+            } else {
+                glossary_discovery::merge(&rows(initial), db, mode)
+            };
+            glossary_reference::format_reference(&merged, &target, &config)
+        }
+    };
     let prompt = translation_prompt::generation_prompt(
         &target,
         &config,
         db,
         DEFAULT_PROMPT,
-        context.formatted,
-        context.filtered_count,
+        &formatted,
+        filtered_count,
         input.use_system_instruction,
     )
     .map_err(|_| Error::InvalidConfiguration)?;

@@ -182,6 +182,36 @@ def main():
     for occurrences in [rows[:1],rows[:2],rows[:3],rows,rows[:1]+rows[:1]+rows[2:],rows[:1]+[({"chapter_path":"b","evidence":""},True)]]:
         add("merge_occurrences",actual_env["_merge_candidate_evidence"](occurrences),occurrences=occurrences)
 
+    # Execute the original fixed-profile filter and real formatter (not a stub).
+    from full_cycle_app.translation.gemini.utils.language_tools import SmartGlossaryFilter
+    pth,tree=source_tree("utils/glossary_tools.py")
+    cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=="ContextManager")
+    method=next(n for n in cls.body if isinstance(n,ast.FunctionDef) and n.name=="format_glossary_for_ai_generation")
+    actual_env={"json":json,"re":re,"SmartGlossaryFilter":SmartGlossaryFilter}
+    compile_nodes(pth,[method],actual_env)
+    formatter=actual_env["format_glossary_for_ai_generation"]
+    reference=[
+        {"original":"北冥宗","rus":"Секта Бэймин","note":"место"},
+        {"original":"北冥","rus":"Бэймин","authority":"advisory","scope":"other","note":"чужой проект"},
+        {"original":"北，冥宗","rus":"Секта"},
+        {"original":"林月","rus":"林月"},
+        {"original":"神剑","rus":"Божественный меч"},
+        {"original":"Shadow Master","rus":"Мастер тени"},
+        {"original":"Master","rus":"Мастер"},
+        {"original":"dragons","rus":"Драконы"},
+        {"original":"Silver Knight","rus":"Рыцарь"},
+        {"original":"Star Blade","rus":"Клинок"},
+        {"original":"AI+","rus":"ИИ"},
+        {"original":"Missing","rus":"Нет"},
+    ]
+    for text in ["北，冥宗见林月和神剑。","北冥宗 Shadow Master","Shadow Master and dragon",
+                 "Knight Silver","Silver Knigth","Star Blad","ＡＩ+","nothing relevant",""]:
+        for notes in [True,False]:
+            for mode in ["supplement","update"]:
+                settings={"send_notes_in_sequence":notes,"glossary_merge_mode":mode}
+                result=formatter(None,reference,text,notes,settings)
+                add("reference_format",result,text=text,settings=settings,glossary=reference)
+
     payload="".join(json.dumps(case,ensure_ascii=False)+"\n" for case,_ in cases)
     run=subprocess.run([str(args.candidate.resolve())],input=payload,encoding="utf-8",capture_output=True,check=True)
     actual=[json.loads(line) for line in run.stdout.splitlines()]

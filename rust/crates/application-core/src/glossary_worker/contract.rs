@@ -11,8 +11,8 @@ pub struct GlossaryRequest<'a> {
     pub use_system_instruction: bool,
     pub force_accept: bool,
     pub canonization_batch_size: i64,
-    /// The original filter/formatter is a caller-owned boundary, not a
-    /// substitute exact-only matcher. Required for nonempty canonization.
+    /// Optional explicit reference-context override; otherwise build the
+    /// original fixed-profile canonization reference from current rows.
     pub canonization_context: Option<CanonizationContext<'a>>,
 }
 
