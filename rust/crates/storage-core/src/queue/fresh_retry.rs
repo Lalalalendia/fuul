@@ -2,7 +2,7 @@
 //! ownership, active debt, checkpoint, marker and history transaction.
 use super::state::Queue;
 use crate::Result;
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 
 fn fresh_payload(payload: &Value, reason: &str) -> Option<Value> {
@@ -40,6 +40,34 @@ fn denied(reason: &str, active: i64) -> Value {
     json!({"allowed":false,"deleted":0,"active":active,"reason":reason})
 }
 
+pub(super) fn apply(conn: &Connection, parent: &str, payload: &Value, budget_ok: bool, reason: &str, recorded_error: Option<&str>, now: f64) -> Result<Value> {
+    if !budget_ok {return Ok(denied("budget", 0));}
+    let Some(fresh) = fresh_payload(payload, reason) else {
+        return Ok(denied("checkpoint_or_marker", 0));
+    };
+    let active: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM translation_debts WHERE parent_task_id=?
+         AND status IN ('pending','in_progress')",
+        [parent],
+        |row| row.get(0),
+    )?;
+    if active > 0 {
+        return Ok(denied("active_debt", active));
+    }
+    let deleted = conn.execute("DELETE FROM translation_debts WHERE parent_task_id=?", [parent])?;
+    if let Some(error) = recorded_error {
+        conn.execute(
+            "INSERT INTO task_errors(task_id,error_type,timestamp) VALUES (?,?,?)",
+            params![parent, error, now],
+        )?;
+    }
+    conn.execute(
+        "UPDATE tasks SET payload=?,status='pending',worker_id=NULL,priority=1 WHERE task_id=?",
+        params![serde_json::to_string(&fresh)?, parent],
+    )?;
+    Ok(json!({"allowed":true,"deleted":deleted,"active":0,"payload":fresh}))
+}
+
 impl Queue {
     /// Only call after worker policy approves RETRY_FRESH_ONCE and verifies
     /// remaining request runway. Actual provider starts still pass RPD.
@@ -67,30 +95,7 @@ impl Queue {
             let Some(payload) = payload else {
                 return Ok(denied("owner", 0));
             };
-            let Some(fresh) = fresh_payload(&serde_json::from_str(&payload)?, reason) else {
-                return Ok(denied("checkpoint_or_marker", 0));
-            };
-            let active: i64 = tx.query_row(
-                "SELECT COUNT(*) FROM translation_debts WHERE parent_task_id=?
-                 AND status IN ('pending','in_progress')",
-                [parent],
-                |row| row.get(0),
-            )?;
-            if active > 0 {
-                return Ok(denied("active_debt", active));
-            }
-            let deleted = tx.execute("DELETE FROM translation_debts WHERE parent_task_id=?", [parent])?;
-            if let Some(error) = recorded_error {
-                tx.execute(
-                    "INSERT INTO task_errors(task_id,error_type,timestamp) VALUES (?,?,?)",
-                    params![parent, error, now],
-                )?;
-            }
-            tx.execute(
-                "UPDATE tasks SET payload=?,status='pending',worker_id=NULL,priority=1 WHERE task_id=?",
-                params![serde_json::to_string(&fresh)?, parent],
-            )?;
-            Ok(json!({"allowed":true,"deleted":deleted,"active":0,"payload":fresh}))
+            apply(tx,parent,&serde_json::from_str(&payload)?,budget_ok,reason,recorded_error,now)
         })
     }
 }

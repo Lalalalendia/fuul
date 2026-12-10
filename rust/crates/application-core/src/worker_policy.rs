@@ -272,7 +272,8 @@ fn classify(ctx: &Context<'_>, original: Kind) -> (Kind, Kind) {
         .as_str()
         .unwrap_or("")
         .trim()
-        .is_empty();
+        .is_empty()
+        && ctx.error["partial_nonempty"] != true;
     if empty && ctx.first_attempt() {
         let kind = if filtered { Kind::Filter } else { Kind::Api };
         (kind, kind)
