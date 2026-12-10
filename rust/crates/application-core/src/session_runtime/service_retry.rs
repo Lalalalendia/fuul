@@ -32,14 +32,19 @@ impl Retries {
         result: Value,
     ) -> Result<Option<WorkerExit>> {
         match result["status"].as_str() {
-            Some("GLOSSARY_DISCOVERY_SETTLED" | "GLOSSARY_CANONIZATION_SETTLED" | "CONTEXT_SETTLED") => {
+            Some(
+                "GLOSSARY_DISCOVERY_SETTLED" | "GLOSSARY_CANONIZATION_SETTLED" | "CONTEXT_SETTLED",
+            ) => {
                 *self = Self::default();
                 Ok(None)
             }
             Some("STOP") => Ok(Some(WorkerExit::Idle)),
-            Some("PROVIDER_STOP" | "GLOSSARY_INVALID_REPLY" | "CONTEXT_INVALID_REPLY" | "CONTEXT_INCOMPLETE") => {
-                self.failure(ctx, settings, task, &result).await
-            }
+            Some(
+                "PROVIDER_STOP"
+                | "GLOSSARY_INVALID_REPLY"
+                | "CONTEXT_INVALID_REPLY"
+                | "CONTEXT_INCOMPLETE",
+            ) => self.failure(ctx, settings, task, &result).await,
             _ => Ok(Some(WorkerExit::Blocked)),
         }
     }
@@ -62,7 +67,10 @@ impl Retries {
             return Ok(Some(WorkerExit::Blocked));
         };
         let attempt = &result["attempt"];
-        let error = if matches!(result["status"].as_str(), Some("GLOSSARY_INVALID_REPLY" | "CONTEXT_INVALID_REPLY" | "CONTEXT_INCOMPLETE")) {
+        let error = if matches!(
+            result["status"].as_str(),
+            Some("GLOSSARY_INVALID_REPLY" | "CONTEXT_INVALID_REPLY" | "CONTEXT_INCOMPLETE")
+        ) {
             json!({"kind":"VALIDATION"})
         } else {
             attempt.clone()

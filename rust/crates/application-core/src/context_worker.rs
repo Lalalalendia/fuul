@@ -49,7 +49,10 @@ async fn run(
     sender: &mut impl Sender,
 ) -> Result<Value> {
     input.request.allowed()?;
-    let Some(owned) = queue.finalization_view(input.task, input.worker).map_err(|_| Error::Storage)? else {
+    let Some(owned) = queue
+        .finalization_view(input.task, input.worker)
+        .map_err(|_| Error::Storage)?
+    else {
         return Ok(json!({"status":"STALE_OWNER"}));
     };
     let batch = ContextBatch::capture(&owned, input.rules).map_err(|_| Error::Storage)?;
@@ -67,17 +70,29 @@ async fn run(
     if !settings.is_object() {
         return Err(Error::InvalidConfiguration);
     }
-    settings["prompt"] = json!(batch.prompt(&pending).map_err(|_| Error::InvalidConfiguration)?);
+    settings["prompt"] = json!(batch
+        .prompt(&pending)
+        .map_err(|_| Error::InvalidConfiguration)?);
     settings["system_instruction"] = Value::Null;
     settings["allow_incomplete"] = json!(false);
-    if queue.finalization_view(input.task, input.worker).map_err(|_| Error::Storage)?.as_ref() != Some(&owned) {
+    if queue
+        .finalization_view(input.task, input.worker)
+        .map_err(|_| Error::Storage)?
+        .as_ref()
+        != Some(&owned)
+    {
         return Ok(json!({"status":"STALE_OWNER"}));
     }
-    let execution = sender.send(lease, Request {
-        role: "semantic_preflight",
-        settings: &settings,
-        ..input.request
-    }).await?;
+    let execution = sender
+        .send(
+            lease,
+            Request {
+                role: "semantic_preflight",
+                settings: &settings,
+                ..input.request
+            },
+        )
+        .await?;
     if execution.attempt.outcome["kind"] == "CANCEL" {
         return Err(Error::Cancelled);
     }
@@ -85,8 +100,10 @@ async fn run(
     let Some(raw) = raw else {
         return Ok(json!({"status":status,"attempt":attempt}));
     };
-    let Some(retained) = queue.stage_context_reply(&owned, &batch, &pending, raw, partial)
-        .map_err(|_| Error::Storage)? else {
+    let Some(retained) = queue
+        .stage_context_reply(&owned, &batch, &pending, raw, partial)
+        .map_err(|_| Error::Storage)?
+    else {
         return Ok(json!({"status":"STALE_OWNER"}));
     };
     let mut report = local(queue, &retained, &batch, input.now)?;
@@ -95,7 +112,9 @@ async fn run(
 }
 
 fn local(queue: &Queue, owned: &Finalization, batch: &ContextBatch<'_>, now: f64) -> Result<Value> {
-    Ok(queue.settle_context_batch(owned, batch, now).map_err(|_| Error::Storage)?
+    Ok(queue
+        .settle_context_batch(owned, batch, now)
+        .map_err(|_| Error::Storage)?
         .unwrap_or_else(|| json!({"status":"STALE_OWNER"})))
 }
 

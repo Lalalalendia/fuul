@@ -1,8 +1,8 @@
 //! Explicit preflight settings, isolated from translation and glossary workers.
 use crate::{
-    session_runtime::{snapshot::RuntimeConfig, worker::WorkerContext},
     types::{Error, Request, Result},
 };
+use super::super::{snapshot::RuntimeConfig, worker::WorkerContext};
 use fuul_storage_core::queue::{context_tasks::ContextRules, Queue};
 use serde_json::Value;
 use std::{path::PathBuf, time::Duration};
@@ -31,8 +31,13 @@ impl ContextDriver {
         settings: ContextSettings,
         queue: &Queue,
     ) -> Result<Self> {
-        if config.continue_repairs || settings.model_id.is_empty() || !settings.request.is_object()
-            || !matches!(settings.authority["status"].as_str(), Some("READY" | "READY_WITH_WARNINGS" | "EMPTY_EXPECTED"))
+        if config.continue_repairs
+            || settings.model_id.is_empty()
+            || !settings.request.is_object()
+            || !matches!(
+                settings.authority["status"].as_str(),
+                Some("READY" | "READY_WITH_WARNINGS" | "EMPTY_EXPECTED")
+            )
             || settings.retry_delay.is_zero()
             || settings.retry_delay > Duration::from_secs(3600)
             || settings.max_transient_retries == 0
@@ -45,7 +50,11 @@ impl ContextDriver {
             epub: config.epub.clone(),
         };
         let scope = driver.rules().scope().map_err(|_| Error::Storage)?;
-        queue.bind_context_session(config.epub.to_str().ok_or(Error::InvalidConfiguration)?, &scope)
+        queue
+            .bind_context_session(
+                config.epub.to_str().ok_or(Error::InvalidConfiguration)?,
+                &scope,
+            )
             .map_err(|_| Error::InvalidConfiguration)?;
         Ok(driver)
     }
@@ -61,7 +70,11 @@ impl ContextDriver {
         }
     }
 
-    pub(super) fn request<'a>(&'a self, ctx: &WorkerContext<'a>, settings: &'a Value) -> Request<'a> {
+    pub(super) fn request<'a>(
+        &'a self,
+        ctx: &WorkerContext<'a>,
+        settings: &'a Value,
+    ) -> Request<'a> {
         Request {
             model_id: &self.settings.model_id,
             settings,

@@ -2,14 +2,14 @@
 mod config;
 mod task;
 
-pub use config::ContextSettings;
-pub(super) use config::ContextDriver;
 use super::{
     service_retry::{Retries, RetryOptions},
     snapshot::wall_time,
     worker::{WorkerContext, WorkerDriver, WorkerExit},
 };
 use crate::types::{Error, Result};
+pub(super) use config::ContextDriver;
+pub use config::ContextSettings;
 
 impl WorkerDriver for ContextDriver {
     async fn run<'a>(&'a self, ctx: WorkerContext<'a>) -> Result<WorkerExit> {
@@ -20,11 +20,20 @@ impl WorkerDriver for ContextDriver {
             max_transient_retries: self.settings.max_transient_retries,
         };
         while !ctx.control.draining() {
-            if !ctx.lease.session.pool.check(&ctx.lease.key).map_err(|_| Error::Admission)? {
+            if !ctx
+                .lease
+                .session
+                .pool
+                .check(&ctx.lease.key)
+                .map_err(|_| Error::Admission)?
+            {
                 return Ok(WorkerExit::Retire);
             }
             let claim = match ctx.lease.claim_worker_task(
-                ctx.queue, ctx.worker_id, self.request(&ctx, &self.settings.request), wall_time()?,
+                ctx.queue,
+                ctx.worker_id,
+                self.request(&ctx, &self.settings.request),
+                wall_time()?,
             ) {
                 Ok(claim) => claim,
                 Err(Error::Cancelled | Error::Draining) => return Ok(WorkerExit::Idle),

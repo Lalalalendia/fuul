@@ -1,6 +1,7 @@
 //! Owned chapter-context tasks; provider responses cannot write project state directly.
 mod cache;
 mod capture;
+mod enrichment;
 mod session;
 mod settle;
 

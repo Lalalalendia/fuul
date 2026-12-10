@@ -69,7 +69,9 @@ pub(super) fn conflicts(
     rows: &[Value],
     now: f64,
 ) -> Result<()> {
-    let path = project.canonicalize()?.join("chapter_context_conflicts.json");
+    let path = project
+        .canonicalize()?
+        .join("chapter_context_conflicts.json");
     regular(&path)?;
     let _lock = settings_io::lock(&path)?;
     let mut registry = if regular(&path)? {

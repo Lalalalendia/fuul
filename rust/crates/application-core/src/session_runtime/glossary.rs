@@ -100,10 +100,7 @@ impl WorkerDriver for GlossaryDriver {
                 return Ok(WorkerExit::Idle);
             };
             let result = self.task(&ctx, &claim.task_id).await?;
-            if let Some(exit) = retries
-                .handle(&ctx, &retry, &claim.task_id, result)
-                .await?
-            {
+            if let Some(exit) = retries.handle(&ctx, &retry, &claim.task_id, result).await? {
                 return Ok(exit);
             }
             // Covers a terminal failed discovery as well as a normal settlement.

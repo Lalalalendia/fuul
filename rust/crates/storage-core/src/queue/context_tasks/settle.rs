@@ -1,6 +1,9 @@
 //! Retain a paid reply under the exact claim; commit derived files locally.
 use super::{
-    super::{finalization::{view, Finalization}, state::Queue},
+    super::{
+        finalization::{view, Finalization},
+        state::Queue,
+    },
     capture::ContextBatch,
 };
 use crate::Result;
@@ -23,7 +26,10 @@ fn metadata(payload: &mut Value) -> Result<&mut serde_json::Map<String, Value>> 
     if values.get(3).is_some_and(Value::is_null) {
         values[3] = json!({});
     }
-    values.get_mut(3).and_then(Value::as_object_mut).ok_or_else(|| "invalid context metadata".into())
+    values
+        .get_mut(3)
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| "invalid context metadata".into())
 }
 
 fn selected(batch: &ContextBatch<'_>, ids: &Value) -> Result<Vec<Value>> {
@@ -35,7 +41,11 @@ fn selected(batch: &ContextBatch<'_>, ids: &Value) -> Result<Vec<Value>> {
         if !seen.insert(id) {
             return Err("duplicate requested context id".into());
         }
-        let doc = batch.documents().iter().find(|doc| doc["id"] == id).ok_or("unknown context id")?;
+        let doc = batch
+            .documents()
+            .iter()
+            .find(|doc| doc["id"] == id)
+            .ok_or("unknown context id")?;
         docs.push(doc.clone());
     }
     if docs.is_empty() {
@@ -44,7 +54,12 @@ fn selected(batch: &ContextBatch<'_>, ids: &Value) -> Result<Vec<Value>> {
     Ok(docs)
 }
 
-fn write_payload(conn: &Connection, owned: &Finalization, payload: &Value, status: &str) -> Result<()> {
+fn write_payload(
+    conn: &Connection,
+    owned: &Finalization,
+    payload: &Value,
+    status: &str,
+) -> Result<()> {
     if conn.execute("UPDATE tasks SET payload=?,status=? WHERE task_id=? AND worker_id=? AND status='in_progress'",
         params![payload.to_string(),status,owned.parent(),owned.worker])? != 1
     {
@@ -84,15 +99,23 @@ impl Queue {
                 return Err("context response already retained".into());
             }
             let mut payload = owned.payload().clone();
-            metadata(&mut payload)?.insert(KEY.into(), json!({
-                "scope":batch.scope(),"ids":ids,"raw":raw,"partial":partial
-            }));
+            metadata(&mut payload)?.insert(
+                KEY.into(),
+                json!({
+                    "scope":batch.scope(),"ids":ids,"raw":raw,"partial":partial
+                }),
+            );
             write_payload(tx, owned, &payload, "in_progress")?;
             view(tx, owned.parent(), &owned.worker)
         })
     }
 
-    pub fn settle_context_batch(&self, owned: &Finalization, batch: &ContextBatch<'_>, now: f64) -> Result<Option<Value>> {
+    pub fn settle_context_batch(
+        &self,
+        owned: &Finalization,
+        batch: &ContextBatch<'_>,
+        now: f64,
+    ) -> Result<Option<Value>> {
         if !now.is_finite() {
             return Err("invalid context timestamp".into());
         }
@@ -105,7 +128,11 @@ impl Queue {
             let result = settle(batch, &rows, partial, now)?;
             let mut payload = owned.payload().clone();
             metadata(&mut payload)?.remove(KEY);
-            let status = if result["status"] == "CONTEXT_SETTLED" { "completed" } else { "in_progress" };
+            let status = if result["status"] == "CONTEXT_SETTLED" {
+                "completed"
+            } else {
+                "in_progress"
+            };
             write_payload(tx, owned, &payload, status)?;
             Ok(Some(result))
         })
@@ -123,15 +150,22 @@ fn checkpoint_rows(owned: &Finalization, batch: &ContextBatch<'_>) -> Result<(Ve
         return Err("retained context scope changed".into());
     }
     let docs = selected(batch, &reply["ids"])?;
-    let raw = reply["raw"].as_str().ok_or("invalid retained context raw")?;
-    let partial = reply["partial"].as_bool().ok_or("invalid retained context partial flag")?;
+    let raw = reply["raw"]
+        .as_str()
+        .ok_or("invalid retained context raw")?;
+    let partial = reply["partial"]
+        .as_bool()
+        .ok_or("invalid retained context partial flag")?;
     let (payload, partial) = wire::decode_response(raw, partial, false)?;
     let (rows, _) = wire::validate_response(&payload, &docs)?;
     Ok((rows, partial))
 }
 
 fn settle(batch: &ContextBatch<'_>, rows: &[Value], partial: bool, now: f64) -> Result<Value> {
-    let by_id: HashMap<_, _> = rows.iter().filter_map(|row| row["id"].as_str().map(|id| (id, row))).collect();
+    let by_id: HashMap<_, _> = rows
+        .iter()
+        .filter_map(|row| row["id"].as_str().map(|id| (id, row)))
+        .collect();
     let (mut cached, mut saved, mut conflicts) = (0usize, 0usize, 0usize);
     let mut missing = Vec::new();
     for doc in batch.documents() {
@@ -148,6 +182,8 @@ fn settle(batch: &ContextBatch<'_>, rows: &[Value], partial: bool, now: f64) -> 
         };
         conflicts += batch.refresh_conflicts(&snapshot, now)?;
     }
-    Ok(json!({"status":if missing.is_empty() {"CONTEXT_SETTLED"} else {"CONTEXT_INCOMPLETE"},
-        "cached":cached,"saved":saved,"missing":missing,"conflicts":conflicts,"partial":partial}))
+    Ok(
+        json!({"status":if missing.is_empty() {"CONTEXT_SETTLED"} else {"CONTEXT_INCOMPLETE"},
+        "cached":cached,"saved":saved,"missing":missing,"conflicts":conflicts,"partial":partial}),
+    )
 }

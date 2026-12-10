@@ -10,13 +10,25 @@ pub(super) fn reply(execution: &Execution) -> (Option<&str>, bool, &'static str,
         "delay_seconds":v["delay_seconds"],"remaining_before":execution.remaining_before,
         "remaining_after":execution.remaining_after});
     let partial = v["kind"] == "PARTIAL_GENERATION";
-    let network = v["network_partial"] == true || matches!(v["reason"].as_str(),
-        Some("NETWORK_ERROR" | "TRANSPORT_STALLED" | "TRANSPORT_TRUNCATED" |
-        "STREAM_TRUNCATED" | "CONNECTION_RESET"));
+    let network = v["network_partial"] == true
+        || matches!(
+            v["reason"].as_str(),
+            Some(
+                "NETWORK_ERROR"
+                    | "TRANSPORT_STALLED"
+                    | "TRANSPORT_TRUNCATED"
+                    | "STREAM_TRUNCATED"
+                    | "CONNECTION_RESET"
+            )
+        );
     if network || (v["status"] != "ok" && !partial) {
         return (None, false, "PROVIDER_STOP", attempt);
     }
-    let key = if v["status"] == "ok" { "text" } else { "partial_text" };
+    let key = if v["status"] == "ok" {
+        "text"
+    } else {
+        "partial_text"
+    };
     let raw = v[key].as_str().unwrap_or("");
     match chapter_context_wire::decode_response(raw, partial, false) {
         Ok((_, salvaged)) => (Some(raw), salvaged, "CONTEXT_REPLY_READY", attempt),

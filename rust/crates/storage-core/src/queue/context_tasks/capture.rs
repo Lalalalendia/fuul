@@ -5,8 +5,8 @@ use super::{
 };
 use crate::Result;
 use fuul_source_core::{
-    chapter_context as c, chapter_context_wire as wire, epub_batch::BatchGlossary,
-    glossary_discovery::OrderedObject, translation_context,
+    chapter_context as c, chapter_context_wire as wire,
+    glossary_discovery::OrderedObject,
 };
 use serde_json::{json, Value};
 use std::path::Path;
@@ -38,12 +38,12 @@ impl ContextRules<'_> {
 }
 
 pub struct ContextBatch<'a> {
-    rules: ContextRules<'a>,
-    source: BatchSource,
-    documents: Vec<Value>,
+    pub(super) rules: ContextRules<'a>,
+    pub(super) source: BatchSource,
+    pub(super) documents: Vec<Value>,
     glossary_hash: String,
     scope: String,
-    anchor: Value,
+    pub(super) anchor: Value,
 }
 
 fn source(payload: &Value, rules: ContextRules<'_>) -> Result<BatchSource> {
@@ -58,7 +58,7 @@ fn source(payload: &Value, rules: ContextRules<'_>) -> Result<BatchSource> {
     BatchSource::load(&batch)
 }
 
-fn chapter(doc: &Value) -> Result<&str> {
+pub(super) fn chapter(doc: &Value) -> Result<&str> {
     doc["chapter_path"]
         .as_str()
         .ok_or_else(|| "missing context chapter".into())
@@ -73,9 +73,8 @@ impl<'a> ContextBatch<'a> {
         let metadata = &owned.payload()[3];
         let documents = wire::documents(&source.chapters, &metadata["predecessors"])?;
         let glossary_hash = c::glossary_fingerprint(rules.glossary);
-        let scope = c::sha(
-            &json!([rules.scope()?, documents, metadata["predecessor_anchor"]]).to_string(),
-        );
+        let scope =
+            c::sha(&json!([rules.scope()?, documents, metadata["predecessor_anchor"]]).to_string());
         Ok(Self {
             rules,
             source,
@@ -119,28 +118,6 @@ impl<'a> ContextBatch<'a> {
         Ok(pending)
     }
 
-    pub fn prompt(&self, pending: &[Value]) -> Result<String> {
-        let mut selected = Vec::new();
-        for doc in pending {
-            let path = chapter(doc)?;
-            let raw = self.source.chapters.iter().find(|(p, _)| p.replace('\\', "/") == path)
-                .ok_or("unknown context prompt chapter")?;
-            selected.push((path.to_owned(), raw.1.clone()));
-        }
-        let glossary = BatchGlossary {
-            glossary: self.rules.glossary,
-            versions: self.rules.versions,
-            folder: self.rules.project.to_str().ok_or("invalid project path")?,
-            authority: self.rules.authority,
-            snapshots: &Value::Null,
-            enabled: false,
-            advisory_limit: self.rules.advisory_limit,
-        };
-        let prompt = glossary.prompt(&selected)?;
-        let anchor = wire::predecessor_anchor(&self.documents, pending, &self.anchor);
-        wire::build_prompt(pending, &prompt, &anchor)
-    }
-
     pub(super) fn save_row(&self, doc: &Value, row: &Value, now: f64) -> Result<Value> {
         if row["chapter_path"] != doc["chapter_path"]
             || row["source_hash"] != doc["source_hash"]
@@ -155,21 +132,13 @@ impl<'a> ContextBatch<'a> {
             &self.glossary_hash,
             &row["context"],
             &doc["predecessor"],
-            row["semantic_terms"].as_array().ok_or("missing semantic observations")?,
+            row["semantic_terms"]
+                .as_array()
+                .ok_or("missing semantic observations")?,
             now,
         )?;
         cache::write(self.rules.project, path, &snapshot)?;
         Ok(snapshot)
     }
 
-    pub(super) fn refresh_conflicts(&self, snapshot: &Value, now: f64) -> Result<usize> {
-        let path = chapter(snapshot)?;
-        let glossary = translation_context::apply_versioning(
-            self.rules.glossary, self.rules.versions, &[path.to_owned()],
-            self.rules.project.to_str().ok_or("invalid project path")?,
-        )?;
-        let rows = c::conflicts(snapshot, &glossary, path);
-        cache::conflicts(self.rules.project, path, snapshot, &rows, now)?;
-        Ok(rows.len())
-    }
 }
