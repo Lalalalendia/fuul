@@ -115,6 +115,53 @@ def cases():
         yield dict(error=error, payload=payload, history=history, chunk_on_error=chunk,
                    fresh_budget_ok=budget, network_warnings=3)
 
+
+def dispatch_cases():
+    """Execute the actual original worker router and task factory with a
+    recorded processor class in place of each network implementation."""
+    import asyncio
+    factory = GEMINI / "core/worker_helpers/task_factory.py"
+    tree = ast.parse(factory.read_text(encoding="utf-8"))
+    mapping = next(n for n in tree.body if isinstance(n, ast.Assign)
+                   and any(isinstance(t, ast.Name) and t.id == "_TASK_PROCESSOR_STRATEGY_MAP" for t in n.targets))
+    factory_fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
+                      and n.name == "get_task_processor_class")
+    class Recorded:
+        def __init__(self, worker):
+            self.worker = worker
+        async def execute(self, task_info, use_stream):
+            assert task_info == ("fixture", (self.worker.task,))
+            return dict(processor=type(self).__name__, stream=use_stream)
+    env = {node.id: type(node.id, (Recorded,), {}) for node in mapping.value.values}
+    exec(compile(ast.Module(body=[mapping, factory_fn], type_ignores=[]), str(factory), "exec"), env)
+    workers = GEMINI / "core/workers.py"
+    tree = ast.parse(workers.read_text(encoding="utf-8"))
+    method = next(n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)
+                  and n.name == "_execute_task")
+    exec(compile(ast.Module(body=[method], type_ignores=[]), str(workers), "exec"), env)
+    tasks = list(env["_TASK_PROCESSOR_STRATEGY_MAP"]) + ["unknown"]
+    for task, failures in itertools.product(tasks, range(9)):
+        events = []
+        manager = SimpleNamespace(
+            get_failure_history=lambda info: {"total_count": failures},
+            _get_task_display_name=lambda payload: "fixture",
+        )
+        worker = SimpleNamespace(task=task, task_manager=manager,
+                                 _post_event=lambda *a: events.append(a))
+        case = dict(op="dispatch_strategy", task=task, failures=failures)
+        try:
+            expected = asyncio.run(env["_execute_task"](worker, ("fixture", (task,))))
+            expected.update(attempt=failures+1, log_strategy=bool(events))
+            if events:
+                assert len(events) == 1
+                assert f"#{failures+1}" in events[0][1]["message"]
+        except TypeError:
+            if task != "unknown":
+                raise
+            expected = {"error":"unknown task type"}
+        yield case, expected
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
@@ -125,6 +172,9 @@ def main():
     env = load_original()
     inputs = list(cases())
     oracle = [expected(env, case) for case in inputs]
+    for case, want in dispatch_cases():
+        inputs.append(case)
+        oracle.append(want)
     result = subprocess.run([str(args.candidate.resolve())],
                             input="".join(json.dumps(case) + "\n" for case in inputs),
                             text=True, encoding="utf-8", capture_output=True, check=True)

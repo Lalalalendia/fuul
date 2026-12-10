@@ -17,6 +17,7 @@ mod session;
 mod session_settings;
 pub mod targeted_repair;
 mod types;
+pub mod worker_dispatch;
 mod worker_effects;
 pub mod worker_policy;
 
