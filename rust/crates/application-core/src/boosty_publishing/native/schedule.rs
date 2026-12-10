@@ -13,7 +13,11 @@ const HEADER: &str = ".react-calendar__navigation__label";
 const PREV: &str = ".react-calendar__navigation__prev-button";
 const NEXT: &str = ".react-calendar__navigation__next-button";
 
-fn check_future(target: NaiveDateTime, control: &dyn Control) -> BrowserResult<()> {
+pub(super) fn parse_schedule_summary(text: &str) -> BrowserResult<Option<NaiveDateTime>> {
+    date::parse_summary(text)
+}
+
+pub(super) fn check_future(target: NaiveDateTime, control: &dyn Control) -> BrowserResult<()> {
     let minimum = control
         .local_now()
         .checked_add_signed(TimeDelta::minutes(1))

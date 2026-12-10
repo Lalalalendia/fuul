@@ -43,7 +43,13 @@ impl BoostyForm<'_> {
         if self.tag_value(field)? != tag {
             return Err("Boosty tag input mismatch".into());
         }
-        self.scope()?;
+        if self.script(
+            "return document.activeElement===arguments[0]&&arguments[0].form===null;",
+            vec![field.clone()],
+        )? != true
+        {
+            return Err("Boosty tag focus or form association changed".into());
+        }
         self.page.press_enter()?;
         poll(Duration::from_secs(2), || {
             Ok(self.tag_value(field)?.is_empty())
@@ -60,6 +66,11 @@ impl BoostyForm<'_> {
         let Some(field) = self.unique(INPUT)? else {
             return Ok(TagResult::Skipped);
         };
+        // Enter on a form-associated input can submit the entire form.
+        // Without positive knowledge of the handler, skip that optional tag.
+        if self.script("return arguments[0].form!==null;", vec![field.clone()])? == true {
+            return Ok(TagResult::Skipped);
+        }
         if !self.tag_value(&field)?.trim().is_empty() {
             return Err("existing uncommitted Boosty tag refused".into());
         }

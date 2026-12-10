@@ -1,11 +1,13 @@
-//! Native pre-submit controls. No publish command or authenticated identity claim.
+//! Native Boosty controls and evidence-gated single-post adapter.
+mod adapter;
 mod controls;
 mod editor;
+mod evidence;
 mod schedule;
 mod subscriptions;
 mod tags;
 
-use super::page::BrowserResult;
+use super::page::{BrowserResult, Control, FormSnapshot};
 use crate::browser_runtime::WebDriver;
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
@@ -18,6 +20,28 @@ const EDITOR: &str = r#"[data-test-id="RICHEDITOR:EDITOR_JS"]"#;
 pub enum TagResult {
     Applied(String),
     Skipped,
+}
+
+/// Trusted, reviewed selectors from an authenticated DOM capture. No
+/// default is provided because the frozen Python client does not prove
+/// signed-in creator identity or the exact persisted scheduled date.
+#[derive(Clone, Copy)]
+pub struct BoostyDomEvidence {
+    pub owner_link: &'static str,
+    pub post_root: &'static str,
+    pub post_title: &'static str,
+    pub post_schedule: &'static str,
+}
+
+/// One browser instance per attempted post. Unknown DOM evidence fails closed.
+pub struct BoostyBrowser<'a> {
+    page: &'a WebDriver,
+    control: &'a dyn Control,
+    creator: String,
+    evidence: BoostyDomEvidence,
+    form: Option<BoostyForm<'a>>,
+    verified: Option<FormSnapshot>,
+    attempted: bool,
 }
 
 pub struct BoostyForm<'a> {
