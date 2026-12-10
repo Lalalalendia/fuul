@@ -1,8 +1,8 @@
 //! Session-only authority and explicit promotion policy, never implicit persistence.
 use super::votes::confidence;
 use crate::{
-    book_text::trim, chapter_context as c, glossary_discovery::OrderedObject,
-    glossary_enforcement, translation_unicode::casefold,
+    book_text::trim, chapter_context as c, glossary_discovery::OrderedObject, glossary_enforcement,
+    translation_unicode::casefold,
 };
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
@@ -16,7 +16,9 @@ pub fn normalize_glossary(glossary: &OrderedObject) -> OrderedObject {
         }
         let row = if value.is_object() {
             let mut row = json!({"original":key});
-            row.as_object_mut().unwrap().extend(value.as_object().unwrap().clone());
+            row.as_object_mut()
+                .unwrap()
+                .extend(value.as_object().unwrap().clone());
             row
         } else {
             json!({"original":key,"rus":c::string(value),"note":""})
@@ -48,7 +50,10 @@ pub fn merge_session(glossary: &OrderedObject, ledger: &Value) -> OrderedObject 
         if !value.is_object() || trim(&c::first(value, &["rus", "translation"], "")).is_empty() {
             continue;
         }
-        if out.iter().any(|(k, v)| k == key && c::or_string(&v["authority"], "required") != "advisory") {
+        if out
+            .iter()
+            .any(|(k, v)| k == key && c::or_string(&v["authority"], "required") != "advisory")
+        {
             continue;
         }
         let mut row = value.clone();
@@ -70,10 +75,16 @@ struct Candidate {
 
 impl Candidate {
     fn new(key: &str, mut value: Value) -> Option<Self> {
-        if key.is_empty() || !value.is_object() || trim(&c::first(&value,&["rus","translation"],"")).is_empty() {
+        if key.is_empty()
+            || !value.is_object()
+            || trim(&c::first(&value, &["rus", "translation"], "")).is_empty()
+        {
             return None;
         }
-        value.as_object_mut()?.entry("original").or_insert(json!(key));
+        value
+            .as_object_mut()?
+            .entry("original")
+            .or_insert(json!(key));
         let provenance = &value["provenance"];
         let evidence = provenance["evidence_count"].as_i64().unwrap_or(0).max(0);
         let confidence = confidence(&provenance["confidence"]);
@@ -82,15 +93,33 @@ impl Candidate {
         if value["provenance"].is_object() {
             value["provenance"]["enforcement_class"] = json!(enforcement);
         }
-        Some(Self {key:key.to_owned(),value,evidence,confidence,eligible})
+        Some(Self {
+            key: key.to_owned(),
+            value,
+            evidence,
+            confidence,
+            eligible,
+        })
     }
 
     fn row(self, ledger: &Value) -> Value {
-        let mut provenance = self.value["provenance"].as_object().cloned().unwrap_or_default();
-        provenance.insert("source".into(),json!("semantic_preflight_glossary_promotion"));
-        provenance.insert("promoted_from".into(),json!("session_canonical"));
-        provenance.insert("enforcement_class".into(),self.value["enforcement"].clone());
-        provenance.insert("ledger_fingerprint".into(),json!(c::field(ledger,"ledger_fingerprint")));
+        let mut provenance = self.value["provenance"]
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
+        provenance.insert(
+            "source".into(),
+            json!("semantic_preflight_glossary_promotion"),
+        );
+        provenance.insert("promoted_from".into(), json!("session_canonical"));
+        provenance.insert(
+            "enforcement_class".into(),
+            self.value["enforcement"].clone(),
+        );
+        provenance.insert(
+            "ledger_fingerprint".into(),
+            json!(c::field(ledger, "ledger_fingerprint")),
+        );
         json!({"original":self.key,"rus":trim(&c::first(&self.value,&["rus","translation"],"")),
             "note":trim(&c::field(&self.value,"note")),"authority":"required","scope":"project",
             "enforcement":self.value["enforcement"],"provenance":provenance})
@@ -98,15 +127,21 @@ impl Candidate {
 }
 
 pub fn promote(existing: &[Value], ledger: &Value, limit: usize) -> (Vec<Value>, Value) {
-    let mut rows = existing.iter().filter(|row| row.is_object() && !trim(&c::field(row,"original")).is_empty())
-        .cloned().collect::<Vec<_>>();
-    let keys: HashSet<_> = rows.iter().map(|row| trim(&c::field(row,"original")).to_owned()).collect();
-    let (mut skipped_existing, mut skipped_invalid, mut withheld) = (0,0,0);
+    let mut rows = existing
+        .iter()
+        .filter(|row| row.is_object() && !trim(&c::field(row, "original")).is_empty())
+        .cloned()
+        .collect::<Vec<_>>();
+    let keys: HashSet<_> = rows
+        .iter()
+        .map(|row| trim(&c::field(row, "original")).to_owned())
+        .collect();
+    let (mut skipped_existing, mut skipped_invalid, mut withheld) = (0, 0, 0);
     let mut candidates = Vec::new();
     if let Some(bindings) = ledger["bindings"].as_object() {
         for (key, raw) in bindings {
             let key = trim(key);
-            let Some(candidate) = Candidate::new(key,raw.clone()) else {
+            let Some(candidate) = Candidate::new(key, raw.clone()) else {
                 skipped_invalid += 1;
                 continue;
             };
@@ -119,16 +154,28 @@ pub fn promote(existing: &[Value], ledger: &Value, limit: usize) -> (Vec<Value>,
             }
         }
     }
-    candidates.sort_by(|a,b| b.evidence.cmp(&a.evidence)
-        .then_with(|| b.confidence.total_cmp(&a.confidence))
-        .then_with(|| (casefold(&a.key),&a.key).cmp(&(casefold(&b.key),&b.key))));
+    candidates.sort_by(|a, b| {
+        b.evidence
+            .cmp(&a.evidence)
+            .then_with(|| b.confidence.total_cmp(&a.confidence))
+            .then_with(|| (casefold(&a.key), &a.key).cmp(&(casefold(&b.key), &b.key)))
+    });
     let available = candidates.len();
-    let promoted = if limit == 0 {available} else {available.min(limit)};
-    rows.extend(candidates.into_iter().take(promoted).map(|row|row.row(ledger)));
-    let stats=json!({"promoted":promoted,"skipped_existing":skipped_existing,
+    let promoted = if limit == 0 {
+        available
+    } else {
+        available.min(limit)
+    };
+    rows.extend(
+        candidates
+            .into_iter()
+            .take(promoted)
+            .map(|row| row.row(ledger)),
+    );
+    let stats = json!({"promoted":promoted,"skipped_existing":skipped_existing,
         "skipped_invalid":skipped_invalid,"withheld_session":withheld,"truncated":available-promoted,
         "total":rows.len()});
-    (rows,stats)
+    (rows, stats)
 }
 
 fn sorted_keys(map: &Map<String, Value>) -> Vec<&String> {

@@ -1,9 +1,6 @@
 //! Weighted evidence, deterministic winner and diagnostic variants.
 use crate::{
-    book_text::trim,
-    chapter_context as c,
-    glossary_enforcement,
-    translation_unicode::casefold,
+    book_text::trim, chapter_context as c, glossary_enforcement, translation_unicode::casefold,
 };
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -43,7 +40,10 @@ impl Vote {
         if !path.is_empty() {
             self.chapters.insert(path.to_owned());
         }
-        *self.kinds.entry(c::or_string(&item["kind"], "other")).or_default() += conf;
+        *self
+            .kinds
+            .entry(c::or_string(&item["kind"], "other"))
+            .or_default() += conf;
         let note = c::field(item, "note");
         let note = trim(&note);
         if !note.is_empty() && !self.notes.iter().any(|n| n == note) {
@@ -59,7 +59,8 @@ impl Vote {
     }
 
     fn kind(&self) -> &str {
-        self.kinds.iter()
+        self.kinds
+            .iter()
             .min_by(|a, b| b.1.total_cmp(a.1).then_with(|| a.0.cmp(b.0)))
             .map(|(kind, _)| kind.as_str())
             .unwrap_or("other")
@@ -105,12 +106,17 @@ impl Collector {
                 continue;
             }
             if c::truthy(&item["suspicious_source"]) {
-                self.suspicious.push(json!({"source":source,"suggested_ru":target,
+                self.suspicious
+                    .push(json!({"source":source,"suggested_ru":target,
                     "chapter_path":path,"reason":"suspicious_source_codepoint"}));
                 continue;
             }
-            self.votes.entry(source.to_owned()).or_default().entry(target.to_owned())
-                .or_default().add(item, path);
+            self.votes
+                .entry(source.to_owned())
+                .or_default()
+                .entry(target.to_owned())
+                .or_default()
+                .add(item, path);
         }
     }
 
@@ -121,9 +127,12 @@ impl Collector {
         let mut conflicts = Vec::new();
         for (source, variants) in sources {
             let mut ranked = variants.into_iter().collect::<Vec<_>>();
-            ranked.sort_by(|a, b| b.1.score.total_cmp(&a.1.score)
-                .then_with(|| b.1.count.cmp(&a.1.count))
-                .then_with(|| (casefold(&a.0), &a.0).cmp(&(casefold(&b.0), &b.0))));
+            ranked.sort_by(|a, b| {
+                b.1.score
+                    .total_cmp(&a.1.score)
+                    .then_with(|| b.1.count.cmp(&a.1.count))
+                    .then_with(|| (casefold(&a.0), &a.0).cmp(&(casefold(&b.0), &b.0)))
+            });
             let (target, winner) = &ranked[0];
             if winner.score / (winner.count.max(1) as f64) < minimum {
                 continue;

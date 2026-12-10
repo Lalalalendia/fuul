@@ -40,15 +40,21 @@ fn run(v: &Value) -> Result<Value> {
     let predecessor = &v["predecessor"];
     Ok(match s(v, "op") {
         "session_ledger" => fuul_source_core::semantic_ledger::build(
-            a(v, "rows"), &glossary, &chapters,
+            a(v, "rows"),
+            &glossary,
+            &chapters,
             v["minimum"].as_f64().unwrap_or(0.65),
             v["generated_at"].as_f64().unwrap_or(0.0),
         )?,
-        "merge_session" => Value::Object(fuul_source_core::semantic_ledger::merge_session(
-            &glossary, &v["ledger"]
-        ).into_iter().collect()),
+        "merge_session" => Value::Object(
+            fuul_source_core::semantic_ledger::merge_session(&glossary, &v["ledger"])
+                .into_iter()
+                .collect(),
+        ),
         "promote_session" => json!(fuul_source_core::semantic_ledger::promote(
-            a(v, "glossary"), &v["ledger"], v["limit"].as_u64().unwrap_or(0) as usize
+            a(v, "glossary"),
+            &v["ledger"],
+            v["limit"].as_u64().unwrap_or(0) as usize
         )),
         "context_documents" => {
             let chapters: Vec<(String, String)> = serde_json::from_value(v["sources"].clone())?;

@@ -1,7 +1,10 @@
 //! Explicit context-aware translation entry point.
 use super::SessionRuntime;
 use crate::{
-    session_runtime::{project::{config::ProjectSettings, ProjectDriver}, snapshot::wall_time},
+    session_runtime::{
+        project::{config::ProjectSettings, ProjectDriver},
+        snapshot::wall_time,
+    },
     types::{Error, Result},
 };
 use fuul_storage_core::queue::context_tasks::ContextRules;
@@ -17,7 +20,12 @@ impl SessionRuntime {
         mut settings: ProjectSettings,
         predecessors: &Value,
     ) -> Result<Value> {
-        if !settings.context_enabled || !matches!(settings.authority["status"].as_str(), Some("READY" | "READY_WITH_WARNINGS" | "EMPTY_EXPECTED")) {
+        if !settings.context_enabled
+            || !matches!(
+                settings.authority["status"].as_str(),
+                Some("READY" | "READY_WITH_WARNINGS" | "EMPTY_EXPECTED")
+            )
+        {
             return Err(Error::InvalidConfiguration);
         }
         let rules = ContextRules {
@@ -28,7 +36,9 @@ impl SessionRuntime {
             authority: &settings.authority,
             advisory_limit: settings.advisory_limit,
         };
-        let prepared = self.queue.prepare_translation_preflight(rules, predecessors, wall_time()?)
+        let prepared = self
+            .queue
+            .prepare_translation_preflight(rules, predecessors, wall_time()?)
             .map_err(|_| Error::Storage)?;
         settings.snapshots = prepared.snapshots;
         settings.glossary = prepared.glossary;

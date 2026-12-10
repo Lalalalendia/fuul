@@ -29,13 +29,25 @@ impl Queue {
         let paths = self.read(|conn| selection::chapters(conn, rules.epub))?;
         let snapshots = snapshots::load(rules, &paths, predecessors)?;
         let ledger = semantic_ledger::build(&snapshots, rules.glossary, &paths, 0.65, now)?;
-        let scope = c::sha(&json!([rules.scope()?,ledger["ledger_fingerprint"]]).to_string());
+        let scope = c::sha(&json!([rules.scope()?, ledger["ledger_fingerprint"]]).to_string());
         self.bind_translation_preflight(&scope, rules.project, &ledger)?;
         let glossary = semantic_ledger::merge_session(rules.glossary, &ledger);
-        let snapshots = Value::Object(snapshots.into_iter().map(|row| {
-            let path = row["chapter_path"].as_str().expect("validated chapter path").to_owned();
-            (path,row)
-        }).collect());
-        Ok(TranslationPreflight { glossary, snapshots, ledger })
+        let snapshots = Value::Object(
+            snapshots
+                .into_iter()
+                .map(|row| {
+                    let path = row["chapter_path"]
+                        .as_str()
+                        .expect("validated chapter path")
+                        .to_owned();
+                    (path, row)
+                })
+                .collect(),
+        );
+        Ok(TranslationPreflight {
+            glossary,
+            snapshots,
+            ledger,
+        })
     }
 }

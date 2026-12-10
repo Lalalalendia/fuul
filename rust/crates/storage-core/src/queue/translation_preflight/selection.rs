@@ -5,7 +5,10 @@ use serde_json::Value;
 use std::{collections::BTreeSet, path::Path};
 
 fn add(paths: &mut BTreeSet<String>, value: &Value) -> Result<()> {
-    let path = value.as_str().filter(|s| !s.is_empty()).ok_or("invalid translation chapter")?;
+    let path = value
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .ok_or("invalid translation chapter")?;
     paths.insert(path.replace('\\', "/"));
     Ok(())
 }
