@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 mod paths;
+pub mod repair;
 mod split;
 
 /// One locally owned project output target for an entire paid EPUB batch.

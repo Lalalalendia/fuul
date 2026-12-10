@@ -170,7 +170,12 @@ pub(super) fn audit_status(
     }
 }
 
-fn persist_audit(conn: &Connection, revision: i64, audit: &Value, now: f64) -> Result<Vec<i64>> {
+pub(super) fn persist_audit(
+    conn: &Connection,
+    revision: i64,
+    audit: &Value,
+    now: f64,
+) -> Result<Vec<i64>> {
     if audit.is_null() || audit.as_object().is_some_and(|o| o.is_empty()) {
         return Ok(Vec::new());
     }

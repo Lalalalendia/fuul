@@ -88,3 +88,14 @@ pub(super) fn update(
     }
     Ok(())
 }
+
+pub(super) fn quality(conn: &Connection, revision: i64, status: &str) -> Result<()> {
+    if conn.execute(
+        "UPDATE translation_revisions SET quality_status=? WHERE revision_id=?",
+        params![status, revision],
+    )? != 1
+    {
+        return Err("missing repair draft revision".into());
+    }
+    Ok(())
+}
