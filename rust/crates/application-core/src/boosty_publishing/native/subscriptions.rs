@@ -9,7 +9,7 @@ const OPTIONS: &str = r#"
 const visible=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility==='visible';};
 const root=arguments[0], box=root.querySelector('[role=listbox],[role=combobox]')||root;
 const id=box.getAttribute('aria-controls')||box.getAttribute('aria-owns');
-const scope=id ? document.getElementById(id) : document;
+const scope=id ? document.getElementById(id) : root;
 if(!scope) return [];
 return [...scope.querySelectorAll('[role=option]')].filter(visible).map(e=>({
   element:e,text:e.innerText,key:e.getAttribute('data-value')||e.getAttribute('data-id')||e.id||''
@@ -48,6 +48,9 @@ fn option_name(row: &Value) -> Option<String> {
 
 impl BoostyForm<'_> {
     fn open_levels(&self) -> BrowserResult<()> {
+        if !self.options()?.is_empty() {
+            return Err("Boosty subscription menu already open".into());
+        }
         let root = self.required(LEVEL)?;
         let button = self.script(
             "return arguments[0].querySelector('[role=listbox],[role=combobox]')||arguments[0];",
@@ -73,9 +76,10 @@ impl BoostyForm<'_> {
         let mut seen = HashSet::new();
         let mut output = Vec::new();
         for row in rows {
-            let Some((name, price)) = row["text"].as_str().and_then(parse_level) else {
-                continue;
-            };
+            let (name, price) = row["text"]
+                .as_str()
+                .and_then(parse_level)
+                .ok_or("unrecognized Boosty subscription option")?;
             if !seen.insert(name.to_lowercase()) {
                 return Err("ambiguous Boosty subscription name".into());
             }
@@ -88,16 +92,21 @@ impl BoostyForm<'_> {
             return Err("no Boosty subscription levels observed".into());
         }
         // Discovery is a read operation: leave the current value unchanged.
-        let root = self.required(LEVEL)?;
-        self.page.click(&root)?;
+        self.scope()?;
+        self.page.press_escape()?;
+        poll(Duration::from_secs(3), || Ok(self.options()?.is_empty()))?;
         Ok(output)
     }
 
     pub fn read_level(&self) -> BrowserResult<String> {
+        if !self.options()?.is_empty() {
+            return Err("Boosty subscription menu is open".into());
+        }
         let root = self.required(LEVEL)?;
         let value = self.script(
-            r#"const root=arguments[0],selected=root.querySelector('[aria-selected=true]');
-               return selected?.innerText??root.innerText;"#,
+            r#"const root=arguments[0],box=root.querySelector('[role=listbox],[role=combobox]')||root;
+               if(box.getAttribute('aria-expanded')==='true') return null;
+               return box.innerText;"#,
             vec![root],
         )?;
         let text = value.as_str().ok_or("missing Boosty level readback")?.trim();

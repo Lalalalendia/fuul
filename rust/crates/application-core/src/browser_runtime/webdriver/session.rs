@@ -89,11 +89,19 @@ impl WebDriver {
 
     /// W3C Enter key on the active element, not an arbitrary script event.
     pub fn press_enter(&self) -> Result<()> {
+        self.active_key("\u{e007}")
+    }
+
+    pub fn press_escape(&self) -> Result<()> {
+        self.active_key("\u{e00c}")
+    }
+
+    fn active_key(&self, key: &str) -> Result<()> {
         let element = self.call("GET", "/element/active", None)?;
         self.call(
             "POST",
             &format!("/element/{}/value", element_id(&element)?),
-            Some(json!({"text":"\u{e007}"})),
+            Some(json!({"text":key})),
         )?;
         Ok(())
     }

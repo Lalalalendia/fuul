@@ -53,6 +53,12 @@ fn local_form_native_controls_and_unicode_editor() {
     assert_eq!(form.set_title("Книга 🐼(17)").unwrap(), "Книга 🐼(17)");
     form.set_access(Access::Subscribers).unwrap();
     assert_eq!(form.read_access().unwrap(), Access::Subscribers);
+    let levels = form.discover_levels().unwrap();
+    assert_eq!(levels.len(), 2);
+    assert_eq!(levels[1]["remote_key"], "premium");
+    assert_eq!(form.read_level().unwrap(), "Базовый");
+    form.set_level("Премиум").unwrap();
+    assert_eq!(form.read_level().unwrap(), "Премиум");
     let lines = ["林月", "", "Глава 🐼"].map(str::to_owned);
     form.set_body(&lines, &Clock).unwrap();
     assert_eq!(form.read_body().unwrap(), lines);
