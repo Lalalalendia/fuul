@@ -64,6 +64,27 @@ fn removed(conn: &Connection, project: i64, current: &BTreeSet<i64>) -> Result<V
         .filter(|id|!current.contains(id)).collect())
 }
 
+fn validate_removals(
+    conn: &Connection,
+    scope: &SyncScope,
+    rows: &[Value],
+    allow_removed: bool,
+) -> Result<Vec<i64>> {
+    let mut ids = BTreeSet::new();
+    for (index, row) in rows.iter().enumerate() {
+        if !ids.insert(row_id(row, scope, index)?) {
+            return Err("duplicate snapshot chapter ID".into());
+        }
+    }
+    let removed = removed(conn, scope.project, &ids)?;
+    if !removed.is_empty() && (!allow_removed || rows.is_empty()) {
+        return Err(
+            "TOC shrink requires explicit confirmation; empty TOC cannot erase cache".into(),
+        );
+    }
+    Ok(removed)
+}
+
 impl ProjectStore {
     /// Caller confirms stable full snapshot and explicit permission for removals.
     /// Even a successfully recognized empty page cannot silently erase known chapters.
@@ -78,18 +99,7 @@ impl ProjectStore {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         scope::current(&tx, scope)?;
         let rows = scope::entries(snapshot)?;
-        let mut ids = BTreeSet::new();
-        for (index, row) in rows.iter().enumerate() {
-            if !ids.insert(row_id(row, scope, index)?) {
-                return Err("duplicate snapshot chapter ID".into());
-            }
-        }
-        let removed = removed(&tx, scope.project, &ids)?;
-        if !removed.is_empty() && (!allow_removed || rows.is_empty()) {
-            return Err(
-                "TOC shrink requires explicit confirmation; empty TOC cannot erase cache".into(),
-            );
-        }
+        let removed = validate_removals(&tx, scope, rows, allow_removed)?;
         for (index, row) in rows.iter().enumerate() {
             upsert(&tx, scope.project, row_id(row, scope, index)?, row)?;
         }

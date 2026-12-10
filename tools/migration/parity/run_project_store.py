@@ -324,7 +324,7 @@ def main():
         with closing(sqlite3.connect(py)) as a,closing(sqlite3.connect(rs)) as b:
             a.row_factory=b.row_factory=sqlite3.Row
             for table in tables:
-                order="project_id" if table in {"automation_project_state","project_runtime_summary"} else "id"
+                order="project_id, rulate_chapter_id" if table=="rulate_rescued_chapters" else "project_id" if table in {"automation_project_state","project_runtime_summary"} else "id"
                 left=normalize([dict(r) for r in a.execute(f"SELECT * FROM {table} ORDER BY {order}")])
                 right=normalize([dict(r) for r in b.execute(f"SELECT * FROM {table} ORDER BY {order}")])
                 assert left==right,(table,left,right)
