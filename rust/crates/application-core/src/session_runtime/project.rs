@@ -1,8 +1,10 @@
 //! Concrete owned project worker. Retain all unsupported work, never fake a
 //! completed task. Provider starts are still admitted by the original executor.
+mod assembly;
 pub mod config;
 mod context;
 mod progress;
+mod recovery;
 mod step;
 
 use config::ProjectSettings;
@@ -11,13 +13,9 @@ use super::{
     snapshot::{wall_time, RuntimeConfig},
     worker::{WorkerContext, WorkerDriver, WorkerExit},
 };
-use crate::{
-    debt_dispatch::ScopedDebtDispatch,
-    types::{Error, Request, Result},
-};
-use fuul_source_core::{chapter_context::sha, epub_import};
-use fuul_storage_core::queue::{AssemblyTarget, Queue};
-use serde_json::{json, Value};
+use crate::types::{Error, Request, Result};
+use fuul_source_core::epub_import;
+use fuul_storage_core::queue::Queue;
 use std::{collections::HashMap, path::PathBuf};
 
 pub(super) struct ProjectDriver {
@@ -64,44 +62,6 @@ impl ProjectDriver {
         }
     }
 
-    async fn recover(
-        &self,
-        ctx: &WorkerContext<'_>,
-        state: &mut progress::RunState,
-    ) -> Result<Option<WorkerExit>> {
-        let view = ctx.queue.recovery_view(false).map_err(|_| Error::Storage)?;
-        if view["summary"]["pending_count"].as_i64().unwrap_or(0) == 0
-            || view["primary_active"] == true
-        {
-            return Ok(Some(WorkerExit::Idle));
-        }
-        if !self.settings.allow_provider {
-            return Ok(Some(WorkerExit::Blocked));
-        }
-        // Final debt drain only. Intermediate safety budget/owner policy is
-        // not connected; do not pretend a multi-pack dispatch is one pack.
-        let context = |pack: &Value| self.debt_context(pack);
-        let report = ctx
-            .lease
-            .process_debts_scoped(
-                ctx.queue,
-                ScopedDebtDispatch {
-                    worker: ctx.worker_id,
-                    request: self.request(ctx),
-                    context: &context,
-                },
-                &mut |_| {},
-            )
-            .await?;
-        if report.claimed == 0 {
-            return Ok(Some(WorkerExit::Idle));
-        }
-        if let Some(stop) = report.stop {
-            return state.debt_stop(ctx, &self.settings, &stop).await;
-        }
-        state.reset();
-        Ok(None)
-    }
 }
 
 impl WorkerDriver for ProjectDriver {
@@ -140,30 +100,7 @@ impl WorkerDriver for ProjectDriver {
     }
 
     fn finish(&self, queue: &Queue) -> Result<()> {
-        for set in queue.ready_chunk_sets().map_err(|_| Error::Storage)? {
-            if set.epub() != self.epub
-                || !self.settings.provider_suffixes[set.provider()].is_string()
-            {
-                return Err(Error::InvalidConfiguration);
-            }
-            let identity = sha(&json!(["assembled", set.task_ids()]).to_string());
-            let id = format!("fuul-assembled:{identity}");
-            queue
-                .assemble_chunks(
-                    &set,
-                    AssemblyTarget {
-                        project: &self.project,
-                        output_directory: &self.settings.output_directory,
-                        provider_suffixes: &self.settings.provider_suffixes,
-                        completed_id: &id,
-                        overwrite: self.settings.overwrite,
-                        now: wall_time()?,
-                    },
-                )
-                .map_err(|_| Error::Storage)?
-                .ok_or(Error::Storage)?;
-        }
-        Ok(())
+        self.finish_chunks(queue)
     }
 }
 

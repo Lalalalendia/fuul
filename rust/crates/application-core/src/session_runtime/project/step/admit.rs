@@ -1,6 +1,10 @@
 //! Local-only guard and actual selected model's fresh-retry budget.
 use super::super::ProjectDriver;
-use crate::{quota::Quota, session_runtime::worker::WorkerContext, types::{Error, Result}};
+use crate::{
+    quota::Quota,
+    session_runtime::worker::WorkerContext,
+    types::{Error, Result},
+};
 use fuul_storage_core::quality_store::QualityStore;
 use serde_json::Value;
 

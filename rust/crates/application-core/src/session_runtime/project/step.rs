@@ -1,6 +1,16 @@
 //! Repeat only progress-making owned processor steps.
-use super::{progress::{released, RunState}, ProjectDriver};
-use crate::{session_runtime::{snapshot::wall_time, worker::{WorkerContext, WorkerExit}}, types::{Error, Result}, worker_lifecycle::FailureSettings};
+use super::{
+    progress::{released, RunState},
+    ProjectDriver,
+};
+use crate::{
+    session_runtime::{
+        snapshot::wall_time,
+        worker::{WorkerContext, WorkerExit},
+    },
+    types::{Error, Result},
+    worker_lifecycle::FailureSettings,
+};
 use fuul_storage_core::queue::Finalization;
 use serde_json::{json, Value};
 
@@ -21,7 +31,14 @@ impl ProjectDriver {
         let prepared = self.prepare(owned)?;
         let context = self.bindings()?;
         let now = wall_time()?;
-        let input = self.input(owned.parent(), ctx.worker_id, self.request(ctx), &prepared, &context, now);
+        let input = self.input(
+            owned.parent(),
+            ctx.worker_id,
+            self.request(ctx),
+            &prepared,
+            &context,
+            now,
+        );
         let options = FailureSettings {
             chunk_on_error: !prepared.emergency.is_empty(),
             fresh_budget_ok: self.fresh_budget(ctx)?,
