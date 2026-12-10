@@ -1,5 +1,5 @@
 //! Explicit local Chromium fixture. No Boosty account or network is needed.
-use super::BoostyForm;
+use super::{BoostyForm, TagResult};
 use crate::{
     boosty_publishing::{Access, Control},
     browser_runtime::{BrowserConfig, BrowserSession},
@@ -62,6 +62,15 @@ fn local_form_native_controls_and_unicode_editor() {
     assert_eq!(form.read_level().unwrap(), "Базовый");
     form.set_level("Премиум").unwrap();
     assert_eq!(form.read_level().unwrap(), "Премиум");
+    let target =
+        NaiveDateTime::parse_from_str("2027-02-10T18:05", "%Y-%m-%dT%H:%M").unwrap();
+    assert_eq!(form.read_schedule().unwrap(), None);
+    form.set_schedule(target, &Clock).unwrap();
+    assert_eq!(form.read_schedule().unwrap(), Some(target));
+    assert_eq!(
+        form.set_optional_tag("Книга 🐼").unwrap(),
+        TagResult::Applied("Книга 🐼".into())
+    );
     let lines = ["林月", "", "Глава 🐼"].map(str::to_owned);
     form.set_body(&lines, &Clock).unwrap();
     assert_eq!(form.read_body().unwrap(), lines);
