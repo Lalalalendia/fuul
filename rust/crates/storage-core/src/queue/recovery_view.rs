@@ -87,3 +87,32 @@ impl Queue {
         Ok(view)
     }
 }
+
+
+fn status_counts(conn: &Connection, sql: &str) -> Result<Value> {
+    let mut stmt = conn.prepare(sql)?;
+    let mut rows = stmt.query([])?;
+    let mut counts = serde_json::Map::new();
+    while let Some(row) = rows.next()? {
+        let status: String = row.get(0)?;
+        let count: i64 = row.get(1)?;
+        counts.insert(status,json!(count));
+    }
+    Ok(Value::Object(counts))
+}
+
+impl Queue {
+    /// Distinguish an exhausted execution queue from held, failed and
+    /// locally unassembled work. The runtime reads this after worker drain.
+    pub fn session_work(&self) -> Result<Value> {
+        self.read(|conn| {
+            let tasks = status_counts(conn,"SELECT status,COUNT(*) FROM tasks GROUP BY status")?;
+            let debts = status_counts(conn,"SELECT status,COUNT(*) FROM translation_debts GROUP BY status")?;
+            let fragments: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM tasks WHERE task_type='epub_chunk' AND status='completed'",
+                [], |row| row.get(0),
+            )?;
+            Ok(json!({"tasks":tasks,"debts":debts,"retained_completed_chunks":fragments}))
+        })
+    }
+}
