@@ -28,7 +28,10 @@ fn chapter_index(row: &Value, ordinal: usize, title: &str) -> Result<i64> {
 
 fn remove_service_nodes(tree: &mut Fragment) {
     for node in &mut tree.nodes {
-        if matches!(name(&node.kind), "script" | "style" | "noscript" | "template") {
+        if matches!(
+            name(&node.kind),
+            "script" | "style" | "noscript" | "template"
+        ) {
             node.removed = true;
         }
     }
@@ -40,7 +43,8 @@ fn remove_ads(tree: &mut Fragment) {
         if !tree.in_tree(id, 0) {
             continue;
         }
-        let marked = matches!(&tree.nodes[id].kind, Kind::Comment(s) if s.to_lowercase().contains(&marker));
+        let marked =
+            matches!(&tree.nodes[id].kind, Kind::Comment(s) if s.to_lowercase().contains(&marker));
         if marked {
             if let Some(next) = tree.siblings_tag(id, false) {
                 if matches!(name(&tree.nodes[next].kind), "div" | "table") {
@@ -122,7 +126,9 @@ pub fn rulate_ready_chapters(rows: &[Value], start: i64) -> Result<Vec<Value>> {
     let mut seen = HashSet::new();
     for (offset, row) in rows.iter().enumerate() {
         if let Some(row) = ready(row, offset + 1, start)? {
-            let index = row["chapter_index"].as_i64().ok_or("missing chapter index")?;
+            let index = row["chapter_index"]
+                .as_i64()
+                .ok_or("missing chapter index")?;
             if !seen.insert(index) {
                 return Err("duplicate ready Rulate chapter number".into());
             }
@@ -145,15 +151,23 @@ mod tests {
         let before = rows.clone();
         let ready = rulate_ready_chapters(&rows, 1).unwrap();
         assert_eq!(ready[0]["translated_text"], "Пролог\n\nТекст пролога.");
-        assert_eq!(ready[0]["translated_html"], "<h2>Пролог</h2><p>Текст пролога.</p>");
+        assert_eq!(
+            ready[0]["translated_html"],
+            "<h2>Пролог</h2><p>Текст пролога.</p>"
+        );
         assert_eq!(rows, before);
     }
 
     #[test]
     fn remote_number_fallback_and_duplicate_guard() {
         let row = json!({"chapter_number":null,"chapter_title":"Глава 301","toc_order":1,"chapter_html":"<h2>Глава 301</h2><p>Текст</p>"});
-        assert_eq!(rulate_ready_chapters(&[row.clone()], 301).unwrap()[0]["chapter_index"], 301);
-        assert!(rulate_ready_chapters(&[row.clone()], 302).unwrap().is_empty());
+        assert_eq!(
+            rulate_ready_chapters(&[row.clone()], 301).unwrap()[0]["chapter_index"],
+            301
+        );
+        assert!(rulate_ready_chapters(&[row.clone()], 302)
+            .unwrap()
+            .is_empty());
         assert!(rulate_ready_chapters(&[row.clone(), row], 1).is_err());
     }
 }

@@ -64,7 +64,9 @@ fn ready_local(conn: &Connection, source: i64, start: i64) -> Result<Vec<Value>>
 
 fn merge_rows(ready: &mut BTreeMap<i64, Value>, rows: Vec<Value>, replace: bool) -> Result<()> {
     for row in rows {
-        let index = row["chapter_index"].as_i64().ok_or("invalid chapter index")?;
+        let index = row["chapter_index"]
+            .as_i64()
+            .ok_or("invalid chapter index")?;
         if replace {
             ready.insert(index, row);
         } else {
@@ -74,18 +76,22 @@ fn merge_rows(ready: &mut BTreeMap<i64, Value>, rows: Vec<Value>, replace: bool)
     Ok(())
 }
 
-fn preview_rows(
-    conn: &Connection,
-    request: &PreviewRequest,
-    source: i64,
-) -> Result<Vec<Value>> {
+fn preview_rows(conn: &Connection, request: &PreviewRequest, source: i64) -> Result<Vec<Value>> {
     let project = request.settings.project_id;
     let snapshot=query(conn,"SELECT rulate_chapter_id,chapter_number,toc_order,chapter_title,chapter_html
         FROM rulate_chapters WHERE project_id=? AND text_len>0 AND TRIM(chapter_html)<>'' ORDER BY toc_order,id",[project])?;
     let mut ready = BTreeMap::new();
-    merge_rows(&mut ready, rulate_ready_chapters(&snapshot, request.start)?, false)?;
-    let sources = query(conn,"SELECT id FROM project_sources WHERE project_id=? AND id<>?
-        ORDER BY toc_count DESC,is_primary DESC,id",params![project,source])?;
+    merge_rows(
+        &mut ready,
+        rulate_ready_chapters(&snapshot, request.start)?,
+        false,
+    )?;
+    let sources = query(
+        conn,
+        "SELECT id FROM project_sources WHERE project_id=? AND id<>?
+        ORDER BY toc_count DESC,is_primary DESC,id",
+        params![project, source],
+    )?;
     // Match the frozen Python service's actual precedence: selected local
     // source > cached Rulate > alternate local sources in list order.
     for row in sources {

@@ -104,13 +104,7 @@ pub(super) fn merge_plan(
     posts: &[PlannedPost],
     account: i64,
 ) -> Result<()> {
-    if one(
-        conn,
-        "SELECT id FROM boosty_accounts WHERE id=?",
-        [account],
-    )?
-    .is_null()
-    {
+    if one(conn, "SELECT id FROM boosty_accounts WHERE id=?", [account])?.is_null() {
         return Err("unknown Boosty account".into());
     }
     let mut coverage = Coverage::load(conn, project)?;

@@ -57,7 +57,10 @@ fn request() -> PreviewRequest {
 }
 
 fn count(store: &ProjectStore, table: &str) -> i64 {
-    store.conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0)).unwrap()
+    store
+        .conn
+        .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
+        .unwrap()
 }
 
 struct Catalog(PathBuf);
@@ -66,7 +69,10 @@ impl Catalog {
         let path = std::env::temp_dir().join(format!(
             "fuul-boosty-catalog-{}-{}",
             std::process::id(),
-            SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_nanos()
+            SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         fs::create_dir(&path).unwrap();
         let conn = Connection::open(path.join("china_projects.db")).unwrap();
@@ -106,7 +112,11 @@ fn snapshot_only_preview_and_idempotent_save() {
     assert_eq!(count(&store, "source_chapters"), 0);
     assert_eq!(count(&store, "rulate_chapters"), 3);
     let db = Connection::open(catalog.db()).unwrap();
-    assert_eq!(db.query_row("SELECT COUNT(*) FROM books", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+    assert_eq!(
+        db.query_row("SELECT COUNT(*) FROM books", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
 }
 
 #[test]
@@ -135,9 +145,31 @@ fn remote_only_save_preserves_original_primary_and_refuses_missing_catalog() {
             VALUES(10,1,1,'https://example.test/1','example.test','1',2,1,1);
     "#).unwrap();
     let posts = store.preview_boosty(&request()).unwrap();
-    assert!(store.save_boosty_preview(1, &posts, &catalog.0.join("absent.db")).is_err());
+    assert!(store
+        .save_boosty_preview(1, &posts, &catalog.0.join("absent.db"))
+        .is_err());
     assert_eq!(count(&store, "project_sources"), 1);
     store.save_boosty_preview(1, &posts, &catalog.db()).unwrap();
-    assert_eq!(store.conn.query_row("SELECT id FROM project_sources WHERE is_primary=1", [], |r| r.get::<_, i64>(0)).unwrap(), 10);
-    assert_eq!(store.conn.query_row("SELECT auto_check FROM project_sources WHERE domain='file'", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+    assert_eq!(
+        store
+            .conn
+            .query_row(
+                "SELECT id FROM project_sources WHERE is_primary=1",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+        10
+    );
+    assert_eq!(
+        store
+            .conn
+            .query_row(
+                "SELECT auto_check FROM project_sources WHERE domain='file'",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+        0
+    );
 }
