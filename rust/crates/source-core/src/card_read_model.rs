@@ -15,7 +15,7 @@ pub fn sort_key(text: &str) -> String {
     casefold(trim(text))
 }
 
-fn issue_row(issues: &mut Vec<Vec<String>>, index: usize, message: &str) {
+fn issue_row(issues: &mut [Vec<String>], index: usize, message: &str) {
     if !issues[index].iter().any(|v| v == message) {
         issues[index].push(message.to_owned());
     }

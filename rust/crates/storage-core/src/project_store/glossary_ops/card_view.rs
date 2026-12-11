@@ -11,7 +11,11 @@ fn checked_rows(db: &Path, project: i64) -> Result<Vec<Value>> {
     let db = db.canonicalize()?;
     let root = db.parent().ok_or("missing profile root")?;
     let mut folder = root.to_path_buf();
-    for part in ["gemini".to_owned(), "projects".to_owned(), format!("project_{project}")] {
+    for part in [
+        "gemini".to_owned(),
+        "projects".to_owned(),
+        format!("project_{project}"),
+    ] {
         folder.push(part);
         match fs::symlink_metadata(&folder) {
             Ok(meta) if meta.is_dir() && !meta.file_type().is_symlink() => {

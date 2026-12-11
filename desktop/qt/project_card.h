@@ -11,6 +11,7 @@
 #include <QTimer>
 
 class Window;
+class GlossaryPage;
 class QShowEvent;
 
 class ProjectCard final : public QDialog {
@@ -53,6 +54,7 @@ private:
     QComboBox *lifecycle_ = nullptr;
     QTableWidget *sources_ = nullptr, *rulate_ = nullptr, *toc_ = nullptr;
     QTabWidget *tabs_ = nullptr, *workspace_ = nullptr;
+    GlossaryPage *glossary_ = nullptr;
 };
 
 int runCardTest(Window &window, const QString &output);

@@ -31,7 +31,8 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         None => {
             let mut value = project_card_with_glossary(&db, account, project)?;
-            let numbering = rulate_numbering(value["rulate"].as_array_mut().ok_or("missing Rulate TOC")?);
+            let numbering =
+                rulate_numbering(value["rulate"].as_array_mut().ok_or("missing Rulate TOC")?);
             value["numbering"] = numbering;
             value
         }
