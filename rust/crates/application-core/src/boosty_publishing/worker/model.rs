@@ -2,6 +2,7 @@
 use crate::boosty_publishing::{
     controller::{BoostyQueueEvent, BoostyQueueReport, BoostyQueueSelection},
     native::BoostyDomEvidence,
+    page::BoostyTrace,
     profile::BoostyBrowserConfig,
 };
 use serde_json::Value;
@@ -62,6 +63,7 @@ pub enum BoostyWorkerEvent {
     JournalOpened(PathBuf),
     JournalWarning,
     Queue(BoostyQueueEvent),
+    Stage(BoostyTrace),
     ManualProfileReady,
     InspectionReady {
         post_id: i64,

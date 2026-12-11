@@ -4,9 +4,9 @@ use super::{
     native::profile,
 };
 use crate::boosty_publishing::{
-    form::{prepare_only, Post},
+    form::{parse_post, prepare_post_only},
     native::{BoostyBrowser, BoostyDomEvidence},
-    page::Control,
+    page::{trace_step, BoostyStage, Control},
     profile::BoostyBrowserConfig,
 };
 use fuul_storage_core::{project_store::ProjectStore, Result};
@@ -38,12 +38,17 @@ pub fn prepare_saved_form(
     {
         return Err("Boosty inspection selection changed".into());
     }
-    Post::from_row(profile.creator(), &row)?.check_date(control)?;
+    let post = parse_post(control, profile.creator(), &row)?;
+    trace_step(control, post.id, BoostyStage::Preflight, || {
+        post.check_date(control)
+    })?;
     config.headless = false;
-    let mut session = profile.launch(config)?;
+    let mut session = trace_step(control, post.id, BoostyStage::ProfileLaunch, || {
+        profile.launch(config)
+    })?;
     let snapshot = {
         let mut page = BoostyBrowser::new(session.page()?, control, profile.creator(), evidence)?;
-        prepare_only(&mut page, control, profile.creator(), &row)?
+        prepare_post_only(&mut page, control, &post)?
     };
     Ok(PreparedBoostyForm { session, snapshot })
 }

@@ -5,7 +5,7 @@ use super::{
 };
 use crate::boosty_publishing::{
     native::{BoostyBrowser, BoostyDomEvidence},
-    page::Control,
+    page::{trace_step, BoostyStage, Control},
     profile::{BoostyBrowserConfig, BoostyProfile},
     runner::publish_scoped,
 };
@@ -35,12 +35,14 @@ pub fn run_boosty_queue(
     mut emit: impl FnMut(BoostyQueueEvent),
 ) -> Result<BoostyQueueReport> {
     let now = control.local_now().format("%Y-%m-%dT%H:%M:%S").to_string();
-    let ids = store.select_boosty_queue_at(
-        selection.project_id,
-        selection.account_id,
-        &selection.post_ids,
-        &now,
-    )?;
+    let ids = trace_step(control, None, BoostyStage::QueueAdmission, || {
+        store.select_boosty_queue_at(
+            selection.project_id,
+            selection.account_id,
+            &selection.post_ids,
+            &now,
+        )
+    })?;
     evidence.validate()?;
     let profile = profile(store, selection.account_id)?;
     if control.stopped() {
@@ -49,7 +51,9 @@ pub fn run_boosty_queue(
         finish(&report, &mut emit);
         return Ok(report);
     }
-    let mut session = profile.launch(config)?;
+    let mut session = trace_step(control, None, BoostyStage::ProfileLaunch, || {
+        profile.launch(config)
+    })?;
     emit(BoostyQueueEvent::Started { total: ids.len() });
     let mut report = queue::run(
         &ids,
