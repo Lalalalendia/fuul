@@ -1,12 +1,50 @@
 //! Manager header reads deliberately exclude multi-megabyte chapter bodies.
 use crate::{
-    project_store::base::{query, ProjectStore},
+    project_store::base::{one, query, ProjectStore},
     Result,
 };
 use rusqlite::params;
 use serde_json::Value;
+use std::collections::BTreeSet;
 
 impl ProjectStore {
+    /// All selected IDs must be ready, unlinked and in the explicit scope.
+    /// No implicit inclusion of additional ready posts or text payload reads.
+    /// The caller must still acquire the per-post transactional claim.
+    pub fn select_boosty_queue(
+        &self,
+        project: i64,
+        account: i64,
+        ids: &[i64],
+    ) -> Result<Vec<i64>> {
+        self.require_boosty_book_account(project, account)?;
+        let mut pending = ids.iter().copied().collect::<BTreeSet<_>>();
+        if pending.is_empty() || pending.len() != ids.len() || pending.contains(&0)
+            || pending.first().is_some_and(|n| *n < 0)
+        {
+            return Err("invalid or duplicate Boosty queue selection".into());
+        }
+        let rows = query(&self.conn,
+            "SELECT id,status,remote_url FROM boosty_posts
+             WHERE project_id=? AND account_id=? ORDER BY scheduled_at,part_number,id",
+            params![project,account])?;
+        let mut selected = Vec::with_capacity(ids.len());
+        for row in rows {
+            let id = row["id"].as_i64().ok_or("invalid Boosty post ID")?;
+            if !pending.remove(&id) {
+                continue;
+            }
+            if row["status"] != "ready" || row["remote_url"] != "" {
+                return Err("selected Boosty post is not ready and unlinked".into());
+            }
+            selected.push(id);
+        }
+        if !pending.is_empty() {
+            return Err("selected Boosty post is missing or outside scope".into());
+        }
+        Ok(selected)
+    }
+
     pub fn boosty_post_headers(&self, project: i64, account: Option<i64>) -> Result<Vec<Value>> {
         query(&self.conn,"SELECT p.id,p.project_id,p.account_id,p.part_number,p.title,
             p.first_chapter_index,p.last_chapter_index,p.char_count,p.scheduled_at,p.access_mode,

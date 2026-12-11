@@ -15,6 +15,10 @@ impl ProjectStore {
             [],
         )
     }
+    pub fn boosty_account(&self, id: i64) -> Result<Value> {
+        one(&self.conn, "SELECT * FROM boosty_accounts WHERE id=?", [id])
+    }
+
     pub fn ensure_boosty_account(&mut self, slug: &str, profile: &str) -> Result<Value> {
         let slug = slug.trim().trim_matches('/');
         if slug.is_empty()

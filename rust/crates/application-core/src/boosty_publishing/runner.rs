@@ -87,9 +87,33 @@ pub fn publish_one(
         return Ok(PublishResult::Cancelled);
     }
     let claim = store.claim_boosty_post(post_id, account_id)?;
+    drive_claim(store, page, control, &claim)
+}
+
+pub(super) fn publish_scoped(
+    store: &mut ProjectStore,
+    page: &mut impl BoostyPage,
+    control: &dyn Control,
+    post_id: i64,
+    project_id: i64,
+    account_id: i64,
+) -> Result<PublishResult> {
+    if control.stopped() {
+        return Ok(PublishResult::Cancelled);
+    }
+    let claim = store.claim_boosty_post_for_project(post_id, project_id, account_id)?;
+    drive_claim(store, page, control, &claim)
+}
+
+fn drive_claim(
+    store: &mut ProjectStore,
+    page: &mut impl BoostyPage,
+    control: &dyn Control,
+    claim: &Claim,
+) -> Result<PublishResult> {
     let result = match Post::from_row(claim.creator(), claim.row()) {
         Ok(post) => drive(page, control, &post),
         Err(error) => PublishResult::Failed(error),
     };
-    settle(store, &claim, result)
+    settle(store, claim, result)
 }
