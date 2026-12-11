@@ -30,19 +30,29 @@ fn next(worker: &mut BoostyWorker) -> BoostyWorkerEvent {
 fn progress_is_polled_before_terminal_and_second_start_is_refused() {
     let mut worker = BoostyWorker::default();
     let (release, wait) = mpsc::channel();
-    worker.start_task(move |_, events| {
-        events.send(BoostyWorkerEvent::Queue(BoostyQueueEvent::Started { total: 3 })).unwrap();
-        wait.recv_timeout(Duration::from_secs(10)).unwrap();
-        Ok(BoostyWorkerOutcome::CancelledBeforeStart)
-    }).unwrap();
-    assert!(matches!(next(&mut worker),
-        BoostyWorkerEvent::Queue(BoostyQueueEvent::Started { total: 3 })));
+    worker
+        .start_task(move |_, events| {
+            events
+                .send(BoostyWorkerEvent::Queue(BoostyQueueEvent::Started {
+                    total: 3,
+                }))
+                .unwrap();
+            wait.recv_timeout(Duration::from_secs(10)).unwrap();
+            Ok(BoostyWorkerOutcome::CancelledBeforeStart)
+        })
+        .unwrap();
+    assert!(matches!(
+        next(&mut worker),
+        BoostyWorkerEvent::Queue(BoostyQueueEvent::Started { total: 3 })
+    ));
     assert!(worker.is_running());
     assert!(worker.poll().is_none());
     assert!(worker.start_task(|_, _| unreachable!()).is_err());
     release.send(()).unwrap();
-    assert!(matches!(next(&mut worker),
-        BoostyWorkerEvent::Finished(Ok(BoostyWorkerOutcome::CancelledBeforeStart))));
+    assert!(matches!(
+        next(&mut worker),
+        BoostyWorkerEvent::Finished(Ok(BoostyWorkerOutcome::CancelledBeforeStart))
+    ));
     assert!(!worker.is_running());
     assert!(worker.poll().is_none());
     assert!(!worker.request_stop());
@@ -54,16 +64,18 @@ fn cooperative_stop_and_drop_do_not_detach_worker() {
     let (started, wait) = mpsc::channel();
     let exited = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let marker = exited.clone();
-    worker.start_task(move |stop, _| {
-        started.send(()).unwrap();
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while !stop.stopped() {
-            assert!(Instant::now() < deadline);
-            thread::sleep(Duration::from_millis(2));
-        }
-        marker.store(true, Ordering::Release);
-        Ok(BoostyWorkerOutcome::CancelledBeforeStart)
-    }).unwrap();
+    worker
+        .start_task(move |stop, _| {
+            started.send(()).unwrap();
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while !stop.stopped() {
+                assert!(Instant::now() < deadline);
+                thread::sleep(Duration::from_millis(2));
+            }
+            marker.store(true, Ordering::Release);
+            Ok(BoostyWorkerOutcome::CancelledBeforeStart)
+        })
+        .unwrap();
     wait.recv_timeout(Duration::from_secs(10)).unwrap();
     assert!(worker.request_stop());
     drop(worker);
@@ -73,12 +85,21 @@ fn cooperative_stop_and_drop_do_not_detach_worker() {
 #[test]
 fn terminal_panic_is_reported_once_and_slot_is_reusable() {
     let mut worker = BoostyWorker::default();
-    worker.start_task(|_, _| panic!("fixture worker panic")).unwrap();
-    assert!(matches!(next(&mut worker), BoostyWorkerEvent::Finished(Err(_))));
+    worker
+        .start_task(|_, _| panic!("fixture worker panic"))
+        .unwrap();
+    assert!(matches!(
+        next(&mut worker),
+        BoostyWorkerEvent::Finished(Err(_))
+    ));
     assert!(!worker.is_running());
-    worker.start_task(|_, _| Ok(BoostyWorkerOutcome::CancelledBeforeStart)).unwrap();
-    assert!(matches!(next(&mut worker),
-        BoostyWorkerEvent::Finished(Ok(BoostyWorkerOutcome::CancelledBeforeStart))));
+    worker
+        .start_task(|_, _| Ok(BoostyWorkerOutcome::CancelledBeforeStart))
+        .unwrap();
+    assert!(matches!(
+        next(&mut worker),
+        BoostyWorkerEvent::Finished(Ok(BoostyWorkerOutcome::CancelledBeforeStart))
+    ));
     assert!(worker.poll().is_none());
 }
 
@@ -87,7 +108,8 @@ fn native_dispatch_refuses_missing_database_without_creating_it() {
     static SERIAL: AtomicU64 = AtomicU64::new(0);
     let path = std::env::temp_dir().join(format!(
         "fuul-worker-missing-{}-{}",
-        std::process::id(), SERIAL.fetch_add(1, Ordering::Relaxed)
+        std::process::id(),
+        SERIAL.fetch_add(1, Ordering::Relaxed)
     ));
     fs::create_dir(&path).unwrap();
     let db = path.join("projects.sqlite3");
@@ -103,7 +125,10 @@ fn native_dispatch_refuses_missing_database_without_creating_it() {
     };
     let mut worker = BoostyWorker::default();
     worker.start(request, || NaiveDateTime::default()).unwrap();
-    assert!(matches!(next(&mut worker), BoostyWorkerEvent::Finished(Err(_))));
+    assert!(matches!(
+        next(&mut worker),
+        BoostyWorkerEvent::Finished(Err(_))
+    ));
     assert!(!db.exists());
     fs::remove_dir(&path).unwrap();
 }

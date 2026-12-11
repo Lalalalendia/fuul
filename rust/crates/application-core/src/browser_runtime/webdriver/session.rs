@@ -44,7 +44,10 @@ impl WebDriver {
     pub fn window_count(&self) -> Result<usize> {
         let value = self.call("GET", "/window/handles", None)?;
         let windows = value.as_array().ok_or("invalid WebDriver window list")?;
-        if windows.iter().any(|id| id.as_str().is_none_or(str::is_empty)) {
+        if windows
+            .iter()
+            .any(|id| id.as_str().is_none_or(str::is_empty))
+        {
             return Err("invalid WebDriver window identity".into());
         }
         Ok(windows.len())

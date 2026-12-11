@@ -75,13 +75,13 @@ fn webdriver_local_http_uses_session_paths_and_preserves_arguments() {
         next(
             "GET",
             "/session/fixture-session/window/handles",
-            json!(["first","second"]),
+            json!(["first", "second"]),
             "200 OK",
         );
         next(
             "GET",
             "/session/fixture-session/window/handles",
-            json!(["first",null]),
+            json!(["first", null]),
             "200 OK",
         );
         next(

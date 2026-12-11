@@ -60,7 +60,9 @@ pub(super) fn manual(
     if control.stopped() {
         return Ok(BoostyWorkerOutcome::CancelledBeforeStart);
     }
-    let row = store.boosty_account(account_id).map_err(|e| e.to_string())?;
+    let row = store
+        .boosty_account(account_id)
+        .map_err(|e| e.to_string())?;
     let profile = BoostyProfile::from_row(&row)?;
     let session = profile.open_manual(config)?;
     // No claim of successful authentication. No navigation after opening;
