@@ -188,15 +188,25 @@ fn entire_selected_queue_schedule_is_checked_without_claim_or_text_changes() {
         "2031-01-03T12:00Z",
         "",
     ] {
-        store.conn.execute(
-            "UPDATE boosty_posts SET scheduled_at=? WHERE id=3", [bad]
-        ).unwrap();
+        store
+            .conn
+            .execute("UPDATE boosty_posts SET scheduled_at=? WHERE id=3", [bad])
+            .unwrap();
         assert!(store.select_boosty_queue_at(1, 1, &[1, 3], now).is_err());
-        assert_eq!(store.select_boosty_queue_at(1, 1, &[1], now).unwrap(), vec![1]);
+        assert_eq!(
+            store.select_boosty_queue_at(1, 1, &[1], now).unwrap(),
+            vec![1]
+        );
     }
-    store.conn.execute(
-        "UPDATE boosty_posts SET scheduled_at='2031-01-03T12:00' WHERE id=3", []
-    ).unwrap();
-    assert!(store.select_boosty_queue_at(1, 1, &[1, 3], "2031-01-01T11:59:00").is_err());
+    store
+        .conn
+        .execute(
+            "UPDATE boosty_posts SET scheduled_at='2031-01-03T12:00' WHERE id=3",
+            [],
+        )
+        .unwrap();
+    assert!(store
+        .select_boosty_queue_at(1, 1, &[1, 3], "2031-01-01T11:59:00")
+        .is_err());
     assert_eq!(store.boosty_posts(1).unwrap(), before);
 }

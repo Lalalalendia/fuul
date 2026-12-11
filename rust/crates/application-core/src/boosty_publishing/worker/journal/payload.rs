@@ -8,10 +8,16 @@ use serde_json::{json, Value};
 pub(super) fn start(operation: &BoostyOperation) -> Value {
     let (mode, account, project, count) = match operation {
         BoostyOperation::Publish { selection, .. } => (
-            "queue", selection.account_id, selection.project_id, selection.post_ids.len()
+            "queue",
+            selection.account_id,
+            selection.project_id,
+            selection.post_ids.len(),
         ),
         BoostyOperation::InspectForm { selection, .. } => (
-            "form_test", selection.account_id, selection.project_id, selection.post_ids.len()
+            "form_test",
+            selection.account_id,
+            selection.project_id,
+            selection.post_ids.len(),
         ),
         BoostyOperation::SyncLevels { account_id, .. } => ("levels", *account_id, 0, 0),
         BoostyOperation::ManualProfile { account_id } => ("profile", *account_id, 0, 0),
@@ -32,20 +38,29 @@ fn reason(value: BoostyQueueStop) -> &'static str {
 fn queue(value: &BoostyQueueEvent) -> Value {
     match *value {
         BoostyQueueEvent::Started { total } => json!({"event":"queue_started","total":total}),
-        BoostyQueueEvent::PostStarted { post_id, position, total } =>
-            json!({"event":"post_started","post_id":post_id,"position":position,"total":total}),
-        BoostyQueueEvent::PostFinished { post_id, completed, total } =>
-            json!({"event":"post_finished","post_id":post_id,"completed":completed,"total":total}),
-        BoostyQueueEvent::Finished { reason: stop, remaining } =>
-            json!({"event":"queue_finished","status":reason(stop),"remaining":remaining}),
+        BoostyQueueEvent::PostStarted {
+            post_id,
+            position,
+            total,
+        } => json!({"event":"post_started","post_id":post_id,"position":position,"total":total}),
+        BoostyQueueEvent::PostFinished {
+            post_id,
+            completed,
+            total,
+        } => json!({"event":"post_finished","post_id":post_id,"completed":completed,"total":total}),
+        BoostyQueueEvent::Finished {
+            reason: stop,
+            remaining,
+        } => json!({"event":"queue_finished","status":reason(stop),"remaining":remaining}),
     }
 }
 
 pub(super) fn progress(event: &BoostyWorkerEvent) -> Option<Value> {
     Some(match event {
         BoostyWorkerEvent::Queue(value) => queue(value),
-        BoostyWorkerEvent::InspectionReady { post_id } =>
-            json!({"event":"inspection_ready","post_id":post_id}),
+        BoostyWorkerEvent::InspectionReady { post_id } => {
+            json!({"event":"inspection_ready","post_id":post_id})
+        }
         BoostyWorkerEvent::ManualProfileReady => json!({"event":"manual_profile_ready"}),
         _ => return None,
     })
@@ -62,9 +77,13 @@ pub(super) fn finish(outcome: &Result<BoostyWorkerOutcome, String>) -> Value {
             }
             row
         }
-        Ok(BoostyWorkerOutcome::Levels(levels)) =>
-            json!({"event":"run_finished","status":"levels_observed","total":levels.len()}),
-        Ok(BoostyWorkerOutcome::VisibleEnded { reason, cleanup_warning }) => {
+        Ok(BoostyWorkerOutcome::Levels(levels)) => {
+            json!({"event":"run_finished","status":"levels_observed","total":levels.len()})
+        }
+        Ok(BoostyWorkerOutcome::VisibleEnded {
+            reason,
+            cleanup_warning,
+        }) => {
             let status = match reason {
                 BoostyVisibleEnd::StopRequested => "stop_requested",
                 BoostyVisibleEnd::WindowsClosed => "windows_closed",
@@ -72,8 +91,9 @@ pub(super) fn finish(outcome: &Result<BoostyWorkerOutcome, String>) -> Value {
             };
             json!({"event":"run_finished","status":status,"cleanup_warning":cleanup_warning.is_some()})
         }
-        Ok(BoostyWorkerOutcome::CancelledBeforeStart) =>
-            json!({"event":"run_finished","status":"cancelled_before_start"}),
+        Ok(BoostyWorkerOutcome::CancelledBeforeStart) => {
+            json!({"event":"run_finished","status":"cancelled_before_start"})
+        }
         Err(_) => json!({"event":"run_finished","status":"error"}),
     }
 }

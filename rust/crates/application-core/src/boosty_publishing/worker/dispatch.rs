@@ -1,7 +1,7 @@
 //! Dispatch real native operations using a connection opened on the worker.
 use super::{
-    model::{BoostyOperation, BoostyWorkerEvent, BoostyWorkerOutcome, BoostyWorkerRequest},
     journal::Journal,
+    model::{BoostyOperation, BoostyWorkerEvent, BoostyWorkerOutcome, BoostyWorkerRequest},
     visible,
 };
 use crate::boosty_publishing::{
@@ -57,14 +57,9 @@ fn execute(
             selection,
             evidence,
         } => {
-            let report = run_boosty_queue(
-                store,
-                &selection,
-                control,
-                config,
-                evidence,
-                |event| emit(BoostyWorkerEvent::Queue(event)),
-            )
+            let report = run_boosty_queue(store, &selection, control, config, evidence, |event| {
+                emit(BoostyWorkerEvent::Queue(event))
+            })
             .map_err(|e| e.to_string())?;
             Ok(BoostyWorkerOutcome::Queue(report))
         }

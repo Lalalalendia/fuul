@@ -56,6 +56,8 @@ pub enum BoostyWorkerEvent {
     JournalWarning,
     Queue(BoostyQueueEvent),
     ManualProfileReady,
-    InspectionReady { post_id: i64 },
+    InspectionReady {
+        post_id: i64,
+    },
     Finished(std::result::Result<BoostyWorkerOutcome, String>),
 }

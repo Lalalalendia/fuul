@@ -11,7 +11,9 @@ use std::collections::BTreeSet;
 fn check_schedule(row: &Value, id: i64, now: &str) -> Result<()> {
     let date = row["scheduled_at"].as_str().unwrap_or("");
     if future_schedule(date, now).ok().as_deref() != Some(date) {
-        return Err(format!("Boosty post #{id} needs a new, future minute-precision schedule").into());
+        return Err(
+            format!("Boosty post #{id} needs a new, future minute-precision schedule").into(),
+        );
     }
     Ok(())
 }

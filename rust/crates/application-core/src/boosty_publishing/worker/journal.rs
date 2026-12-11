@@ -50,10 +50,17 @@ fn create(root: &Path) -> io::Result<Journal> {
 
 impl Journal {
     pub(super) fn start(db: &Path, operation: &BoostyOperation) -> Result<Self, String> {
-        let path = db.canonicalize().map_err(|_| "Boosty database path unavailable")?;
-        let root = path.parent().ok_or("missing Boosty data directory")?.join("logs").join("boosty");
+        let path = db
+            .canonicalize()
+            .map_err(|_| "Boosty database path unavailable")?;
+        let root = path
+            .parent()
+            .ok_or("missing Boosty data directory")?
+            .join("logs")
+            .join("boosty");
         let mut journal = create(&root).map_err(|_| "cannot create Boosty diagnostic journal")?;
-        journal.append(payload::start(operation))
+        journal
+            .append(payload::start(operation))
             .and_then(|_| journal.file.sync_all())
             .map_err(|_| "cannot initialize Boosty diagnostic journal")?;
         Ok(journal)
