@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use std::{collections::HashSet, path::Path, time::Duration};
 
 mod base;
+pub mod fixture_write;
 pub use base::ProjectStore;
 use base::{changed, clean, one, query, require_id};
 
