@@ -132,6 +132,8 @@ def main_scenarios(window):
     dialog.reject()
     assert window._project_store.list_accounts() and len(window._project_store.list_accounts()) == 2
     state["checks"].append("account_dialog_cancel_no_account_created")
+    from gui_reference_card import capture_card
+    capture_card(window, a, capture, wait_for, state)
 
 
 def inspect():

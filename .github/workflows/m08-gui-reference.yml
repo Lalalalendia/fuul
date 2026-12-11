@@ -4,6 +4,7 @@ on:
     paths:
       - 'tools/migration/gui_reference*.py'
       - 'tools/migration/gui_main_contract.json'
+      - 'tools/migration/desktop/card_fixture.py'
       - 'tools/migration/requirements-windows-gui.txt'
       - '.github/workflows/m08-gui-reference.yml'
   workflow_dispatch:

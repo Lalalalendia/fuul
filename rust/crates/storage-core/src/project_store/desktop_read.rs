@@ -89,5 +89,7 @@ pub fn account_projects(db: &Path, account: i64) -> Result<Vec<Value>> {
     query(&conn, PROJECTS, [account])
 }
 
+pub mod card;
+
 #[cfg(test)]
 mod tests;
