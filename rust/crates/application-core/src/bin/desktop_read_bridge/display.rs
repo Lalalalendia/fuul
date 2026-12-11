@@ -42,10 +42,15 @@ fn day(value: &str) -> Option<NaiveDate> {
                 .map(|date| date.date_naive())
         })
         .or_else(|| {
-            ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M:%S%.f", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M"]
-                .into_iter()
-                .find_map(|format| NaiveDateTime::parse_from_str(value, format).ok())
-                .map(|date| date.date())
+            [
+                "%Y-%m-%dT%H:%M:%S%.f",
+                "%Y-%m-%d %H:%M:%S%.f",
+                "%Y-%m-%dT%H:%M",
+                "%Y-%m-%d %H:%M",
+            ]
+            .into_iter()
+            .find_map(|format| NaiveDateTime::parse_from_str(value, format).ok())
+            .map(|date| date.date())
         })
 }
 
@@ -77,7 +82,11 @@ fn colors(row: &Value, cover: bool, chapters: i64) -> Vec<&'static str> {
         "archive" => "#eeeeee",
         _ => "",
     };
-    let base = if translating(row) { "#fff4cc" } else { lifecycle };
+    let base = if translating(row) {
+        "#fff4cc"
+    } else {
+        lifecycle
+    };
     let mut colors = vec![base; 10];
     if !cover && !translating(row) {
         colors[2] = "#fff3cd";
@@ -123,7 +132,21 @@ mod tests {
             "rulate_chapter_count":1,"source_chapter_count":8,"translated_chapter_count":3,
             "rulate_synced_chapter_count":1,"delayed_chapter_count":2,"delayed_until":"2031-01-03T10:00"});
         let value = project(&row, today);
-        assert_eq!(value["cells"], json!([3,"📌 ▶ Книга","⚠ Нет",1,8,"—","3 / 8","2 дн.","12%","—"]));
+        assert_eq!(
+            value["cells"],
+            json!([
+                3,
+                "📌 ▶ Книга",
+                "⚠ Нет",
+                1,
+                8,
+                "—",
+                "3 / 8",
+                "2 дн.",
+                "12%",
+                "—"
+            ])
+        );
         assert_eq!(value["colors"][3], "#d9f2d9");
         assert_eq!(value["colors"][0], "#fff4cc");
         assert_eq!(readiness(3, 8), "38%");

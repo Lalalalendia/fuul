@@ -57,7 +57,11 @@ fn selected(input: &Value) -> Result<Vec<i64>, String> {
         .as_array()
         .ok_or("invalid selection")?
         .iter()
-        .map(|v| v.as_i64().filter(|&id| id > 0).ok_or("invalid project ID".into()))
+        .map(|v| {
+            v.as_i64()
+                .filter(|&id| id > 0)
+                .ok_or("invalid project ID".into())
+        })
         .collect()
 }
 
@@ -91,7 +95,8 @@ fn database() -> Result<PathBuf, String> {
     if args.next().is_some() || !path.is_absolute() || !path.is_file() {
         return Err("existing absolute database path required".into());
     }
-    path.canonicalize().map_err(|_| "database unavailable".into())
+    path.canonicalize()
+        .map_err(|_| "database unavailable".into())
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
