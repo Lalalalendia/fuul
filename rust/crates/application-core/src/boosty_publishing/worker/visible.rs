@@ -10,7 +10,7 @@ use crate::{
     browser_runtime::BrowserSession,
 };
 use fuul_storage_core::project_store::ProjectStore;
-use std::{sync::mpsc::Sender, thread, time::Duration};
+use std::{thread, time::Duration};
 
 fn wait_windows(session: &mut BrowserSession, control: &dyn Control) -> BoostyVisibleEnd {
     loop {
@@ -39,14 +39,14 @@ pub(super) fn inspect(
     control: &dyn Control,
     config: BoostyBrowserConfig,
     evidence: BoostyDomEvidence,
-    events: &Sender<BoostyWorkerEvent>,
+    emit: &mut impl FnMut(BoostyWorkerEvent),
 ) -> Result<BoostyWorkerOutcome, String> {
     let prepared = prepare_saved_form(store, selection, control, config, evidence)
         .map_err(|e| e.to_string())?;
     // The full readback stays local to the worker. Do not copy chapter bodies
     // into the UI event queue. This is inspection, not a publication receipt.
     let post_id = selection.post_ids[0];
-    let _ = events.send(BoostyWorkerEvent::InspectionReady { post_id });
+    emit(BoostyWorkerEvent::InspectionReady { post_id });
     Ok(close(prepared.session, control))
 }
 
@@ -55,7 +55,7 @@ pub(super) fn manual(
     account_id: i64,
     control: &dyn Control,
     config: BoostyBrowserConfig,
-    events: &Sender<BoostyWorkerEvent>,
+    emit: &mut impl FnMut(BoostyWorkerEvent),
 ) -> Result<BoostyWorkerOutcome, String> {
     if control.stopped() {
         return Ok(BoostyWorkerOutcome::CancelledBeforeStart);
@@ -67,6 +67,6 @@ pub(super) fn manual(
     let session = profile.open_manual(config)?;
     // No claim of successful authentication. No navigation after opening;
     // the user can sign in or switch tabs normally.
-    let _ = events.send(BoostyWorkerEvent::ManualProfileReady);
+    emit(BoostyWorkerEvent::ManualProfileReady);
     Ok(close(session, control))
 }

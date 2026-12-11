@@ -51,6 +51,9 @@ pub enum BoostyWorkerOutcome {
 
 #[derive(Debug)]
 pub enum BoostyWorkerEvent {
+    /// Local metadata-only diagnostics; SQLite remains publication authority.
+    JournalOpened(PathBuf),
+    JournalWarning,
     Queue(BoostyQueueEvent),
     ManualProfileReady,
     InspectionReady { post_id: i64 },
