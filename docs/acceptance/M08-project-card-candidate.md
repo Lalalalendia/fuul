@@ -1,0 +1,11 @@
+# M08E — project card reference and scoped metadata
+
+Status: candidate, CI and screenshot inspection pending. No native card GUI acceptance.
+
+Original entry: src/full_cycle_app/ui/main_window/projects.py:602–708, double-click on selected project, modal ProjectCardDialog. Original composition: projects/ui/dialogs.py and projects/ui/card/shell.py. Eight top-level tabs in exact order: Проект, Реклама, Статистика, Задачи, Глоссарий, Единообразие, Перепроверка, Логи. Проект contains Rulate and Источник workspace tabs, a vertical splitter with compact account/source information above, and the original source-selection interaction. Requested window size 1220×820; fit to available screen with 24 logical-pixel margin. Keep the current Python window and control placement, no redesign.
+
+Reference CI extends the existing real PyQt6 main-window test (not a constructed mock card). A synthetic project with two stored sources, sparse chapter indexes, a paid/delayed Rulate entry, synced HTML, explicit many-to-many chapter links and a glossary is opened by real table double-click. It captures all eight tabs, both workspace views and a secondary-source view, recording widget geometry and checking the modal exit and source switch. Network and external process guard remain in force. Original Python application and frozen tests are untouched.
+
+Read candidate: a query-only SQLite transaction with explicit project/account ownership, stored source ordering and discovered-only URL deduplication, lightweight Rulate chapter metadata, sync counts, persisted source chapter state, manual links and SQLite glossary mirror. No chapter bodies or browser profiles returned. Source read separately verifies membership in the exact project. Python/Rust comparisons use the existing schema, two separate account scopes, two sources and the sparse local fixture. No schema or dependency changes.
+
+Remaining: native card layout after reviewing the reference images, merging external catalog TOC and reconciled glossary file, nonblocking request/generation routing, full control enablement, editors and all card actions, live/worker and production write admission. The known frozen Windows restore failure is still visible; no baseline waiver. This package is not full M08E completion or release approval.
