@@ -2,6 +2,7 @@
 mod catalog;
 
 use super::plan::merge_plan;
+use crate::project_store::prepared_import;
 use crate::{
     project_store::base::{one, query, ProjectStore},
     Result,
@@ -106,5 +107,61 @@ impl ProjectStore {
         merge_plan(&tx, project, &rebound, posts[0].account_id)?;
         tx.commit()?;
         self.boosty_posts(project)
+    }
+}
+
+fn import_source(conn: &Connection, project: i64, catalog_db: &Path) -> Result<i64> {
+    let identity = imported_translation_identity(catalog_db, project)?;
+    if let Some(row) = existing_source(conn, project, &identity)? {
+        let book = row["source_book_id"].as_i64().filter(|id| *id > 0).ok_or("invalid existing file source")?;
+        return bind(conn, project, book, &identity);
+    }
+    let row = one(conn, "SELECT title_ru FROM projects WHERE id=?", [project])?;
+    let title = row["title_ru"].as_str().ok_or("unknown Boosty project")?;
+    let book = catalog::ensure(catalog_db, &identity, project, title)?;
+    bind(conn, project, book, &identity)
+}
+
+impl ProjectStore {
+    /// Read selected old texts and hashes for the conflict dialog. No catalog
+    /// registration or synthetic source creation during preview.
+    pub fn preview_boosty_ready_import(
+        &self,
+        project: i64,
+        catalog_db: &Path,
+        candidates: &[Value],
+    ) -> Result<Value> {
+        let identity = imported_translation_identity(catalog_db, project)?;
+        let prepared = fuul_source_core::ready_translation::import_as_html(candidates)?;
+        let tx = self.conn.unchecked_transaction()?;
+        if one(&tx, "SELECT id FROM projects WHERE id=?", [project])?.is_null() {
+            return Err("unknown Boosty project".into());
+        }
+        let source = existing_source(&tx, project, &identity)?
+            .and_then(|row| row["id"].as_i64())
+            .unwrap_or(0);
+        let conflicts = prepared_import::review(&tx, source, &prepared)?;
+        tx.commit()?;
+        Ok(serde_json::json!({"project_source_id":source,"chapters":conflicts}))
+    }
+
+    /// The caller explicitly approves the candidates and any conflict hashes.
+    /// Source registration and all translation rows share one transaction.
+    pub fn import_boosty_ready_translations(
+        &mut self,
+        project: i64,
+        catalog_db: &Path,
+        candidates: &[Value],
+    ) -> Result<Value> {
+        if candidates.is_empty() {
+            return Err("no selected ready chapters".into());
+        }
+        let prepared = fuul_source_core::ready_translation::import_as_html(candidates)?;
+        prepared_import::validate(&prepared)?;
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let source = import_source(&tx, project, catalog_db)?;
+        let report = prepared_import::import(&tx, source, &prepared)?;
+        tx.commit()?;
+        Ok(serde_json::json!({"project_source_id":source,"report":report}))
     }
 }

@@ -313,6 +313,10 @@ fn boosty_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> {
 fn execute(store: &mut ProjectStore, v: &Value) -> Result<Value> {
     Ok(match text(v, "op")? {
         "boosty_txt" => boosty_txt_fixture(v)?,
+        "import_ready" => store.import_prepared_chapter_translations(
+            id(v, "source")?,
+            v["items"].as_array().ok_or("missing selected ready chapters")?,
+        )?,
         "publication_fixture" => publication_fixture(store, v)?,
         "reupload_fixture" => reupload_fixture(store, v)?,
         "sync_toc" | "sync_text" => sync_fixture(store, v)?,
