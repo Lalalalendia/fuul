@@ -399,3 +399,19 @@ fn inspection_reports_payload_and_extra_readback_without_submit_or_receipt() {
     let mut page = Page::new(&clock);
     super::prepare_only(&mut page, &clock, "owner", &row()).unwrap();
     let trace = stages(&clock);
+    assert_eq!(
+        trace.first(),
+        Some(&(BoostyStage::Payload, BoostyStagePhase::Started))
+    );
+    assert_eq!(
+        trace.last(),
+        Some(&(BoostyStage::InspectionReadback, BoostyStagePhase::Succeeded))
+    );
+    assert!(!trace.iter().any(|(stage, _)| matches!(
+        stage,
+        BoostyStage::SubmitAttempt
+            | BoostyStage::Receipt
+            | BoostyStage::Claim
+            | BoostyStage::Settlement
+    )));
+}
