@@ -378,6 +378,15 @@ fn execute(store: &mut ProjectStore, v: &Value) -> Result<Value> {
             text(v, "agent")?
         )?),
         "projects" => json!(store.list_project_ids(v["account"].as_i64())?),
+        "desktop_projects" => {
+            let db = PathBuf::from(env::args_os().nth(1).ok_or("missing database path")?);
+            json!(
+                fuul_storage_core::project_store::desktop_read::account_projects(
+                    &db,
+                    id(v, "account")?,
+                )?
+            )
+        }
         "project" => store.get_project(id(v, "project")?)?,
         "add_project" => json!(store.add_project(
             id(v, "book")?,

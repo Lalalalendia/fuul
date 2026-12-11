@@ -1,0 +1,45 @@
+name: M08 fixture write gate
+on:
+  pull_request:
+    paths:
+      - 'rust/crates/storage-core/src/project_store/fixture_write.rs'
+      - 'rust/crates/storage-core/src/project_store.rs'
+      - 'rust/crates/storage-core/src/bin/desktop_write_probe.rs'
+      - 'tools/migration/desktop/check_fixture_write.py'
+      - '.github/workflows/m08-fixture-write.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fixture-write:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
+      - name: Build candidate and exercise isolated profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.1 --profile minimal
+          cargo +1.100.1 fetch --manifest-path rust/Cargo.toml --locked
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml -p fuul-storage-core --bin desktop_write_probe --locked --offline
+          root="$(mktemp -d "$RUNNER_TEMP/fuul-native-XXXXXXXX")"
+          export PYTHONPATH="$PWD/src"
+          export FULL_CYCLE_DATA_DIR="$root"
+          export HOME="$root/home" USERPROFILE="$root/home"
+          mkdir -p "$HOME"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python -m pip install -r tools/migration/requirements-reviewed.txt
+          python tools/migration/desktop/seed_gui_fixture.py "$root/projects.sqlite3"
+          probe="$PWD/rust/target/debug/desktop_write_probe"
+          if [ "$RUNNER_OS" = Windows ]; then probe="$probe.exe"; fi
+          python tools/migration/desktop/check_fixture_write.py "$probe" "$root"
