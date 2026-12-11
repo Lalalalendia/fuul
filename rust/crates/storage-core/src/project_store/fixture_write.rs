@@ -26,6 +26,51 @@ fn regular(path: &Path) -> Result<()> {
     Ok(())
 }
 
+fn acquire_lease(root: &Path) -> Result<File> {
+    if !root
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.starts_with("fuul-native-"))
+    {
+        return Err("write candidate requires a named disposable fixture".into());
+    }
+    let marker = root.join(".fuul-test-profile");
+    regular(&marker)?;
+    let mut lease = OpenOptions::new().read(true).write(true).open(&marker)?;
+    lease.try_lock()?;
+    let mut contents = Vec::new();
+    (&mut lease).take(32).read_to_end(&mut contents)?;
+    if contents != b"disposable\n" {
+        return Err("write candidate requires a disposable marker".into());
+    }
+    Ok(lease)
+}
+
+fn prepare_snapshot(root: &Path, timestamp: &str) -> Result<()> {
+    absent(&root.join(".fuul_restore_txn"))?;
+    let backup_dir = root.join("db_backups");
+    if !backup_dir.exists() {
+        fs::create_dir(&backup_dir)?;
+    }
+    if !backup_dir.is_dir() || backup_dir.canonicalize()? != backup_dir {
+        return Err("redirected backup directory".into());
+    }
+    absent(&backup_dir.join("restore_pending.json"))?;
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let unique = format!("{}_{}", std::process::id(), nonce);
+    let stage = root.with_file_name(format!("fuul-write-stage-{unique}"));
+    let backup = backup_dir.join(format!("db_m08_{unique}.zip"));
+    let result =
+        archive::create_backup(root, &stage, &backup, "startup", timestamp, timestamp)?;
+    if result["manifest"]["database_count"].as_u64().unwrap_or(0) == 0
+        || !result["cleanup_warning"].is_null()
+        || archive::verify_archive(&backup)? != result["manifest"]
+    {
+        return Err("verified startup snapshot required".into());
+    }
+    Ok(())
+}
+
 /// Drop the connection before releasing the file lock (field declaration order).
 pub struct FixtureWriteSession {
     store: ProjectStore,
@@ -37,44 +82,10 @@ impl FixtureWriteSession {
     /// isolate the fixture from Python and all noncooperating applications.
     pub fn open(root: &Path, timestamp: &str) -> Result<Self> {
         let root = root.canonicalize()?;
-        if !root
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| name.starts_with("fuul-native-"))
-        {
-            return Err("write candidate requires a named disposable fixture".into());
-        }
-        let marker = root.join(".fuul-test-profile");
-        regular(&marker)?;
-        let mut lease = OpenOptions::new().read(true).write(true).open(&marker)?;
-        lease.try_lock()?;
-        let mut contents = Vec::new();
-        (&mut lease).take(32).read_to_end(&mut contents)?;
-        if contents != b"disposable\n" {
-            return Err("write candidate requires a disposable marker".into());
-        }
+        let lease = acquire_lease(&root)?;
         let database = root.join("projects.sqlite3");
         regular(&database)?;
-        absent(&root.join(".fuul_restore_txn"))?;
-        let backup_dir = root.join("db_backups");
-        if !backup_dir.exists() {
-            fs::create_dir(&backup_dir)?;
-        }
-        if !backup_dir.is_dir() || backup_dir.canonicalize()? != backup_dir {
-            return Err("redirected backup directory".into());
-        }
-        absent(&backup_dir.join("restore_pending.json"))?;
-        let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-        let unique = format!("{}_{}", std::process::id(), nonce);
-        let stage = root.with_file_name(format!("fuul-write-stage-{unique}"));
-        let backup = backup_dir.join(format!("db_m08_{unique}.zip"));
-        let result = archive::create_backup(&root, &stage, &backup, "startup", timestamp, timestamp)?;
-        if result["manifest"]["database_count"].as_u64().unwrap_or(0) == 0
-            || !result["cleanup_warning"].is_null()
-            || archive::verify_archive(&backup)? != result["manifest"]
-        {
-            return Err("verified startup snapshot required".into());
-        }
+        prepare_snapshot(&root, timestamp)?;
         // Never open a writable connection until startup checks and backup pass.
         let store = ProjectStore::open_existing(&database)?;
         Ok(Self {
