@@ -7,10 +7,11 @@
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
     QCommandLineParser parser;
-    parser.setApplicationDescription("FUUL native read-only desktop candidate");
+    parser.setApplicationDescription("FUUL native desktop candidate (read-only by default)");
     parser.addHelpOption();
     parser.addOption({{"b", "backend"}, "Absolute Rust reader executable", "path"});
     parser.addOption({{"d", "database"}, "Existing absolute projects.sqlite3", "path"});
+    parser.addOption({"fixture-write", "Enable the disposable fixture-only write gate"});
     parser.addOption({"reference-test", "Run real offline GUI fixture interactions", "output"});
     parser.process(app);
     const QFileInfo backend(parser.value("backend"));
@@ -19,7 +20,7 @@ int main(int argc, char **argv) {
         qCritical("Existing absolute backend and database paths are required");
         return 2;
     }
-    Window window(backend.canonicalFilePath(), db.canonicalFilePath());
+    Window window(backend.canonicalFilePath(), db.canonicalFilePath(), parser.isSet("fixture-write"));
     window.show();
     if (parser.isSet("reference-test")) {
         const auto output = parser.value("reference-test");

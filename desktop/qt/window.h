@@ -14,10 +14,11 @@
 
 class Window final : public QMainWindow {
 public:
-    Window(const QString &backend, const QString &database);
+    Window(const QString &backend, const QString &database, bool fixtureMode = false);
     ~Window() override;
     bool loaded() const { return ready_ && !busy_ && !failed_; }
     bool failed() const { return failed_; }
+    bool fixtureWritable() const { return fixtureWritable_; }
 
 private:
     void build();
@@ -33,6 +34,7 @@ private:
     void setFilters();
     void sortProjects(int column, Qt::SortOrder order);
     void projectMenu(const QPoint &point);
+    void pinProject(qint64 account, qint64 id, bool pinned, int generation);
     void selectIds();
     void setAccounts(const QJsonObject &value);
     void setProjects(const QJsonObject &value);
@@ -57,6 +59,8 @@ private:
     bool pollPending_ = false;
     bool ready_ = false;
     bool failed_ = false;
+    bool fixtureMode_ = false;
+    bool fixtureWritable_ = false;
 };
 
 int runReferenceTest(Window &window, const QString &output);
