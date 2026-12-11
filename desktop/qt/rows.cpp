@@ -51,6 +51,8 @@ void Window::setAccounts(const QJsonObject &value) {
             accounts_->selectRow(0);
         }
     }
+    // The account model may be filled before the tab is visible.
+    accounts_->resizeColumnToContents(3);
     choose();
 }
 
