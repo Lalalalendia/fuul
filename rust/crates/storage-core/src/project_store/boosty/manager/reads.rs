@@ -27,9 +27,13 @@ fn check_access(row: &Value, id: i64, account: i64) -> Result<()> {
     if access.requires_subscription()
         && (row["level_account"] != account
             || row["level_active"] != 1
-            || row["level_name"].as_str().is_none_or(|name| name.trim().is_empty()))
+            || row["level_name"]
+                .as_str()
+                .is_none_or(|name| name.trim().is_empty()))
     {
-        return Err(format!("Boosty post #{id}: inactive, missing or foreign subscription level").into());
+        return Err(
+            format!("Boosty post #{id}: inactive, missing or foreign subscription level").into(),
+        );
     }
     Ok(())
 }

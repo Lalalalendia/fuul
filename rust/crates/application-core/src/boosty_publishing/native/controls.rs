@@ -57,7 +57,10 @@ mod tests {
     #[test]
     fn supported_access_labels_are_exact() {
         for access in [
-            Access::Public, Access::Subscribers, Access::SubscribersOrOnce, Access::Once
+            Access::Public,
+            Access::Subscribers,
+            Access::SubscribersOrOnce,
+            Access::Once,
         ] {
             assert_eq!(Access::from_label(access.label()).unwrap(), access);
         }

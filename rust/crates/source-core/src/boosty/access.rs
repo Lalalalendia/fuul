@@ -37,10 +37,15 @@ impl AccessMode {
     }
 
     pub fn from_label(value: &str) -> Result<Self, &'static str> {
-        [Self::Public, Self::Subscribers, Self::SubscribersOrOnce, Self::Once]
-            .into_iter()
-            .find(|mode| mode.label() == value)
-            .ok_or("Boosty access mode not confirmed")
+        [
+            Self::Public,
+            Self::Subscribers,
+            Self::SubscribersOrOnce,
+            Self::Once,
+        ]
+        .into_iter()
+        .find(|mode| mode.label() == value)
+        .ok_or("Boosty access mode not confirmed")
     }
 
     pub fn requires_subscription(self) -> bool {
@@ -55,7 +60,9 @@ impl AccessMode {
     /// Never assume the site's default price or silently downgrade access.
     pub fn validate_automatic(self, level: Option<i64>) -> Result<(), &'static str> {
         if self.requires_one_time_price() {
-            return Err("Boosty one-time access requires an explicit verified price; use manual publishing");
+            return Err(
+                "Boosty one-time access requires an explicit verified price; use manual publishing",
+            );
         }
         match (self, level) {
             (Self::Public, None) => Ok(()),
@@ -75,7 +82,12 @@ mod tests {
         for (key, label, subscription, price) in [
             ("public", "Открыт для всех", false, false),
             ("subscribers", "Только подписчики", true, false),
-            ("subscribers_or_once", "Подписчики или разовая оплата", true, true),
+            (
+                "subscribers_or_once",
+                "Подписчики или разовая оплата",
+                true,
+                true,
+            ),
             ("once", "Только разовая оплата", false, true),
         ] {
             let mode = AccessMode::from_storage(key).unwrap();
@@ -94,7 +106,9 @@ mod tests {
     fn automated_submission_never_invents_a_one_time_price_or_level() {
         for level in [None, Some(-1), Some(0), Some(1)] {
             assert!(AccessMode::Once.validate_automatic(level).is_err());
-            assert!(AccessMode::SubscribersOrOnce.validate_automatic(level).is_err());
+            assert!(AccessMode::SubscribersOrOnce
+                .validate_automatic(level)
+                .is_err());
         }
         assert!(AccessMode::Public.validate_automatic(None).is_ok());
         assert!(AccessMode::Public.validate_automatic(Some(1)).is_err());

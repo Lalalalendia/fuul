@@ -54,7 +54,12 @@ fn local_form_native_controls_and_unicode_editor() {
     };
     assert_eq!(form.title_limit().unwrap(), Some(30));
     assert_eq!(form.set_title("Книга 🐼(17)").unwrap(), "Книга 🐼(17)");
-    for mode in [Access::Once, Access::SubscribersOrOnce, Access::Public, Access::Subscribers] {
+    for mode in [
+        Access::Once,
+        Access::SubscribersOrOnce,
+        Access::Public,
+        Access::Subscribers,
+    ] {
         form.set_access(mode).unwrap();
         assert_eq!(form.read_access().unwrap(), mode);
     }

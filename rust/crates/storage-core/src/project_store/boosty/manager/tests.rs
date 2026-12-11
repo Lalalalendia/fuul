@@ -218,21 +218,32 @@ fn one_time_access_rejected_before_claim_without_changing_manual_coverage() {
     let mut store = fixture();
     let now = "2031-01-01T11:58:59";
     for (mode, level) in [("once", None), ("subscribers_or_once", Some(1))] {
-        store.conn.execute(
-            "UPDATE boosty_posts SET access_mode=?,subscription_level_id=? WHERE id=3",
-            rusqlite::params![mode,level],
-        ).unwrap();
+        store
+            .conn
+            .execute(
+                "UPDATE boosty_posts SET access_mode=?,subscription_level_id=? WHERE id=3",
+                rusqlite::params![mode, level],
+            )
+            .unwrap();
         let before = store.boosty_posts(1).unwrap();
-        let error = store.select_boosty_queue_at(1,1,&[1,3],now).unwrap_err();
+        let error = store
+            .select_boosty_queue_at(1, 1, &[1, 3], now)
+            .unwrap_err();
         assert!(error.to_string().contains("one-time access"));
-        assert!(store.claim_boosty_post_for_project(3,1,1).is_err());
+        assert!(store.claim_boosty_post_for_project(3, 1, 1).is_err());
         assert_eq!(store.boosty_posts(1).unwrap(), before);
-        assert_eq!(store.select_boosty_queue(1,1,&[3]).unwrap(), vec![3]);
-        assert_eq!(store.select_boosty_queue_at(1,1,&[1],now).unwrap(), vec![1]);
+        assert_eq!(store.select_boosty_queue(1, 1, &[3]).unwrap(), vec![3]);
+        assert_eq!(
+            store.select_boosty_queue_at(1, 1, &[1], now).unwrap(),
+            vec![1]
+        );
     }
-    let count: i64 = store.conn.query_row(
-        "SELECT COUNT(*) FROM boosty_publish_events", [], |r| r.get(0)
-    ).unwrap();
+    let count: i64 = store
+        .conn
+        .query_row("SELECT COUNT(*) FROM boosty_publish_events", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
     assert_eq!(count, 4);
     // Historical/manual confirmation is still possible.
     store.link_boosty_post(3, URL2, true, "published").unwrap();
@@ -243,23 +254,37 @@ fn one_time_access_rejected_before_claim_without_changing_manual_coverage() {
 fn entire_queue_access_preflight_rejects_bad_level_before_first_post() {
     let mut store = fixture();
     let now = "2031-01-01T11:58:59";
-    for (mode,level) in [
-        ("public",Some(1)),("subscribers",None),("subscribers",Some(2)),
-        ("subscribers",Some(3)),("subscribers",Some(4)),("subscribers",Some(999)),
-        ("unknown",None),
+    for (mode, level) in [
+        ("public", Some(1)),
+        ("subscribers", None),
+        ("subscribers", Some(2)),
+        ("subscribers", Some(3)),
+        ("subscribers", Some(4)),
+        ("subscribers", Some(999)),
+        ("unknown", None),
     ] {
-        store.conn.execute(
-            "UPDATE boosty_posts SET access_mode=?,subscription_level_id=? WHERE id=3",
-            rusqlite::params![mode,level],
-        ).unwrap();
-        assert!(store.select_boosty_queue_at(1,1,&[1,3],now).is_err());
+        store
+            .conn
+            .execute(
+                "UPDATE boosty_posts SET access_mode=?,subscription_level_id=? WHERE id=3",
+                rusqlite::params![mode, level],
+            )
+            .unwrap();
+        assert!(store.select_boosty_queue_at(1, 1, &[1, 3], now).is_err());
         assert_eq!(store.boosty_post(1).unwrap()["status"], "ready");
         assert_eq!(store.boosty_post(3).unwrap()["status"], "ready");
     }
-    store.conn.execute(
-        "UPDATE boosty_posts SET access_mode='subscribers',subscription_level_id=1 WHERE id=3", []
-    ).unwrap();
-    assert_eq!(store.select_boosty_queue_at(1,1,&[3,1],now).unwrap(), vec![1,3]);
-    let claim = store.claim_boosty_post_for_project(3,1,1).unwrap();
+    store
+        .conn
+        .execute(
+            "UPDATE boosty_posts SET access_mode='subscribers',subscription_level_id=1 WHERE id=3",
+            [],
+        )
+        .unwrap();
+    assert_eq!(
+        store.select_boosty_queue_at(1, 1, &[3, 1], now).unwrap(),
+        vec![1, 3]
+    );
+    let claim = store.claim_boosty_post_for_project(3, 1, 1).unwrap();
     assert_eq!(claim.row()["subscription_level_name"], "Базовый");
 }
