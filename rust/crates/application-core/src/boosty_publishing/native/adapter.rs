@@ -1,7 +1,9 @@
 //! Bridge the native form to the journaled application protocol.
 use super::{schedule::check_future, BoostyBrowser, BoostyDomEvidence, BoostyForm};
 use crate::{
-    boosty_publishing::page::{Access, BoostyPage, BrowserResult, Control, FormIdentity, FormSnapshot, Receipt},
+    boosty_publishing::page::{
+        Access, BoostyPage, BrowserResult, Control, FormIdentity, FormSnapshot, Receipt,
+    },
     browser_runtime::WebDriver,
 };
 use chrono::NaiveDateTime;
@@ -72,13 +74,18 @@ fn admission(snapshot: &FormSnapshot, control: &dyn Control) -> BrowserResult<()
     {
         return Err("Boosty submit form incomplete".into());
     }
-    let date = snapshot.scheduled_at.ok_or("Boosty deferred date missing")?;
+    let date = snapshot
+        .scheduled_at
+        .ok_or("Boosty deferred date missing")?;
     check_future(date, control)
 }
 
 impl BoostyPage for BoostyBrowser<'_> {
     fn open_form(&mut self, creator: &str) -> BrowserResult<FormIdentity> {
-        if self.form.is_some() || self.attempted || self.control.stopped() || creator != self.creator
+        if self.form.is_some()
+            || self.attempted
+            || self.control.stopped()
+            || creator != self.creator
         {
             return Err("Boosty form reopen or creator mismatch".into());
         }

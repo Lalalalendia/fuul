@@ -33,7 +33,11 @@ fn receipt_requires_exact_permalink_title_and_scheduled_date() {
     assert_eq!(receipt.url, POST);
     assert_eq!(receipt.title, "Книга(17)");
     assert_eq!(
-        receipt.scheduled_at.unwrap().format("%Y-%m-%dT%H:%M").to_string(),
+        receipt
+            .scheduled_at
+            .unwrap()
+            .format("%Y-%m-%dT%H:%M")
+            .to_string(),
         "2027-01-10T18:05"
     );
     for (field, value) in [

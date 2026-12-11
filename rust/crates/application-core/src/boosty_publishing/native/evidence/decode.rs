@@ -21,7 +21,11 @@ fn owner_slug(url: &str) -> BrowserResult<&str> {
 
 pub(super) fn identity(value: &Value, creator: &str) -> BrowserResult<FormIdentity> {
     let url = value["url"].as_str().ok_or("missing Boosty form URL")?;
-    let owner = owner_slug(value["owner"].as_str().ok_or("missing signed-in creator link")?)?;
+    let owner = owner_slug(
+        value["owner"]
+            .as_str()
+            .ok_or("missing signed-in creator link")?,
+    )?;
     let expected = format!("https://boosty.to/{creator}/new-post");
     if url.trim_end_matches('/') != expected || !owner.eq_ignore_ascii_case(creator) {
         return Err("Boosty authenticated creator mismatch".into());
@@ -46,7 +50,8 @@ pub(super) fn receipt(
     if url != expected_url {
         return Err("Boosty receipt navigation changed".into());
     }
-    let (Some(title), Some(schedule)) = (value["title"].as_str(), value["schedule"].as_str()) else {
+    let (Some(title), Some(schedule)) = (value["title"].as_str(), value["schedule"].as_str())
+    else {
         return Ok(None);
     };
     if title.trim().is_empty() || schedule.trim().is_empty() {

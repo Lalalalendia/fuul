@@ -116,17 +116,11 @@ fn checkpoint(control: &dyn Control) -> BrowserResult<()> {
     Ok(())
 }
 
-pub(super) fn prepare(
+fn prepare_options(
     page: &mut impl BoostyPage,
     control: &dyn Control,
     post: &Post<'_>,
-) -> BrowserResult<String> {
-    checkpoint(control)?;
-    post.check_date(control)?;
-    identity(&page.open_form(post.creator)?, post.creator)?;
-    checkpoint(control)?;
-    let title = enter_title(page, post.title)?;
-    checkpoint(control)?;
+) -> BrowserResult<()> {
     page.set_access(post.access)?;
     checkpoint(control)?;
     if let Ok(name) = tag(post.title) {
@@ -139,6 +133,21 @@ pub(super) fn prepare(
     }
     page.set_schedule(post.date)?;
     checkpoint(control)?;
+    Ok(())
+}
+
+pub(super) fn prepare(
+    page: &mut impl BoostyPage,
+    control: &dyn Control,
+    post: &Post<'_>,
+) -> BrowserResult<String> {
+    checkpoint(control)?;
+    post.check_date(control)?;
+    identity(&page.open_form(post.creator)?, post.creator)?;
+    checkpoint(control)?;
+    let title = enter_title(page, post.title)?;
+    checkpoint(control)?;
+    prepare_options(page, control, post)?;
     // Write the book last: access and date can re-render the editor.
     page.set_body(&post.lines, control)?;
     checkpoint(control)?;
