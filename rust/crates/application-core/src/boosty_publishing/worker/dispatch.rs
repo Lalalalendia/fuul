@@ -2,6 +2,7 @@
 use super::{
     journal::Journal,
     model::{BoostyOperation, BoostyWorkerEvent, BoostyWorkerOutcome, BoostyWorkerRequest},
+    trace::TraceControl,
     visible,
 };
 use crate::boosty_publishing::{
@@ -11,7 +12,7 @@ use crate::boosty_publishing::{
 };
 use chrono::NaiveDateTime;
 use fuul_storage_core::project_store::ProjectStore;
-use std::sync::mpsc::Sender;
+use std::{cell::RefCell, sync::mpsc::Sender};
 
 pub(super) fn run(
     request: BoostyWorkerRequest,
@@ -29,15 +30,21 @@ pub(super) fn run(
     if let Some(log) = &journal {
         let _ = events.send(BoostyWorkerEvent::JournalOpened(log.path().to_path_buf()));
     }
-    let outcome = execute(&mut store, request, &control, &mut |event| {
-        if let Some(log) = &mut journal {
-            if log.progress(&event).is_err() {
-                journal = None;
-                let _ = events.send(BoostyWorkerEvent::JournalWarning);
+    let outcome = {
+        let emit = RefCell::new(|event| {
+            if let Some(log) = &mut journal {
+                if log.progress(&event).is_err() {
+                    journal = None;
+                    let _ = events.send(BoostyWorkerEvent::JournalWarning);
+                }
             }
-        }
-        let _ = events.send(event);
-    });
+            let _ = events.send(event);
+        });
+        let traced = TraceControl::new(&control, &emit);
+        execute(&mut store, request, &traced, &mut |event| {
+            (emit.borrow_mut())(event)
+        })
+    };
     if let Some(mut log) = journal {
         if log.finish(&outcome).is_err() {
             let _ = events.send(BoostyWorkerEvent::JournalWarning);

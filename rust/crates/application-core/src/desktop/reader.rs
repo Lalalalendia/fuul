@@ -2,7 +2,11 @@
 use super::projects::ProjectView;
 use fuul_storage_core::project_store::desktop_read;
 use serde_json::Value;
-use std::{path::PathBuf, sync::Arc, thread::{self, JoinHandle}};
+use std::{
+    path::PathBuf,
+    sync::Arc,
+    thread::{self, JoinHandle},
+};
 
 type Rows = Result<Vec<Value>, String>;
 type Reader = dyn Fn(i64) -> Rows + Send + Sync;
@@ -37,8 +41,14 @@ impl AccountProjectLoader {
     }
 
     fn with_reader(reader: impl Fn(i64) -> Rows + Send + Sync + 'static) -> Self {
-        Self { reader:Arc::new(reader), generation:0, pending:None, active:None,
-            view:ProjectView::default(), error:None }
+        Self {
+            reader: Arc::new(reader),
+            generation: 0,
+            pending: None,
+            active: None,
+            view: ProjectView::default(),
+            error: None,
+        }
     }
 
     pub fn view(&self) -> &ProjectView {
@@ -64,10 +74,16 @@ impl AccountProjectLoader {
         if account.is_some_and(|id| id < 0) {
             return Err("invalid account selection".into());
         }
-        self.generation = self.generation.checked_add(1).ok_or("account generation exhausted")?;
+        self.generation = self
+            .generation
+            .checked_add(1)
+            .ok_or("account generation exhausted")?;
         self.view.switch(account);
         self.error = None;
-        self.pending = account.map(|account| Request { generation:self.generation, account });
+        self.pending = account.map(|account| Request {
+            generation: self.generation,
+            account,
+        });
         self.start_pending();
         Ok(())
     }
@@ -76,10 +92,14 @@ impl AccountProjectLoader {
         if self.active.is_some() {
             return;
         }
-        let Some(request) = self.pending.take() else { return };
+        let Some(request) = self.pending.take() else {
+            return;
+        };
         let reader = self.reader.clone();
-        match thread::Builder::new().name("fuul-account-projects".into())
-            .spawn(move || reader(request.account)) {
+        match thread::Builder::new()
+            .name("fuul-account-projects".into())
+            .spawn(move || reader(request.account))
+        {
             Ok(thread) => self.active = Some(Active { request, thread }),
             Err(_) => self.error = Some("cannot start account project reader".into()),
         }
@@ -91,12 +111,19 @@ impl AccountProjectLoader {
         if !self.active.as_ref().is_some_and(|a| a.thread.is_finished()) {
             return false;
         }
-        let Some(active) = self.active.take() else { return false };
-        let result = active.thread.join().unwrap_or_else(|_| Err("account project reader panicked".into()));
+        let Some(active) = self.active.take() else {
+            return false;
+        };
+        let result = active
+            .thread
+            .join()
+            .unwrap_or_else(|_| Err("account project reader panicked".into()));
         let current = active.request.generation == self.generation
             && self.view.account() == Some(active.request.account);
         if current {
-            self.error = result.and_then(|rows| self.view.install(active.request.account,rows)).err();
+            self.error = result
+                .and_then(|rows| self.view.install(active.request.account, rows))
+                .err();
         }
         self.start_pending();
         current

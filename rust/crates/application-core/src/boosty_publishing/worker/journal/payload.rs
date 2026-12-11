@@ -59,6 +59,10 @@ fn queue(value: &BoostyQueueEvent) -> Value {
 pub(super) fn progress(event: &BoostyWorkerEvent) -> Option<Value> {
     Some(match event {
         BoostyWorkerEvent::Queue(value) => queue(value),
+        BoostyWorkerEvent::Stage(trace) => json!({
+            "event":"form_stage","post_id":trace.post_id,
+            "stage":trace.stage.key(),"phase":trace.phase.key()
+        }),
         BoostyWorkerEvent::InspectionReady { post_id } => {
             json!({"event":"inspection_ready","post_id":post_id})
         }

@@ -70,7 +70,10 @@ fn scoped_projection_preserves_counts_source_ranking_and_unknown_bookmarks() {
     assert_eq!(row["delayed_chapter_count"], 2);
     assert_eq!(row["rulate_bookmark_count"], json!(null));
     assert!(!row.to_string().contains("secret-body"));
-    assert_eq!(account_projects(&db, 2).unwrap()[0]["rulate_bookmark_count"], 0);
+    assert_eq!(
+        account_projects(&db, 2).unwrap()[0]["rulate_bookmark_count"],
+        0
+    );
     assert_eq!(account_projects(&db, 0).unwrap()[0]["id"], 3);
     assert!(account_projects(&db, 999).unwrap().is_empty());
     assert!(account_projects(&db, -1).is_err());
@@ -89,7 +92,8 @@ fn missing_or_incompatible_database_is_never_created_or_migrated() {
     assert!(accounts(&db).is_err());
     assert!(!db.exists());
     let conn = Connection::open(&db).unwrap();
-    conn.execute_batch("CREATE TABLE unrelated(id INTEGER PRIMARY KEY)").unwrap();
+    conn.execute_batch("CREATE TABLE unrelated(id INTEGER PRIMARY KEY)")
+        .unwrap();
     drop(conn);
     let before = fs::read(&db).unwrap();
     assert!(account_projects(&db, 1).is_err());

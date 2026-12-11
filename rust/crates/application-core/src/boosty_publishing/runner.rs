@@ -1,7 +1,7 @@
 //! One CAS-claimed post, one submit, durable settlement.
 use super::{
-    form::{prepare, Post},
-    page::{BoostyPage, Control},
+    form::{parse_post, post_id, prepare, Post},
+    page::{trace_step, BoostyPage, BoostyStage, Control},
 };
 use fuul_source_core::boosty::canonical_url;
 use fuul_storage_core::{
@@ -35,19 +35,21 @@ pub(super) fn drive(
     }
     // Beyond this boundary a timeout is never a safe retry. Stop is ignored
     // while obtaining the receipt so a verified write can still be recorded.
-    if let Err(error) = page.submit() {
+    if let Err(error) = trace_step(control, post.id, BoostyStage::SubmitAttempt, || {
+        page.submit()
+    }) {
         return PublishResult::Uncertain(error);
     }
-    let receipt = match page.receipt() {
-        Ok(receipt) => receipt,
-        Err(error) => return PublishResult::Uncertain(error),
-    };
-    if receipt.title != title || receipt.scheduled_at != Some(post.date) {
-        return PublishResult::Uncertain("Boosty receipt title or schedule mismatch".into());
-    }
-    match canonical_url(&receipt.url, post.creator) {
+    match trace_step(control, post.id, BoostyStage::Receipt, || {
+        let receipt = page.receipt()?;
+        if receipt.title != title || receipt.scheduled_at != Some(post.date) {
+            return Err("Boosty receipt title or schedule mismatch".into());
+        }
+        canonical_url(&receipt.url, post.creator)
+            .map_err(|_| "Boosty receipt creator or URL mismatch".to_owned())
+    }) {
         Ok(url) => PublishResult::Scheduled { url },
-        Err(_) => PublishResult::Uncertain("Boosty receipt creator or URL mismatch".into()),
+        Err(error) => PublishResult::Uncertain(error),
     }
 }
 
@@ -86,7 +88,9 @@ pub fn publish_one(
     if control.stopped() {
         return Ok(PublishResult::Cancelled);
     }
-    let claim = store.claim_boosty_post(post_id, account_id)?;
+    let claim = trace_step(control, Some(post_id), BoostyStage::Claim, || {
+        store.claim_boosty_post(post_id, account_id)
+    })?;
     drive_claim(store, page, control, &claim)
 }
 
@@ -101,7 +105,9 @@ pub(super) fn publish_scoped(
     if control.stopped() {
         return Ok(PublishResult::Cancelled);
     }
-    let claim = store.claim_boosty_post_for_project(post_id, project_id, account_id)?;
+    let claim = trace_step(control, Some(post_id), BoostyStage::Claim, || {
+        store.claim_boosty_post_for_project(post_id, project_id, account_id)
+    })?;
     drive_claim(store, page, control, &claim)
 }
 
@@ -111,9 +117,14 @@ fn drive_claim(
     control: &dyn Control,
     claim: &Claim,
 ) -> Result<PublishResult> {
-    let result = match Post::from_row(claim.creator(), claim.row()) {
+    let result = match parse_post(control, claim.creator(), claim.row()) {
         Ok(post) => drive(page, control, &post),
         Err(error) => PublishResult::Failed(error),
     };
-    settle(store, claim, result)
+    trace_step(
+        control,
+        post_id(claim.row()),
+        BoostyStage::Settlement,
+        || settle(store, claim, result),
+    )
 }

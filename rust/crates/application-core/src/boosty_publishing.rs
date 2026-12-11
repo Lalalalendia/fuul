@@ -15,7 +15,10 @@ pub use controller::{
 pub use form::prepare_only;
 pub use native::{BoostyBrowser, BoostyDomEvidence, BoostyForm, TagResult};
 pub use onboarding::create_boosty_profile;
-pub use page::{Access, BoostyPage, Control, FormIdentity, FormSnapshot, Receipt};
+pub use page::{
+    Access, BoostyPage, BoostyStage, BoostyStagePhase, BoostyTrace, Control, FormIdentity,
+    FormSnapshot, Receipt,
+};
 pub use profile::{BoostyBrowserConfig, BoostyProfile};
 pub use runner::{publish_one, PublishResult};
 pub use worker::{

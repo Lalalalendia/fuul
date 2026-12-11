@@ -1,6 +1,9 @@
 //! View-only filtering and stable ID selection; never touches SQLite.
 use serde_json::Value;
-use std::{cmp::Reverse, collections::{BTreeMap, BTreeSet}};
+use std::{
+    cmp::Reverse,
+    collections::{BTreeMap, BTreeSet},
+};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LifecycleFilters {
@@ -11,13 +14,20 @@ pub struct LifecycleFilters {
 
 impl Default for LifecycleFilters {
     fn default() -> Self {
-        Self { active: true, completed: true, archive: true }
+        Self {
+            active: true,
+            completed: true,
+            archive: true,
+        }
     }
 }
 
 impl LifecycleFilters {
     fn includes(self, row: &Value) -> bool {
-        let lifecycle = row["lifecycle_status"].as_str().filter(|s| !s.is_empty()).unwrap_or("active");
+        let lifecycle = row["lifecycle_status"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .unwrap_or("active");
         match lifecycle.trim().to_ascii_lowercase().as_str() {
             "active" => self.active,
             "completed" => self.completed,
@@ -33,13 +43,23 @@ fn id(row: &Value) -> i64 {
 
 fn translating(row: &Value) -> bool {
     let field = |key: &str| row[key].as_str().unwrap_or("").trim().to_ascii_lowercase();
-    field("stage") == "translator" && matches!(field("status").as_str(),
-        "translation_preparing" | "glossary_preparing" | "glossary_running" | "translation_running")
+    field("stage") == "translator"
+        && matches!(
+            field("status").as_str(),
+            "translation_preparing"
+                | "glossary_preparing"
+                | "glossary_running"
+                | "translation_running"
+        )
 }
 
 fn ordered(row: &Value) -> (bool, bool, Reverse<i64>, i64) {
-    (row["is_pinned"].as_i64().unwrap_or(0) == 0, !translating(row),
-        Reverse(row["rulate_book_id"].as_i64().unwrap_or(0)), id(row))
+    (
+        row["is_pinned"].as_i64().unwrap_or(0) == 0,
+        !translating(row),
+        Reverse(row["rulate_book_id"].as_i64().unwrap_or(0)),
+        id(row),
+    )
 }
 
 /// A visible row is identified by its immutable project ID, never by its
@@ -76,7 +96,10 @@ impl ProjectView {
             return Err("stale account result".into());
         }
         let mut ids = BTreeSet::new();
-        if rows.iter().any(|r| r["account_id"] != account || id(r) <= 0 || !ids.insert(id(r))) {
+        if rows
+            .iter()
+            .any(|r| r["account_id"] != account || id(r) <= 0 || !ids.insert(id(r)))
+        {
             return Err("invalid or foreign project list row".into());
         }
         rows.sort_by_key(ordered);
@@ -105,12 +128,20 @@ impl ProjectView {
 
     pub fn select(&mut self, ids: &[i64]) {
         let visible = self.rows().map(id).collect::<BTreeSet<_>>();
-        self.selected = ids.iter().copied().filter(|id| visible.contains(id)).collect();
+        self.selected = ids
+            .iter()
+            .copied()
+            .filter(|id| visible.contains(id))
+            .collect();
     }
 
     fn rebuild(&mut self) {
-        self.visible = self.rows.iter().enumerate()
-            .filter_map(|(i, row)| self.filters.includes(row).then_some(i)).collect();
+        self.visible = self
+            .rows
+            .iter()
+            .enumerate()
+            .filter_map(|(i, row)| self.filters.includes(row).then_some(i))
+            .collect();
         let visible = self.rows().map(id).collect::<BTreeSet<_>>();
         self.selected.retain(|id| visible.contains(id));
         if self.selected.is_empty() {
