@@ -6,10 +6,7 @@ mod write;
 use super::txt_model::{TxtExportOptions, TxtExportResult};
 use crate::{project_store::ProjectStore, Result};
 use serde_json::Value;
-use std::{
-    collections::BTreeSet,
-    path::Path,
-};
+use std::{collections::BTreeSet, path::Path};
 
 fn prepare<'a>(rows: &'a [Value], options: &TxtExportOptions<'_>) -> Result<Vec<part::Part<'a>>> {
     if rows.is_empty()
