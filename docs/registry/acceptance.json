@@ -431,6 +431,16 @@
       "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48066877756",
       "evidence": "docs/acceptance/M07-chapter-store.md",
       "limits": "58 operations including 7 validation errors, 5 tables, 32 Rust tests per OS; prepared target only."
+    },
+    {
+      "id": "E-M07-003",
+      "scope": "Boosty related native tests through accepted #113",
+      "status": "OBSERVED",
+      "python_sha": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+      "rust_sha": "67f94464d3a24723b45713833a447742737db6a3",
+      "run_url": "https://github.com/Lalalalendia/fuul/actions/runs/48766892631",
+      "evidence": "docs/acceptance/M07-boosty-evidence-review.md",
+      "limits": "Related Rust tests observed passing in Linux job, Linux/Windows workflow SUCCESS. 198 mixed store comparisons, 30 error cases, 21 tables. Does not certify per-original-test parity, live UI, or operational acceptance."
     }
   ]
 }

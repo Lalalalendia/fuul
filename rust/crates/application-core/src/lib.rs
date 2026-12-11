@@ -9,6 +9,7 @@ mod chapter_publish;
 mod chapter_residual;
 pub mod context_worker;
 mod debt_dispatch;
+pub mod desktop;
 mod executor;
 pub mod glossary_worker;
 mod key_admission;
