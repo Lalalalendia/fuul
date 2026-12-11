@@ -1,0 +1,62 @@
+#pragma once
+#include <QCheckBox>
+#include <QJsonObject>
+#include <QLabel>
+#include <QMainWindow>
+#include <QProcess>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QStandardItemModel>
+#include <QTableView>
+#include <QTabWidget>
+#include <QTimer>
+#include <QHash>
+
+class Window final : public QMainWindow {
+public:
+    Window(const QString &backend, const QString &database);
+    ~Window() override;
+    bool loaded() const { return ready_ && !busy_ && !failed_; }
+    bool failed() const { return failed_; }
+
+private:
+    void build();
+    QWidget *buildAccounts();
+    QWidget *buildProjects();
+    QPushButton *button(const QString &id, const QString &label, QLayout *layout);
+    void connectView();
+    void send(QJsonObject message);
+    void receive();
+    void reply(const QJsonObject &message);
+    void failure();
+    void choose();
+    void setFilters();
+    void sortProjects(int column, Qt::SortOrder order);
+    void projectMenu(const QPoint &point);
+    void selectIds();
+    void setAccounts(const QJsonObject &value);
+    void setProjects(const QJsonObject &value);
+    void updateCounters();
+
+    QTabWidget *tabs_ = nullptr;
+    QTableView *accounts_ = nullptr;
+    QTableView *projects_ = nullptr;
+    QStandardItemModel *accountModel_ = nullptr;
+    QStandardItemModel *projectModel_ = nullptr;
+    QLabel *context_ = nullptr;
+    QLabel *status_ = nullptr;
+    QCheckBox *active_ = nullptr;
+    QCheckBox *completed_ = nullptr;
+    QCheckBox *archive_ = nullptr;
+    QProgressBar *progress_ = nullptr;
+    QHash<QString, QPushButton*> buttons_;
+    QProcess backend_;
+    QTimer poll_;
+    int epoch_ = 0;
+    bool busy_ = false;
+    bool pollPending_ = false;
+    bool ready_ = false;
+    bool failed_ = false;
+};
+
+int runReferenceTest(Window &window, const QString &output);
