@@ -31,6 +31,7 @@ jobs:
           set -euo pipefail
           mkdir -p evidence
           rustc +1.100.1 --version --verbose | tee evidence/rust-version.txt
+          git check-attr text eol -- Cargo.lock | tee evidence/lock-attributes.txt
           cp Cargo.lock evidence/Cargo.lock
           printf '%s  Cargo.lock\n' 0193957f0b0ba47a6020c85f39e98f8475974ccb137e286dd0729570cb9c143b | sha256sum -c -
           sha256sum Cargo.lock | tee evidence/lock-sha256.txt
@@ -45,6 +46,7 @@ jobs:
           if [ "$RUNNER_OS" = "Linux" ]; then args+=(--with-deps); fi
           cargo +1.100.1 run --locked -- install "${args[@]}" 2>&1 | tee evidence/install.txt
       - name: Exercise local browser capabilities
+        id: smoke
         shell: bash
         working-directory: tools/migration/browser-spike
         run: |
@@ -67,6 +69,7 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
           python comparison.py --binary "target/debug/fuul-browser-spike$suffix" --out evidence/compare-1.57.0.json
       - name: Compare matching Python and Rust Playwright driver versions
+        if: always() && steps.smoke.outcome == 'success'
         shell: bash
         working-directory: tools/migration/browser-spike
         run: |

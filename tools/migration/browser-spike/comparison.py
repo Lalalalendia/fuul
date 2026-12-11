@@ -22,6 +22,26 @@ setTimeout(() => {const p = document.createElement('p'); p.id = 'chapter';
 p.textContent = 'Delayed synthetic text.'; document.body.appendChild(p);}, 150);
 </script>"""
 DENIED = '<title>Access verification required</title><p id="chapter">Not a chapter.</p>'
+FORM = """<title>Local form</title>
+<input id="title">
+<label><input type="checkbox" id="paid">Paid</label>
+<select id="level"><option value="free">Free</option><option value="member">Member</option></select>
+<div id="editable" contenteditable="true"></div>
+<iframe id="editor" src="/form-frame"></iframe>
+<button id="prepare" type="button">Prepare local draft</button>
+<p id="receipt" hidden>Local draft prepared.</p>
+<script>
+window.localPrepareCount = 0;
+document.getElementById('prepare').addEventListener('click', () => {
+    window.localPrepareCount += 1;
+    document.getElementById('receipt').hidden = false;
+    setTimeout(() => {
+        const node = document.createElement('span');
+        node.id = 'late-value'; node.textContent = 'Ready after wait';
+        document.body.appendChild(node);
+    }, 200);
+});
+</script>"""
 EXPECTED = {
     "/ready": "200|/ready|ready:Synthetic chapter.",
     "/delayed": "200|/delayed|ready:Delayed synthetic text.",
@@ -36,6 +56,16 @@ EXPECTED = {
     "evaluate": "Unicode \u4e66\U0001f642",
     "timeout": "timeout",
     "closed": "yes",
+    "form_title": "Local \u4e66\U0001f642",
+    "form_checked": "yes",
+    "form_unchecked": "yes",
+    "form_select": "member",
+    "form_editor": "Text \u4e66\U0001f642",
+    "frame_fill": "Frame draft",
+    "form_receipt": "Local draft prepared.",
+    "locator_evaluate_after_wait": "Ready after wait",
+    "missing_control": "timeout",
+    "form_action_count": "1",
 }
 
 class Fixture(BaseHTTPRequestHandler):
@@ -55,6 +85,7 @@ class Fixture(BaseHTTPRequestHandler):
             "/denied": (403, DENIED), "/verification": (200, DENIED),
             "/rate-limit": (429, DENIED), "/unavailable": (503, DENIED),
             "/slow": (200, READY),
+            "/form": (200, FORM), "/form-frame": (200, '<input id="frame-input">'),
         }
         if self.path == "/slow":
             time.sleep(2)
@@ -84,6 +115,42 @@ def inspect(page, origin, path):
         outcome = "ready:" + page.locator("#chapter").inner_text()
     return f"{response.status}|{final_path}|{outcome}"
 
+def form_observations(page, origin):
+    page.goto(origin + "/form", wait_until="domcontentloaded")
+    title = page.locator("#title")
+    title.fill(EXPECTED["form_title"])
+    result = {"form_title": title.input_value()}
+    checked = page.locator("#paid")
+    checked.check()
+    result["form_checked"] = "yes" if checked.is_checked() else "no"
+    checked.uncheck()
+    result["form_unchecked"] = "no" if checked.is_checked() else "yes"
+    selection = page.locator("#level")
+    assert selection.select_option("member") == ["member"]
+    result["form_select"] = selection.input_value()
+    editor = page.locator("#editable")
+    editor.click()
+    page.keyboard.insert_text(EXPECTED["form_editor"])
+    result["form_editor"] = editor.inner_text()
+    frame_input = page.frame_locator("#editor").locator("#frame-input")
+    frame_input.fill(EXPECTED["frame_fill"])
+    result["frame_fill"] = frame_input.input_value()
+    page.locator("#prepare").click()
+    receipt = page.locator("#receipt")
+    receipt.wait_for(state="visible", timeout=5000)
+    result["form_receipt"] = receipt.inner_text()
+    late = page.locator("#late-value")
+    late.wait_for(state="attached", timeout=5000)
+    result["locator_evaluate_after_wait"] = late.evaluate("(element) => element.textContent")
+    try:
+        page.locator("#absent").wait_for(state="visible", timeout=250)
+    except PlaywrightTimeoutError:
+        result["missing_control"] = "timeout"
+    else:
+        raise AssertionError("missing control was accepted")
+    result["form_action_count"] = str(page.evaluate("() => window.localPrepareCount"))
+    return result
+
 def python_probe(origin):
     with tempfile.TemporaryDirectory() as profile, sync_playwright() as pw:
         context = pw.chromium.launch_persistent_context(
@@ -96,6 +163,7 @@ def python_probe(origin):
             inspect(page, origin, "/ready")
             result["frame"] = page.frame_locator("#editor").locator("#text").inner_text()
             result["evaluate"] = page.evaluate("(value) => value", EXPECTED["evaluate"])
+            result.update(form_observations(page, origin))
             slow = context.new_page()
             try:
                 slow.goto(origin + "/slow", timeout=250)
