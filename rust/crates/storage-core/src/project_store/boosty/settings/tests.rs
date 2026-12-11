@@ -65,7 +65,12 @@ fn settings_round_trip_and_default_change_preserve_existing_queue() {
     assert!(changed["subscription_level_id"].is_null());
     assert_eq!(changed["first_part_number"], 17);
     assert_eq!(changed["enabled"], 0);
-    let account: i64 = store.conn.query_row("SELECT account_id FROM boosty_posts WHERE id=1", [], |r| r.get(0)).unwrap();
+    let account: i64 = store
+        .conn
+        .query_row("SELECT account_id FROM boosty_posts WHERE id=1", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
     assert_eq!(account, 1);
 }
 
@@ -89,14 +94,38 @@ fn invalid_preferences_leave_prior_settings_unchanged() {
     let good = input();
     let old = store.save_boosty_project_settings(&good).unwrap();
     for bad in [
-        BoostyProjectSettings { start_chapter_index: 0, ..good.clone() },
-        BoostyProjectSettings { char_limit: 0, ..good.clone() },
-        BoostyProjectSettings { interval_days: -1, ..good.clone() },
-        BoostyProjectSettings { first_publish_at: "2031-02-30T12:00".into(), ..good.clone() },
-        BoostyProjectSettings { first_publish_at: "2031-02-01T12:00Z".into(), ..good.clone() },
-        BoostyProjectSettings { access_mode: "unknown".into(), ..good.clone() },
-        BoostyProjectSettings { subscription_level_id: Some(2), ..good.clone() },
-        BoostyProjectSettings { account_id: 999, ..good.clone() },
+        BoostyProjectSettings {
+            start_chapter_index: 0,
+            ..good.clone()
+        },
+        BoostyProjectSettings {
+            char_limit: 0,
+            ..good.clone()
+        },
+        BoostyProjectSettings {
+            interval_days: -1,
+            ..good.clone()
+        },
+        BoostyProjectSettings {
+            first_publish_at: "2031-02-30T12:00".into(),
+            ..good.clone()
+        },
+        BoostyProjectSettings {
+            first_publish_at: "2031-02-01T12:00Z".into(),
+            ..good.clone()
+        },
+        BoostyProjectSettings {
+            access_mode: "unknown".into(),
+            ..good.clone()
+        },
+        BoostyProjectSettings {
+            subscription_level_id: Some(2),
+            ..good.clone()
+        },
+        BoostyProjectSettings {
+            account_id: 999,
+            ..good.clone()
+        },
     ] {
         assert!(store.save_boosty_project_settings(&bad).is_err());
         assert_eq!(store.boosty_project_settings(1).unwrap(), old);
@@ -119,5 +148,12 @@ fn explicit_saved_preview_revalidates_level_and_never_mutates_queue() {
     assert_eq!(posts[1].first_chapter_index, 302);
     assert_eq!(posts[1].scheduled_at, "2031-02-03T18:05");
     assert_eq!(store.boosty_project_settings(1).unwrap(), saved);
-    assert_eq!(store.conn.query_row("SELECT COUNT(*) FROM boosty_posts", [], |r| r.get::<_,i64>(0)).unwrap(), 1);
+    assert_eq!(
+        store
+            .conn
+            .query_row("SELECT COUNT(*) FROM boosty_posts", [], |r| r
+                .get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
 }

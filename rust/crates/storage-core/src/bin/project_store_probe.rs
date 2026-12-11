@@ -361,7 +361,10 @@ fn execute(store: &mut ProjectStore, v: &Value) -> Result<Value> {
         | "boosty_external_confirm"
         | "boosty_headers"
         | "boosty_external_list" => boosty_manager_fixture(store, v)?,
-        "boosty_get_settings" | "boosty_assign" | "boosty_require" | "boosty_eligible"
+        "boosty_get_settings"
+        | "boosty_assign"
+        | "boosty_require"
+        | "boosty_eligible"
         | "boosty_save_settings" => boosty_settings_fixture(store, v)?,
         "boosty_account" | "boosty_auth" | "boosty_levels" | "boosty_plan" | "boosty_preview"
         | "boosty_upload" | "boosty_recover" | "boosty_retry" | "boosty_posts" => {

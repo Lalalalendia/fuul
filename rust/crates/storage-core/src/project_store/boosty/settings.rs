@@ -26,8 +26,7 @@ fn require_target(conn: &Connection, project: i64, account: i64) -> Result<()> {
     if project <= 0 || one(conn, "SELECT id FROM projects WHERE id=?", [project])?.is_null() {
         return Err("unknown Boosty book".into());
     }
-    if account <= 0
-        || one(conn, "SELECT id FROM boosty_accounts WHERE id=?", [account])?.is_null()
+    if account <= 0 || one(conn, "SELECT id FROM boosty_accounts WHERE id=?", [account])?.is_null()
     {
         return Err("unknown Boosty account".into());
     }
@@ -122,7 +121,13 @@ impl ProjectStore {
 
     /// The original "unassigned" list is the entire book catalogue.
     pub fn boosty_eligible_books(&self, account: i64) -> Result<Vec<Value>> {
-        if one(&self.conn, "SELECT id FROM boosty_accounts WHERE id=?", [account])?.is_null() {
+        if one(
+            &self.conn,
+            "SELECT id FROM boosty_accounts WHERE id=?",
+            [account],
+        )?
+        .is_null()
+        {
             return Ok(Vec::new());
         }
         query(
@@ -160,10 +165,7 @@ impl ProjectStore {
     /// Settings are preferences, not an instruction to submit a post.
     /// Keep a previously selected inactive level visible for operator repair;
     /// actual planning and submission revalidate active subscription levels.
-    pub fn save_boosty_project_settings(
-        &mut self,
-        input: &BoostyProjectSettings,
-    ) -> Result<Value> {
+    pub fn save_boosty_project_settings(&mut self, input: &BoostyProjectSettings) -> Result<Value> {
         let schedule = validate(input)?;
         let level = input.subscription_level_id.filter(|n| *n != 0);
         let mode = access_mode(&input.access_mode)?;
