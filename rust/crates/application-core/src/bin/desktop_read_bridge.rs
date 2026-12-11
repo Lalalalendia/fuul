@@ -1,10 +1,10 @@
 //! Local Qt adapter; default query-only, with an explicit disposable write candidate.
+#[path = "desktop_read_bridge/card_once.rs"]
+mod card_once;
 #[path = "desktop_read_bridge/display.rs"]
 mod display;
 #[path = "desktop_read_bridge/write_candidate.rs"]
 mod write_candidate;
-#[path = "desktop_read_bridge/card_once.rs"]
-mod card_once;
 
 use chrono::NaiveDate;
 use fuul_application_core::desktop::{AccountProjectLoader, LifecycleFilters};
