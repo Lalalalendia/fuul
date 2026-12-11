@@ -97,6 +97,14 @@ def boosty_fixture(store,v):
     from full_cycle_app.boosty.builder import build_post_plan
     from full_cycle_app.boosty.service import BoostyPlanningService
     op=v["op"]
+    if op=="boosty_get_settings":return store.get_boosty_project_settings(v["project"])
+    if op=="boosty_assign":return store.assign_boosty_book_account(v["project"],v["account"])
+    if op=="boosty_require":return store.require_boosty_book_account(v["project"],v["account"])
+    if op=="boosty_eligible":return store.list_boosty_unassigned_books(v["account"])
+    if op=="boosty_save_settings":
+        return store.save_boosty_project_settings(project_id=v["project"],account_id=v["account"],start_chapter_index=v["start"],
+            first_part_number=v["part"],char_limit=v["limit"],access_mode=v["access"],subscription_level_id=v.get("level"),
+            first_publish_at=datetime.fromisoformat(v["date"]),interval_days=v["interval"],enabled=v["enabled"])
     if op=="boosty_account":return store.ensure_boosty_account(creator_slug=v["slug"],profile_dir=v["profile"])
     if op=="boosty_auth":return store.set_boosty_account_auth_status(v["account"],v["status"])
     if op=="boosty_levels":return store.replace_boosty_subscription_levels(account_id=v["account"],levels=v["levels"])
@@ -464,6 +472,26 @@ def main():
             import_ready(ready(131,"valid",on_conflict="bad")),
             import_ready(),
         ])
+        preferences=dict(op="boosty_save_settings",project=project,account=1,start=130,part=17,limit=90000,
+            access="subscribers",level=1,date="2031-02-01T18:05:42",interval=2,enabled=False)
+        commands.extend([
+            dict(op="boosty_get_settings",project=project),
+            dict(op="boosty_require",project=2,account=1),
+            dict(op="boosty_eligible",account=1),
+            dict(op="boosty_eligible",account=999),
+            preferences,
+            dict(op="boosty_get_settings",project=project),
+            dict(preferences,start=0),
+            dict(preferences,account=999),
+            dict(preferences,level=999),
+            dict(op="boosty_account",slug="fixture-second",profile="fixture-second-profile"),
+            dict(op="boosty_require",project=project,account=2),
+            dict(op="boosty_eligible",account=2),
+            dict(preferences,project=2,account=2,access="public",level=None,enabled=True),
+            dict(op="boosty_assign",project=2,account=1),
+            dict(op="boosty_get_settings",project=2),
+            dict(op="boosty_get_settings",project=project),
+        ])
         expected=[];store=ProjectStore(py)
         for command in commands:
             try:expected.append({"ok":True,"value":normalize(run_python(store,command))})
@@ -503,11 +531,11 @@ def main():
         assert check.get_automation_run(1)["status"]=="completed"
         assert check.get_source_chapter(source,7) is None
         check.close()
-        tables=("rulate_accounts","projects","project_sources","source_chapters","project_glossary","automation_project_state","automation_runs","automation_run_events","rulate_chapters","source_rulate_links","project_runtime_summary","rulate_rescued_chapters","chapter_ads","chapter_ad_projects","boosty_accounts","boosty_subscription_levels","boosty_posts","boosty_post_chapters","boosty_publish_events","boosty_external_posts")
+        tables=("rulate_accounts","projects","project_sources","source_chapters","project_glossary","automation_project_state","automation_runs","automation_run_events","rulate_chapters","source_rulate_links","project_runtime_summary","rulate_rescued_chapters","chapter_ads","chapter_ad_projects","boosty_accounts","boosty_subscription_levels","boosty_project_settings","boosty_posts","boosty_post_chapters","boosty_publish_events","boosty_external_posts")
         with closing(sqlite3.connect(py)) as a,closing(sqlite3.connect(rs)) as b:
             a.row_factory=b.row_factory=sqlite3.Row
             for table in tables:
-                order="boosty_post_id, position" if table=="boosty_post_chapters" else "chapter_ad_id, position" if table=="chapter_ad_projects" else "project_id, rulate_chapter_id" if table=="rulate_rescued_chapters" else "project_id" if table in {"automation_project_state","project_runtime_summary"} else "id"
+                order="boosty_post_id, position" if table=="boosty_post_chapters" else "chapter_ad_id, position" if table=="chapter_ad_projects" else "project_id, rulate_chapter_id" if table=="rulate_rescued_chapters" else "project_id" if table in {"automation_project_state","project_runtime_summary","boosty_project_settings"} else "id"
                 left=normalize([dict(r) for r in a.execute(f"SELECT * FROM {table} ORDER BY {order}")])
                 right=normalize([dict(r) for r in b.execute(f"SELECT * FROM {table} ORDER BY {order}")])
                 assert left==right,(table,left,right)
