@@ -4,6 +4,7 @@ mod coverage;
 mod plan;
 mod preview;
 mod state;
+mod synthetic;
 
 pub use preview::PreviewRequest;
 pub use state::{Claim, Outcome};

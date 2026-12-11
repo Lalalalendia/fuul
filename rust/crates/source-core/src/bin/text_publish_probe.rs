@@ -58,6 +58,10 @@ fn run(v: &Value) -> Result<Value> {
             v["require_cover"].as_bool().unwrap_or(true)
         )),
         "ad_marker" => json!(fuul_source_core::advertising::looks_like_ad(html)),
+        "boosty_snapshot" => json!(fuul_source_core::boosty::rulate_ready_chapters(
+            v["rows"].as_array().ok_or("rows")?,
+            v["start"].as_i64().ok_or("start")?
+        )?),
         "boosty_block" => json!(fuul_source_core::boosty::build_block(
             &v["row"],
             v["source"].as_i64().ok_or("source")?

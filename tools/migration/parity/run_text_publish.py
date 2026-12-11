@@ -120,6 +120,18 @@ def main():
     from dataclasses import asdict
     from datetime import datetime
     from full_cycle_app.boosty.builder import build_chapter_block,build_post_plan
+    from full_cycle_app.boosty.ready_text import rulate_ready_chapters
+    snapshot=[
+        dict(chapter_number=1,chapter_title="Пролог",chapter_html="<p>Пролог</p><p>Текст.</p><!--FULL_CYCLE_PROJECT_ADS_V1--><table><tr><td>Реклама</td></tr></table>"),
+        dict(chapter_number=0,chapter_title="Глава 301",toc_order=2,chapter_html="<h2>Глава 301</h2><p>Первый</p><p>Второй &amp; 林月</p>"),
+        dict(chapter_number=None,chapter_title="",toc_order=302,chapter_html="<p>Текст 🐼</p>"),
+        dict(chapter_number=303,chapter_title="Глава 303",chapter_html="<script>noise</script><style>x</style><template>hidden</template><p>Текст.</p>"),
+        dict(chapter_number=304,chapter_title="Глава 304",chapter_html="<h2>Глава 304</h2>"),
+    ]
+    for sample,start in [(snapshot,1),(snapshot,301),(snapshot,305),([snapshot[1],snapshot[1]],1),([snapshot[0]],1),([snapshot[2]],1)]:
+        try:expected=rulate_ready_chapters(sample,start_chapter_index=start)
+        except ValueError:err("boosty_snapshot",rows=sample,start=start)
+        else:add("boosty_snapshot",expected,rows=sample,start=start)
     rows=[dict(chapter_index=i,chapter_title=f"第{i}章",translated_text=f"Глава {i}\n\nТекст {i} 🐼",
                translated_html=f"<h2>Глава {i}</h2><p>Текст {i} 🐼</p>") for i in range(1,7)]
     for row in rows+[dict(chapter_index=7,translated_text="Тело перевода.",translated_html="<h2>Глава 7. Название</h2><p>Тело <em>перевода</em>.</p>"),

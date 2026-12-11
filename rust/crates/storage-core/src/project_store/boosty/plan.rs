@@ -98,6 +98,31 @@ fn insert(conn: &Connection, post: &PlannedPost) -> Result<()> {
     )?;
     Ok(())
 }
+pub(super) fn merge_plan(
+    conn: &Connection,
+    project: i64,
+    posts: &[PlannedPost],
+    account: i64,
+) -> Result<()> {
+    if one(conn, "SELECT id FROM boosty_accounts WHERE id=?", [account])?.is_null() {
+        return Err("unknown Boosty account".into());
+    }
+    let mut coverage = Coverage::load(conn, project)?;
+    let mut seen = HashSet::new();
+    for post in posts {
+        validate(conn, project, account, post)?;
+        if !seen.insert(post.part_number) {
+            return Err("duplicate part number".into());
+        }
+        if coverage.already(conn, post)? {
+            continue;
+        }
+        coverage.admit(post)?;
+        insert(conn, post)?;
+    }
+    Ok(())
+}
+
 impl ProjectStore {
     pub fn boosty_posts(&self, project: i64) -> Result<Vec<Value>> {
         query(
@@ -123,28 +148,7 @@ impl ProjectStore {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        if one(
-            &tx,
-            "SELECT id FROM boosty_accounts WHERE id=?",
-            [first.account_id],
-        )?
-        .is_null()
-        {
-            return Err("unknown Boosty account".into());
-        }
-        let mut coverage = Coverage::load(&tx, project)?;
-        let mut seen = HashSet::new();
-        for post in posts {
-            validate(&tx, project, first.account_id, post)?;
-            if !seen.insert(post.part_number) {
-                return Err("duplicate part number".into());
-            }
-            if coverage.already(&tx, post)? {
-                continue;
-            }
-            coverage.admit(post)?;
-            insert(&tx, post)?;
-        }
+        merge_plan(&tx, project, posts, first.account_id)?;
         tx.commit()?;
         self.boosty_posts(project)
     }
