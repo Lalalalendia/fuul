@@ -1,0 +1,249 @@
+#include "project_card.h"
+#include <QApplication>
+#include <QClipboard>
+#include <QCheckBox>
+#include <QDoubleSpinBox>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QHeaderView>
+#include <QHBoxLayout>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QSplitter>
+#include <QVBoxLayout>
+
+namespace {
+QPushButton *pending(QLayout *layout, const QString &text) {
+    auto *b = new QPushButton(text);
+    b->setEnabled(false);
+    b->setToolTip("Действие ещё не подключено в нативной сборке");
+    layout->addWidget(b);
+    return b;
+}
+QVBoxLayout *column(QWidget *w, int margin, int space) {
+    auto *layout = new QVBoxLayout(w);
+    layout->setContentsMargins(margin, margin, margin, margin);
+    layout->setSpacing(space);
+    return layout;
+}
+QTableWidget *table(const QString &id, const QStringList &headers, bool single,
+                    const QList<int> &stretch) {
+    auto *t = new QTableWidget(0, headers.size());
+    t->setObjectName(id);
+    t->setHorizontalHeaderLabels(headers);
+    t->setSelectionBehavior(QAbstractItemView::SelectRows);
+    t->setSelectionMode(single ? QAbstractItemView::SingleSelection : QAbstractItemView::ExtendedSelection);
+    t->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    t->setAlternatingRowColors(true);
+    t->verticalHeader()->hide();
+    for (int i = 0; i < headers.size(); ++i)
+        t->horizontalHeader()->setSectionResizeMode(i, stretch.contains(i) ? QHeaderView::Stretch : QHeaderView::ResizeToContents);
+    return t;
+}
+QComboBox *combo(QLayout *layout, const QStringList &values) {
+    auto *c = new QComboBox;
+    c->addItems(values);
+    c->setEnabled(false);
+    layout->addWidget(c);
+    return c;
+}
+void check(QLayout *layout, const QString &label, bool checked) {
+    auto *c = new QCheckBox(label);
+    c->setChecked(checked);
+    c->setEnabled(false);
+    layout->addWidget(c);
+}
+}
+
+void ProjectCard::build() {
+    auto *root = column(this, 10, 8);
+    tabs_ = new QTabWidget;
+    tabs_->setObjectName("card_tabs");
+    root->addWidget(tabs_, 1);
+    auto *project = new QWidget;
+    auto *projectRoot = column(project, 4, 8);
+    auto *split = new QSplitter(Qt::Vertical);
+    split->setObjectName("card_splitter");
+    split->setChildrenCollapsible(false);
+    projectRoot->addWidget(split, 1);
+    split->addWidget(buildOverview());
+    workspace_ = new QTabWidget;
+    workspace_->setObjectName("workspace_tabs");
+    workspace_->addTab(buildRulate(), "Rulate");
+    workspace_->addTab(buildSource(), "Источник");
+    split->addWidget(workspace_);
+    split->setStretchFactor(0, 0);
+    split->setStretchFactor(1, 1);
+    split->setSizes({180, 625});
+    status_ = new QLabel("Загрузка…");
+    status_->setObjectName("card_status");
+    projectRoot->addWidget(status_);
+    auto *progress = new QProgressBar;
+    progress->setRange(0, 100);
+    progress->setValue(0);
+    projectRoot->addWidget(progress);
+    tabs_->addTab(project, "Проект");
+    for (const QString &title : QStringList{"Реклама", "Статистика", "Задачи", "Глоссарий",
+                                          "Единообразие", "Перепроверка", "Логи"}) {
+        auto *page = new QWidget;
+        auto *layout = column(page, 4, 8);
+        auto *label = new QLabel(title + " — интерфейс ещё не перенесён");
+        label->setAlignment(Qt::AlignCenter);
+        layout->addWidget(label, 1);
+        tabs_->addTab(page, title);
+    }
+    connect(sources_, &QTableWidget::itemSelectionChanged, this, &ProjectCard::chooseSource);
+    connect(toc_, &QTableWidget::itemSelectionChanged, this, &ProjectCard::updateSelection);
+}
+
+QWidget *ProjectCard::buildOverview() {
+    auto *panel = new QWidget;
+    auto *top = new QHBoxLayout(panel);
+    top->setContentsMargins(0, 0, 0, 0);
+    top->setSpacing(8);
+    auto *infoGroup = new QGroupBox;
+    auto *info = new QFormLayout(infoGroup);
+    info->setContentsMargins(8, 6, 8, 6);
+    info->setVerticalSpacing(3);
+    id_ = new QLabel;
+    id_->setObjectName("local_id_label");
+    url_ = new QLabel;
+    url_->setTextFormat(Qt::PlainText);
+    url_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    auto *urlRow = new QWidget;
+    auto *urlLayout = new QHBoxLayout(urlRow);
+    urlLayout->setContentsMargins(0, 0, 0, 0);
+    urlLayout->setSpacing(4);
+    urlLayout->addWidget(url_, 1);
+    auto *copy = new QPushButton("📋");
+    copy->setFixedWidth(30);
+    copy->setToolTip("Копировать ссылку Rulate");
+    urlLayout->addWidget(copy);
+    connect(copy, &QPushButton::clicked, this, [this] {
+        if (loaded_ && !failed_ && url_->text() != "—") QApplication::clipboard()->setText(url_->text());
+    });
+    count_ = new QLabel;
+    owner_ = new QLabel;
+    owner_->setTextFormat(Qt::PlainText);
+    owner_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    sync_ = new QLabel("TOC: — | тексты: —");
+    cover_ = new QLabel("—");
+    lifecycle_ = new QComboBox;
+    lifecycle_->addItems({"Активный", "Завершён", "Архив"});
+    lifecycle_->setEnabled(false);
+    info->addRow("ID проекта:", id_);
+    info->addRow("Rulate:", urlRow);
+    info->addRow("Глав на Rulate:", count_);
+    info->addRow("Аккаунт Rulate:", owner_);
+    info->addRow("Синхронизация Rulate:", sync_);
+    info->addRow("Обложка:", cover_);
+    info->addRow("Состояние проекта:", lifecycle_);
+    auto *actions = new QHBoxLayout;
+    pending(actions, "Открыть Rulate");
+    actions->addStretch();
+    pending(actions, "Удалить проект");
+    info->addRow(actions);
+    top->addWidget(infoGroup, 2);
+    auto *sourceGroup = new QGroupBox;
+    auto *sourcesLayout = new QVBoxLayout(sourceGroup);
+    auto *sourceActions = new QHBoxLayout;
+    for (const QString &title : QStringList{"➕ Добавить источник", "📂 Загрузить из файла",
+          "📥 Загрузить перевод", "🔎 Из свойств книги", "Собрать оглавление"}) pending(sourceActions, title);
+    sourceActions->addStretch();
+    sourcesLayout->addLayout(sourceActions);
+    sources_ = table("card_sources", {"Источник", "TOC", "Авто", "Source ID", "External ID"}, true, {0});
+    sources_->setMinimumHeight(72);
+    sources_->setMaximumHeight(120);
+    sourcesLayout->addWidget(sources_);
+    top->addWidget(sourceGroup, 3);
+    panel->setMinimumHeight(170);
+    return panel;
+}
+
+QWidget *ProjectCard::buildRulate() {
+    auto *page = new QWidget;
+    auto *root = column(page, 6, 6);
+    auto *actions = new QHBoxLayout;
+    for (const QString &title : QStringList{"🔄 Собрать оглавление", "📥 Собрать тексты",
+                                            "📦 Экспорт книги", "⏹ Стоп Rulate"}) pending(actions, title);
+    actions->addStretch();
+    pending(actions, "🔗 Связать с выбранными в «Источник»");
+    pending(actions, "Убрать связь");
+    root->addLayout(actions);
+    auto *file = new QHBoxLayout;
+    pending(file, "♻ Перевыкладка из файла");
+    file->addStretch();
+    root->addLayout(file);
+    numbering_ = new QLabel("Нумерация Rulate: проверка ещё не подключена");
+    numbering_->setWordWrap(true);
+    root->addWidget(numbering_);
+    rulate_ = table("card_rulate", {"#", "Глава Rulate", "Доступ", "Собранный текст", "Источник ↔", "URL"}, false, {1, 5});
+    root->addWidget(rulate_, 1);
+    auto *hint = new QLabel("Зелёная глава = подтверждена как переведённая/выложенная; жёлтая = отложенная. После нашей выкладки source↔Rulate связь фиксируется автоматически; внешние главы связываются вручную.");
+    hint->setWordWrap(true);
+    root->addWidget(hint);
+    return page;
+}
+
+QWidget *ProjectCard::buildSource() {
+    auto *page = new QWidget;
+    auto *root = column(page, 6, 6);
+    auto *group = new QGroupBox;
+    auto *layout = column(group, 0, 6);
+    quality_ = new QLabel("Проверка TOC: —");
+    quality_->setWordWrap(true);
+    layout->addWidget(quality_);
+    auto *exchange = new QHBoxLayout;
+    exchange->addWidget(new QLabel("Обмен данными:"));
+    for (const QString &title : QStringList{"📄 Экспорт исходников", "📄 Экспорт переводов", "📥 Реимпорт"}) pending(exchange, title);
+    exchange->addStretch();
+    layout->addLayout(exchange);
+    toc_ = table("card_source_toc", {"#", "Глава", "Источник", "Симв.", "Перевод", "Рус. симв.", "Выкладка", "URL"}, false, {1, 7});
+    layout->addWidget(toc_, 1);
+    auto *parse = new QHBoxLayout;
+    selection_ = new QLabel("Без выбора: будут собраны все главы");
+    parse->addWidget(selection_, 1);
+    auto *select = new QPushButton("Выбрать отсюда до конца");
+    parse->addWidget(select);
+    connect(select, &QPushButton::clicked, this, [this] {
+        const int row = toc_->currentRow();
+        if (!sourceLoaded_ || row < 0 || !toc_->item(row, 0)) return;
+        toc_->clearSelection();
+        toc_->setRangeSelected(QTableWidgetSelectionRange(row, 0, toc_->rowCount()-1, toc_->columnCount()-1), true);
+    });
+    for (const QString &title : QStringList{"Собрать текст", "Ручной текст", "Стоп (текст)"}) pending(parse, title);
+    layout->addLayout(parse);
+    auto *translate = new QHBoxLayout;
+    translate->addWidget(new QLabel("Перевод:"));
+    combo(translate, {"Gemini API", "AI Studio Web"});
+    translate->addStretch();
+    for (const QString &title : QStringList{"▶ Перевести выбранные", "＋ API ключи", "Стоп перевод"}) pending(translate, title);
+    layout->addLayout(translate);
+    auto *publish = new QHBoxLayout;
+    publish->addWidget(new QLabel("Выкладка:"));
+    combo(publish, {"Выбранные главы", "Вся книга"});
+    check(publish, "Отложенная", true);
+    check(publish, "На подписку", true);
+    publish->addWidget(new QLabel("Реклама:"));
+    check(publish, "в бесплатные", true);
+    check(publish, "в платные", false);
+    publish->addStretch();
+    pending(publish, "🚀 Выложить");
+    pending(publish, "⏹ Стоп выкладки");
+    layout->addLayout(publish);
+    auto *timing = new QHBoxLayout;
+    timing->addWidget(new QLabel("Ритм выкладки:"));
+    combo(timing, {"Пауза между главами", "Равномерно за период"});
+    timing->addWidget(new QLabel("Пауза:"));
+    auto *delay = new QDoubleSpinBox;
+    delay->setDecimals(1);
+    delay->setRange(0, 31536000);
+    delay->setValue(0.5);
+    delay->setSuffix(" с");
+    delay->setEnabled(false);
+    timing->addWidget(delay);
+    timing->addStretch();
+    layout->addLayout(timing);
+    root->addWidget(group, 1);
+    return page;
+}

@@ -1,4 +1,5 @@
 #include "window.h"
+#include "project_card.h"
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QFileInfo>
@@ -13,6 +14,7 @@ int main(int argc, char **argv) {
     parser.addOption({{"d", "database"}, "Existing absolute projects.sqlite3", "path"});
     parser.addOption({"fixture-write", "Enable the disposable fixture-only write gate"});
     parser.addOption({"reference-test", "Run real offline GUI fixture interactions", "output"});
+    parser.addOption({"card-reference-test", "Run real offline project card interactions", "output"});
     parser.process(app);
     const QFileInfo backend(parser.value("backend"));
     const QFileInfo db(parser.value("database"));
@@ -26,6 +28,11 @@ int main(int argc, char **argv) {
         const auto output = parser.value("reference-test");
         if (!QDir::isAbsolutePath(output)) return 2;
         return runReferenceTest(window, output);
+    }
+    if (parser.isSet("card-reference-test")) {
+        const auto output = parser.value("card-reference-test");
+        if (!QDir::isAbsolutePath(output) || parser.isSet("fixture-write")) return 2;
+        return runCardTest(window, output);
     }
     return app.exec();
 }

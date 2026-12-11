@@ -1,0 +1,58 @@
+#pragma once
+#include <QDialog>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QPointer>
+#include <QProcess>
+#include <QLabel>
+#include <QComboBox>
+#include <QTableWidget>
+#include <QTabWidget>
+#include <QTimer>
+
+class Window;
+class QShowEvent;
+
+class ProjectCard final : public QDialog {
+public:
+    ProjectCard(const QString &backend, const QString &database, qint64 account,
+                qint64 project, QWidget *parent);
+    ~ProjectCard() override;
+    bool loaded() const { return loaded_; }
+    bool sourceLoaded() const { return sourceLoaded_; }
+    bool failed() const { return failed_; }
+
+protected:
+    void showEvent(QShowEvent *event) override;
+
+private:
+    void build();
+    QWidget *buildOverview();
+    QWidget *buildRulate();
+    QWidget *buildSource();
+    void fitScreen();
+    void request(qint64 source = 0);
+    void receive(QProcess *proc, quint64 generation, qint64 source);
+    void fail();
+    void loadProject(const QJsonObject &value);
+    void chooseSource();
+    void loadSource(const QJsonObject &value);
+    void renderRulate(const QJsonArray &links);
+    void updateSelection();
+
+    const QString backend_, database_;
+    const qint64 account_, project_;
+    QPointer<QProcess> reader_;
+    QTimer timeout_;
+    quint64 generation_ = 0;
+    bool loaded_ = false, sourceLoaded_ = false, failed_ = false;
+    QJsonArray sourceRows_, rulateRows_;
+    QLabel *id_ = nullptr, *url_ = nullptr, *count_ = nullptr, *owner_ = nullptr;
+    QLabel *sync_ = nullptr, *cover_ = nullptr, *status_ = nullptr, *quality_ = nullptr;
+    QLabel *numbering_ = nullptr, *selection_ = nullptr;
+    QComboBox *lifecycle_ = nullptr;
+    QTableWidget *sources_ = nullptr, *rulate_ = nullptr, *toc_ = nullptr;
+    QTabWidget *tabs_ = nullptr, *workspace_ = nullptr;
+};
+
+int runCardTest(Window &window, const QString &output);
