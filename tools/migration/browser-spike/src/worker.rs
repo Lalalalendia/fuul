@@ -69,6 +69,11 @@ impl Session<'_> {
     // Only the fixed local fixture controls are dispatched by protocol v1.
     async fn action(&mut self, request: &Value) -> Result<Value> {
         let op = request["op"].as_str().ok_or("missing operation")?;
+        if op == "source_chapter" {
+            self.approved = None;
+            self.prepare_attempted = false;
+            return super::source_fixture::collect(self.page, self.origin, request).await;
+        }
         if op == "navigate" {
             let path = request["path"].as_str().ok_or("missing path")?;
             if !allowed_path(path) {

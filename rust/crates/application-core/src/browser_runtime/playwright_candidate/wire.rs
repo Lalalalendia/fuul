@@ -19,7 +19,9 @@ pub(super) fn validate_origin(origin: &str) -> Result<()> {
 }
 
 pub(super) fn encode(mut request: Value, id: u64) -> Result<Vec<u8>> {
-    let object = request.as_object_mut().ok_or("invalid browser worker request")?;
+    let object = request
+        .as_object_mut()
+        .ok_or("invalid browser worker request")?;
     if object.contains_key("id") || object.contains_key("protocol") {
         return Err("reserved browser worker request fields".into());
     }
@@ -49,7 +51,9 @@ pub(super) fn read(input: &mut impl BufRead) -> Result<Value> {
 }
 
 pub(super) fn receipt(mut reply: Value, id: u64) -> Result<Value> {
-    let object = reply.as_object_mut().ok_or("invalid browser worker receipt")?;
+    let object = reply
+        .as_object_mut()
+        .ok_or("invalid browser worker receipt")?;
     if object.len() != 2 || object.get("id").and_then(Value::as_u64) != Some(id) {
         return Err("browser worker result not confirmed".into());
     }

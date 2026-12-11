@@ -68,6 +68,42 @@ EXPECTED = {
     "form_action_count": "1",
 }
 
+def source_fixture(path):
+    """Fixed local synthetic content, not copied from real source sites."""
+    parts = path.split("/")
+    if len(parts) != 4 or parts[1] != "source":
+        return None
+    site, chapter = parts[2:]
+    if site not in ("69shuba", "101kanshu", "101kks"):
+        return None
+    attr = 'class="txtnav"' if site == "69shuba" else 'id="txtcontent"'
+    text = f"Local {site} chapter"
+    content = f"<div {attr}>{text}</div>"
+    title = "<title>Local source fixture</title>"
+    if chapter == "1":
+        return 200, title + content
+    if chapter == "2":
+        return 403, "<title>Access verification required</title>" + content
+    if chapter == "3":
+        return 200, "<title>Access verification required</title>" + content
+    if chapter == "4":
+        return 200, title + f"<div {attr}> </div>"
+    if chapter == "5":
+        return 200, title + content + content
+    if chapter == "6":
+        return 429, "<title>Access verification required</title>" + content
+    if chapter == "7":
+        script = (
+            "<script>setTimeout(() => {"
+            f"document.body.insertAdjacentHTML('beforeend', '{content}');"
+            "}, 200);</script>"
+        )
+        return 200, title + "<body>" + script + "</body>"
+    if chapter == "8":
+        return 200, title + "<p>Other page content</p>"
+    return None
+
+
 class Fixture(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
@@ -89,7 +125,7 @@ class Fixture(BaseHTTPRequestHandler):
         }
         if self.path == "/slow":
             time.sleep(2)
-        status, body = routes.get(self.path, (404, "Not found"))
+        status, body = source_fixture(self.path) or routes.get(self.path, (404, "Not found"))
         data = body.encode("utf-8")
         try:
             self.send_response(status)
@@ -97,7 +133,7 @@ class Fixture(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
 
 def inspect(page, origin, path):

@@ -1,6 +1,7 @@
 //! BROWSER-01: isolated browser capability probe. No production profiles or remote sites.
 mod comparison;
 mod worker;
+mod source_fixture;
 
 use playwright_rs::{ConnectOverCdpOptions, GotoOptions, Page, Playwright, WaitUntil};
 use playwright_rs::protocol::BrowserContextOptions;

@@ -81,7 +81,11 @@ impl PipeProcess {
     fn wait_for_exit(&mut self, limit: Duration) -> Result<Option<ExitStatus>> {
         let start = Instant::now();
         loop {
-            if let Some(status) = self.child.try_wait().map_err(|_| "cannot inspect browser worker")? {
+            if let Some(status) = self
+                .child
+                .try_wait()
+                .map_err(|_| "cannot inspect browser worker")?
+            {
                 return Ok(Some(status));
             }
             if start.elapsed() >= limit {

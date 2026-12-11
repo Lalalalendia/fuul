@@ -2,7 +2,10 @@
 //! Restricted to the local acceptance fixture until the site adapters and
 //! legacy profile lifecycle have been reviewed. No production routing change.
 mod process;
+mod source;
 mod wire;
+
+pub use source::{ChapterRead, SourceLayout};
 
 use self::process::PipeProcess;
 use serde_json::{json, Value};
@@ -46,7 +49,9 @@ impl CandidateWorker {
         }
         let id = self.next_id;
         let bytes = wire::encode(request, id)?;
-        self.next_id = id.checked_add(1).ok_or("browser worker request ID overflow")?;
+        self.next_id = id
+            .checked_add(1)
+            .ok_or("browser worker request ID overflow")?;
         // Never repeat a request that may already have reached the child.
         self.poisoned = true;
         self.process.write(bytes)?;

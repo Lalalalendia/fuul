@@ -199,5 +199,301 @@
     {
       "error": "unknown_operation"
     }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "69shuba",
+      "chapter": 1
+    },
+    {
+      "status": 200,
+      "outcome": "ready",
+      "text": "Local 69shuba chapter"
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "69shuba",
+      "chapter": 2
+    },
+    {
+      "status": 403,
+      "outcome": "denied",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "69shuba",
+      "chapter": 3
+    },
+    {
+      "status": 200,
+      "outcome": "verification",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "69shuba",
+      "chapter": 4
+    },
+    {
+      "status": 200,
+      "outcome": "empty",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "69shuba",
+      "chapter": 5
+    },
+    {
+      "status": 200,
+      "outcome": "ambiguous",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "69shuba",
+      "chapter": 6
+    },
+    {
+      "status": 429,
+      "outcome": "denied",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "69shuba",
+      "chapter": 7
+    },
+    {
+      "status": 200,
+      "outcome": "ready",
+      "text": "Local 69shuba chapter"
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "69shuba",
+      "chapter": 8
+    },
+    {
+      "status": 200,
+      "outcome": "empty",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "101kanshu",
+      "chapter": 1
+    },
+    {
+      "status": 200,
+      "outcome": "ready",
+      "text": "Local 101kanshu chapter"
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "101kanshu",
+      "chapter": 2
+    },
+    {
+      "status": 403,
+      "outcome": "denied",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "101kanshu",
+      "chapter": 3
+    },
+    {
+      "status": 200,
+      "outcome": "verification",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "101kanshu",
+      "chapter": 4
+    },
+    {
+      "status": 200,
+      "outcome": "empty",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "101kanshu",
+      "chapter": 5
+    },
+    {
+      "status": 200,
+      "outcome": "ambiguous",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "101kanshu",
+      "chapter": 6
+    },
+    {
+      "status": 429,
+      "outcome": "denied",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "101kanshu",
+      "chapter": 7
+    },
+    {
+      "status": 200,
+      "outcome": "ready",
+      "text": "Local 101kanshu chapter"
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "101kanshu",
+      "chapter": 8
+    },
+    {
+      "status": 200,
+      "outcome": "empty",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "101kks",
+      "chapter": 1
+    },
+    {
+      "status": 200,
+      "outcome": "ready",
+      "text": "Local 101kks chapter"
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "101kks",
+      "chapter": 2
+    },
+    {
+      "status": 403,
+      "outcome": "denied",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "101kks",
+      "chapter": 3
+    },
+    {
+      "status": 200,
+      "outcome": "verification",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "101kks",
+      "chapter": 4
+    },
+    {
+      "status": 200,
+      "outcome": "empty",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "101kks",
+      "chapter": 5
+    },
+    {
+      "status": 200,
+      "outcome": "ambiguous",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "101kks",
+      "chapter": 6
+    },
+    {
+      "status": 429,
+      "outcome": "denied",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "101kks",
+      "chapter": 7
+    },
+    {
+      "status": 200,
+      "outcome": "ready",
+      "text": "Local 101kks chapter"
+    }
+  ],
+  [
+    {
+      "op": "source_chapter",
+      "site": "101kks",
+      "chapter": 8
+    },
+    {
+      "status": 200,
+      "outcome": "empty",
+      "text": null
+    }
+  ],
+  [
+    {
+      "op": "read"
+    },
+    {
+      "error": "access_not_confirmed"
+    }
   ]
 ]
