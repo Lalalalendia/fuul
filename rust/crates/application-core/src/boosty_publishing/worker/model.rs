@@ -1,6 +1,6 @@
 //! Owned commands and metadata-only events across the UI/worker boundary.
 use crate::boosty_publishing::{
-    controller::model::{BoostyQueueEvent, BoostyQueueReport, BoostyQueueSelection},
+    controller::{BoostyQueueEvent, BoostyQueueReport, BoostyQueueSelection},
     native::BoostyDomEvidence,
     profile::BoostyBrowserConfig,
 };

@@ -1,6 +1,6 @@
 use super::{BoostyWorker, BoostyWorkerEvent, BoostyWorkerOutcome};
 use crate::boosty_publishing::{
-    controller::model::BoostyQueueEvent,
+    controller::BoostyQueueEvent,
     profile::BoostyBrowserConfig,
     worker::model::{BoostyOperation, BoostyWorkerRequest},
 };

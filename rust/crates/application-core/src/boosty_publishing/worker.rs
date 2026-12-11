@@ -7,7 +7,7 @@ pub use model::{
     BoostyOperation, BoostyVisibleEnd, BoostyWorkerEvent, BoostyWorkerOutcome, BoostyWorkerRequest,
 };
 
-use crate::boosty_publishing::controller::model::BoostyStopSignal;
+use crate::boosty_publishing::controller::BoostyStopSignal;
 use chrono::NaiveDateTime;
 use std::{
     sync::mpsc::{self, Receiver, Sender},
