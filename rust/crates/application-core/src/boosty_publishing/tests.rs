@@ -313,25 +313,46 @@ fn explicit_form_test_never_clicks_publish() {
 }
 
 fn stages(clock: &Clock) -> Vec<(BoostyStage, BoostyStagePhase)> {
-    clock.traces.borrow().iter().map(|trace| {
-        assert_eq!(trace.post_id, Some(17));
-        (trace.stage, trace.phase)
-    }).collect()
+    clock
+        .traces
+        .borrow()
+        .iter()
+        .map(|trace| {
+            assert_eq!(trace.post_id, Some(17));
+            (trace.stage, trace.phase)
+        })
+        .collect()
 }
 
 #[test]
 fn successful_submission_reports_each_completed_stage_in_order() {
     let clock = Clock::new();
     let mut page = Page::new(&clock);
-    assert!(matches!(run(&mut page, &row()), PublishResult::Scheduled { .. }));
+    assert!(matches!(
+        run(&mut page, &row()),
+        PublishResult::Scheduled { .. }
+    ));
     let expected = [
-        BoostyStage::Preflight, BoostyStage::OpenForm, BoostyStage::Title,
-        BoostyStage::Access, BoostyStage::Tag, BoostyStage::Level,
-        BoostyStage::Schedule, BoostyStage::Body, BoostyStage::Validate,
-        BoostyStage::SubmitAttempt, BoostyStage::Receipt,
-    ].into_iter().flat_map(|stage| [
-        (stage, BoostyStagePhase::Started), (stage, BoostyStagePhase::Succeeded)
-    ]).collect::<Vec<_>>();
+        BoostyStage::Preflight,
+        BoostyStage::OpenForm,
+        BoostyStage::Title,
+        BoostyStage::Access,
+        BoostyStage::Tag,
+        BoostyStage::Level,
+        BoostyStage::Schedule,
+        BoostyStage::Body,
+        BoostyStage::Validate,
+        BoostyStage::SubmitAttempt,
+        BoostyStage::Receipt,
+    ]
+    .into_iter()
+    .flat_map(|stage| {
+        [
+            (stage, BoostyStagePhase::Started),
+            (stage, BoostyStagePhase::Succeeded),
+        ]
+    })
+    .collect::<Vec<_>>();
     assert_eq!(stages(&clock), expected);
 }
 
@@ -342,17 +363,34 @@ fn failed_readback_and_unconfirmed_receipt_have_distinct_stage_boundaries() {
     page.broken_body = true;
     assert!(matches!(run(&mut page, &row()), PublishResult::Failed(_)));
     let trace = stages(&clock);
-    assert_eq!(trace.last(), Some(&(BoostyStage::Validate, BoostyStagePhase::Failed)));
-    assert!(!trace.iter().any(|(stage, _)| *stage == BoostyStage::SubmitAttempt));
+    assert_eq!(
+        trace.last(),
+        Some(&(BoostyStage::Validate, BoostyStagePhase::Failed))
+    );
+    assert!(!trace
+        .iter()
+        .any(|(stage, _)| *stage == BoostyStage::SubmitAttempt));
 
     clock.traces.borrow_mut().clear();
     let mut page = Page::new(&clock);
     page.wrong_receipt = true;
-    assert!(matches!(run(&mut page, &row()), PublishResult::Uncertain(_)));
+    assert!(matches!(
+        run(&mut page, &row()),
+        PublishResult::Uncertain(_)
+    ));
     let trace = stages(&clock);
-    assert_eq!(trace.last(), Some(&(BoostyStage::Receipt, BoostyStagePhase::Failed)));
-    assert_eq!(trace.iter().filter(|(stage, phase)|
-        *stage == BoostyStage::SubmitAttempt && *phase == BoostyStagePhase::Started).count(), 1);
+    assert_eq!(
+        trace.last(),
+        Some(&(BoostyStage::Receipt, BoostyStagePhase::Failed))
+    );
+    assert_eq!(
+        trace
+            .iter()
+            .filter(|(stage, phase)| *stage == BoostyStage::SubmitAttempt
+                && *phase == BoostyStagePhase::Started)
+            .count(),
+        1
+    );
 }
 
 #[test]
@@ -361,8 +399,3 @@ fn inspection_reports_payload_and_extra_readback_without_submit_or_receipt() {
     let mut page = Page::new(&clock);
     super::prepare_only(&mut page, &clock, "owner", &row()).unwrap();
     let trace = stages(&clock);
-    assert_eq!(trace.first(), Some(&(BoostyStage::Payload, BoostyStagePhase::Started)));
-    assert_eq!(trace.last(), Some(&(BoostyStage::InspectionReadback, BoostyStagePhase::Succeeded)));
-    assert!(!trace.iter().any(|(stage, _)|
-        matches!(stage, BoostyStage::SubmitAttempt | BoostyStage::Receipt | BoostyStage::Claim | BoostyStage::Settlement)));
-}

@@ -122,7 +122,8 @@ fn form_stage_entries_contain_only_typed_metadata_and_distinguish_attempt() {
     let mut log = Journal::start(
         &f.0.join("projects.db"),
         &BoostyOperation::ManualProfile { account_id: 7 },
-    ).unwrap();
+    )
+    .unwrap();
     for (stage, phase) in [
         (BoostyStage::SubmitAttempt, BoostyStagePhase::Started),
         (BoostyStage::SubmitAttempt, BoostyStagePhase::Succeeded),
@@ -130,8 +131,11 @@ fn form_stage_entries_contain_only_typed_metadata_and_distinguish_attempt() {
         (BoostyStage::Receipt, BoostyStagePhase::Failed),
     ] {
         log.progress(&BoostyWorkerEvent::Stage(BoostyTrace {
-            post_id: Some(17), stage, phase
-        })).unwrap();
+            post_id: Some(17),
+            stage,
+            phase,
+        }))
+        .unwrap();
     }
     let entries = rows(log.path());
     assert_eq!(entries.len(), 5);

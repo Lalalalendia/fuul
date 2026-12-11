@@ -118,7 +118,13 @@ pub(super) fn trace_step<T, E>(
     stage: BoostyStage,
     action: impl FnOnce() -> Result<T, E>,
 ) -> Result<T, E> {
-    let report = |phase| control.trace(BoostyTrace { post_id, stage, phase });
+    let report = |phase| {
+        control.trace(BoostyTrace {
+            post_id,
+            stage,
+            phase,
+        })
+    };
     report(BoostyStagePhase::Started);
     let result = action();
     report(if result.is_ok() {

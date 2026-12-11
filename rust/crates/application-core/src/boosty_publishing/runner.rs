@@ -35,7 +35,9 @@ pub(super) fn drive(
     }
     // Beyond this boundary a timeout is never a safe retry. Stop is ignored
     // while obtaining the receipt so a verified write can still be recorded.
-    if let Err(error) = trace_step(control, post.id, BoostyStage::SubmitAttempt, || page.submit()) {
+    if let Err(error) = trace_step(control, post.id, BoostyStage::SubmitAttempt, || {
+        page.submit()
+    }) {
         return PublishResult::Uncertain(error);
     }
     match trace_step(control, post.id, BoostyStage::Receipt, || {
@@ -119,7 +121,10 @@ fn drive_claim(
         Ok(post) => drive(page, control, &post),
         Err(error) => PublishResult::Failed(error),
     };
-    trace_step(control, post_id(claim.row()), BoostyStage::Settlement, || {
-        settle(store, claim, result)
-    })
+    trace_step(
+        control,
+        post_id(claim.row()),
+        BoostyStage::Settlement,
+        || settle(store, claim, result),
+    )
 }

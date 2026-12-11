@@ -152,7 +152,9 @@ fn prepare_options(
         checkpoint(control)?;
     }
     if let Some(level) = post.level {
-        trace_step(control, post.id, BoostyStage::Level, || page.set_level(level))?;
+        trace_step(control, post.id, BoostyStage::Level, || {
+            page.set_level(level)
+        })?;
         checkpoint(control)?;
     }
     trace_step(control, post.id, BoostyStage::Schedule, || {
