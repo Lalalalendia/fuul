@@ -1,5 +1,5 @@
 //! Historical external publications, explicitly linked or manually confirmed.
-use super::{publication_state, unused_url};
+use super::{publication_state, unused_url, ExternalPost};
 use crate::{
     project_store::base::{changed, one, ProjectStore},
     Result,
@@ -7,20 +7,6 @@ use crate::{
 use fuul_source_core::boosty::{canonical_url, normalize_schedule};
 use rusqlite::{params, Connection, TransactionBehavior};
 use serde_json::Value;
-
-pub struct ExternalPost<'a> {
-    pub project: i64,
-    pub creator: &'a str,
-    pub url: &'a str,
-    pub title: &'a str,
-    pub part: i64,
-    pub first: i64,
-    pub last: i64,
-    pub confirmed: bool,
-    pub state: &'a str,
-    pub scheduled_at: &'a str,
-    pub notes: &'a str,
-}
 
 fn validate(input: &ExternalPost<'_>) -> Result<(String, String)> {
     if input.project <= 0

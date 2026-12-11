@@ -2,14 +2,26 @@
 mod external;
 mod reads;
 
-pub use external::ExternalPost;
-
 use crate::{
     project_store::base::{changed, one, ProjectStore},
     Result,
 };
 use fuul_source_core::boosty::{canonical_url, future_schedule};
 use rusqlite::{params, Connection, TransactionBehavior};
+
+pub struct ExternalPost<'a> {
+    pub project: i64,
+    pub creator: &'a str,
+    pub url: &'a str,
+    pub title: &'a str,
+    pub part: i64,
+    pub first: i64,
+    pub last: i64,
+    pub confirmed: bool,
+    pub state: &'a str,
+    pub scheduled_at: &'a str,
+    pub notes: &'a str,
+}
 
 fn publication_state(state: &str) -> Result<()> {
     if !matches!(state, "scheduled" | "published") {
