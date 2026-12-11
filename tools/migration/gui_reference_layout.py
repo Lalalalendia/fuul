@@ -83,7 +83,14 @@ def check_table(table, spec):
 
 
 def ref_map(*objects):
-    return {id(value): name for obj in objects for name, value in vars(obj).items() if isinstance(value, QWidget)}
+    # The original has a backward-compatibility alias for the active filter.
+    # Preserve the first (canonical) attribute instead of overwriting it.
+    refs = {}
+    for obj in objects:
+        for name, value in vars(obj).items():
+            if isinstance(value, QWidget):
+                refs.setdefault(id(value), name)
+    return refs
 
 
 def verify_main(window, contract):
@@ -132,7 +139,7 @@ def widget_record(widget, root, refs):
     if isinstance(widget, QCheckBox):
         entry["checked"] = widget.isChecked()
     if isinstance(widget, QAbstractItemView):
-        entry["table"] = table_contract(widget) if hasattr(widget, "horizontalHeader") else None
+        entry["table"] = table_contract(widget) if hasattr(widget, "horizontalHeader") and widget.model() is not None else None
     if isinstance(widget, QTabWidget):
         entry["tabs"] = [widget.tabText(i) for i in range(widget.count())]
         entry["current_tab"] = widget.currentIndex()
