@@ -277,10 +277,17 @@ fn every_post_click_error_is_uncertain_and_never_retried() {
 
 #[test]
 fn invalid_payload_and_unsupported_paid_modes_are_rejected() {
+    for (mode, level) in [("once", Value::Null), ("subscribers_or_once", json!(3))] {
+        let clock = Clock::new();
+        let mut page = Page::new(&clock);
+        let mut data = row();
+        data["access_mode"] = json!(mode);
+        data["subscription_level_id"] = level;
+        assert!(Post::from_row("owner", &data).is_err());
+        assert!(super::prepare_only(&mut page, &clock, "owner", &data).is_err());
+        assert!(page.calls.is_empty());
+    }
     let mut data = row();
-    data["access_mode"] = json!("once");
-    assert!(Post::from_row("owner", &data).is_err());
-    data = row();
     data["char_count"] = json!(1);
     assert!(Post::from_row("owner", &data).is_err());
     assert!(Post::from_row("other/new-post", &row()).is_err());

@@ -51,9 +51,13 @@ impl<'a> BoostyBrowser<'a> {
         let form = self.form()?;
         let identity = form.observe_identity(&self.creator, self.evidence.owner_link)?;
         let access = form.read_access()?;
-        let level = match access {
-            Access::Public => None,
-            Access::Subscribers => Some(form.read_level()?),
+        if access.requires_one_time_price() {
+            return Err("Boosty one-time price not verified; submit blocked".into());
+        }
+        let level = if access.requires_subscription() {
+            Some(form.read_level()?)
+        } else {
+            None
         };
         Ok(FormSnapshot {
             identity,
@@ -106,6 +110,9 @@ impl BoostyPage for BoostyBrowser<'_> {
 
     fn set_access(&mut self, access: Access) -> BrowserResult<()> {
         self.verified = None;
+        if access.requires_one_time_price() {
+            return Err("Boosty one-time price not verified; submit blocked".into());
+        }
         self.guarded_form()?.set_access(access)
     }
 

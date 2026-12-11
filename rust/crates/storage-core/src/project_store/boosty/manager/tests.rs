@@ -14,7 +14,9 @@ fn fixture() -> ProjectStore {
         INSERT INTO projects VALUES(1),(2);
         CREATE TABLE boosty_accounts(id INTEGER PRIMARY KEY,creator_slug TEXT);
         INSERT INTO boosty_accounts VALUES(1,'owner'),(2,'other');
-        CREATE TABLE boosty_subscription_levels(id INTEGER PRIMARY KEY,name TEXT);
+        CREATE TABLE boosty_subscription_levels(id INTEGER PRIMARY KEY,name TEXT,account_id INTEGER,active INTEGER);
+        INSERT INTO boosty_subscription_levels VALUES
+            (1,'Базовый',1,1),(2,'Другой',2,1),(3,'Неактивный',1,0),(4,'',1,1);
         CREATE TABLE boosty_posts(id INTEGER PRIMARY KEY,project_id INTEGER,account_id INTEGER,part_number INTEGER,
           title TEXT,first_chapter_index INTEGER,last_chapter_index INTEGER,body_text TEXT,char_count INTEGER,
           scheduled_at TEXT,access_mode TEXT,subscription_level_id INTEGER,status TEXT,remote_url TEXT DEFAULT '',
@@ -209,4 +211,80 @@ fn entire_selected_queue_schedule_is_checked_without_claim_or_text_changes() {
         .select_boosty_queue_at(1, 1, &[1, 3], "2031-01-01T11:59:00")
         .is_err());
     assert_eq!(store.boosty_posts(1).unwrap(), before);
+}
+
+#[test]
+fn one_time_access_rejected_before_claim_without_changing_manual_coverage() {
+    let mut store = fixture();
+    let now = "2031-01-01T11:58:59";
+    for (mode, level) in [("once", None), ("subscribers_or_once", Some(1))] {
+        store
+            .conn
+            .execute(
+                "UPDATE boosty_posts SET access_mode=?,subscription_level_id=? WHERE id=3",
+                rusqlite::params![mode, level],
+            )
+            .unwrap();
+        let before = store.boosty_posts(1).unwrap();
+        let error = store
+            .select_boosty_queue_at(1, 1, &[1, 3], now)
+            .unwrap_err();
+        assert!(error.to_string().contains("one-time access"));
+        assert!(store.claim_boosty_post_for_project(3, 1, 1).is_err());
+        assert_eq!(store.boosty_posts(1).unwrap(), before);
+        assert_eq!(store.select_boosty_queue(1, 1, &[3]).unwrap(), vec![3]);
+        assert_eq!(
+            store.select_boosty_queue_at(1, 1, &[1], now).unwrap(),
+            vec![1]
+        );
+    }
+    let count: i64 = store
+        .conn
+        .query_row("SELECT COUNT(*) FROM boosty_publish_events", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(count, 4);
+    // Historical/manual confirmation is still possible.
+    store.link_boosty_post(3, URL2, true, "published").unwrap();
+    assert_eq!(store.boosty_post(3).unwrap()["status"], "published");
+}
+
+#[test]
+fn entire_queue_access_preflight_rejects_bad_level_before_first_post() {
+    let mut store = fixture();
+    let now = "2031-01-01T11:58:59";
+    for (mode, level) in [
+        ("public", Some(1)),
+        ("subscribers", None),
+        ("subscribers", Some(2)),
+        ("subscribers", Some(3)),
+        ("subscribers", Some(4)),
+        ("subscribers", Some(999)),
+        ("unknown", None),
+    ] {
+        store
+            .conn
+            .execute(
+                "UPDATE boosty_posts SET access_mode=?,subscription_level_id=? WHERE id=3",
+                rusqlite::params![mode, level],
+            )
+            .unwrap();
+        assert!(store.select_boosty_queue_at(1, 1, &[1, 3], now).is_err());
+        assert_eq!(store.boosty_post(1).unwrap()["status"], "ready");
+        assert_eq!(store.boosty_post(3).unwrap()["status"], "ready");
+    }
+    store
+        .conn
+        .execute(
+            "UPDATE boosty_posts SET access_mode='subscribers',subscription_level_id=1 WHERE id=3",
+            [],
+        )
+        .unwrap();
+    assert_eq!(
+        store.select_boosty_queue_at(1, 1, &[3, 1], now).unwrap(),
+        vec![1, 3]
+    );
+    let claim = store.claim_boosty_post_for_project(3, 1, 1).unwrap();
+    assert_eq!(claim.row()["subscription_level_name"], "Базовый");
 }

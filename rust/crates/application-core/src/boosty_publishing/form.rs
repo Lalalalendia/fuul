@@ -21,14 +21,18 @@ fn field<'a>(row: &'a Value, key: &str) -> BrowserResult<&'a str> {
 }
 
 fn access(row: &Value) -> BrowserResult<(Access, Option<&str>)> {
-    match row["access_mode"].as_str() {
-        Some("public") if row["subscription_level_id"].is_null() => Ok((Access::Public, None)),
-        Some("subscribers") => Ok((
-            Access::Subscribers,
-            Some(field(row, "subscription_level_name")?),
-        )),
-        _ => Err("Boosty access or one-time price not supported by this protocol".into()),
+    let mode = Access::from_storage(row["access_mode"].as_str().unwrap_or(""))?;
+    let level_id = row["subscription_level_id"].as_i64();
+    if !row["subscription_level_id"].is_null() && level_id.is_none() {
+        return Err("invalid Boosty subscription level ID".into());
     }
+    mode.validate_automatic(level_id)?;
+    let level = if mode.requires_subscription() {
+        Some(field(row, "subscription_level_name")?)
+    } else {
+        None
+    };
+    Ok((mode, level))
 }
 
 impl<'a> Post<'a> {
@@ -142,6 +146,9 @@ pub(super) fn prepare(
     post: &Post<'_>,
 ) -> BrowserResult<String> {
     checkpoint(control)?;
+    if post.access.requires_one_time_price() {
+        return Err("Boosty one-time price not verified".into());
+    }
     post.check_date(control)?;
     identity(&page.open_form(post.creator)?, post.creator)?;
     checkpoint(control)?;
