@@ -315,7 +315,9 @@ fn execute(store: &mut ProjectStore, v: &Value) -> Result<Value> {
         "boosty_txt" => boosty_txt_fixture(v)?,
         "import_ready" => store.import_prepared_chapter_translations(
             id(v, "source")?,
-            v["items"].as_array().ok_or("missing selected ready chapters")?,
+            v["items"]
+                .as_array()
+                .ok_or("missing selected ready chapters")?,
         )?,
         "publication_fixture" => publication_fixture(store, v)?,
         "reupload_fixture" => reupload_fixture(store, v)?,

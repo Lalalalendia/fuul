@@ -244,8 +244,8 @@ mod automation_ops;
 pub mod boosty;
 
 mod exchange_ops;
-mod prepared_import;
 mod glossary_ops;
+mod prepared_import;
 pub mod publishing;
 pub use glossary_ops::GlossaryProject;
 

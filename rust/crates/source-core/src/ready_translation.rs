@@ -211,7 +211,11 @@ pub fn load_ready_files(paths: &[PathBuf]) -> Result<Vec<Value>> {
     if paths.is_empty() {
         return Err("no selected ready translation files".into());
     }
-    if paths.len() == 1 && paths[0].extension().is_some_and(|ext| ext.eq_ignore_ascii_case("epub")) {
+    if paths.len() == 1
+        && paths[0]
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("epub"))
+    {
         return load_ready_epub(&paths[0]);
     }
     load_documents(paths)
@@ -226,13 +230,25 @@ pub fn reviewed_book_candidates(
     discard_preamble: bool,
 ) -> Result<Vec<Value>> {
     let editor = crate::txt_structure::Editor::new(text, boundaries)?;
-    let first = editor.boundaries().first().ok_or("no reviewed chapter boundaries")?;
-    if !discard_preamble && crate::txt_structure::lines(text)[..first.line_idx].iter().any(|line| !trim(line).is_empty()) {
+    let first = editor
+        .boundaries()
+        .first()
+        .ok_or("no reviewed chapter boundaries")?;
+    if !discard_preamble
+        && crate::txt_structure::lines(text)[..first.line_idx]
+            .iter()
+            .any(|line| !trim(line).is_empty())
+    {
         return Err("review or explicitly discard text before the first chapter".into());
     }
     let mut candidates = Vec::new();
-    for (index,(title,body)) in editor.assemble().into_iter().enumerate() {
-        candidates.push(make_candidate(&title,&body,i64::try_from(index+1)?,origin)?);
+    for (index, (title, body)) in editor.assemble().into_iter().enumerate() {
+        candidates.push(make_candidate(
+            &title,
+            &body,
+            i64::try_from(index + 1)?,
+            origin,
+        )?);
     }
     Ok(candidates)
 }

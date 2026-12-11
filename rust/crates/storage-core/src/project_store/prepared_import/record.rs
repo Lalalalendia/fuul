@@ -18,21 +18,31 @@ fn field<'a>(row: &'a Value, key: &str) -> &'a str {
 }
 
 fn parse(row: &Value) -> Result<Record<'_>> {
-    let index = row["chapter_index"].as_i64().filter(|n| *n > 0).ok_or("invalid ready chapter index")?;
+    let index = row["chapter_index"]
+        .as_i64()
+        .filter(|n| *n > 0)
+        .ok_or("invalid ready chapter index")?;
     let text = clean(field(row, "translated_text"));
     let html = clean(field(row, "translated_html"));
     if text.is_empty() || html.is_empty() {
         return Err("empty prepared translation text or HTML".into());
     }
     let title = clean(field(row, "chapter_title"));
-    let replace = match clean(field(row, "on_conflict")).to_ascii_lowercase().as_str() {
+    let replace = match clean(field(row, "on_conflict"))
+        .to_ascii_lowercase()
+        .as_str()
+    {
         "" | "skip" => false,
         "replace" => true,
         _ => return Err("unknown prepared translation conflict decision".into()),
     };
     Ok(Record {
         index,
-        title: if title.is_empty() { format!("Глава {index}") } else { title.into() },
+        title: if title.is_empty() {
+            format!("Глава {index}")
+        } else {
+            title.into()
+        },
         text,
         html,
         replace,
@@ -61,7 +71,10 @@ pub(super) enum Decision {
 }
 
 pub(super) fn classify(item: &Record<'_>, old: &Value) -> Result<Decision> {
-    if matches!(old["publish_status"].as_str(), Some("published" | "publishing")) {
+    if matches!(
+        old["publish_status"].as_str(),
+        Some("published" | "publishing")
+    ) {
         return Ok(Decision::Published);
     }
     let text = field(old, "translated_text");
@@ -77,7 +90,11 @@ pub(super) fn classify(item: &Record<'_>, old: &Value) -> Result<Decision> {
     }
     let actual = format!("{:x}", Sha256::digest(text.as_bytes()));
     if item.expected != actual {
-        return Err(format!("Перевод главы #{} изменился после предпросмотра", item.index).into());
+        return Err(format!(
+            "Перевод главы #{} изменился после предпросмотра",
+            item.index
+        )
+        .into());
     }
     Ok(Decision::Write)
 }

@@ -113,7 +113,10 @@ impl ProjectStore {
 fn import_source(conn: &Connection, project: i64, catalog_db: &Path) -> Result<i64> {
     let identity = imported_translation_identity(catalog_db, project)?;
     if let Some(row) = existing_source(conn, project, &identity)? {
-        let book = row["source_book_id"].as_i64().filter(|id| *id > 0).ok_or("invalid existing file source")?;
+        let book = row["source_book_id"]
+            .as_i64()
+            .filter(|id| *id > 0)
+            .ok_or("invalid existing file source")?;
         return bind(conn, project, book, &identity);
     }
     let row = one(conn, "SELECT title_ru FROM projects WHERE id=?", [project])?;
@@ -158,7 +161,9 @@ impl ProjectStore {
         }
         let prepared = fuul_source_core::ready_translation::import_as_html(candidates)?;
         prepared_import::validate(&prepared)?;
-        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let source = import_source(&tx, project, catalog_db)?;
         let report = prepared_import::import(&tx, source, &prepared)?;
         tx.commit()?;
