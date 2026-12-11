@@ -130,6 +130,11 @@ def boosty_fixture(store,v):
     if op=="boosty_delete":return store.delete_boosty_ready_post(v["post"])
     if op=="boosty_external":return store.record_boosty_external_post(project_id=v["project"],creator_slug=v["slug"],remote_url=v["url"],title=v["title"],part_number=v["part"],first_chapter_index=v["first"],last_chapter_index=v["last"],confirmation_status="confirmed" if v["confirmed"] else "linked",publication_state=v["state"],scheduled_at=v.get("when",""))
     if op=="boosty_external_confirm":return store.confirm_boosty_external_post(v["external"])
+    if op=="boosty_txt":
+        from full_cycle_app.boosty.txt_export import export_boosty_parts_txt
+        with tempfile.TemporaryDirectory(prefix="fuul-boosty-txt-") as directory:
+            result=export_boosty_parts_txt(v["rows"],directory,book_title=v["book_title"],rulate_book_id=123,creator_slug="fixture-creator",project_id=6,account_id=2)
+            return dict(part_count=result.part_count,char_count=result.char_count,files={p.name:p.read_bytes().decode("utf-8") for p in result.directory.iterdir()})
     if op=="boosty_summary":return store.list_boosty_book_summaries(v.get("owner"))
     if op=="boosty_overview":return sorted(store.list_boosty_book_overviews(),key=lambda row:row["project_id"])
     if op=="boosty_detail":return store.get_boosty_book_detail(v["project"])
@@ -430,6 +435,17 @@ def main():
             dict(op="boosty_compact",values=[]),
             dict(op="boosty_run",values=[9,1,3,2,1]),
             dict(op="boosty_run",values=[]),
+        ])
+        txt_row=dict(project_id=6,account_id=2,part_number=1,first_chapter_index=1,last_chapter_index=10,title="Книга; часть 1",body_text="Глава 1\n\nТекст\r\n\r\n林月 🐼",scheduled_at="2030-01-01T12:00",access_mode="subscribers",subscription_level_name="VIP 200 руб.",status="ready")
+        txt_next=dict(txt_row,part_number=2,first_chapter_index=11,last_chapter_index=20,title="Книга, часть 2",status="preview")
+        txt_options=dict(op="boosty_txt",book_title="Моя книга: начало / продолжение")
+        commands.extend([
+            dict(txt_options,rows=[txt_row]),
+            dict(txt_options,rows=[txt_next,txt_row]),
+            dict(txt_options,rows=[txt_row,txt_row]),
+            dict(txt_options,rows=[dict(txt_row,account_id=99)]),
+            dict(txt_options,rows=[dict(txt_row,body_text=" ")]),
+            dict(txt_options,rows=[]),
         ])
         expected=[];store=ProjectStore(py)
         for command in commands:

@@ -1,5 +1,5 @@
 //! Read-only, atomic UTF-8 BOM ledger export.
-mod csv;
+use super::csv;
 
 use crate::{project_store::ProjectStore, Result};
 use fuul_source_core::file_identity::atomic_output;
