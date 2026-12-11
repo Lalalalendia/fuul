@@ -49,13 +49,21 @@ impl ProjectStore {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         unused_url(&tx, &url, 0)?;
         unused_coverage(&tx, input)?;
-        let confirmation = if input.confirmed { "confirmed" } else { "linked" };
+        let confirmation = if input.confirmed {
+            "confirmed"
+        } else {
+            "linked"
+        };
         tx.execute("INSERT INTO boosty_external_posts(project_id,creator_slug,title,part_number,
             first_chapter_index,last_chapter_index,remote_url,confirmation_status,publication_state,
             scheduled_at,notes,confirmed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE '' END)",
             params![input.project,input.creator.trim().trim_matches('/'),input.title.trim(),input.part,
                 input.first,input.last,url,confirmation,input.state,schedule,input.notes.trim(),input.confirmed])?;
-        let row = one(&tx, "SELECT * FROM boosty_external_posts WHERE id=?", [tx.last_insert_rowid()])?;
+        let row = one(
+            &tx,
+            "SELECT * FROM boosty_external_posts WHERE id=?",
+            [tx.last_insert_rowid()],
+        )?;
         tx.commit()?;
         Ok(row)
     }
@@ -64,8 +72,13 @@ impl ProjectStore {
         if !reviewed {
             return Err("explicit external publication confirmation required".into());
         }
-        changed(self.conn.execute("UPDATE boosty_external_posts SET confirmation_status='confirmed',
-            confirmed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?",[id])?,
-            "external Boosty post not found")
+        changed(
+            self.conn.execute(
+                "UPDATE boosty_external_posts SET confirmation_status='confirmed',
+            confirmed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                [id],
+            )?,
+            "external Boosty post not found",
+        )
     }
 }

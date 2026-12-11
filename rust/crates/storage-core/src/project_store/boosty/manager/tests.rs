@@ -57,9 +57,19 @@ fn external(url: &str) -> ExternalPost<'_> {
 fn manual_link_requires_owner_confirmation_and_no_active_upload() {
     let mut store = fixture();
     assert!(store.link_boosty_post(2, URL1, true, "published").is_err());
-    assert!(store.link_boosty_post(1, "https://boosty.to/other/posts/abcdef1234", true, "published").is_err());
+    assert!(store
+        .link_boosty_post(
+            1,
+            "https://boosty.to/other/posts/abcdef1234",
+            true,
+            "published"
+        )
+        .is_err());
     store.link_boosty_post(1, URL1, false, "published").unwrap();
-    assert_eq!(store.boosty_post_headers(1, None).unwrap()[0]["status"], "uncertain");
+    assert_eq!(
+        store.boosty_post_headers(1, None).unwrap()[0]["status"],
+        "uncertain"
+    );
     store.link_boosty_post(1, URL1, true, "scheduled").unwrap();
     let headers = store.boosty_post_headers(1, Some(1)).unwrap();
     assert_eq!(headers[0]["status"], "scheduled");
@@ -77,7 +87,9 @@ fn historical_external_post_reserves_url_and_coverage_until_reviewed() {
     assert_eq!(row["confirmation_status"], "linked");
     assert!(store.confirm_boosty_external_post(id, false).is_err());
     assert!(store.link_boosty_post(1, URL1, true, "published").is_err());
-    assert!(store.record_boosty_external_post(&external("https://boosty.to/OWNER/posts/ABCDEF1234")).is_err());
+    assert!(store
+        .record_boosty_external_post(&external("https://boosty.to/OWNER/posts/ABCDEF1234"))
+        .is_err());
     let mut overlap = external(URL2);
     overlap.part = 5;
     overlap.first = 6;
@@ -85,7 +97,10 @@ fn historical_external_post_reserves_url_and_coverage_until_reviewed() {
     overlap.first = 8;
     assert!(store.record_boosty_external_post(&overlap).is_err());
     store.confirm_boosty_external_post(id, true).unwrap();
-    assert_eq!(store.boosty_external_posts(1, Some(1)).unwrap()[0]["confirmation_status"], "confirmed");
+    assert_eq!(
+        store.boosty_external_posts(1, Some(1)).unwrap()[0]["confirmation_status"],
+        "confirmed"
+    );
     assert!(store.boosty_external_posts(1, Some(2)).unwrap().is_empty());
 }
 
@@ -94,13 +109,27 @@ fn reschedule_and_delete_are_local_and_preserve_attempted_journal() {
     let mut store = fixture();
     let now = "2031-01-01T00:00";
     assert!(store.reschedule_boosty_post(1, now, now).is_err());
-    assert!(store.reschedule_boosty_post(2, "2031-01-04T12:00", now).is_err());
-    store.reschedule_boosty_post(1, "2031-01-04T12:00", now).unwrap();
-    assert_eq!(store.boosty_post_headers(1, None).unwrap()[0]["scheduled_at"], "2031-01-04T12:00");
+    assert!(store
+        .reschedule_boosty_post(2, "2031-01-04T12:00", now)
+        .is_err());
+    store
+        .reschedule_boosty_post(1, "2031-01-04T12:00", now)
+        .unwrap();
+    assert_eq!(
+        store.boosty_post_headers(1, None).unwrap()[0]["scheduled_at"],
+        "2031-01-04T12:00"
+    );
     assert!(store.delete_boosty_ready_post(2).is_err());
     assert!(store.delete_boosty_ready_post(3).is_err());
     store.delete_boosty_ready_post(1).unwrap();
-    let count: i64 = store.conn.query_row("SELECT COUNT(*) FROM boosty_post_chapters WHERE boosty_post_id=1", [], |r| r.get(0)).unwrap();
+    let count: i64 = store
+        .conn
+        .query_row(
+            "SELECT COUNT(*) FROM boosty_post_chapters WHERE boosty_post_id=1",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
     assert_eq!(count, 0);
     assert_eq!(store.boosty_post_headers(1, None).unwrap().len(), 2);
 }

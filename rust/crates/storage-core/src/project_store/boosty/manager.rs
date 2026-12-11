@@ -53,7 +53,11 @@ fn link_url(conn: &Connection, post: i64, raw: &str, confirmed: bool) -> Result<
     if row["status"] == "uploading" {
         return Err("cannot change an active Boosty upload".into());
     }
-    if matches!(row["confirmation_method"].as_str(), Some("browser" | "manual")) && !confirmed {
+    if matches!(
+        row["confirmation_method"].as_str(),
+        Some("browser" | "manual")
+    ) && !confirmed
+    {
         return Err("confirmed link requires explicit human confirmation to change".into());
     }
     let creator = row["creator_slug"]
@@ -82,12 +86,28 @@ impl ProjectStore {
         let url = link_url(&tx, post, raw, confirmed)?;
         let status = if confirmed { state } else { "uncertain" };
         let method = if confirmed { "manual" } else { "" };
-        changed(tx.execute("UPDATE boosty_posts SET remote_url=?,status=?,confirmation_method=?,
+        changed(
+            tx.execute(
+                "UPDATE boosty_posts SET remote_url=?,status=?,confirmation_method=?,
             confirmed_at=CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE '' END,updated_at=CURRENT_TIMESTAMP
             WHERE id=? AND status<>'uploading'",
-            params![url,status,method,confirmed,post])?,"Boosty link update lost")?;
-        tx.execute("INSERT INTO boosty_publish_events(boosty_post_id,event,details,remote_url)
-            VALUES(?,'manual_link',?,?)",params![post,if confirmed {"confirmed"} else {"linked_unverified"},url])?;
+                params![url, status, method, confirmed, post],
+            )?,
+            "Boosty link update lost",
+        )?;
+        tx.execute(
+            "INSERT INTO boosty_publish_events(boosty_post_id,event,details,remote_url)
+            VALUES(?,'manual_link',?,?)",
+            params![
+                post,
+                if confirmed {
+                    "confirmed"
+                } else {
+                    "linked_unverified"
+                },
+                url
+            ],
+        )?;
         tx.commit()?;
         Ok(())
     }
@@ -98,22 +118,35 @@ impl ProjectStore {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        changed(tx.execute("UPDATE boosty_posts SET scheduled_at=?,updated_at=CURRENT_TIMESTAMP
-            WHERE id=? AND status IN ('ready','failed') AND remote_url=''",params![when,post])?,
-            "only an unsent local Boosty part can be rescheduled")?;
-        tx.execute("INSERT INTO boosty_publish_events(boosty_post_id,event,details)
-            VALUES(?,'rescheduled',?)",params![post,when])?;
+        changed(
+            tx.execute(
+                "UPDATE boosty_posts SET scheduled_at=?,updated_at=CURRENT_TIMESTAMP
+            WHERE id=? AND status IN ('ready','failed') AND remote_url=''",
+                params![when, post],
+            )?,
+            "only an unsent local Boosty part can be rescheduled",
+        )?;
+        tx.execute(
+            "INSERT INTO boosty_publish_events(boosty_post_id,event,details)
+            VALUES(?,'rescheduled',?)",
+            params![post, when],
+        )?;
         tx.commit()?;
         Ok(())
     }
 
     /// Never erase a journal with a prior upload claim, even after reviewed retry.
     pub fn delete_boosty_ready_post(&mut self, post: i64) -> Result<()> {
-        changed(self.conn.execute("DELETE FROM boosty_posts WHERE id=? AND status='ready'
+        changed(
+            self.conn.execute(
+                "DELETE FROM boosty_posts WHERE id=? AND status='ready'
             AND retry_count=0 AND remote_url='' AND NOT EXISTS(
                 SELECT 1 FROM boosty_publish_events e WHERE e.boosty_post_id=boosty_posts.id
-                AND e.event='uploading')",[post])?,
-            "only a never-attempted ready Boosty part can be deleted")
+                AND e.event='uploading')",
+                [post],
+            )?,
+            "only a never-attempted ready Boosty part can be deleted",
+        )
     }
 }
 
