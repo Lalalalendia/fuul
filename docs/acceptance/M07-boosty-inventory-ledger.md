@@ -1,0 +1,9 @@
+# M07 Boosty inventory and CSV ledger — candidate
+
+The quick book list uses the original metadata aggregation query and does not touch source chapter rows. Detailed coverage uses three bulk queries (ready indices, local reservations and external ranges); the full portfolio has a fixed query count. Details and ledger run against a consistent SQLite read transaction. No translated body is materialized. Ready indices use the original manager's metadata-based chapter_number/toc_order fallback, not HTML parsing; the actual planning path independently validates text and ranges.
+
+Book-wide reservations remain global even if the display is filtered by Boosty account. Active uploads, unverified/legacy links, wrong-creator URLs and malformed confirmed URLs need review; ready/failed with no URL remain queued. This deliberately tightens Python's filtered detail and uploading overview classification. Invalid legacy external ranges fail closed rather than allocating unbounded sets. Fast summary is a metadata-only count matching Python, not confirmation of current remote state. The first free contiguous segment never crosses a reserved chapter; range arithmetic is checked.
+
+CSV ledger preserves the original 14 Russian columns, semicolon delimiter, UTF-8 BOM, CRLF and separate manually linked/program rows, including books without posts. Writes stage atomically via the existing helper. Formula-like cells are prefixed with an apostrophe to avoid spreadsheet injection; this is an intentional export-only difference. Existing destination behavior follows the atomic helper (platform-dependent replacement). No remote requests or mutation. TXT parts export remains separate.
+
+Nine candidate Python/Rust comparisons plus four Rust test functions for ranges, coverage, corrupted intervals and CSV quoting. CI pending. No new dependencies or schema changes.

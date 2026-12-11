@@ -151,6 +151,23 @@ fn ad_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> {
     }
 }
 
+fn boosty_inventory_fixture(store: &ProjectStore, v: &Value) -> Result<Value> {
+    use fuul_source_core::boosty::{compact_chapter_ranges, next_unplanned_chapter_run};
+    let values = || serde_json::from_value::<Vec<i64>>(v["values"].clone());
+    Ok(match text(v, "op")? {
+        "boosty_summary" => json!(store.boosty_book_summaries(v["owner"].as_i64())?),
+        "boosty_overview" => {
+            let mut rows = store.boosty_book_overviews()?;
+            rows.sort_by_key(|r| r["project_id"].as_i64());
+            json!(rows)
+        }
+        "boosty_detail" => store.boosty_book_detail(id(v, "project")?, None)?,
+        "boosty_compact" => json!(compact_chapter_ranges(&values()?)),
+        "boosty_run" => json!(next_unplanned_chapter_run(&values()?)?),
+        _ => return Err("unknown Boosty inventory fixture".into()),
+    })
+}
+
 fn boosty_manager_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> {
     use fuul_storage_core::project_store::boosty::ExternalPost;
     match text(v, "op")? {
@@ -261,6 +278,9 @@ fn execute(store: &mut ProjectStore, v: &Value) -> Result<Value> {
         "reupload_fixture" => reupload_fixture(store, v)?,
         "sync_toc" | "sync_text" => sync_fixture(store, v)?,
         "ad_settings" | "ad_pool" | "ad_counts" | "ad_write" | "ad_bulk" => ad_fixture(store, v)?,
+        "boosty_summary" | "boosty_overview" | "boosty_detail" | "boosty_compact" | "boosty_run" => {
+            boosty_inventory_fixture(store, v)?
+        }
         "boosty_link"
         | "boosty_reschedule"
         | "boosty_delete"
