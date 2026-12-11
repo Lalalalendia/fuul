@@ -35,7 +35,22 @@
     "splitter_stretch": [
       2,
       7
-    ]
+    ],
+    "observed_empty_windows_size": [
+      1364,
+      720
+    ],
+    "observed_environment": {
+      "qt": "6.12.0",
+      "pyqt": "6.12.1",
+      "logical_dpi": 96,
+      "screen": [
+        1024,
+        768
+      ],
+      "style": "windowsvista",
+      "run": 48773988745
+    }
   },
   "account_panel": {
     "title": "Аккаунты Rulate",
@@ -171,11 +186,11 @@
       ],
       [
         "bulk_rulate_chapters_button",
-        "Собрать главы"
+        "Собрать главы (0)"
       ],
       [
         "bulk_rulate_metadata_button",
-        "Собрать жанры и теги"
+        "Собрать жанры и теги (0)"
       ],
       [
         "bulk_rulate_stop_button",
@@ -183,7 +198,7 @@
       ],
       [
         "bulk_ads_button",
-        "Реклама"
+        "Реклама (0)"
       ],
       [
         "bulk_ads_stop_button",
