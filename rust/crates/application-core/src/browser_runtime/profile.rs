@@ -157,5 +157,20 @@ impl Drop for Profile {
     }
 }
 
+/// Explicit first-profile creation. Do not adopt an existing empty or
+/// nonempty directory, and never clean up a possibly valuable partial profile.
+pub(crate) fn initialize_new_profile(path: &Path, account: i64) -> Result<()> {
+    if account <= 0 || !path.is_absolute() {
+        return Err("invalid new browser profile identity".into());
+    }
+    fs::create_dir(path).map_err(|_| "cannot exclusively create new browser profile directory")?;
+    let profile = Profile::acquire_existing(path, account)?;
+    drop(profile);
+    if path.join(".lock").exists() {
+        return Err("new browser profile lock release not confirmed".into());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests;

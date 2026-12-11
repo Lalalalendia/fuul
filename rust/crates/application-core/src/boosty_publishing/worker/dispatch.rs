@@ -6,6 +6,7 @@ use super::{
 };
 use crate::boosty_publishing::{
     controller::{run_boosty_queue, sync_boosty_levels, BoostyRunControl, BoostyStopSignal},
+    onboarding::create_boosty_profile,
     page::Control,
 };
 use chrono::NaiveDateTime;
@@ -77,6 +78,14 @@ fn execute(
         } => visible::inspect(store, &selection, control, config, evidence, emit),
         BoostyOperation::ManualProfile { account_id } => {
             visible::manual(store, account_id, control, config, emit)
+        }
+        BoostyOperation::CreateProfile { creator_slug } => {
+            if control.stopped() {
+                return Ok(BoostyWorkerOutcome::CancelledBeforeStart);
+            }
+            let account_id = create_boosty_profile(store, &config.profiles_root, &creator_slug)
+                .map_err(|e| e.to_string())?;
+            Ok(BoostyWorkerOutcome::ProfileCreated { account_id })
         }
     }
 }

@@ -23,6 +23,10 @@ pub enum BoostyOperation {
     ManualProfile {
         account_id: i64,
     },
+    /// Explicit new account and profile, without opening a browser.
+    CreateProfile {
+        creator_slug: String,
+    },
 }
 
 pub struct BoostyWorkerRequest {
@@ -42,6 +46,9 @@ pub enum BoostyVisibleEnd {
 pub enum BoostyWorkerOutcome {
     Queue(BoostyQueueReport),
     Levels(Vec<Value>),
+    ProfileCreated {
+        account_id: i64,
+    },
     VisibleEnded {
         reason: BoostyVisibleEnd,
         cleanup_warning: Option<String>,

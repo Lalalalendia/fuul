@@ -23,7 +23,7 @@ pub struct BoostyProfile {
     path: PathBuf,
 }
 
-fn owner_id(account: i64) -> BrowserResult<i64> {
+pub(super) fn owner_id(account: i64) -> BrowserResult<i64> {
     if account <= 0 {
         return Err("invalid Boosty account ID".into());
     }

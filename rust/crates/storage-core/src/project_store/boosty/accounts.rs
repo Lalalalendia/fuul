@@ -5,7 +5,14 @@ use crate::{
 };
 use rusqlite::{params, TransactionBehavior};
 use serde_json::Value;
-use std::collections::HashSet;
+use std::{collections::HashSet, path::Path};
+
+fn valid_slug(slug: &str) -> bool {
+    !slug.is_empty()
+        && slug
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+}
 
 impl ProjectStore {
     pub fn boosty_accounts(&self) -> Result<Vec<Value>> {
@@ -21,12 +28,7 @@ impl ProjectStore {
 
     pub fn ensure_boosty_account(&mut self, slug: &str, profile: &str) -> Result<Value> {
         let slug = slug.trim().trim_matches('/');
-        if slug.is_empty()
-            || !slug
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
-            || profile.trim().is_empty()
-        {
+        if !valid_slug(slug) || profile.trim().is_empty() {
             return Err("invalid Boosty creator or profile".into());
         }
         let tx = self
@@ -43,6 +45,47 @@ impl ProjectStore {
         tx.commit()?;
         Ok(row)
     }
+    /// New-account onboarding only. Never change an existing creator's path.
+    /// The callback must exclusively initialize the new local profile marker
+    /// for the assigned ID; it must not open a browser or another DB transaction.
+    /// An initialization failure rolls back the account row. An orphaned
+    /// directory after a filesystem/commit failure requires explicit review.
+    pub fn register_new_boosty_account(
+        &mut self,
+        slug: &str,
+        profile: &str,
+        initialize: impl FnOnce(i64) -> Result<()>,
+    ) -> Result<Value> {
+        let slug = slug.trim().trim_matches('/');
+        if !valid_slug(slug) || !Path::new(profile).is_absolute() {
+            return Err("invalid new Boosty creator or absolute profile path".into());
+        }
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if !one(
+            &tx,
+            "SELECT id FROM boosty_accounts WHERE creator_slug=? COLLATE NOCASE
+            OR profile_dir=? COLLATE NOCASE LIMIT 1",
+            params![slug, profile],
+        )?
+        .is_null()
+        {
+            return Err(
+                "Boosty creator or profile already registered; use existing account".into(),
+            );
+        }
+        tx.execute(
+            "INSERT INTO boosty_accounts(creator_slug,profile_dir) VALUES(?,?)",
+            params![slug, profile],
+        )?;
+        let id = tx.last_insert_rowid();
+        initialize(id)?;
+        let row = one(&tx, "SELECT * FROM boosty_accounts WHERE id=?", [id])?;
+        tx.commit()?;
+        Ok(row)
+    }
+
     pub fn boosty_auth_status(&mut self, id: i64, status: &str) -> Result<()> {
         if !matches!(status, "new" | "authorized" | "auth_required" | "failed") {
             return Err("invalid Boosty auth status".into());
@@ -102,3 +145,6 @@ impl ProjectStore {
         self.boosty_levels(id, true)
     }
 }
+
+#[cfg(test)]
+mod tests;
