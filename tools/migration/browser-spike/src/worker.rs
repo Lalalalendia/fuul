@@ -9,7 +9,7 @@ use std::time::Duration;
 use tempfile::tempdir;
 use tokio::time::timeout;
 
-pub(crate) const MAX_LINE: u64 = 16_384;
+pub(crate) const MAX_LINE: u64 = 1_048_576;
 pub(crate) const PROTOCOL: u64 = 1;
 
 pub(crate) fn validate_origin(origin: &str) -> Result<()> {

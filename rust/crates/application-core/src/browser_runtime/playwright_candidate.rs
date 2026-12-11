@@ -8,6 +8,7 @@ mod wire;
 pub use source::{ChapterRead, SourceLayout};
 
 use self::process::PipeProcess;
+use fuul_storage_core::project_store::ProjectStore;
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -15,6 +16,7 @@ type Result<T> = std::result::Result<T, String>;
 
 pub struct CandidateWorker {
     process: PipeProcess,
+    origin: String,
     next_id: u64,
     poisoned: bool,
 }
@@ -30,6 +32,7 @@ impl CandidateWorker {
         }
         Ok(Self {
             process,
+            origin: origin.to_owned(),
             next_id: 1,
             poisoned: false,
         })
@@ -65,5 +68,84 @@ impl CandidateWorker {
             return Err("browser worker shutdown not confirmed".into());
         }
         self.process.finish()
+    }
+}
+
+impl CandidateWorker {
+    /// Only the fixed synthetic chapter routes are available in protocol v1.
+    /// No source URL, authenticated account, or existing database is accepted.
+    pub fn read_fixture_chapter(
+        &mut self,
+        layout: SourceLayout,
+        chapter: u32,
+    ) -> Result<ChapterRead> {
+        if !(1..=9).contains(&chapter) {
+            return Err("invalid source fixture chapter".into());
+        }
+        let receipt = self.exchange(json!({
+            "op":"source_chapter",
+            "site":layout.name(),
+            "chapter":chapter
+        }))?;
+        ChapterRead::decode(receipt).inspect_err(|_| self.poisoned = true)
+    }
+}
+
+impl CandidateWorker {
+    /// Fixture-only collection into an exclusively owned local database.
+    /// The binding and every chapter identity derive from the same fixture
+    /// origin. Existing rows are preserved by the storage transaction.
+    pub fn collect_fixture_source(
+        &mut self,
+        store: &mut ProjectStore,
+        source: i64,
+        layout: SourceLayout,
+        chapters: &[u32],
+    ) -> Result<Value> {
+        let indexes = chapters
+            .iter()
+            .copied()
+            .collect::<std::collections::BTreeSet<_>>();
+        if indexes.len() != chapters.len() || indexes.iter().any(|n| !(1..=9).contains(n)) {
+            return Err("invalid or duplicate source fixture indexes".into());
+        }
+        let url = format!("{}/source/{}", self.origin, layout.name());
+        let domain = format!("{}.com", layout.name());
+        let binding = store.get_source(source).map_err(|e| e.to_string())?;
+        if binding["source_url"] != url
+            || binding["domain"] != domain
+            || !binding["catalog_kind"].is_null()
+        {
+            return Err("source fixture binding changed".into());
+        }
+        let mut items = Vec::new();
+        let mut ready = Vec::new();
+        let mut unavailable = Vec::new();
+        for chapter in chapters {
+            match self.read_fixture_chapter(layout, *chapter)? {
+                ChapterRead::Ready(text) => {
+                    ready.push(i64::from(*chapter));
+                    items.push(json!({
+                        "chapter_index":chapter,
+                        "chapter_title":format!("Fixture chapter {chapter}"),
+                        "chapter_url":format!("{url}/{chapter}"),
+                        "source_text":text
+                    }));
+                }
+                ChapterRead::Unavailable { .. } => unavailable.push(*chapter),
+            }
+        }
+        let inserted = store
+            .append_missing_source_chapters(source, &url, &domain, &items)
+            .map_err(|e| e.to_string())?;
+        let preserved = ready
+            .iter()
+            .filter(|index| !inserted.contains(index))
+            .copied()
+            .collect::<Vec<_>>();
+        Ok(json!({
+            "ready":ready,"inserted":inserted,"preserved":preserved,
+            "unavailable":unavailable
+        }))
     }
 }

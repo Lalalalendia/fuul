@@ -4,7 +4,7 @@ use std::io::{BufRead, Read};
 
 type Result<T> = std::result::Result<T, String>;
 
-pub(super) const MAX_LINE: u64 = 16_384;
+pub(super) const MAX_LINE: u64 = 1_048_576;
 
 pub(super) fn validate_origin(origin: &str) -> Result<()> {
     let port = origin

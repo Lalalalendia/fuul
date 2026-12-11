@@ -101,6 +101,9 @@ def source_fixture(path):
         return 200, title + "<body>" + script + "</body>"
     if chapter == "8":
         return 200, title + "<p>Other page content</p>"
+    if chapter == "9":
+        long_text = "\u957f\u7bc7\u6b63\u6587\u3002" * 4096
+        return 200, title + f"<div {attr}>{long_text}</div>"
     return None
 
 

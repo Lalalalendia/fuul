@@ -1,6 +1,7 @@
 //! Typed source read contract for controlled local source-layout fixtures.
-use super::{CandidateWorker, Result};
 use serde_json::{json, Value};
+
+type Result<T> = std::result::Result<T, String>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourceLayout {
@@ -19,7 +20,7 @@ impl SourceLayout {
         }
     }
 
-    fn name(self) -> &'static str {
+    pub(super) fn name(self) -> &'static str {
         match self {
             Self::Shuba => "69shuba",
             Self::Kanshu101 => "101kanshu",
@@ -52,10 +53,13 @@ impl ChapterRead {
         }
     }
 
-    fn decode(value: Value) -> Result<Self> {
+    pub(super) fn decode(value: Value) -> Result<Self> {
         let status = value["status"].as_u64().ok_or("missing source status")?;
         let reason = value["outcome"].as_str().ok_or("missing source outcome")?;
-        if value.as_object().is_none_or(|object| object.len() != 3) {
+        if value
+            .as_object()
+            .is_none_or(|object| object.len() != 3 || !object.contains_key("text"))
+        {
             return Err("invalid source receipt fields".into());
         }
         match (status, reason, value["text"].as_str()) {
@@ -76,26 +80,6 @@ impl ChapterRead {
             }),
             _ => Err("unconfirmed source content".into()),
         }
-    }
-}
-
-impl CandidateWorker {
-    /// Only the fixed synthetic chapter routes are available in protocol v1.
-    /// No source URL, authenticated account, or existing database is accepted.
-    pub fn read_fixture_chapter(
-        &mut self,
-        layout: SourceLayout,
-        chapter: u32,
-    ) -> Result<ChapterRead> {
-        if !(1..=8).contains(&chapter) {
-            return Err("invalid source fixture chapter".into());
-        }
-        let receipt = self.exchange(json!({
-            "op":"source_chapter",
-            "site":layout.name(),
-            "chapter":chapter
-        }))?;
-        ChapterRead::decode(receipt).inspect_err(|_| self.poisoned = true)
     }
 }
 
@@ -121,6 +105,7 @@ mod tests {
             json!({"status":403,"outcome":"ready","text":"Not a chapter"}),
             json!({"status":200,"outcome":"verification","text":"Not a chapter"}),
             json!({"status":200,"outcome":"empty"}),
+            json!({"status":200,"outcome":"empty","other":null}),
             json!({"status":200,"outcome":"ready","text":"x","extra":true}),
         ] {
             assert!(ChapterRead::decode(value).is_err());

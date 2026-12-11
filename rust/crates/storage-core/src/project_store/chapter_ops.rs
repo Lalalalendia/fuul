@@ -221,6 +221,65 @@ impl ProjectStore {
         tx.commit()?;
         Ok(chapters.len())
     }
+    /// Append confirmed source text without altering any existing row, including
+    /// failed placeholders, edits, translations, or publication metadata.
+    /// The caller must own the offline profile and establish chapter identity.
+    /// Validate the selected source and reject external-catalog bindings in the
+    /// same transaction as the inserts. Existing replacement APIs are unchanged.
+    pub fn append_missing_source_chapters(
+        &mut self,
+        source: i64,
+        expected_url: &str,
+        expected_domain: &str,
+        chapters: &[Value],
+    ) -> Result<Vec<i64>> {
+        require_id(source)?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let (url, domain, toc): (String, String, i64) = tx
+            .query_row(
+                "SELECT source_url,domain,toc_count FROM project_sources ps WHERE id=? AND NOT EXISTS (SELECT 1 FROM project_source_catalog_links WHERE project_source_id=ps.id)",
+                [source],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?
+            .ok_or("source binding missing or externally managed")?;
+        if url != expected_url || domain != expected_domain || toc <= 0 {
+            return Err("source binding changed".into());
+        }
+        let mut seen = BTreeSet::new();
+        let mut inserted = Vec::new();
+        for item in chapters {
+            let idx = index(item)?;
+            let chapter_url = field(item, "chapter_url");
+            let text = source_text(&domain, field(item, "source_text"));
+            if idx > toc
+                || !seen.insert(idx)
+                || clean(chapter_url).is_empty()
+                || clean(&text).is_empty()
+            {
+                return Err("invalid confirmed source chapter".into());
+            }
+            let rows = tx.execute(
+                "INSERT INTO source_chapters(project_source_id,chapter_index,chapter_title,chapter_url,source_text,text_len,parse_status,parse_error) VALUES(?,?,?,?,?,?,'saved','') ON CONFLICT(project_source_id,chapter_index) DO NOTHING",
+                params![
+                    source,
+                    idx,
+                    field(item, "chapter_title"),
+                    chapter_url,
+                    text,
+                    text.chars().count() as i64
+                ],
+            )?;
+            if rows == 1 {
+                inserted.push(idx);
+            }
+        }
+        tx.commit()?;
+        Ok(inserted)
+    }
+
     pub fn chapters_range(
         &self,
         source: i64,
