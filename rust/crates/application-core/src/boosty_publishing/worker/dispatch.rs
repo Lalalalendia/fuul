@@ -1,5 +1,6 @@
 //! Dispatch real native operations using a connection opened on the worker.
 use super::{
+    journal::Journal,
     model::{BoostyOperation, BoostyWorkerEvent, BoostyWorkerOutcome, BoostyWorkerRequest},
     visible,
 };
@@ -23,22 +24,42 @@ pub(super) fn run(
     }
     let mut store = ProjectStore::open_existing(&request.database)
         .map_err(|e| format!("cannot open existing Boosty database: {e}"))?;
+    let mut journal = Some(Journal::start(&request.database, &request.operation)?);
+    if let Some(log) = &journal {
+        let _ = events.send(BoostyWorkerEvent::JournalOpened(log.path().to_path_buf()));
+    }
+    let outcome = execute(&mut store, request, &control, &mut |event| {
+        if let Some(log) = &mut journal {
+            if log.progress(&event).is_err() {
+                journal = None;
+                let _ = events.send(BoostyWorkerEvent::JournalWarning);
+            }
+        }
+        let _ = events.send(event);
+    });
+    if let Some(mut log) = journal {
+        if log.finish(&outcome).is_err() {
+            let _ = events.send(BoostyWorkerEvent::JournalWarning);
+        }
+    }
+    outcome
+}
+
+fn execute(
+    store: &mut ProjectStore,
+    request: BoostyWorkerRequest,
+    control: &dyn Control,
+    emit: &mut impl FnMut(BoostyWorkerEvent),
+) -> Result<BoostyWorkerOutcome, String> {
     let config = request.browser;
     match request.operation {
         BoostyOperation::Publish {
             selection,
             evidence,
         } => {
-            let report = run_boosty_queue(
-                &mut store,
-                &selection,
-                &control,
-                config,
-                evidence,
-                |event| {
-                    let _ = events.send(BoostyWorkerEvent::Queue(event));
-                },
-            )
+            let report = run_boosty_queue(store, &selection, control, config, evidence, |event| {
+                emit(BoostyWorkerEvent::Queue(event))
+            })
             .map_err(|e| e.to_string())?;
             Ok(BoostyWorkerOutcome::Queue(report))
         }
@@ -46,16 +67,16 @@ pub(super) fn run(
             account_id,
             evidence,
         } => {
-            let levels = sync_boosty_levels(&mut store, account_id, &control, config, evidence)
+            let levels = sync_boosty_levels(store, account_id, control, config, evidence)
                 .map_err(|e| e.to_string())?;
             Ok(BoostyWorkerOutcome::Levels(levels))
         }
         BoostyOperation::InspectForm {
             selection,
             evidence,
-        } => visible::inspect(&store, &selection, &control, config, evidence, events),
+        } => visible::inspect(store, &selection, control, config, evidence, emit),
         BoostyOperation::ManualProfile { account_id } => {
-            visible::manual(&store, account_id, &control, config, events)
+            visible::manual(store, account_id, control, config, emit)
         }
     }
 }

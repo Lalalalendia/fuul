@@ -34,10 +34,12 @@ pub fn run_boosty_queue(
     evidence: BoostyDomEvidence,
     mut emit: impl FnMut(BoostyQueueEvent),
 ) -> Result<BoostyQueueReport> {
-    let ids = store.select_boosty_queue(
+    let now = control.local_now().format("%Y-%m-%dT%H:%M:%S").to_string();
+    let ids = store.select_boosty_queue_at(
         selection.project_id,
         selection.account_id,
         &selection.post_ids,
+        &now,
     )?;
     evidence.validate()?;
     let profile = profile(store, selection.account_id)?;

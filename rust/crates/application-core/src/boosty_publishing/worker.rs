@@ -1,5 +1,6 @@
 //! GUI-facing worker slot: synchronous browser and database stay off the UI thread.
 mod dispatch;
+mod journal;
 mod model;
 mod visible;
 
