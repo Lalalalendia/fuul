@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 const SUBMIT: &str = r#"[data-test-id="COMMON_BLOGPOST_BLOGPOSTFORM:PUBLISH_BUTTON"]"#;
 
 impl BoostyDomEvidence {
-    pub(super) fn validate(&self) -> BrowserResult<()> {
+    pub(in crate::boosty_publishing) fn validate(&self) -> BrowserResult<()> {
         for selector in [
             self.owner_link,
             self.post_root,
@@ -30,7 +30,7 @@ impl BoostyDomEvidence {
 }
 
 impl BoostyForm<'_> {
-    pub(super) fn observe_identity(
+    pub(in crate::boosty_publishing) fn observe_identity(
         &self,
         creator: &str,
         owner_link: &str,

@@ -36,6 +36,22 @@ pub enum Outcome<'a> {
 }
 impl ProjectStore {
     pub fn claim_boosty_post(&mut self, id: i64, account: i64) -> Result<Claim> {
+        self.claim_boosty(id, None, account)
+    }
+
+    pub fn claim_boosty_post_for_project(
+        &mut self,
+        id: i64,
+        project: i64,
+        account: i64,
+    ) -> Result<Claim> {
+        if project <= 0 {
+            return Err("invalid Boosty project scope".into());
+        }
+        self.claim_boosty(id, Some(project), account)
+    }
+
+    fn claim_boosty(&mut self, id: i64, project: Option<i64>, account: i64) -> Result<Claim> {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -45,7 +61,11 @@ impl ProjectStore {
             LEFT JOIN boosty_subscription_levels l ON l.id=p.subscription_level_id WHERE p.id=?",
             [id],
         )?;
-        if row["account_id"] != account || row["status"] != "ready" || row["remote_url"] != "" {
+        if project.is_some_and(|p| row["project_id"] != p)
+            || row["account_id"] != account
+            || row["status"] != "ready"
+            || row["remote_url"] != ""
+        {
             return Err("Boosty post not eligible for upload".into());
         }
         let creator = one(
