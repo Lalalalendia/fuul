@@ -1,0 +1,244 @@
+{
+  "schema": 1,
+  "python_baseline": "1d137e2da8e8ede685e4194e6a45670ecd29a3a5",
+  "window": {
+    "title": "Full Cycle App",
+    "requested_size": [
+      1060,
+      720
+    ],
+    "top_tabs": [
+      "Книги",
+      "Аккаунты + проекты",
+      "Erolate",
+      "Сеть переводов"
+    ],
+    "initial_tab": 0,
+    "root_margins": [
+      8,
+      8,
+      8,
+      8
+    ],
+    "root_spacing": 8,
+    "account_tab_margins": [
+      4,
+      4,
+      4,
+      4
+    ],
+    "account_panel_width": [
+      260,
+      420
+    ],
+    "splitter_orientation": "Horizontal",
+    "splitter_stretch": [
+      2,
+      7
+    ]
+  },
+  "account_panel": {
+    "title": "Аккаунты Rulate",
+    "margins": [
+      4,
+      4,
+      4,
+      4
+    ],
+    "spacing": 6,
+    "actions": [
+      [
+        "add_button",
+        "➕"
+      ],
+      [
+        "authorize_button",
+        "🌐"
+      ],
+      [
+        "sync_button",
+        "🔄"
+      ],
+      [
+        "books_button",
+        "📚"
+      ],
+      [
+        "sources_button",
+        "🔗"
+      ],
+      [
+        "source_toc_button",
+        "📖"
+      ],
+      [
+        "full_sync_button",
+        "⚡"
+      ],
+      [
+        "delete_button",
+        "🗑️"
+      ]
+    ],
+    "headers": [
+      "ID",
+      "Логин",
+      "Проектов",
+      "Статус"
+    ],
+    "hidden_columns": [
+      0
+    ],
+    "selection": "SingleSelection",
+    "selection_behavior": "SelectRows",
+    "edit_triggers": "NoEditTriggers",
+    "resize_modes": {
+      "1": "Stretch",
+      "2": "ResizeToContents",
+      "3": "ResizeToContents"
+    }
+  },
+  "projects": {
+    "panel_margins": [
+      4,
+      4,
+      4,
+      4
+    ],
+    "panel_spacing": 8,
+    "toolbar": [
+      [
+        "projects_context_label",
+        null
+      ],
+      [
+        "label",
+        "Показывать:"
+      ],
+      [
+        "project_filter_active",
+        "Активные"
+      ],
+      [
+        "project_filter_completed",
+        "Завершённые"
+      ],
+      [
+        "project_filter_archive",
+        "Архив"
+      ],
+      [
+        "stretch",
+        null
+      ],
+      [
+        "claim_legacy_project_button",
+        "⚠ Привязать старый проект…"
+      ],
+      [
+        "auto_mode_button",
+        "🤖 Авторежим"
+      ],
+      [
+        "auto_log_button",
+        "📜 Автолог"
+      ],
+      [
+        "statistics_button",
+        "📊 Статистика"
+      ],
+      [
+        "boosty_button",
+        "Boosty"
+      ],
+      [
+        "settings_button",
+        "⚙"
+      ],
+      [
+        "delete_selected_projects_button",
+        "🗑 Удалить"
+      ],
+      [
+        "add_project_button",
+        "➕ Добавить проект"
+      ]
+    ],
+    "bulk_toolbar": [
+      [
+        "label",
+        "Выделенные книги:"
+      ],
+      [
+        "bulk_rulate_chapters_button",
+        "Собрать главы"
+      ],
+      [
+        "bulk_rulate_metadata_button",
+        "Собрать жанры и теги"
+      ],
+      [
+        "bulk_rulate_stop_button",
+        "Остановить сбор"
+      ],
+      [
+        "bulk_ads_button",
+        "Реклама"
+      ],
+      [
+        "bulk_ads_stop_button",
+        "Стоп рекламы"
+      ],
+      [
+        "stretch",
+        null
+      ],
+      [
+        "export_account_metadata_button",
+        "Экспорт метаданных"
+      ]
+    ],
+    "headers": [
+      "ID",
+      "Книга",
+      "Обложка",
+      "Глав",
+      "ID на Rulate",
+      "Источник",
+      "Переведено",
+      "Запас",
+      "Готовность",
+      "Закладки"
+    ],
+    "selection": "ExtendedSelection",
+    "selection_behavior": "SelectRows",
+    "edit_triggers": "NoEditTriggers",
+    "resize_modes": [
+      "ResizeToContents",
+      "Stretch",
+      "ResizeToContents",
+      "ResizeToContents",
+      "ResizeToContents",
+      "ResizeToContents",
+      "ResizeToContents",
+      "ResizeToContents",
+      "ResizeToContents",
+      "ResizeToContents"
+    ],
+    "sort_column": 4,
+    "sort_order": "DescendingOrder",
+    "filter_defaults": [
+      true,
+      true,
+      true
+    ],
+    "settings_width": 38,
+    "progress_width": 220
+  },
+  "source_paths": [
+    "src/full_cycle_app/ui/main_window/shell.py",
+    "src/full_cycle_app/accounts/ui/rulate.py",
+    "src/full_cycle_app/projects/ui/table_model.py",
+    "src/full_cycle_app/ui/main_window/projects.py"
+  ]
+}
