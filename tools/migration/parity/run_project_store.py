@@ -130,6 +130,15 @@ def boosty_fixture(store,v):
     if op=="boosty_delete":return store.delete_boosty_ready_post(v["post"])
     if op=="boosty_external":return store.record_boosty_external_post(project_id=v["project"],creator_slug=v["slug"],remote_url=v["url"],title=v["title"],part_number=v["part"],first_chapter_index=v["first"],last_chapter_index=v["last"],confirmation_status="confirmed" if v["confirmed"] else "linked",publication_state=v["state"],scheduled_at=v.get("when",""))
     if op=="boosty_external_confirm":return store.confirm_boosty_external_post(v["external"])
+    if op=="boosty_summary":return store.list_boosty_book_summaries(v.get("owner"))
+    if op=="boosty_overview":return sorted(store.list_boosty_book_overviews(),key=lambda row:row["project_id"])
+    if op=="boosty_detail":return store.get_boosty_book_detail(v["project"])
+    if op=="boosty_compact":
+        from full_cycle_app.boosty.manager import compact_chapter_ranges
+        return compact_chapter_ranges(v["values"])
+    if op=="boosty_run":
+        from full_cycle_app.boosty.manager import next_unplanned_chapter_run
+        return list(next_unplanned_chapter_run({"not_planned":v["values"]}))
     if op=="boosty_headers":return store.list_boosty_post_headers(v["project"],account_id=v.get("account"))
     if op=="boosty_external_list":return store.list_boosty_external_posts(v["project"],account_id=v.get("account"))
     raise ValueError(op)
@@ -410,6 +419,17 @@ def main():
             dict(op="boosty_delete",post=3),
             dict(op="boosty_delete",post=1),
             dict(op="boosty_headers",project=project,account=1),
+        ])
+        commands.extend([
+            dict(op="boosty_summary"),
+            dict(op="boosty_summary",owner=account),
+            dict(op="boosty_summary",owner=999999),
+            dict(op="boosty_overview"),
+            dict(op="boosty_detail",project=project),
+            dict(op="boosty_compact",values=[4,3,1,9,10,10,0,-1]),
+            dict(op="boosty_compact",values=[]),
+            dict(op="boosty_run",values=[9,1,3,2,1]),
+            dict(op="boosty_run",values=[]),
         ])
         expected=[];store=ProjectStore(py)
         for command in commands:
