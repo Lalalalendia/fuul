@@ -54,10 +54,19 @@ mod tests {
 
     #[test]
     fn ranges_deduplicate_and_stop_at_gaps_without_overflow() {
-        assert_eq!(compact_chapter_ranges(&[4, 3, 1, 9, 10, 10]), "1, 3–4, 9–10");
+        assert_eq!(
+            compact_chapter_ranges(&[4, 3, 1, 9, 10, 10]),
+            "1, 3–4, 9–10"
+        );
         assert_eq!(compact_chapter_ranges(&[0, -1]), "—");
-        assert_eq!(next_unplanned_chapter_run(&[9, 1, 3, 2, 1]).unwrap(), (1, 3, 1));
-        assert_eq!(next_unplanned_chapter_run(&[i64::MAX]).unwrap(), (i64::MAX, i64::MAX, 0));
+        assert_eq!(
+            next_unplanned_chapter_run(&[9, 1, 3, 2, 1]).unwrap(),
+            (1, 3, 1)
+        );
+        assert_eq!(
+            next_unplanned_chapter_run(&[i64::MAX]).unwrap(),
+            (i64::MAX, i64::MAX, 0)
+        );
         assert!(next_unplanned_chapter_run(&[]).is_err());
     }
 }

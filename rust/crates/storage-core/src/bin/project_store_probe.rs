@@ -278,9 +278,8 @@ fn execute(store: &mut ProjectStore, v: &Value) -> Result<Value> {
         "reupload_fixture" => reupload_fixture(store, v)?,
         "sync_toc" | "sync_text" => sync_fixture(store, v)?,
         "ad_settings" | "ad_pool" | "ad_counts" | "ad_write" | "ad_bulk" => ad_fixture(store, v)?,
-        "boosty_summary" | "boosty_overview" | "boosty_detail" | "boosty_compact" | "boosty_run" => {
-            boosty_inventory_fixture(store, v)?
-        }
+        "boosty_summary" | "boosty_overview" | "boosty_detail" | "boosty_compact"
+        | "boosty_run" => boosty_inventory_fixture(store, v)?,
         "boosty_link"
         | "boosty_reschedule"
         | "boosty_delete"

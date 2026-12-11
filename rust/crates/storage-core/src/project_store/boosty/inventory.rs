@@ -49,11 +49,19 @@ impl ProjectStore {
             return Err("unknown Boosty book".into());
         }
         if let Some(id) = account {
-            if one(&self.conn, "SELECT id FROM boosty_accounts WHERE id=?", [id])?.is_null() {
+            if one(
+                &self.conn,
+                "SELECT id FROM boosty_accounts WHERE id=?",
+                [id],
+            )?
+            .is_null()
+            {
                 return Err("unknown Boosty account".into());
             }
         }
-        let inventory = load(&self.conn, Some(project))?.remove(&project).unwrap_or_default();
+        let inventory = load(&self.conn, Some(project))?
+            .remove(&project)
+            .unwrap_or_default();
         let mut detail = inventory.detail(project);
         detail["post_rows"] = json!(self.boosty_post_headers(project, account)?);
         detail["external_rows"] = json!(self.boosty_external_posts(project, account)?);
@@ -65,10 +73,16 @@ impl ProjectStore {
         let tx = self.conn.unchecked_transaction()?;
         let books = queries::summaries(&tx, None)?;
         let mut inventories = load(&tx, None)?;
-        let result = books.iter().map(|book| {
-            let pid = book["project_id"].as_i64().ok_or("invalid project ID")?;
-            Ok(inventories.remove(&pid).unwrap_or_default().overview(book, pid))
-        }).collect::<Result<Vec<_>>>()?;
+        let result = books
+            .iter()
+            .map(|book| {
+                let pid = book["project_id"].as_i64().ok_or("invalid project ID")?;
+                Ok(inventories
+                    .remove(&pid)
+                    .unwrap_or_default()
+                    .overview(book, pid))
+            })
+            .collect::<Result<Vec<_>>>()?;
         tx.commit()?;
         Ok(result)
     }

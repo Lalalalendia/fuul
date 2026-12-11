@@ -33,10 +33,18 @@ impl Inventory {
     }
 
     pub(super) fn local(&mut self, row: &Value) -> Result<()> {
-        let index = row["chapter_index"].as_i64().filter(|n| *n > 0).ok_or("invalid reserved chapter index")?;
+        let index = row["chapter_index"]
+            .as_i64()
+            .filter(|n| *n > 0)
+            .ok_or("invalid reserved chapter index")?;
         let state = field(row, "status");
         let status = match state {
-            "published" | "scheduled" if matches!(field(row, "confirmation_method"), "browser" | "manual") && remote_valid(row) => state,
+            "published" | "scheduled"
+                if matches!(field(row, "confirmation_method"), "browser" | "manual")
+                    && remote_valid(row) =>
+            {
+                state
+            }
             "ready" | "failed" if field(row, "remote_url").is_empty() => state,
             _ => "uncertain",
         };
@@ -45,8 +53,14 @@ impl Inventory {
     }
 
     pub(super) fn external(&mut self, row: &Value) -> Result<()> {
-        let first = row["first_chapter_index"].as_i64().filter(|n| *n > 0).ok_or("invalid external chapter start")?;
-        let last = row["last_chapter_index"].as_i64().filter(|n| *n >= first && *n - first <= 2_000).ok_or("invalid external chapter end")?;
+        let first = row["first_chapter_index"]
+            .as_i64()
+            .filter(|n| *n > 0)
+            .ok_or("invalid external chapter start")?;
+        let last = row["last_chapter_index"]
+            .as_i64()
+            .filter(|n| *n >= first && *n - first <= 2_000)
+            .ok_or("invalid external chapter end")?;
         let state = field(row, "publication_state");
         let status = if field(row, "confirmation_status") == "confirmed"
             && matches!(state, "published" | "scheduled")
@@ -61,11 +75,18 @@ impl Inventory {
     }
 
     fn not_on_boosty(&self) -> Vec<i64> {
-        self.ready.iter().copied().filter(|i| !self.published.contains(i) && !self.scheduled.contains(i)).collect()
+        self.ready
+            .iter()
+            .copied()
+            .filter(|i| !self.published.contains(i) && !self.scheduled.contains(i))
+            .collect()
     }
 
     fn not_planned(&self) -> Vec<i64> {
-        self.not_on_boosty().into_iter().filter(|i| !self.queued.contains(i) && !self.review.contains(i)).collect()
+        self.not_on_boosty()
+            .into_iter()
+            .filter(|i| !self.queued.contains(i) && !self.review.contains(i))
+            .collect()
     }
 
     pub(super) fn detail(&self, project: i64) -> Value {
@@ -77,7 +98,11 @@ impl Inventory {
     }
 
     pub(super) fn overview(&self, book: &Value, pid: i64) -> Value {
-        let title = book["title"].as_str().filter(|s| !s.is_empty()).map(str::to_owned).unwrap_or_else(|| format!("Книга {pid}"));
+        let title = book["title"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| format!("Книга {pid}"));
         json!({
             "project_id":pid,"title":title,"rulate_book_id":book["rulate_book_id"],
             "available_chapters":self.ready.len(),"planned":self.queued.len(),

@@ -4,9 +4,7 @@ use std::io::Write;
 
 fn cell(raw: &str) -> String {
     let mut value = raw.to_owned();
-    if raw.starts_with(['\t', '\r', '\n'])
-        || raw.trim_start().starts_with(['=', '+', '-', '@'])
-    {
+    if raw.starts_with(['\t', '\r', '\n']) || raw.trim_start().starts_with(['=', '+', '-', '@']) {
         value.insert(0, '\'');
     }
     if value.contains([';', '"', '\r', '\n']) {
@@ -16,7 +14,10 @@ fn cell(raw: &str) -> String {
     }
 }
 
-pub(super) fn row<'a>(out: &mut impl Write, values: impl IntoIterator<Item = &'a str>) -> Result<()> {
+pub(super) fn row<'a>(
+    out: &mut impl Write,
+    values: impl IntoIterator<Item = &'a str>,
+) -> Result<()> {
     let line = values.into_iter().map(cell).collect::<Vec<_>>().join(";");
     out.write_all(line.as_bytes())?;
     out.write_all(b"\r\n")?;
@@ -30,7 +31,14 @@ mod tests {
     #[test]
     fn quoting_and_formula_neutralization_preserve_plain_metadata() {
         let mut out = Vec::new();
-        row(&mut out, ["Книга", "a;b", "quote \"x\"", "line\nnext", "=1+1"]).unwrap();
-        assert_eq!(String::from_utf8(out).unwrap(), "Книга;\"a;b\";\"quote \"\"x\"\"\";\"line\nnext\";'=1+1\r\n");
+        row(
+            &mut out,
+            ["Книга", "a;b", "quote \"x\"", "line\nnext", "=1+1"],
+        )
+        .unwrap();
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "Книга;\"a;b\";\"quote \"\"x\"\"\";\"line\nnext\";'=1+1\r\n"
+        );
     }
 }

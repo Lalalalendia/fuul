@@ -4,12 +4,26 @@ mod csv;
 use crate::{project_store::ProjectStore, Result};
 use fuul_source_core::file_identity::atomic_output;
 use serde_json::Value;
-use std::{io::{BufWriter, Write}, path::Path};
+use std::{
+    io::{BufWriter, Write},
+    path::Path,
+};
 
 const FIELDS: [&str; 14] = [
-    "Книга", "Аккаунт Rulate", "Rulate ID", "Готовых глав",
-    "Не подтверждено на Boosty", "Часть", "Главы", "Заголовок", "Статус",
-    "Дата", "Ссылка на Boosty", "Источник", "Подтверждение", "Ошибка / комментарий",
+    "Книга",
+    "Аккаунт Rulate",
+    "Rulate ID",
+    "Готовых глав",
+    "Не подтверждено на Boosty",
+    "Часть",
+    "Главы",
+    "Заголовок",
+    "Статус",
+    "Дата",
+    "Ссылка на Boosty",
+    "Источник",
+    "Подтверждение",
+    "Ошибка / комментарий",
 ];
 
 fn field(row: &Value, key: &str) -> String {
@@ -22,15 +36,25 @@ fn field(row: &Value, key: &str) -> String {
 
 fn base(book: &Value, detail: &Value) -> Vec<String> {
     vec![
-        field(book, "title"), field(book, "rulate_account"), field(book, "rulate_book_id"),
+        field(book, "title"),
+        field(book, "rulate_account"),
+        field(book, "rulate_book_id"),
         detail["ready"].as_array().map_or(0, Vec::len).to_string(),
-        detail["not_on_boosty"].as_array().map_or(0, Vec::len).to_string(),
+        detail["not_on_boosty"]
+            .as_array()
+            .map_or(0, Vec::len)
+            .to_string(),
     ]
 }
 
 fn post_fields(post: &Value, external: bool) -> Vec<String> {
     let (state, method, origin, comment) = if external {
-        ("publication_state", "confirmation_status", "Добавлено вручную", "notes")
+        (
+            "publication_state",
+            "confirmation_status",
+            "Добавлено вручную",
+            "notes",
+        )
     } else {
         ("status", "confirmation_method", "Программа", "last_error")
     };
@@ -44,9 +68,18 @@ fn post_fields(post: &Value, external: bool) -> Vec<String> {
     }
     vec![
         field(post, "part_number"),
-        format!("{}–{}", field(post, "first_chapter_index"), field(post, "last_chapter_index")),
-        field(post, "title"), status, field(post, "scheduled_at"), field(post, "remote_url"),
-        origin.into(), confirmation, field(post, comment),
+        format!(
+            "{}–{}",
+            field(post, "first_chapter_index"),
+            field(post, "last_chapter_index")
+        ),
+        field(post, "title"),
+        status,
+        field(post, "scheduled_at"),
+        field(post, "remote_url"),
+        origin.into(),
+        confirmation,
+        field(post, comment),
     ]
 }
 
@@ -72,8 +105,16 @@ fn write_book(out: &mut impl Write, book: &Value, detail: &Value) -> Result<usiz
 
 impl ProjectStore {
     /// Filter by Rulate owner, not the shared Boosty creator. No post body read.
-    pub fn export_boosty_ledger(&self, target: &Path, rulate_account: Option<i64>) -> Result<usize> {
-        if !target.extension().and_then(|s| s.to_str()).is_some_and(|s| s.eq_ignore_ascii_case("csv")) {
+    pub fn export_boosty_ledger(
+        &self,
+        target: &Path,
+        rulate_account: Option<i64>,
+    ) -> Result<usize> {
+        if !target
+            .extension()
+            .and_then(|s| s.to_str())
+            .is_some_and(|s| s.eq_ignore_ascii_case("csv"))
+        {
             return Err("choose a .csv destination".into());
         }
         let tx = self.conn.unchecked_transaction()?;
@@ -84,7 +125,9 @@ impl ProjectStore {
             out.write_all(b"\xef\xbb\xbf")?;
             csv::row(&mut out, FIELDS)?;
             for book in &books {
-                let pid = book["project_id"].as_i64().ok_or("invalid ledger project")?;
+                let pid = book["project_id"]
+                    .as_i64()
+                    .ok_or("invalid ledger project")?;
                 let detail = self.detail_in_snapshot(pid, None)?;
                 count += write_book(&mut out, book, &detail)?;
             }
