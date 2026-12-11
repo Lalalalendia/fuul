@@ -1,4 +1,4 @@
-use super::{account_projects, accounts};
+use super::{account_projects, accounts, unassigned_project_count};
 use rusqlite::Connection;
 use serde_json::json;
 use std::{
@@ -32,8 +32,8 @@ fn scoped_projection_preserves_counts_source_ranking_and_unknown_bookmarks() {
     let db = f.0.join("projects.sqlite3");
     let conn = Connection::open(&db).unwrap();
     conn.execute_batch(r#"
-        CREATE TABLE rulate_accounts(id INTEGER PRIMARY KEY,login TEXT,site_user_id INTEGER,private_token TEXT);
-        INSERT INTO rulate_accounts VALUES(1,'first',101,'private'),(2,'second',102,'private');
+        CREATE TABLE rulate_accounts(id INTEGER PRIMARY KEY,login TEXT,site_user_id INTEGER,auth_status TEXT,last_auth TEXT,private_token TEXT);
+        INSERT INTO rulate_accounts VALUES(1,'first',101,'authorized','2031-02-01 12:00:00','private'),(2,'second',102,'new','','private');
         CREATE TABLE projects(
             id INTEGER PRIMARY KEY,rulate_book_id INTEGER,rulate_url TEXT DEFAULT '',title_ru TEXT,
             rulate_chapter_count INTEGER DEFAULT 0,stage TEXT DEFAULT '',status TEXT DEFAULT '',
@@ -80,6 +80,10 @@ fn scoped_projection_preserves_counts_source_ranking_and_unknown_bookmarks() {
     let owners = accounts(&db).unwrap();
     assert_eq!(owners.len(), 2);
     assert_eq!(owners[0]["project_count"], 1);
+    assert_eq!(owners[0]["auth_status"], "authorized");
+    assert_eq!(owners[0]["last_auth"], "2031-02-01 12:00:00");
+    assert_eq!(owners[1]["auth_status"], "new");
+    assert_eq!(unassigned_project_count(&db).unwrap(), 1);
     assert!(owners[0].get("private_token").is_none());
     assert_eq!(fs::read(&db).unwrap(), before);
 }

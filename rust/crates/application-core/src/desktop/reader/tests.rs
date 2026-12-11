@@ -1,8 +1,8 @@
 use super::AccountProjectLoader;
-use std::thread;
 use serde_json::json;
 use std::{
     sync::{mpsc, Mutex},
+    thread,
     time::{Duration, Instant},
 };
 

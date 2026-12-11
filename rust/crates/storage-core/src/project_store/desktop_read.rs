@@ -61,11 +61,21 @@ pub fn accounts(db: &Path) -> Result<Vec<Value>> {
     let conn = open_read_only(db)?;
     query(
         &conn,
-        "SELECT a.id,a.login,a.site_user_id,COUNT(p.id) AS project_count
+        "SELECT a.id,a.login,a.site_user_id,a.auth_status,a.last_auth,COUNT(p.id) AS project_count
          FROM rulate_accounts a LEFT JOIN projects p ON p.account_id=a.id
          GROUP BY a.id ORDER BY a.login COLLATE NOCASE,a.id",
         [],
     )
+}
+
+/// The legacy group is shown only when unassigned projects exist.
+pub fn unassigned_project_count(db: &Path) -> Result<i64> {
+    let conn = open_read_only(db)?;
+    Ok(conn.query_row(
+        "SELECT COUNT(*) FROM projects WHERE account_id=0",
+        [],
+        |row| row.get(0),
+    )?)
 }
 
 /// Zero is the original unassigned/legacy scope, not "all accounts".
