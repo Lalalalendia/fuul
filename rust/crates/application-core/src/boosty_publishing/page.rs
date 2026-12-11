@@ -3,11 +3,7 @@ use chrono::NaiveDateTime;
 
 pub type BrowserResult<T> = Result<T, String>;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Access {
-    Public,
-    Subscribers,
-}
+pub use fuul_source_core::boosty::AccessMode as Access;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FormIdentity {

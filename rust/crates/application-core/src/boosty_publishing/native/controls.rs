@@ -24,26 +24,13 @@ const labels=[...(e.labels||[])].filter(visible);
 return labels.length===1 ? labels[0] : null;
 "#;
 
-fn label(access: Access) -> &'static str {
-    match access {
-        Access::Public => "Открыт для всех",
-        Access::Subscribers => "Только подписчики",
-    }
-}
-
-fn access_from_label(label: &str) -> BrowserResult<Access> {
-    match label {
-        "Открыт для всех" => Ok(Access::Public),
-        "Только подписчики" => Ok(Access::Subscribers),
-        _ => Err("Boosty access mode not confirmed".into()),
-    }
-}
-
 impl BoostyForm<'_> {
     pub fn read_access(&self) -> BrowserResult<Access> {
         let root = self.required(ACCESS)?;
         let value = self.script(RADIO, vec![root, Value::Null, json!(true)])?;
-        access_from_label(value.as_str().ok_or("Boosty radio state unavailable")?)
+        Ok(Access::from_label(
+            value.as_str().ok_or("Boosty radio state unavailable")?,
+        )?)
     }
 
     pub fn set_access(&self, access: Access) -> BrowserResult<()> {
@@ -51,7 +38,7 @@ impl BoostyForm<'_> {
             return Ok(());
         }
         let root = self.required(ACCESS)?;
-        let element = self.script(RADIO, vec![root, json!(label(access)), json!(false)])?;
+        let element = self.script(RADIO, vec![root, json!(access.label()), json!(false)])?;
         if element.is_null() {
             return Err("missing or ambiguous Boosty access option".into());
         }
@@ -69,10 +56,11 @@ mod tests {
 
     #[test]
     fn supported_access_labels_are_exact() {
-        for access in [Access::Public, Access::Subscribers] {
-            assert_eq!(access_from_label(label(access)).unwrap(), access);
+        for access in [
+            Access::Public, Access::Subscribers, Access::SubscribersOrOnce, Access::Once
+        ] {
+            assert_eq!(Access::from_label(access.label()).unwrap(), access);
         }
-        assert!(access_from_label("Подписчики или разовая оплата").is_err());
-        assert!(access_from_label("Только подписчики и другие").is_err());
+        assert!(Access::from_label("Только подписчики и другие").is_err());
     }
 }

@@ -54,8 +54,10 @@ fn local_form_native_controls_and_unicode_editor() {
     };
     assert_eq!(form.title_limit().unwrap(), Some(30));
     assert_eq!(form.set_title("Книга 🐼(17)").unwrap(), "Книга 🐼(17)");
-    form.set_access(Access::Subscribers).unwrap();
-    assert_eq!(form.read_access().unwrap(), Access::Subscribers);
+    for mode in [Access::Once, Access::SubscribersOrOnce, Access::Public, Access::Subscribers] {
+        form.set_access(mode).unwrap();
+        assert_eq!(form.read_access().unwrap(), mode);
+    }
     let levels = form.discover_levels().unwrap();
     assert_eq!(levels.len(), 2);
     assert_eq!(levels[1]["remote_key"], "premium");

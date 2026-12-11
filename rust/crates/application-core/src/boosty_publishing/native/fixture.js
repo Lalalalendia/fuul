@@ -3,6 +3,8 @@ document.body.innerHTML = `
 <div data-test-id="ACCESSLEVELS:root">
   <label><input type="radio" name="access" checked>Открыт для всех</label>
   <label><input type="radio" name="access">Только подписчики</label>
+  <label><input type="radio" name="access">Подписчики или разовая оплата</label>
+  <label><input type="radio" name="access">Только разовая оплата</label>
 </div>
 <div data-test-id="SUBSCRIPTIONLEVELSSELECT:root">
   <button role="listbox" aria-controls="levels" aria-expanded="false">Базовый</button>

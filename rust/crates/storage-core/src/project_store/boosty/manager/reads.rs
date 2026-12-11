@@ -3,7 +3,7 @@ use crate::{
     project_store::base::{query, ProjectStore},
     Result,
 };
-use fuul_source_core::boosty::future_schedule;
+use fuul_source_core::boosty::{future_schedule, AccessMode};
 use rusqlite::params;
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -18,6 +18,22 @@ fn check_schedule(row: &Value, id: i64, now: &str) -> Result<()> {
     Ok(())
 }
 
+fn check_access(row: &Value, id: i64, account: i64) -> Result<()> {
+    let access = AccessMode::from_storage(row["access_mode"].as_str().unwrap_or(""))
+        .map_err(|error| format!("Boosty post #{id}: {error}"))?;
+    access
+        .validate_automatic(row["subscription_level_id"].as_i64())
+        .map_err(|error| format!("Boosty post #{id}: {error}"))?;
+    if access.requires_subscription()
+        && (row["level_account"] != account
+            || row["level_active"] != 1
+            || row["level_name"].as_str().is_none_or(|name| name.trim().is_empty()))
+    {
+        return Err(format!("Boosty post #{id}: inactive, missing or foreign subscription level").into());
+    }
+    Ok(())
+}
+
 impl ProjectStore {
     /// All selected IDs must be ready, unlinked and in the explicit scope.
     /// No implicit inclusion of additional ready posts or text payload reads.
@@ -26,8 +42,8 @@ impl ProjectStore {
         self.select_queue(project, account, ids, None)
     }
 
-    /// Check every selected schedule before starting the browser or claiming
-    /// the first item. The per-item protocol must still revalidate its date.
+    /// Check every selected schedule and automatic access eligibility before
+    /// starting the browser or claiming the first item. Per-item checks remain.
     pub fn select_boosty_queue_at(
         &self,
         project: i64,
@@ -56,8 +72,10 @@ impl ProjectStore {
         }
         let rows = query(
             &self.conn,
-            "SELECT id,status,remote_url,scheduled_at FROM boosty_posts
-             WHERE project_id=? AND account_id=? ORDER BY scheduled_at,part_number,id",
+            "SELECT p.id,p.status,p.remote_url,p.scheduled_at,p.access_mode,p.subscription_level_id,
+                l.account_id AS level_account,l.active AS level_active,l.name AS level_name
+             FROM boosty_posts p LEFT JOIN boosty_subscription_levels l ON l.id=p.subscription_level_id
+             WHERE p.project_id=? AND p.account_id=? ORDER BY p.scheduled_at,p.part_number,p.id",
             params![project, account],
         )?;
         let mut selected = Vec::with_capacity(ids.len());
@@ -71,6 +89,7 @@ impl ProjectStore {
             }
             if let Some(now) = now {
                 check_schedule(&row, id, now)?;
+                check_access(&row, id, account)?;
             }
             selected.push(id);
         }

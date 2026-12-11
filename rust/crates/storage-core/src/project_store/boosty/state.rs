@@ -6,7 +6,7 @@ use crate::{
     project_store::base::{changed, one, ProjectStore},
     Result,
 };
-use fuul_source_core::boosty::canonical_url;
+use fuul_source_core::boosty::{canonical_url, AccessMode};
 use rusqlite::{params, Connection, TransactionBehavior};
 use serde_json::Value;
 
@@ -78,12 +78,10 @@ impl ProjectStore {
             .filter(|s| !s.is_empty())
             .ok_or("unknown Boosty creator")?
             .to_owned();
-        level(
-            &tx,
-            account,
-            row["subscription_level_id"].as_i64(),
-            row["access_mode"].as_str().unwrap_or(""),
-        )?;
+        let access = row["access_mode"].as_str().unwrap_or("");
+        let level_id = row["subscription_level_id"].as_i64();
+        AccessMode::from_storage(access)?.validate_automatic(level_id)?;
+        level(&tx, account, level_id, access)?;
         changed(tx.execute("UPDATE boosty_posts SET status='uploading',last_error='',updated_at=CURRENT_TIMESTAMP
             WHERE id=? AND status='ready' AND remote_url=''",[id])?,"claim lost")?;
         tx.execute("INSERT INTO boosty_publish_events(boosty_post_id,event,details) VALUES(?,'uploading','')",[id])?;

@@ -4,7 +4,7 @@ use crate::{
     project_store::base::{one, query, ProjectStore},
     Result,
 };
-use fuul_source_core::boosty::PlannedPost;
+use fuul_source_core::boosty::{AccessMode, PlannedPost};
 use rusqlite::{params, Connection, TransactionBehavior};
 use serde_json::Value;
 use std::collections::HashSet;
@@ -15,12 +15,7 @@ pub(super) fn level(
     level: Option<i64>,
     access: &str,
 ) -> Result<()> {
-    if !matches!(
-        access,
-        "public" | "subscribers" | "subscribers_or_once" | "once"
-    ) {
-        return Err("unsupported Boosty access mode".into());
-    }
+    let access = AccessMode::from_storage(access)?;
     if let Some(id) = level {
         let row = one(
             conn,
@@ -31,7 +26,7 @@ pub(super) fn level(
             return Err("inactive or foreign subscription level".into());
         }
     }
-    if matches!(access, "subscribers" | "subscribers_or_once") && level.is_none() {
+    if access.requires_subscription() && level.is_none() {
         return Err("subscription level required".into());
     }
     Ok(())
