@@ -30,6 +30,8 @@ original = rows()
 refuses()
 marker.write_bytes(b"disposable\n")
 backup_dir = root / "db_backups"
+if backup_dir.exists():
+    backup_dir.rmdir()  # only an empty directory in this newly seeded fixture
 backup_dir.write_text("not a directory", encoding="utf-8")
 refuses()
 assert rows() == original
