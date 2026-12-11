@@ -84,10 +84,14 @@ fn execute(db: &Path, loader: &mut AccountProjectLoader, input: &Value) -> Answe
             view(loader, input)
         }
         "sort" => {
-            let column = input["column"].as_i64()
-                .and_then(|v| i32::try_from(v).ok()).ok_or("invalid sort column")?;
+            let column = input["column"]
+                .as_i64()
+                .and_then(|v| i32::try_from(v).ok())
+                .ok_or("invalid sort column")?;
             let descending = input["descending"].as_bool().ok_or("invalid sort order")?;
-            loader.view_mut().set_sort(column, descending, local_date(input)?)?;
+            loader
+                .view_mut()
+                .set_sort(column, descending, local_date(input)?)?;
             view(loader, input)
         }
         "select_ids" => {

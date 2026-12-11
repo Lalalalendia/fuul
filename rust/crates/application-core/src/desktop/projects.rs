@@ -1,5 +1,6 @@
 //! View-only filtering and stable ID selection; never touches SQLite.
 mod sort;
+use super::metrics::id;
 use chrono::NaiveDate;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -36,22 +37,6 @@ impl LifecycleFilters {
             _ => false,
         }
     }
-}
-
-fn id(row: &Value) -> i64 {
-    row["id"].as_i64().unwrap_or(0)
-}
-
-fn translating(row: &Value) -> bool {
-    let field = |key: &str| row[key].as_str().unwrap_or("").trim().to_ascii_lowercase();
-    field("stage") == "translator"
-        && matches!(
-            field("status").as_str(),
-            "translation_preparing"
-                | "glossary_preparing"
-                | "glossary_running"
-                | "translation_running"
-        )
 }
 
 /// A visible row is identified by its immutable project ID, never by its

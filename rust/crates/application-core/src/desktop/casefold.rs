@@ -364,9 +364,11 @@ mod tests {
         let mut hash = 0xcbf29ce484222325u64;
         let mut mapped = 0;
         for cp in 0..=0x10ffff {
-            let Some(c) = char::from_u32(cp) else { continue };
+            let Some(c) = char::from_u32(cp) else {
+                continue;
+            };
             let mut input = [0; 4];
-            let original = c.encode_utf8(&mut input);
+            let original: &str = c.encode_utf8(&mut input);
             let folded = fold(original);
             mapped += usize::from(folded != original);
             for b in folded.bytes().chain([0xff]) {

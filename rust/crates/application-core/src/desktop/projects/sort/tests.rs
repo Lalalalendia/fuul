@@ -24,21 +24,31 @@ fn ids(rows: &[Value]) -> Vec<i64> {
 #[test]
 fn all_ten_columns_and_clear_sort_keep_original_groups_and_numeric_keys() {
     let expected = [
-        [4,5,1,2,3], [4,5,1,2,3], [4,5,2,3,1],
-        [4,5,2,3,1], [4,5,3,2,1], [4,5,3,2,1],
-        [4,5,1,3,2], [4,5,2,3,1], [4,5,2,3,1],
-        [4,5,2,1,3],
+        [4, 5, 1, 2, 3],
+        [4, 5, 1, 2, 3],
+        [4, 5, 2, 3, 1],
+        [4, 5, 2, 3, 1],
+        [4, 5, 3, 2, 1],
+        [4, 5, 3, 2, 1],
+        [4, 5, 1, 3, 2],
+        [4, 5, 2, 3, 1],
+        [4, 5, 2, 3, 1],
+        [4, 5, 2, 1, 3],
     ];
     for (column, order) in expected.into_iter().enumerate() {
         let mut data = rows();
-        SortSpec::new(column as i32, false, today()).unwrap().apply(&mut data);
+        SortSpec::new(column as i32, false, today())
+            .unwrap()
+            .apply(&mut data);
         assert_eq!(ids(&data), order, "ascending {column}");
-        SortSpec::new(column as i32, true, today()).unwrap().apply(&mut data);
-        assert_eq!(&ids(&data)[..2], &[4,5], "descending {column}");
+        SortSpec::new(column as i32, true, today())
+            .unwrap()
+            .apply(&mut data);
+        assert_eq!(&ids(&data)[..2], &[4, 5], "descending {column}");
     }
     let mut data = rows();
     SortSpec::new(-1, false, today()).unwrap().apply(&mut data);
-    assert_eq!(ids(&data), [4,5,2,1,3]);
+    assert_eq!(ids(&data), [4, 5, 2, 1, 3]);
 }
 
 #[test]
@@ -46,15 +56,21 @@ fn selection_is_identity_based_across_sort_and_account_reload() {
     let mut view = ProjectView::default();
     view.switch(Some(1));
     view.install(1, rows()).unwrap();
-    view.select(&[1,3]);
+    view.select(&[1, 3]);
     view.set_sort(3, false, today()).unwrap();
-    assert_eq!(view.selected_ids(), [1,3]);
-    assert_eq!(view.rows().map(super::id).collect::<Vec<_>>(), [4,5,2,3,1]);
+    assert_eq!(view.selected_ids(), [1, 3]);
+    assert_eq!(
+        view.rows().map(super::id).collect::<Vec<_>>(),
+        [4, 5, 2, 3, 1]
+    );
     view.switch(Some(2));
     view.switch(Some(1));
     view.install(1, rows()).unwrap();
-    assert_eq!(view.selected_ids(), [1,3]);
-    assert_eq!(view.rows().map(super::id).collect::<Vec<_>>(), [4,5,2,3,1]);
+    assert_eq!(view.selected_ids(), [1, 3]);
+    assert_eq!(
+        view.rows().map(super::id).collect::<Vec<_>>(),
+        [4, 5, 2, 3, 1]
+    );
     view.select(&[]);
     view.set_sort(9, true, today()).unwrap();
     assert!(view.selected_ids().is_empty());
