@@ -1,0 +1,57 @@
+name: BROWSER-01 Playwright Rust spike
+on:
+  pull_request:
+    paths:
+      - 'tools/migration/browser-spike/**'
+      - '.github/workflows/browser-spike.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser-spike:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Resolve isolated dependencies and build
+        shell: bash
+        working-directory: tools/migration/browser-spike
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          rustc +1.100.1 --version --verbose | tee evidence/rust-version.txt
+          if [ ! -f Cargo.lock ]; then
+            cargo +1.100.1 generate-lockfile
+          fi
+          cp Cargo.lock evidence/Cargo.lock
+          cargo +1.100.1 tree --locked > evidence/dependency-tree.txt
+          cargo +1.100.1 build --locked 2>&1 | tee evidence/build.txt
+      - name: Install matching Chromium
+        shell: bash
+        working-directory: tools/migration/browser-spike
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "$RUNNER_OS" = "Linux" ]; then args+=(--with-deps); fi
+          cargo +1.100.1 run --locked -- install "${args[@]}" 2>&1 | tee evidence/install.txt
+      - name: Exercise local browser capabilities
+        shell: bash
+        working-directory: tools/migration/browser-spike
+        run: |
+          set -euo pipefail
+          cargo +1.100.1 run --locked -- probe 2>&1 | tee evidence/probe.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: browser-spike-${{ runner.os }}
+          path: tools/migration/browser-spike/evidence/
+          if-no-files-found: warn
+          retention-days: 30

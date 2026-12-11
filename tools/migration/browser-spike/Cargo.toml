@@ -1,0 +1,14 @@
+[package]
+name = "fuul-browser-spike"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Deliberately separate from the production FUUL workspace.
+[workspace]
+resolver = "3"
+
+[dependencies]
+playwright-rs = "=0.22.0"
+tokio = { version = "1.52", features = ["macros", "rt-multi-thread", "time", "net", "io-util", "process"] }
+tempfile = "3.15"
