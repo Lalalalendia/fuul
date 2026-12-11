@@ -46,7 +46,9 @@ pub enum BoostyVisibleEnd {
 pub enum BoostyWorkerOutcome {
     Queue(BoostyQueueReport),
     Levels(Vec<Value>),
-    ProfileCreated { account_id: i64 },
+    ProfileCreated {
+        account_id: i64,
+    },
     VisibleEnded {
         reason: BoostyVisibleEnd,
         cleanup_warning: Option<String>,

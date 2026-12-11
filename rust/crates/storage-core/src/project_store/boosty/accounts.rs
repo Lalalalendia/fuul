@@ -9,7 +9,9 @@ use std::{collections::HashSet, path::Path};
 
 fn valid_slug(slug: &str) -> bool {
     !slug.is_empty()
-        && slug.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+        && slug
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
 }
 
 impl ProjectStore {
@@ -58,10 +60,20 @@ impl ProjectStore {
         if !valid_slug(slug) || !Path::new(profile).is_absolute() {
             return Err("invalid new Boosty creator or absolute profile path".into());
         }
-        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        if !one(&tx, "SELECT id FROM boosty_accounts WHERE creator_slug=? COLLATE NOCASE
-            OR profile_dir=? COLLATE NOCASE LIMIT 1", params![slug,profile])?.is_null() {
-            return Err("Boosty creator or profile already registered; use existing account".into());
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if !one(
+            &tx,
+            "SELECT id FROM boosty_accounts WHERE creator_slug=? COLLATE NOCASE
+            OR profile_dir=? COLLATE NOCASE LIMIT 1",
+            params![slug, profile],
+        )?
+        .is_null()
+        {
+            return Err(
+                "Boosty creator or profile already registered; use existing account".into(),
+            );
         }
         tx.execute(
             "INSERT INTO boosty_accounts(creator_slug,profile_dir) VALUES(?,?)",

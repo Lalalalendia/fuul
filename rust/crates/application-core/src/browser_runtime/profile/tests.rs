@@ -123,7 +123,10 @@ fn new_profile_has_legacy_marker_and_never_adopts_an_existing_directory() {
     fs::write(path.join("existing-session"), b"preserve").unwrap();
     assert!(initialize_new_profile(&path, f.1).is_err());
     assert_eq!(fs::read(&marker).unwrap(), bytes);
-    assert_eq!(fs::read(path.join("existing-session")).unwrap(), b"preserve");
+    assert_eq!(
+        fs::read(path.join("existing-session")).unwrap(),
+        b"preserve"
+    );
     let empty = root.join("empty");
     fs::create_dir(&empty).unwrap();
     assert!(initialize_new_profile(&empty, f.1).is_err());

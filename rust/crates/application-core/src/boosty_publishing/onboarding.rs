@@ -6,11 +6,15 @@ use std::path::{Path, PathBuf};
 
 fn new_path(root: &Path, slug: &str) -> Result<PathBuf> {
     if slug.is_empty()
-        || !slug.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+        || !slug
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
         || !root.is_absolute()
         || !root.is_dir()
     {
-        return Err("valid Boosty creator and existing absolute approved profile root required".into());
+        return Err(
+            "valid Boosty creator and existing absolute approved profile root required".into(),
+        );
     }
     let root = root.canonicalize()?;
     Ok(root.join(format!("boosty_{slug}")))
@@ -28,7 +32,9 @@ pub fn create_boosty_profile(store: &mut ProjectStore, root: &Path, creator: &st
         initialize_new_profile(&path, owner_id(account)?)?;
         Ok(())
     })?;
-    row["id"].as_i64().ok_or_else(|| "missing registered Boosty account ID".into())
+    row["id"]
+        .as_i64()
+        .ok_or_else(|| "missing registered Boosty account ID".into())
 }
 
 #[cfg(test)]
