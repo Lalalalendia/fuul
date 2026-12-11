@@ -1,10 +1,12 @@
-//! Local read-only Qt adapter. No writes, remote commands or Python runtime.
+//! Local Qt adapter; default query-only, with an explicit disposable write candidate.
 #[path = "desktop_read_bridge/display.rs"]
 mod display;
+#[path = "desktop_read_bridge/write_candidate.rs"]
+mod write_candidate;
 
 use chrono::NaiveDate;
 use fuul_application_core::desktop::{AccountProjectLoader, LifecycleFilters};
-use fuul_storage_core::project_store::desktop_read;
+use fuul_storage_core::project_store::{desktop_read, fixture_write::FixtureWriteSession};
 use serde_json::{json, Value};
 use std::{
     io::{self, BufRead, Write},
@@ -69,11 +71,17 @@ fn selected(input: &Value) -> Result<Vec<i64>, String> {
         .collect()
 }
 
-fn execute(db: &Path, loader: &mut AccountProjectLoader, input: &Value) -> Answer {
+fn execute(
+    db: &Path,
+    loader: &mut AccountProjectLoader,
+    writer: Option<&mut FixtureWriteSession>,
+    input: &Value,
+) -> Answer {
     match input["op"].as_str().unwrap_or("") {
         "accounts" => Ok(json!({
             "accounts": desktop_read::accounts(db).map_err(|_| "cannot read account list")?,
-            "legacy": desktop_read::unassigned_project_count(db).map_err(|_| "cannot count legacy projects")?
+            "legacy": desktop_read::unassigned_project_count(db).map_err(|_| "cannot count legacy projects")?,
+            "fixture_writable": writer.is_some()
         })),
         "choose" => {
             loader.request(account(input)?)?;
@@ -98,24 +106,39 @@ fn execute(db: &Path, loader: &mut AccountProjectLoader, input: &Value) -> Answe
             loader.view_mut().select(&selected(input)?);
             Ok(Value::Null)
         }
+        "pin" => {
+            write_candidate::pin(writer, loader, input)?;
+            view(loader, input)
+        }
         "poll" if loader.poll() => view(loader, input),
         "poll" => Ok(Value::Null),
-        _ => Err("unsupported read-only desktop command".into()),
+        _ => Err("unsupported desktop command".into()),
     }
 }
 
-fn database() -> Result<PathBuf, String> {
+fn database() -> Result<(PathBuf, bool), String> {
     let mut args = std::env::args_os().skip(1);
     let path = PathBuf::from(args.next().ok_or("expected absolute database path")?);
+    let fixture_write = match args.next() {
+        None => false,
+        Some(arg) if arg == "--fixture-write" => true,
+        Some(_) => return Err("unsupported desktop mode".into()),
+    };
     if args.next().is_some() || !path.is_absolute() || !path.is_file() {
         return Err("existing absolute database path required".into());
     }
-    path.canonicalize()
-        .map_err(|_| "database unavailable".into())
+    let path = path.canonicalize().map_err(|_| "database unavailable")?;
+    Ok((path, fixture_write))
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let db = database()?;
+    let (db, fixture_write) = database()?;
+    // The loader is dropped before the writer, including its joined read worker.
+    let mut writer = if fixture_write {
+        Some(write_candidate::open(&db)?)
+    } else {
+        None
+    };
     let mut loader = AccountProjectLoader::new(db.clone());
     let stdout = io::stdout();
     let mut out = stdout.lock();
@@ -125,7 +148,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             return Err("desktop command too large".into());
         }
         let input: Value = serde_json::from_str(&line)?;
-        let result = execute(&db, &mut loader, &input);
+        let result = execute(&db, &mut loader, writer.as_mut(), &input);
         let mut reply = json!({
             "op": input["op"], "epoch": input["epoch"], "busy": loader.busy()
         });

@@ -50,7 +50,7 @@ bool accountStatusFits(QTableView *accounts) {
     return true;
 }
 
-bool sortingAndMenu(QTableView *projects) {
+bool sortingAndMenu(QTableView *projects, bool writable) {
     if (!clickRow(projects, 1)) return false;
     const auto selected = projects->selectionModel()->selectedRows(0);
     if (selected.size() != 1) return false;
@@ -70,7 +70,7 @@ bool sortingAndMenu(QTableView *projects) {
     QApplication::sendEvent(projects->viewport(), &event);
     auto *menu = projects->findChild<QMenu*>();
     if (!menu || menu->actions().size() != 1 || menu->actions().front()->text() != "Закрепить" ||
-        menu->actions().front()->isEnabled()) return false;
+        menu->actions().front()->isEnabled() != writable) return false;
     menu->close();
     header->setSortIndicator(-1, Qt::AscendingOrder);
     if (!waitFor([&] { return projects->isEnabled() &&
@@ -78,6 +78,32 @@ bool sortingAndMenu(QTableView *projects) {
     header->setSortIndicator(4, Qt::DescendingOrder);
     return waitFor([&] { return projects->isEnabled() &&
         projects->model()->index(0,4).data().toInt() == 900003; });
+}
+
+bool pinBook(Window &window, QTableView *projects, bool pinned) {
+    QTest::qWait(50); // dispose of the previous context menu
+    int row = -1;
+    for (int i = 0; i < projects->model()->rowCount(); ++i) {
+        if (projects->model()->index(i, 4).data().toInt() == 900001) row = i;
+    }
+    if (row < 0) return false;
+    const auto index = projects->model()->index(row, 1);
+    const auto id = index.data(Qt::UserRole).toLongLong();
+    const auto point = projects->visualRect(index).center();
+    QContextMenuEvent event(QContextMenuEvent::Mouse, point, projects->viewport()->mapToGlobal(point));
+    QApplication::sendEvent(projects->viewport(), &event);
+    auto *menu = projects->findChild<QMenu*>();
+    if (!menu || menu->actions().size() != 1) return false;
+    auto *action = menu->actions().front();
+    if (!action->isEnabled() || action->text() != (pinned ? "Закрепить" : "Открепить")) return false;
+    action->trigger();
+    menu->close();
+    return waitFor([&] {
+        if (!window.loaded() || !projects->isEnabled() || projects->model()->rowCount() != 3) return false;
+        const auto first = projects->model()->index(0, 0);
+        if (pinned) return first.data(Qt::UserRole).toLongLong() == id && first.data(Qt::UserRole + 2).toBool();
+        return projects->model()->index(0, 4).data().toInt() == 900003 && !first.data(Qt::UserRole + 2).toBool();
+    });
 }
 
 QJsonArray headers(QTableView *view) {
@@ -121,13 +147,20 @@ int runReferenceTest(Window &window, const QString &output) {
     if (!clickRow(accounts, 0) || !waitFor([&] { return window.loaded() && projects->model()->rowCount() == 3; })) return 14;
     window.resize(1440,900);
     if (!screenshot(window, "native_07_accounts_wide", output, screens)) return 15;
-    if (!sortingAndMenu(projects)) return 17;
+    if (!sortingAndMenu(projects, window.fixtureWritable())) return 17;
+    if (window.fixtureWritable()) {
+        if (!pinBook(window, projects, true) || !pinBook(window, projects, false) ||
+            !pinBook(window, projects, true)) return 19;
+        if (!screenshot(window, "native_08_pinned_fixture", output, screens)) return 20;
+    }
     auto *split = window.findChild<QSplitter*>("main_splitter");
     QJsonArray sizes;
     for (auto value : split->sizes()) sizes.append(value);
-    QJsonObject result{{"status", "OBSERVED_NATIVE_READ_ONLY_GUI"}, {"qt", qVersion()},
+    QJsonArray checks{"real_account_switch","account_status_fits","archive_filter","header_sort","selection_by_id","clear_sort"};
+    checks.append(window.fixtureWritable() ? "fixture_pin_unpin_repin" : "disabled_original_pin_menu");
+    QJsonObject result{{"status", window.fixtureWritable() ? "OBSERVED_NATIVE_FIXTURE_WRITE_GUI" : "OBSERVED_NATIVE_READ_ONLY_GUI"}, {"qt", qVersion()},
         {"tabs", labels}, {"headers", headers(projects)}, {"splitter_sizes", sizes}, {"screens", screens},
-        {"checks", QJsonArray{"real_account_switch","account_status_fits","archive_filter","header_sort","selection_by_id","clear_sort","disabled_original_pin_menu"}},
+        {"checks", checks},
         {"dpi", window.screen()->logicalDotsPerInch()}, {"device_pixel_ratio", window.devicePixelRatioF()}};
     QFile json(QDir(output).filePath("native-reference.json"));
     if (!json.open(QIODevice::WriteOnly)) return 16;

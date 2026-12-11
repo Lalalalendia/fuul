@@ -5,7 +5,8 @@
 #include <QSignalBlocker>
 #include <QMenu>
 
-Window::Window(const QString &backend, const QString &database) {
+Window::Window(const QString &backend, const QString &database, bool fixtureMode)
+    : fixtureMode_(fixtureMode) {
     build();
     connectView();
     connect(&backend_, &QProcess::started, this, [this] { send({{"op", "accounts"}}); });
@@ -24,7 +25,9 @@ Window::Window(const QString &backend, const QString &database) {
     });
     poll_.start(80);
     backend_.setProgram(backend);
-    backend_.setArguments({database});
+    QStringList args{database};
+    if (fixtureMode_) args << "--fixture-write";
+    backend_.setArguments(args);
     backend_.start();
 }
 
@@ -32,9 +35,10 @@ Window::~Window() {
     poll_.stop();
     disconnect(&backend_, nullptr, this, nullptr);
     backend_.closeWriteChannel();
-    // Read-only child: normal EOF joins the reader. A hung child can be killed
-    // without an in-flight write or claim. Never use this for publication workers.
-    if (!backend_.waitForFinished(3000)) {
+    // EOF joins the reader and closes the fixture-only SQLite session. Allow
+    // the transaction busy timeout before killing a hung disposable candidate.
+    // Never use this shutdown fallback for production publication workers.
+    if (!backend_.waitForFinished(fixtureMode_ ? 8000 : 3000)) {
         backend_.kill();
         backend_.waitForFinished(3000);
     }
@@ -94,6 +98,7 @@ void Window::reply(const QJsonObject &message) {
     busy_ = message["busy"].toBool();
     const auto value = message["value"].toObject();
     if (operation == "accounts") {
+        fixtureWritable_ = fixtureMode_ && value["fixture_writable"].toBool();
         ready_ = true;
         setAccounts(value);
     } else if (!value.isEmpty()) {
@@ -104,6 +109,7 @@ void Window::reply(const QJsonObject &message) {
 
 void Window::failure() {
     failed_ = true;
+    fixtureWritable_ = false;
     busy_ = false;
     poll_.stop();
     {
@@ -168,8 +174,27 @@ void Window::projectMenu(const QPoint &point) {
     auto *menu = new QMenu(projects_);
     menu->setAttribute(Qt::WA_DeleteOnClose);
     auto *toggle = menu->addAction(index.data(Qt::UserRole + 2).toBool() ? "Открепить" : "Закрепить");
-    toggle->setEnabled(false); // The write gate is not integrated yet.
+    const auto owners = accounts_->selectionModel()->selectedRows(0);
+    toggle->setEnabled(fixtureWritable_ && loaded() && owners.size() == 1);
+    if (toggle->isEnabled()) {
+        const auto account = owners.front().data(Qt::UserRole).toLongLong();
+        const auto id = index.data(Qt::UserRole).toLongLong();
+        const auto pinned = !index.data(Qt::UserRole + 2).toBool();
+        const auto generation = epoch_;
+        connect(toggle, &QAction::triggered, this, [this, account, id, pinned, generation] {
+            pinProject(account, id, pinned, generation);
+        });
+    }
     menu->popup(projects_->viewport()->mapToGlobal(point));
+}
+
+void Window::pinProject(qint64 account, qint64 id, bool pinned, int generation) {
+    if (!fixtureWritable_ || !loaded() || generation != epoch_ || !projects_->isEnabled()) return;
+    ++epoch_;
+    busy_ = true;
+    projects_->setEnabled(false);
+    status_->setText("Сохранение…");
+    send({{"op", "pin"}, {"account", QJsonValue(account)}, {"id", QJsonValue(id)}, {"pinned", pinned}});
 }
 
 void Window::selectIds() {
