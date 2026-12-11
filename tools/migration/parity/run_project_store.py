@@ -150,6 +150,7 @@ def boosty_fixture(store,v):
 
 def run_python(store,v):
     op=v["op"]
+    if op=="import_ready":return store.import_prepared_chapter_translations(project_source_id=v["source"],translations=v["items"])
     if op=="publication_fixture":return publication_fixture(store,v)
     if op=="reupload_fixture":return reupload_fixture(store,v)
     if op in {"sync_toc","sync_text"}:return sync_fixture(store,v)
@@ -446,6 +447,22 @@ def main():
             dict(txt_options,rows=[dict(txt_row,account_id=99)]),
             dict(txt_options,rows=[dict(txt_row,body_text=" ")]),
             dict(txt_options,rows=[]),
+        ])
+        from hashlib import sha256
+        def ready(index,body,**extra):
+            return dict(chapter_index=index,chapter_title=f"Глава {index}",translated_text=body,translated_html=f"<p>{body}</p>",**extra)
+        def import_ready(*items):
+            return dict(op="import_ready",source=source,items=list(items))
+        commands.extend([
+            import_ready(ready(130,"Первый"),ready(141,"林月 🐼")),
+            import_ready(ready(130,"Первый")),
+            import_ready(ready(130,"Второй")),
+            import_ready(ready(131,"Rollback"),ready(130,"Второй",on_conflict="replace",expected_translation_hash="stale")),
+            import_ready(ready(130,"Второй",on_conflict="replace",expected_translation_hash=sha256("Первый".encode()).hexdigest())),
+            import_ready(ready(131,"a"),ready(131,"b")),
+            import_ready(ready(131,"")),
+            import_ready(ready(131,"valid",on_conflict="bad")),
+            import_ready(),
         ])
         expected=[];store=ProjectStore(py)
         for command in commands:

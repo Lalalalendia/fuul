@@ -204,3 +204,54 @@ pub fn import_as_html(items: &[Value]) -> Result<Vec<Value>> {
     }
     Ok(result)
 }
+
+/// The original Boosty dialog accepts one EPUB or documents representing
+/// individual chapters. A multi-chapter non-EPUB requires reviewed boundaries.
+pub fn load_ready_files(paths: &[PathBuf]) -> Result<Vec<Value>> {
+    if paths.is_empty() {
+        return Err("no selected ready translation files".into());
+    }
+    if paths.len() == 1
+        && paths[0]
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("epub"))
+    {
+        return load_ready_epub(&paths[0]);
+    }
+    load_documents(paths)
+}
+
+/// Use the text from the same converted document shown in the boundary editor.
+/// No silent automatic split or silent discard of a nonempty preamble.
+pub fn reviewed_book_candidates(
+    text: &str,
+    boundaries: Vec<crate::txt_structure::Boundary>,
+    origin: &str,
+    discard_preamble: bool,
+) -> Result<Vec<Value>> {
+    let editor = crate::txt_structure::Editor::new(text, boundaries)?;
+    let first = editor
+        .boundaries()
+        .first()
+        .ok_or("no reviewed chapter boundaries")?;
+    if !discard_preamble
+        && crate::txt_structure::lines(text)[..first.line_idx]
+            .iter()
+            .any(|line| !trim(line).is_empty())
+    {
+        return Err("review or explicitly discard text before the first chapter".into());
+    }
+    let mut candidates = Vec::new();
+    for (index, (title, body)) in editor.assemble().into_iter().enumerate() {
+        candidates.push(make_candidate(
+            &title,
+            &body,
+            i64::try_from(index + 1)?,
+            origin,
+        )?);
+    }
+    Ok(candidates)
+}
+
+#[cfg(test)]
+mod ready_file_tests;
