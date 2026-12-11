@@ -60,8 +60,7 @@ fn prepare_snapshot(root: &Path, timestamp: &str) -> Result<()> {
     let unique = format!("{}_{}", std::process::id(), nonce);
     let stage = root.with_file_name(format!("fuul-write-stage-{unique}"));
     let backup = backup_dir.join(format!("db_m08_{unique}.zip"));
-    let result =
-        archive::create_backup(root, &stage, &backup, "startup", timestamp, timestamp)?;
+    let result = archive::create_backup(root, &stage, &backup, "startup", timestamp, timestamp)?;
     if result["manifest"]["database_count"].as_u64().unwrap_or(0) == 0
         || !result["cleanup_warning"].is_null()
         || archive::verify_archive(&backup)? != result["manifest"]
