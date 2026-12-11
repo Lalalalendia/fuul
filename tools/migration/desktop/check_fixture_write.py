@@ -30,6 +30,10 @@ original = rows()
 refuses()
 marker.write_bytes(b"disposable\n")
 backup_dir = root / "db_backups"
+backup_dir.write_text("not a directory", encoding="utf-8")
+refuses()
+assert rows() == original
+backup_dir.unlink()
 backup_dir.mkdir(exist_ok=True)
 pending = backup_dir / "restore_pending.json"
 pending.write_text("{}", encoding="utf-8")
