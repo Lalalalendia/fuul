@@ -1,4 +1,5 @@
 #include "window.h"
+#include <QApplication>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QJsonArray>
@@ -8,6 +9,9 @@
 #include <QSplitter>
 #include <QTabBar>
 #include <QTest>
+#include <QHeaderView>
+#include <QMenu>
+#include <QContextMenuEvent>
 #include <functional>
 #include <QGuiApplication>
 #include <QScreen>
@@ -35,6 +39,36 @@ bool clickRow(QTableView *view, int row) {
     QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, view->visualRect(index).center());
     return true;
 }
+bool sortingAndMenu(QTableView *projects) {
+    if (!clickRow(projects, 1)) return false;
+    const auto selected = projects->selectionModel()->selectedRows(0);
+    if (selected.size() != 1) return false;
+    const auto id = selected.front().data(Qt::UserRole).toLongLong();
+    auto *header = projects->horizontalHeader();
+    QTest::mouseClick(header->viewport(), Qt::LeftButton, Qt::NoModifier,
+        QPoint(header->sectionViewportPosition(3) + header->sectionSize(3)/2, header->height()/2));
+    if (!waitFor([&] {
+        return projects->isEnabled() && header->sortIndicatorSection() == 3 &&
+            projects->model()->index(0,3).data().toInt() ==
+            (header->sortIndicatorOrder() == Qt::AscendingOrder ? 0 : 80);
+    })) return false;
+    auto after = projects->selectionModel()->selectedRows(0);
+    if (after.size() != 1 || after.front().data(Qt::UserRole).toLongLong() != id) return false;
+    const QPoint point = projects->visualRect(projects->model()->index(0,1)).center();
+    QContextMenuEvent event(QContextMenuEvent::Mouse, point, projects->viewport()->mapToGlobal(point));
+    QApplication::sendEvent(projects->viewport(), &event);
+    auto *menu = projects->findChild<QMenu*>();
+    if (!menu || menu->actions().size() != 1 || menu->actions().front()->text() != "Закрепить" ||
+        menu->actions().front()->isEnabled()) return false;
+    menu->close();
+    header->setSortIndicator(-1, Qt::AscendingOrder);
+    if (!waitFor([&] { return projects->isEnabled() &&
+        projects->model()->index(0,4).data().toInt() == 900001; })) return false;
+    header->setSortIndicator(4, Qt::DescendingOrder);
+    return waitFor([&] { return projects->isEnabled() &&
+        projects->model()->index(0,4).data().toInt() == 900003; });
+}
+
 QJsonArray headers(QTableView *view) {
     QJsonArray values;
     for (int i = 0; i < view->model()->columnCount(); ++i)
@@ -70,6 +104,7 @@ int runReferenceTest(Window &window, const QString &output) {
     if (projects->model()->index(0, 1).data().toString() != "Эталон: второй аккаунт") return 12;
     if (!screenshot(window, "native_06_second_account", output, screens)) return 13;
     if (!clickRow(accounts, 0) || !waitFor([&] { return window.loaded() && projects->model()->rowCount() == 3; })) return 14;
+    if (!sortingAndMenu(projects)) return 17;
     window.resize(1440,900);
     if (!screenshot(window, "native_07_accounts_wide", output, screens)) return 15;
     auto *split = window.findChild<QSplitter*>("main_splitter");
@@ -77,6 +112,7 @@ int runReferenceTest(Window &window, const QString &output) {
     for (auto value : split->sizes()) sizes.append(value);
     QJsonObject result{{"status", "OBSERVED_NATIVE_READ_ONLY_GUI"}, {"qt", qVersion()},
         {"tabs", labels}, {"headers", headers(projects)}, {"splitter_sizes", sizes}, {"screens", screens},
+        {"checks", QJsonArray{"real_account_switch","archive_filter","header_sort","selection_by_id","clear_sort","disabled_original_pin_menu"}},
         {"dpi", window.screen()->logicalDotsPerInch()}, {"device_pixel_ratio", window.devicePixelRatioF()}};
     QFile json(QDir(output).filePath("native-reference.json"));
     if (!json.open(QIODevice::WriteOnly)) return 16;

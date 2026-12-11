@@ -26,8 +26,10 @@ QString auth(const QJsonObject &account) {
 QList<QStandardItem*> ownerRow(const QJsonObject &account) {
     const qint64 id = account["id"].toInteger();
     auto *login = item(account["login"], id, false);
-    login->setToolTip(QString("Rulate user ID: %1\nПоследний вход: %2")
-        .arg(account["site_user_id"].toInteger()).arg(account["last_auth"].toString("—")));
+    auto last = account["last_auth"].toString();
+    if (last.isEmpty()) last = "—";
+    login->setToolTip(QString("Rulate user ID: %1\nПоследний вход: %2\nДвойной щелчок по логину открывает профиль Rulate.")
+        .arg(account["site_user_id"].toInteger()).arg(last));
     return {item(account["id"], id, true), login, item(account["project_count"], id, true),
             item(QJsonValue(auth(account)), id, true)};
 }
@@ -59,13 +61,15 @@ void Window::setProjects(const QJsonObject &value) {
     }
     const QSignalBlocker block(projects_->selectionModel());
     projectModel_->removeRows(0, projectModel_->rowCount());
+    projects_->setEnabled(!busy_);
     const auto rows = value["rows"].toArray();
     const auto selected = value["selected"].toArray();
     for (const auto &entry : rows) {
         const auto row = entry.toObject();
         const auto cells = row["cells"].toArray();
         const auto colors = row["colors"].toArray();
-        if (cells.size() != 10 || colors.size() != 10) {
+        const auto tooltips = row["tooltips"].toArray();
+        if (cells.size() != 10 || colors.size() != 10 || tooltips.size() != 10) {
             failure();
             return;
         }
@@ -74,6 +78,8 @@ void Window::setProjects(const QJsonObject &value) {
         for (int i = 0; i < cells.size(); ++i) {
             auto *cell = item(cells.at(i), id, i != 1);
             cell->setData(row["eligible"].toBool(), Qt::UserRole + 1);
+            cell->setData(row["pinned"].toBool(), Qt::UserRole + 2);
+            cell->setToolTip(tooltips.at(i).toString());
             QColor color(colors.at(i).toString());
             if (color.isValid()) cell->setBackground(color);
             if (i == 2 && row["missing_cover"].toBool()) cell->setForeground(QColor("#a65a00"));

@@ -3,8 +3,18 @@
 #include <QHBoxLayout>
 #include <QSplitter>
 #include <QVBoxLayout>
+#include <functional>
 
 namespace {
+class ProjectModel final : public QStandardItemModel {
+public:
+    using QStandardItemModel::QStandardItemModel;
+    std::function<void(int, Qt::SortOrder)> requestSort;
+    void sort(int column, Qt::SortOrder order) override {
+        if (requestSort) requestSort(column, order);
+    }
+};
+
 QVBoxLayout *column(QWidget *parent, int margin, int spacing) {
     auto *layout = new QVBoxLayout(parent);
     layout->setContentsMargins(margin, margin, margin, margin);
@@ -24,13 +34,17 @@ QTableView *table(const QString &id, QStandardItemModel *&model,
                   const QStringList &headers, QAbstractItemView::SelectionMode selection) {
     auto *view = new QTableView;
     view->setObjectName(id);
-    model = new QStandardItemModel(0, headers.size(), view);
+    if (selection == QAbstractItemView::ExtendedSelection)
+        model = new ProjectModel(0, headers.size(), view);
+    else
+        model = new QStandardItemModel(0, headers.size(), view);
     model->setHorizontalHeaderLabels(headers);
     view->setModel(model);
     view->setSelectionBehavior(QAbstractItemView::SelectRows);
     view->setSelectionMode(selection);
     view->setEditTriggers(QAbstractItemView::NoEditTriggers);
     view->setAlternatingRowColors(true);
+    view->setWordWrap(false);
     view->verticalHeader()->hide();
     auto *header = view->horizontalHeader();
     header->setSectionResizeMode(QHeaderView::ResizeToContents);
@@ -71,6 +85,7 @@ QWidget *Window::buildAccounts() {
     root->addLayout(actions);
     accounts_ = table("accounts_table", accountModel_, {"ID", "Логин", "Проектов", "Статус"},
                       QAbstractItemView::SingleSelection);
+    accounts_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Interactive);
     accounts_->setColumnHidden(0, true);
     root->addWidget(accounts_, 1);
     return panel;
@@ -122,9 +137,13 @@ QWidget *Window::buildProjects() {
     auto *header = projects_->horizontalHeader();
     header->setResizeContentsPrecision(32);
     header->setSortIndicator(4, Qt::DescendingOrder);
-    header->setSortIndicatorShown(true);
-    // Column sorting is not yet ported: do not advertise a false working click.
-    header->setSectionsClickable(false);
+    header->setSortIndicatorClearable(true);
+    projects_->setSortingEnabled(true);
+    static_cast<ProjectModel*>(projectModel_)->requestSort = [this](int column, Qt::SortOrder order) {
+        sortProjects(column, order);
+    };
+    projects_->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(projects_, &QWidget::customContextMenuRequested, this, &Window::projectMenu);
     root->addWidget(projects_, 1);
     return panel;
 }

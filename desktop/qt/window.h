@@ -31,6 +31,8 @@ private:
     void failure();
     void choose();
     void setFilters();
+    void sortProjects(int column, Qt::SortOrder order);
+    void projectMenu(const QPoint &point);
     void selectIds();
     void setAccounts(const QJsonObject &value);
     void setProjects(const QJsonObject &value);

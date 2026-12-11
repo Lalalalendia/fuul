@@ -3,6 +3,7 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QSignalBlocker>
+#include <QMenu>
 
 Window::Window(const QString &backend, const QString &database) {
     build();
@@ -149,8 +150,26 @@ void Window::setFilters() {
         return;
     }
     ++epoch_;
+    projects_->setEnabled(false);
     send({{"op", "filters"}, {"active", active_->isChecked()},
           {"completed", completed_->isChecked()}, {"archive", archive_->isChecked()}});
+}
+
+void Window::sortProjects(int column, Qt::SortOrder order) {
+    if (!ready_ || failed_) return;
+    ++epoch_;
+    projects_->setEnabled(false);
+    send({{"op", "sort"}, {"column", column}, {"descending", order == Qt::DescendingOrder}});
+}
+
+void Window::projectMenu(const QPoint &point) {
+    const auto index = projects_->indexAt(point);
+    if (!index.isValid() || !projects_->isEnabled() || index.data(Qt::UserRole).toLongLong() <= 0) return;
+    auto *menu = new QMenu(projects_);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    auto *toggle = menu->addAction(index.data(Qt::UserRole + 2).toBool() ? "Открепить" : "Закрепить");
+    toggle->setEnabled(false); // The write gate is not integrated yet.
+    menu->popup(projects_->viewport()->mapToGlobal(point));
 }
 
 void Window::selectIds() {
