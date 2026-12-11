@@ -1,0 +1,203 @@
+[
+  [
+    {
+      "op": "navigate",
+      "path": "/ready"
+    },
+    {
+      "status": 200,
+      "path": "/ready",
+      "outcome": "ready"
+    }
+  ],
+  [
+    {
+      "op": "read"
+    },
+    {
+      "text": "Synthetic chapter."
+    }
+  ],
+  [
+    {
+      "op": "navigate",
+      "path": "https://example.invalid/"
+    },
+    {
+      "error": "path_not_allowed"
+    }
+  ],
+  [
+    {
+      "op": "read"
+    },
+    {
+      "error": "access_not_confirmed"
+    }
+  ],
+  [
+    {
+      "op": "navigate",
+      "path": "/ready"
+    },
+    {
+      "status": 200,
+      "path": "/ready",
+      "outcome": "ready"
+    }
+  ],
+  [
+    {
+      "op": "navigate",
+      "path": "/denied"
+    },
+    {
+      "status": 403,
+      "path": "/denied",
+      "outcome": "denied"
+    }
+  ],
+  [
+    {
+      "op": "read"
+    },
+    {
+      "error": "access_not_confirmed"
+    }
+  ],
+  [
+    {
+      "op": "prepare"
+    },
+    {
+      "error": "form_not_confirmed"
+    }
+  ],
+  [
+    {
+      "op": "navigate",
+      "path": "/verification"
+    },
+    {
+      "status": 200,
+      "path": "/verification",
+      "outcome": "verification"
+    }
+  ],
+  [
+    {
+      "op": "read"
+    },
+    {
+      "error": "access_not_confirmed"
+    }
+  ],
+  [
+    {
+      "op": "navigate",
+      "path": "https://example.invalid/"
+    },
+    {
+      "error": "path_not_allowed"
+    }
+  ],
+  [
+    {
+      "op": "navigate",
+      "path": "/form"
+    },
+    {
+      "status": 200,
+      "path": "/form",
+      "outcome": "ready"
+    }
+  ],
+  [
+    {
+      "op": "fill_title",
+      "text": "Local 书🙂"
+    },
+    {
+      "value": "Local 书🙂"
+    }
+  ],
+  [
+    {
+      "op": "checked",
+      "value": true
+    },
+    {
+      "value": true
+    }
+  ],
+  [
+    {
+      "op": "checked",
+      "value": false
+    },
+    {
+      "value": false
+    }
+  ],
+  [
+    {
+      "op": "select",
+      "value": "member"
+    },
+    {
+      "value": "member"
+    }
+  ],
+  [
+    {
+      "op": "editor",
+      "text": "Text 书🙂"
+    },
+    {
+      "value": "Text 书🙂"
+    }
+  ],
+  [
+    {
+      "op": "editor",
+      "text": "unexpected"
+    },
+    {
+      "error": "editor_not_empty"
+    }
+  ],
+  [
+    {
+      "op": "frame",
+      "text": "Frame draft"
+    },
+    {
+      "value": "Frame draft"
+    }
+  ],
+  [
+    {
+      "op": "prepare"
+    },
+    {
+      "count": 1,
+      "receipt": "Local draft prepared."
+    }
+  ],
+  [
+    {
+      "op": "prepare"
+    },
+    {
+      "error": "action_already_attempted"
+    }
+  ],
+  [
+    {
+      "op": "unknown"
+    },
+    {
+      "error": "unknown_operation"
+    }
+  ]
+]

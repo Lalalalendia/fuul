@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'tools/migration/browser-spike/**'
+      - 'rust/crates/application-core/src/browser_runtime/**'
+      - 'rust/crates/application-core/src/browser_runtime.rs'
+      - 'rust/crates/application-core/src/bin/playwright_bridge_probe.rs'
+      - 'rust/Cargo.lock'
       - '.github/workflows/browser-spike.yml'
   workflow_dispatch:
 permissions:
@@ -78,14 +82,20 @@ jobs:
           suffix=""
           if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
           python comparison.py --binary "target/debug/fuul-browser-spike$suffix" --out evidence/compare-1.65.2.json
-      - name: Exercise actual Rust-to-Rust worker protocol
+      - name: Build and test the application-core browser client
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo +1.100.1 test --manifest-path rust/Cargo.toml --locked -p fuul-application-core browser_runtime::playwright_candidate 2>&1 | tee tools/migration/browser-spike/evidence/core-client-tests.txt
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml --locked -p fuul-application-core --bin playwright_bridge_probe
+      - name: Exercise application-core to browser-worker protocol
         shell: bash
         working-directory: tools/migration/browser-spike
         run: |
           set -euo pipefail
           suffix=""
           if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
-          python worker_probe.py --binary "target/debug/fuul-browser-spike$suffix" 2>&1 | tee evidence/worker-probe.txt
+          python worker_probe.py --binary "../../../rust/target/debug/playwright_bridge_probe$suffix" --worker "target/debug/fuul-browser-spike$suffix" 2>&1 | tee evidence/worker-probe.txt
       - name: Diagnose bundled Chromium direct CDP launch (separate non-gating evidence)
         if: always() && runner.os == 'Linux'
         continue-on-error: true

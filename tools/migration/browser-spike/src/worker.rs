@@ -34,10 +34,11 @@ struct Session<'a> {
 }
 
 impl Session<'_> {
-    fn scope(&self, form: bool) -> bool {
-        self.approved.as_ref().is_some_and(|url| {
+    async fn scope(&self, form: bool) -> Result<bool> {
+        let same_page = self.approved.as_ref().is_some_and(|url| {
             self.page.url() == *url && (!form || url == &format!("{}/form", self.origin))
-        })
+        });
+        Ok(same_page && self.page.title().await? != "Access verification required")
     }
 
     async fn navigate(&mut self, path: &str) -> Result<Value> {
@@ -71,12 +72,13 @@ impl Session<'_> {
         if op == "navigate" {
             let path = request["path"].as_str().ok_or("missing path")?;
             if !allowed_path(path) {
+                self.approved = None;
                 return Ok(json!({"error":"path_not_allowed"}));
             }
             return self.navigate(path).await;
         }
         if op == "read" {
-            if !self.scope(false) {
+            if !self.scope(false).await? {
                 return Ok(json!({"error":"access_not_confirmed"}));
             }
             let chapter = self.page.locator("#chapter");
@@ -88,7 +90,7 @@ impl Session<'_> {
         if !matches!(op, "fill_title" | "checked" | "select" | "editor" | "frame" | "prepare") {
             return Ok(json!({"error":"unknown_operation"}));
         }
-        if !self.scope(true) {
+        if !self.scope(true).await? {
             return Ok(json!({"error":"form_not_confirmed"}));
         }
         match op {

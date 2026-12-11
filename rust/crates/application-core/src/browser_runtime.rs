@@ -2,11 +2,13 @@
 //! A trusted, explicitly selected ChromeDriver executable is required.
 mod driver;
 mod manual;
+mod playwright_candidate;
 mod profile;
 mod webdriver;
 
 pub use driver::{BrowserConfig, BrowserSession};
 pub use manual::ManualLease;
+pub use playwright_candidate::CandidateWorker;
 pub(crate) use profile::initialize_new_profile;
 pub use profile::shared_profile;
 pub use webdriver::WebDriver;
