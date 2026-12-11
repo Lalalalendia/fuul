@@ -14,6 +14,7 @@
 #include <QContextMenuEvent>
 #include <functional>
 #include <QGuiApplication>
+#include <QStyle>
 #include <QScreen>
 
 namespace {
@@ -39,6 +40,16 @@ bool clickRow(QTableView *view, int row) {
     QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, view->visualRect(index).center());
     return true;
 }
+bool accountStatusFits(QTableView *accounts) {
+    const int margin = accounts->style()->pixelMetric(QStyle::PM_FocusFrameHMargin, nullptr, accounts) + 1;
+    for (int row = 0; row < accounts->model()->rowCount(); ++row) {
+        const auto label = accounts->model()->index(row, 3).data().toString();
+        if (accounts->columnWidth(3) < accounts->fontMetrics().horizontalAdvance(label) + 2 * margin)
+            return false;
+    }
+    return true;
+}
+
 bool sortingAndMenu(QTableView *projects) {
     if (!clickRow(projects, 1)) return false;
     const auto selected = projects->selectionModel()->selectedRows(0);
@@ -92,6 +103,10 @@ int runReferenceTest(Window &window, const QString &output) {
         headers(projects) != QJsonArray{"ID","Книга","Обложка","Глав","ID на Rulate","Источник","Переведено","Запас","Готовность","Закладки"}) return 4;
     QTest::mouseClick(tabs->tabBar(), Qt::LeftButton, Qt::NoModifier, tabs->tabBar()->tabRect(1).center());
     if (!waitFor([&] { return window.loaded() && projects->model()->rowCount() == 3; })) return 5;
+    // Match the Python reference probe's actual click and focus state.
+    if (!clickRow(accounts, 0) || !waitFor([&] {
+        return window.loaded() && projects->model()->rowCount() == 3 && accountStatusFits(accounts);
+    })) return 18;
     QJsonArray screens;
     if (!screenshot(window, "native_04_accounts_fixture", output, screens)) return 6;
     QTest::mouseClick(archive, Qt::LeftButton);
@@ -104,15 +119,15 @@ int runReferenceTest(Window &window, const QString &output) {
     if (projects->model()->index(0, 1).data().toString() != "Эталон: второй аккаунт") return 12;
     if (!screenshot(window, "native_06_second_account", output, screens)) return 13;
     if (!clickRow(accounts, 0) || !waitFor([&] { return window.loaded() && projects->model()->rowCount() == 3; })) return 14;
-    if (!sortingAndMenu(projects)) return 17;
     window.resize(1440,900);
     if (!screenshot(window, "native_07_accounts_wide", output, screens)) return 15;
+    if (!sortingAndMenu(projects)) return 17;
     auto *split = window.findChild<QSplitter*>("main_splitter");
     QJsonArray sizes;
     for (auto value : split->sizes()) sizes.append(value);
     QJsonObject result{{"status", "OBSERVED_NATIVE_READ_ONLY_GUI"}, {"qt", qVersion()},
         {"tabs", labels}, {"headers", headers(projects)}, {"splitter_sizes", sizes}, {"screens", screens},
-        {"checks", QJsonArray{"real_account_switch","archive_filter","header_sort","selection_by_id","clear_sort","disabled_original_pin_menu"}},
+        {"checks", QJsonArray{"real_account_switch","account_status_fits","archive_filter","header_sort","selection_by_id","clear_sort","disabled_original_pin_menu"}},
         {"dpi", window.screen()->logicalDotsPerInch()}, {"device_pixel_ratio", window.devicePixelRatioF()}};
     QFile json(QDir(output).filePath("native-reference.json"));
     if (!json.open(QIODevice::WriteOnly)) return 16;
