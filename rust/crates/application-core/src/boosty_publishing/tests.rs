@@ -1,11 +1,14 @@
 use super::{
     form::Post,
-    page::{Access, BoostyPage, BrowserResult, Control, FormIdentity, FormSnapshot, Receipt},
+    page::{
+        Access, BoostyPage, BoostyStage, BoostyStagePhase, BoostyTrace, BrowserResult, Control,
+        FormIdentity, FormSnapshot, Receipt,
+    },
     runner::{drive, PublishResult},
 };
 use chrono::NaiveDateTime;
 use serde_json::{json, Value};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 fn date(raw: &str) -> NaiveDateTime {
     NaiveDateTime::parse_from_str(raw, "%Y-%m-%dT%H:%M").unwrap()
@@ -14,7 +17,7 @@ fn date(raw: &str) -> NaiveDateTime {
 fn row() -> Value {
     let body = "Глава 1\n\nТекст 🐼";
     json!({
-        "title":"Длинное название(17)","body_text":body,"char_count":body.chars().count(),
+        "id":17,"title":"Длинное название(17)","body_text":body,"char_count":body.chars().count(),
         "access_mode":"subscribers","subscription_level_id":3,
         "subscription_level_name":"Базовый","scheduled_at":"2027-01-10T18:00"
     })
@@ -23,6 +26,7 @@ fn row() -> Value {
 struct Clock {
     stop: Cell<bool>,
     now: NaiveDateTime,
+    traces: RefCell<Vec<BoostyTrace>>,
 }
 
 impl Clock {
@@ -30,6 +34,7 @@ impl Clock {
         Self {
             stop: Cell::new(false),
             now: date("2027-01-09T18:00"),
+            traces: RefCell::new(Vec::new()),
         }
     }
 }
@@ -40,6 +45,10 @@ impl Control for Clock {
     }
     fn local_now(&self) -> NaiveDateTime {
         self.now
+    }
+
+    fn trace(&self, event: BoostyTrace) {
+        self.traces.borrow_mut().push(event);
     }
 }
 
@@ -301,4 +310,59 @@ fn explicit_form_test_never_clicks_publish() {
     assert_eq!(observed.title, "Длинное название(17)");
     assert!(!page.calls.contains(&"submit"));
     assert!(!page.calls.contains(&"receipt"));
+}
+
+fn stages(clock: &Clock) -> Vec<(BoostyStage, BoostyStagePhase)> {
+    clock.traces.borrow().iter().map(|trace| {
+        assert_eq!(trace.post_id, Some(17));
+        (trace.stage, trace.phase)
+    }).collect()
+}
+
+#[test]
+fn successful_submission_reports_each_completed_stage_in_order() {
+    let clock = Clock::new();
+    let mut page = Page::new(&clock);
+    assert!(matches!(run(&mut page, &row()), PublishResult::Scheduled { .. }));
+    let expected = [
+        BoostyStage::Preflight, BoostyStage::OpenForm, BoostyStage::Title,
+        BoostyStage::Access, BoostyStage::Tag, BoostyStage::Level,
+        BoostyStage::Schedule, BoostyStage::Body, BoostyStage::Validate,
+        BoostyStage::SubmitAttempt, BoostyStage::Receipt,
+    ].into_iter().flat_map(|stage| [
+        (stage, BoostyStagePhase::Started), (stage, BoostyStagePhase::Succeeded)
+    ]).collect::<Vec<_>>();
+    assert_eq!(stages(&clock), expected);
+}
+
+#[test]
+fn failed_readback_and_unconfirmed_receipt_have_distinct_stage_boundaries() {
+    let clock = Clock::new();
+    let mut page = Page::new(&clock);
+    page.broken_body = true;
+    assert!(matches!(run(&mut page, &row()), PublishResult::Failed(_)));
+    let trace = stages(&clock);
+    assert_eq!(trace.last(), Some(&(BoostyStage::Validate, BoostyStagePhase::Failed)));
+    assert!(!trace.iter().any(|(stage, _)| *stage == BoostyStage::SubmitAttempt));
+
+    clock.traces.borrow_mut().clear();
+    let mut page = Page::new(&clock);
+    page.wrong_receipt = true;
+    assert!(matches!(run(&mut page, &row()), PublishResult::Uncertain(_)));
+    let trace = stages(&clock);
+    assert_eq!(trace.last(), Some(&(BoostyStage::Receipt, BoostyStagePhase::Failed)));
+    assert_eq!(trace.iter().filter(|(stage, phase)|
+        *stage == BoostyStage::SubmitAttempt && *phase == BoostyStagePhase::Started).count(), 1);
+}
+
+#[test]
+fn inspection_reports_payload_and_extra_readback_without_submit_or_receipt() {
+    let clock = Clock::new();
+    let mut page = Page::new(&clock);
+    super::prepare_only(&mut page, &clock, "owner", &row()).unwrap();
+    let trace = stages(&clock);
+    assert_eq!(trace.first(), Some(&(BoostyStage::Payload, BoostyStagePhase::Started)));
+    assert_eq!(trace.last(), Some(&(BoostyStage::InspectionReadback, BoostyStagePhase::Succeeded)));
+    assert!(!trace.iter().any(|(stage, _)|
+        matches!(stage, BoostyStage::SubmitAttempt | BoostyStage::Receipt | BoostyStage::Claim | BoostyStage::Settlement)));
 }

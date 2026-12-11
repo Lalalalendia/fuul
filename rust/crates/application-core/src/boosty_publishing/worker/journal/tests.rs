@@ -2,7 +2,7 @@ use super::Journal;
 use crate::boosty_publishing::{
     controller::{BoostyQueueEvent, BoostyQueueReport, BoostyQueueStop},
     worker::model::{BoostyOperation, BoostyWorkerEvent, BoostyWorkerOutcome},
-    PublishResult,
+    BoostyStage, BoostyStagePhase, BoostyTrace, PublishResult,
 };
 use serde_json::Value;
 use std::{
@@ -114,4 +114,34 @@ fn queue_metadata_distinguishes_confirmed_and_unresolved_without_logging_url() {
     let data = fs::read_to_string(log.path()).unwrap();
     assert!(!data.contains("https://"));
     assert!(!data.contains("private path"));
+}
+
+#[test]
+fn form_stage_entries_contain_only_typed_metadata_and_distinguish_attempt() {
+    let f = Fixture::new();
+    let mut log = Journal::start(
+        &f.0.join("projects.db"),
+        &BoostyOperation::ManualProfile { account_id: 7 },
+    ).unwrap();
+    for (stage, phase) in [
+        (BoostyStage::SubmitAttempt, BoostyStagePhase::Started),
+        (BoostyStage::SubmitAttempt, BoostyStagePhase::Succeeded),
+        (BoostyStage::Receipt, BoostyStagePhase::Started),
+        (BoostyStage::Receipt, BoostyStagePhase::Failed),
+    ] {
+        log.progress(&BoostyWorkerEvent::Stage(BoostyTrace {
+            post_id: Some(17), stage, phase
+        })).unwrap();
+    }
+    let entries = rows(log.path());
+    assert_eq!(entries.len(), 5);
+    assert_eq!(entries[1]["stage"], "submit_attempt");
+    assert_eq!(entries[2]["phase"], "succeeded");
+    assert_eq!(entries[4]["phase"], "failed");
+    assert_eq!(entries[4]["stage"], "receipt");
+    for entry in &entries[1..] {
+        assert_eq!(entry["event"], "form_stage");
+        assert_eq!(entry["post_id"], 17);
+        assert_eq!(entry.as_object().unwrap().len(), 5);
+    }
 }

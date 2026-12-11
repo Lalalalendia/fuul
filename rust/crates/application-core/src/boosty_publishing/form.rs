@@ -1,16 +1,33 @@
 //! Fail closed before any remote submission.
-use super::page::{Access, BoostyPage, BrowserResult, Control, FormIdentity, FormSnapshot};
+use super::page::{
+    trace_step, Access, BoostyPage, BoostyStage, BrowserResult, Control, FormIdentity, FormSnapshot,
+};
 use chrono::{NaiveDateTime, TimeDelta};
 use fuul_source_core::boosty::{editor_lines_match, fit_title, normalized_lines, tag};
 use serde_json::Value;
 
 pub(super) struct Post<'a> {
+    pub id: Option<i64>,
     pub creator: &'a str,
     pub title: &'a str,
     pub lines: Vec<String>,
     pub access: Access,
     pub level: Option<&'a str>,
     pub date: NaiveDateTime,
+}
+
+pub(super) fn post_id(row: &Value) -> Option<i64> {
+    row["id"].as_i64().filter(|id| *id > 0)
+}
+
+pub(super) fn parse_post<'a>(
+    control: &dyn Control,
+    creator: &'a str,
+    row: &'a Value,
+) -> BrowserResult<Post<'a>> {
+    trace_step(control, post_id(row), BoostyStage::Payload, || {
+        Post::from_row(creator, row)
+    })
 }
 
 fn field<'a>(row: &'a Value, key: &str) -> BrowserResult<&'a str> {
@@ -55,6 +72,7 @@ impl<'a> Post<'a> {
         let date = NaiveDateTime::parse_from_str(field(row, "scheduled_at")?, "%Y-%m-%dT%H:%M")
             .map_err(|_| "invalid Boosty local schedule")?;
         Ok(Self {
+            id: post_id(row),
             creator,
             title,
             lines,
@@ -125,17 +143,21 @@ fn prepare_options(
     control: &dyn Control,
     post: &Post<'_>,
 ) -> BrowserResult<()> {
-    page.set_access(post.access)?;
+    trace_step(control, post.id, BoostyStage::Access, || {
+        page.set_access(post.access)
+    })?;
     checkpoint(control)?;
     if let Ok(name) = tag(post.title) {
-        page.set_tag(&name)?;
+        trace_step(control, post.id, BoostyStage::Tag, || page.set_tag(&name))?;
         checkpoint(control)?;
     }
     if let Some(level) = post.level {
-        page.set_level(level)?;
+        trace_step(control, post.id, BoostyStage::Level, || page.set_level(level))?;
         checkpoint(control)?;
     }
-    page.set_schedule(post.date)?;
+    trace_step(control, post.id, BoostyStage::Schedule, || {
+        page.set_schedule(post.date)
+    })?;
     checkpoint(control)?;
     Ok(())
 }
@@ -145,21 +167,31 @@ pub(super) fn prepare(
     control: &dyn Control,
     post: &Post<'_>,
 ) -> BrowserResult<String> {
+    trace_step(control, post.id, BoostyStage::Preflight, || {
+        checkpoint(control)?;
+        if post.access.requires_one_time_price() {
+            return Err("Boosty one-time price not verified".into());
+        }
+        post.check_date(control)
+    })?;
+    trace_step(control, post.id, BoostyStage::OpenForm, || {
+        identity(&page.open_form(post.creator)?, post.creator)
+    })?;
     checkpoint(control)?;
-    if post.access.requires_one_time_price() {
-        return Err("Boosty one-time price not verified".into());
-    }
-    post.check_date(control)?;
-    identity(&page.open_form(post.creator)?, post.creator)?;
-    checkpoint(control)?;
-    let title = enter_title(page, post.title)?;
+    let title = trace_step(control, post.id, BoostyStage::Title, || {
+        enter_title(page, post.title)
+    })?;
     checkpoint(control)?;
     prepare_options(page, control, post)?;
     // Write the book last: access and date can re-render the editor.
-    page.set_body(&post.lines, control)?;
+    trace_step(control, post.id, BoostyStage::Body, || {
+        page.set_body(&post.lines, control)
+    })?;
     checkpoint(control)?;
-    validate(&page.snapshot()?, post, &title)?;
-    post.check_date(control)?;
+    trace_step(control, post.id, BoostyStage::Validate, || {
+        validate(&page.snapshot()?, post, &title)?;
+        post.check_date(control)
+    })?;
     Ok(title)
 }
 
@@ -185,10 +217,20 @@ pub fn prepare_only(
     creator: &str,
     row: &Value,
 ) -> BrowserResult<FormSnapshot> {
-    let post = Post::from_row(creator, row)?;
-    let title = prepare(page, control, &post)?;
-    let snapshot = page.snapshot()?;
-    validate(&snapshot, &post, &title)?;
-    post.check_date(control)?;
-    Ok(snapshot)
+    let post = parse_post(control, creator, row)?;
+    prepare_post_only(page, control, &post)
+}
+
+pub(super) fn prepare_post_only(
+    page: &mut impl BoostyPage,
+    control: &dyn Control,
+    post: &Post<'_>,
+) -> BrowserResult<FormSnapshot> {
+    let title = prepare(page, control, post)?;
+    trace_step(control, post.id, BoostyStage::InspectionReadback, || {
+        let snapshot = page.snapshot()?;
+        validate(&snapshot, post, &title)?;
+        post.check_date(control)?;
+        Ok(snapshot)
+    })
 }

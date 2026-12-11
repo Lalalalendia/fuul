@@ -2,6 +2,7 @@
 mod dispatch;
 mod journal;
 mod model;
+mod trace;
 mod visible;
 
 pub use model::{

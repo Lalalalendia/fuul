@@ -31,10 +31,102 @@ pub struct Receipt {
     pub scheduled_at: Option<NaiveDateTime>,
 }
 
+/// Allowlisted stages only; no chapter payloads or arbitrary error text.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BoostyStage {
+    QueueAdmission,
+    ProfileLaunch,
+    Claim,
+    Payload,
+    Preflight,
+    OpenForm,
+    Title,
+    Access,
+    Tag,
+    Level,
+    Schedule,
+    Body,
+    Validate,
+    InspectionReadback,
+    SubmitAttempt,
+    Receipt,
+    Settlement,
+}
+
+impl BoostyStage {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::QueueAdmission => "queue_admission",
+            Self::ProfileLaunch => "profile_launch",
+            Self::Claim => "claim",
+            Self::Payload => "payload",
+            Self::Preflight => "preflight",
+            Self::OpenForm => "open_form",
+            Self::Title => "title",
+            Self::Access => "access",
+            Self::Tag => "tag",
+            Self::Level => "level",
+            Self::Schedule => "schedule",
+            Self::Body => "body",
+            Self::Validate => "validate",
+            Self::InspectionReadback => "inspection_readback",
+            Self::SubmitAttempt => "submit_attempt",
+            Self::Receipt => "receipt",
+            Self::Settlement => "settlement",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BoostyStagePhase {
+    Started,
+    Succeeded,
+    Failed,
+}
+
+impl BoostyStagePhase {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Started => "started",
+            Self::Succeeded => "succeeded",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BoostyTrace {
+    pub post_id: Option<i64>,
+    pub stage: BoostyStage,
+    pub phase: BoostyStagePhase,
+}
+
 /// Local wall clock must use the same calendar timezone as the browser.
+/// Trace callbacks are synchronous observation only and must not panic.
 pub trait Control {
     fn stopped(&self) -> bool;
     fn local_now(&self) -> NaiveDateTime;
+
+    fn trace(&self, _event: BoostyTrace) {}
+}
+
+/// Instrument the exact result boundary, without changing its error, retry,
+/// cancellation, or durable settlement semantics.
+pub(super) fn trace_step<T, E>(
+    control: &dyn Control,
+    post_id: Option<i64>,
+    stage: BoostyStage,
+    action: impl FnOnce() -> Result<T, E>,
+) -> Result<T, E> {
+    let report = |phase| control.trace(BoostyTrace { post_id, stage, phase });
+    report(BoostyStagePhase::Started);
+    let result = action();
+    report(if result.is_ok() {
+        BoostyStagePhase::Succeeded
+    } else {
+        BoostyStagePhase::Failed
+    });
+    result
 }
 
 /// Dedicated, account-bound synchronous browser worker. No hidden submit,
