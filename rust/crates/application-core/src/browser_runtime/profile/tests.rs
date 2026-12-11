@@ -1,4 +1,4 @@
-use super::{shared_profile, Profile};
+use super::{initialize_new_profile, shared_profile, Profile};
 use std::{
     fs,
     path::PathBuf,
@@ -105,4 +105,30 @@ fn explicit_unmarked_nonempty_profile_is_never_reset() {
     assert_eq!(fs::read(data).unwrap(), b"preserve");
     assert!(!path.join(".my_project_profile.json").exists());
     assert!(!path.join(".lock").exists());
+}
+
+#[test]
+fn new_profile_has_legacy_marker_and_never_adopts_an_existing_directory() {
+    let f = Fixture::new();
+    let root = f.0.canonicalize().unwrap();
+    let path = root.join("boosty_new");
+    initialize_new_profile(&path, f.1).unwrap();
+    let marker = path.join(".my_project_profile.json");
+    let bytes = fs::read(&marker).unwrap();
+    let payload: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(payload["schema"], 1);
+    assert_eq!(payload["account_id"], f.1);
+    assert!(!path.join(".lock").exists());
+    assert!(Profile::acquire_existing(&path, f.1).is_ok());
+    fs::write(path.join("existing-session"), b"preserve").unwrap();
+    assert!(initialize_new_profile(&path, f.1).is_err());
+    assert_eq!(fs::read(&marker).unwrap(), bytes);
+    assert_eq!(fs::read(path.join("existing-session")).unwrap(), b"preserve");
+    let empty = root.join("empty");
+    fs::create_dir(&empty).unwrap();
+    assert!(initialize_new_profile(&empty, f.1).is_err());
+    assert_eq!(fs::read_dir(&empty).unwrap().count(), 0);
+    let invalid = root.join("invalid");
+    assert!(initialize_new_profile(&invalid, 0).is_err());
+    assert!(!invalid.exists());
 }

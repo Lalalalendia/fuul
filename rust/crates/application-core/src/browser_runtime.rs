@@ -7,6 +7,7 @@ mod webdriver;
 
 pub use driver::{BrowserConfig, BrowserSession};
 pub use manual::ManualLease;
+pub(crate) use profile::initialize_new_profile;
 pub use profile::shared_profile;
 pub use webdriver::WebDriver;
 

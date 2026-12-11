@@ -21,6 +21,7 @@ pub(super) fn start(operation: &BoostyOperation) -> Value {
         ),
         BoostyOperation::SyncLevels { account_id, .. } => ("levels", *account_id, 0, 0),
         BoostyOperation::ManualProfile { account_id } => ("profile", *account_id, 0, 0),
+        BoostyOperation::CreateProfile { .. } => ("profile_create", 0, 0, 0),
     };
     json!({"event":"run_started","mode":mode,"account_id":account,"project_id":project,"post_count":count})
 }
@@ -76,6 +77,9 @@ pub(super) fn finish(outcome: &Result<BoostyWorkerOutcome, String>) -> Value {
                 row["post_id"] = json!(post_id);
             }
             row
+        }
+        Ok(BoostyWorkerOutcome::ProfileCreated { account_id }) => {
+            json!({"event":"run_finished","status":"profile_created","account_id":account_id})
         }
         Ok(BoostyWorkerOutcome::Levels(levels)) => {
             json!({"event":"run_finished","status":"levels_observed","total":levels.len()})
