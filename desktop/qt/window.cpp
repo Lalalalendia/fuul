@@ -1,4 +1,5 @@
 #include "window.h"
+#include "project_card.h"
 #include <QDate>
 #include <QJsonDocument>
 #include <QJsonArray>
@@ -52,6 +53,17 @@ void Window::connectView() {
     }
     connect(projects_->selectionModel(), &QItemSelectionModel::selectionChanged,
             this, [this] { selectIds(); });
+    connect(projects_, &QTableView::doubleClicked, this, [this](const QModelIndex &index) {
+        if (!loaded() || !projects_->isEnabled() || !index.isValid()) return;
+        const auto owners = accounts_->selectionModel()->selectedRows(0);
+        if (owners.size() != 1) return;
+        const auto id = index.data(Qt::UserRole).toLongLong();
+        if (id <= 0) return;
+        auto *card = new ProjectCard(backend_.program(), backend_.arguments().front(),
+                                     owners.front().data(Qt::UserRole).toLongLong(), id, this);
+        card->setAttribute(Qt::WA_DeleteOnClose);
+        card->open();
+    });
 }
 
 void Window::send(QJsonObject message) {

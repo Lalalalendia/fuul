@@ -1,4 +1,6 @@
 //! Local Qt adapter; default query-only, with an explicit disposable write candidate.
+#[path = "desktop_read_bridge/card_once.rs"]
+mod card_once;
 #[path = "desktop_read_bridge/display.rs"]
 mod display;
 #[path = "desktop_read_bridge/write_candidate.rs"]
@@ -132,6 +134,9 @@ fn database() -> Result<(PathBuf, bool), String> {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--card-read")) {
+        return card_once::run();
+    }
     let (db, fixture_write) = database()?;
     // The loader is dropped before the writer, including its joined read worker.
     let mut writer = if fixture_write {
