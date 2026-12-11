@@ -10,8 +10,10 @@ mod preview;
 mod state;
 mod synthetic;
 mod txt_export;
+mod txt_model;
 
 pub use manager::ExternalPost;
 pub use preview::PreviewRequest;
 pub use state::{Claim, Outcome};
-pub use txt_export::{export_boosty_parts_txt, TxtExportOptions, TxtExportResult};
+pub use txt_export::export_boosty_parts_txt;
+pub use txt_model::{TxtExportOptions, TxtExportResult};

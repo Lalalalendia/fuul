@@ -16,7 +16,10 @@ impl Fixture {
         let path = std::env::temp_dir().join(format!(
             "fuul-txt-test-{}-{}",
             std::process::id(),
-            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         fs::create_dir(&path).unwrap();
         Self(path)
@@ -66,12 +69,20 @@ fn exact_body_bom_and_metadata_separated() {
     let result = export_boosty_parts_txt(&rows, &f.0, &opt, |_, _| Ok(())).unwrap();
     assert_eq!(result.part_count, 1);
     assert_eq!(result.char_count, original.chars().count());
-    assert_eq!(literal(&result.directory.join("Часть_0001_Главы_00001-00010.txt")), original);
+    assert_eq!(
+        literal(&result.directory.join("Часть_0001_Главы_00001-00010.txt")),
+        original
+    );
     let index = literal(&result.directory.join("00_ЗАГОЛОВКИ_И_ДАТЫ.txt"));
     assert!(index.contains("VIP 200 руб."));
     assert!(index.contains("2030-01-01 12:00"));
     assert!(!index.contains(original));
-    assert!(result.directory.file_name().unwrap().to_string_lossy().contains("Моя книга_ начало _ продолжение"));
+    assert!(result
+        .directory
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .contains("Моя книга_ начало _ продолжение"));
     let csv = literal(&result.directory.join("00_ПЛАН_ЧАСТЕЙ.csv"));
     assert!(csv.contains("Книга, часть 1"));
     assert!(csv.contains("\r\n"));
@@ -85,7 +96,10 @@ fn repeat_never_overwrites_and_abort_leaves_no_partial_directory() {
     let a = export_boosty_parts_txt(&[post(1, "старый")], &f.0, &opt, |_, _| Ok(())).unwrap();
     let b = export_boosty_parts_txt(&[post(1, "новый")], &f.0, &opt, |_, _| Ok(())).unwrap();
     assert_ne!(a.directory, b.directory);
-    assert_eq!(literal(&a.directory.join("Часть_0001_Главы_00001-00010.txt")), "старый");
+    assert_eq!(
+        literal(&a.directory.join("Часть_0001_Главы_00001-00010.txt")),
+        "старый"
+    );
     let rows = [post(1, "a"), post(2, "b")];
     assert!(export_boosty_parts_txt(&rows, &f.0, &opt, |_, _| Err("stop fixture".into())).is_err());
     assert_eq!(fs::read_dir(&f.0).unwrap().count(), 2);
@@ -98,7 +112,12 @@ fn rejects_empty_duplicate_cross_scope_and_unsafe_filename() {
     let opt = options(&levels);
     let mut foreign = post(2, "body");
     foreign["account_id"] = json!(99);
-    for rows in [vec![], vec![post(1,"a"),post(1,"b")], vec![post(1," ")], vec![foreign]] {
+    for rows in [
+        vec![],
+        vec![post(1, "a"), post(1, "b")],
+        vec![post(1, " ")],
+        vec![foreign],
+    ] {
         assert!(export_boosty_parts_txt(&rows, &f.0, &opt, |_, _| Ok(())).is_err());
     }
     assert_eq!(fs::read_dir(&f.0).unwrap().count(), 0);
@@ -113,19 +132,30 @@ fn bulk_422_parts_are_exact_and_progress_is_ordered() {
     let f = Fixture::new();
     let levels = BTreeMap::new();
     let opt = options(&levels);
-    let rows: Vec<_> = (1..=422).rev().map(|n| post(n, &format!("Глава {n}\n\n{}", "Текст. 🐼\n\n".repeat(20)))).collect();
+    let rows: Vec<_> = (1..=422)
+        .rev()
+        .map(|n| post(n, &format!("Глава {n}\n\n{}", "Текст. 🐼\n\n".repeat(20))))
+        .collect();
     let mut progress = Vec::new();
     let result = export_boosty_parts_txt(&rows, &f.0, &opt, |done, total| {
         progress.push((done, total));
         Ok(())
-    }).unwrap();
+    })
+    .unwrap();
     assert_eq!(result.part_count, 422);
     assert_eq!(fs::read_dir(&result.directory).unwrap().count(), 424);
     assert_eq!(progress.first(), Some(&(1, 422)));
     assert_eq!(progress.last(), Some(&(422, 422)));
     for row in &rows {
         let n = row["part_number"].as_i64().unwrap();
-        assert_eq!(literal(&result.directory.join(format!("Часть_{n:04}_Главы_{:05}-{:05}.txt", n*10-9,n*10))), row["body_text"].as_str().unwrap());
+        assert_eq!(
+            literal(&result.directory.join(format!(
+                "Часть_{n:04}_Главы_{:05}-{:05}.txt",
+                n * 10 - 9,
+                n * 10
+            ))),
+            row["body_text"].as_str().unwrap()
+        );
     }
 }
 
@@ -146,13 +176,26 @@ fn saved_selection_is_read_only_and_uncertain_requires_inspection() {
     "#).unwrap();
     let store = ProjectStore { conn };
     let before = store.boosty_posts(6).unwrap();
-    assert!(store.export_saved_boosty_parts_txt(&[1,2], &f.0, &opt, false, |_,_| Ok(())).is_err());
-    assert!(store.export_saved_boosty_parts_txt(&[3], &f.0, &opt, true, |_,_| Ok(())).is_err());
-    assert!(store.export_saved_boosty_parts_txt(&[1,1], &f.0, &opt, true, |_,_| Ok(())).is_err());
+    assert!(store
+        .export_saved_boosty_parts_txt(&[1, 2], &f.0, &opt, false, |_, _| Ok(()))
+        .is_err());
+    assert!(store
+        .export_saved_boosty_parts_txt(&[3], &f.0, &opt, true, |_, _| Ok(()))
+        .is_err());
+    assert!(store
+        .export_saved_boosty_parts_txt(&[1, 1], &f.0, &opt, true, |_, _| Ok(()))
+        .is_err());
     assert_eq!(fs::read_dir(&f.0).unwrap().count(), 0);
-    let saved = store.export_saved_boosty_parts_txt(&[1], &f.0, &opt, false, |_,_| Ok(())).unwrap();
-    assert_eq!(literal(&saved.directory.join("Часть_0001_Главы_00001-00010.txt")), "original");
-    let review = store.export_saved_boosty_parts_txt(&[2], &f.0, &opt, true, |_,_| Ok(())).unwrap();
+    let saved = store
+        .export_saved_boosty_parts_txt(&[1], &f.0, &opt, false, |_, _| Ok(()))
+        .unwrap();
+    assert_eq!(
+        literal(&saved.directory.join("Часть_0001_Главы_00001-00010.txt")),
+        "original"
+    );
+    let review = store
+        .export_saved_boosty_parts_txt(&[2], &f.0, &opt, true, |_, _| Ok(()))
+        .unwrap();
     assert!(literal(&review.directory.join("00_ЗАГОЛОВКИ_И_ДАТЫ.txt")).contains("uncertain"));
     assert_eq!(store.boosty_posts(6).unwrap(), before);
 }

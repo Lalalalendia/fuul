@@ -3,34 +3,19 @@ mod directory;
 mod part;
 mod write;
 
+use super::txt_model::{TxtExportOptions, TxtExportResult};
 use crate::{project_store::ProjectStore, Result};
 use serde_json::Value;
 use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::{Path, PathBuf},
+    collections::BTreeSet,
+    path::Path,
 };
 
-pub struct TxtExportOptions<'a> {
-    pub book_title: &'a str,
-    pub rulate_book_id: i64,
-    pub creator_slug: &'a str,
-    pub project_id: i64,
-    pub account_id: i64,
-    /// Local timestamp from caller, in YYYYMMDD_HHMMSS format.
-    pub timestamp: &'a str,
-    pub level_names: &'a BTreeMap<i64, String>,
-}
-
-#[derive(Debug)]
-pub struct TxtExportResult {
-    pub directory: PathBuf,
-    pub part_count: usize,
-    pub char_count: usize,
-}
-
 fn prepare<'a>(rows: &'a [Value], options: &TxtExportOptions<'_>) -> Result<Vec<part::Part<'a>>> {
-    if rows.is_empty() || options.book_title.trim().is_empty()
-        || options.project_id <= 0 || options.account_id <= 0
+    if rows.is_empty()
+        || options.book_title.trim().is_empty()
+        || options.project_id <= 0
+        || options.account_id <= 0
     {
         return Err("missing Boosty TXT parts or book scope".into());
     }
@@ -77,7 +62,8 @@ impl ProjectStore {
         inspection: bool,
         progress: impl FnMut(usize, usize) -> Result<()>,
     ) -> Result<TxtExportResult> {
-        if ids.is_empty() || ids.iter().any(|id| *id <= 0)
+        if ids.is_empty()
+            || ids.iter().any(|id| *id <= 0)
             || ids.iter().collect::<BTreeSet<_>>().len() != ids.len()
         {
             return Err("invalid or duplicate selected Boosty post ID".into());
@@ -86,11 +72,15 @@ impl ProjectStore {
         let mut rows = Vec::with_capacity(ids.len());
         for id in ids {
             let row = self.boosty_post(*id)?;
-            if row.is_null() || row["project_id"] != options.project_id || row["account_id"] != options.account_id {
+            if row.is_null()
+                || row["project_id"] != options.project_id
+                || row["account_id"] != options.account_id
+            {
                 return Err("missing or foreign Boosty TXT post".into());
             }
-            if !inspection && (!matches!(row["status"].as_str(), Some("ready" | "failed"))
-                || row["remote_url"] != "")
+            if !inspection
+                && (!matches!(row["status"].as_str(), Some("ready" | "failed"))
+                    || row["remote_url"] != "")
             {
                 return Err("Boosty post requires explicit inspection export".into());
             }

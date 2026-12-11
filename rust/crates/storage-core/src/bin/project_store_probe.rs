@@ -154,7 +154,10 @@ fn ad_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> {
 fn boosty_txt_fixture(v: &Value) -> Result<Value> {
     use fuul_storage_core::project_store::boosty::{export_boosty_parts_txt, TxtExportOptions};
     let root = PathBuf::from(env::args_os().nth(1).ok_or("missing database path")?);
-    let root = root.parent().ok_or("missing disposable profile")?.join("txt-fixture");
+    let root = root
+        .parent()
+        .ok_or("missing disposable profile")?
+        .join("txt-fixture");
     let levels = std::collections::BTreeMap::new();
     let options = TxtExportOptions {
         book_title: text(v, "book_title")?,
@@ -165,11 +168,22 @@ fn boosty_txt_fixture(v: &Value) -> Result<Value> {
         timestamp: "20300101_120000",
         level_names: &levels,
     };
-    let result = export_boosty_parts_txt(v["rows"].as_array().ok_or("missing rows")?, &root, &options, |_,_| Ok(()))?;
+    let result = export_boosty_parts_txt(
+        v["rows"].as_array().ok_or("missing rows")?,
+        &root,
+        &options,
+        |_, _| Ok(()),
+    )?;
     let mut files = std::collections::BTreeMap::new();
     for entry in std::fs::read_dir(&result.directory)? {
         let entry = entry?;
-        files.insert(entry.file_name().into_string().map_err(|_| "invalid filename")?,std::fs::read_to_string(entry.path())?);
+        files.insert(
+            entry
+                .file_name()
+                .into_string()
+                .map_err(|_| "invalid filename")?,
+            std::fs::read_to_string(entry.path())?,
+        );
     }
     std::fs::remove_dir_all(result.directory)?;
     Ok(json!({"part_count":result.part_count,"char_count":result.char_count,"files":files}))
