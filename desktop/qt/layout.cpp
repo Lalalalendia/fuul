@@ -2,10 +2,28 @@
 #include <QHeaderView>
 #include <QHBoxLayout>
 #include <QSplitter>
+#include <QStyle>
 #include <QVBoxLayout>
 #include <functional>
 
 namespace {
+// The account registry is small. Measure all status labels, even if the
+// table was populated while the Accounts tab was hidden. Keep ResizeToContents
+// and the stretching login column; do not hard-code Windows pixel widths.
+class AccountTableView final : public QTableView {
+protected:
+    int sizeHintForColumn(int column) const override {
+        int width = QTableView::sizeHintForColumn(column);
+        if (column != 3 || !model()) return width;
+        const int margin = style()->pixelMetric(QStyle::PM_FocusFrameHMargin, nullptr, this) + 1;
+        for (int row = 0; row < model()->rowCount(); ++row) {
+            const auto label = model()->index(row, column).data().toString();
+            width = qMax(width, fontMetrics().horizontalAdvance(label) + 2 * margin + (showGrid() ? 1 : 0));
+        }
+        return width;
+    }
+};
+
 class ProjectModel final : public QStandardItemModel {
 public:
     using QStandardItemModel::QStandardItemModel;
@@ -32,7 +50,8 @@ QLabel *bold(const QString &text) {
 
 QTableView *table(const QString &id, QStandardItemModel *&model,
                   const QStringList &headers, QAbstractItemView::SelectionMode selection) {
-    auto *view = new QTableView;
+    QTableView *view = selection == QAbstractItemView::ExtendedSelection
+        ? new QTableView : new AccountTableView;
     view->setObjectName(id);
     if (selection == QAbstractItemView::ExtendedSelection)
         model = new ProjectModel(0, headers.size(), view);
