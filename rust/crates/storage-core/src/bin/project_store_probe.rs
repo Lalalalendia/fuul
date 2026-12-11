@@ -151,6 +151,53 @@ fn ad_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> {
     }
 }
 
+fn boosty_manager_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> {
+    use fuul_storage_core::project_store::boosty::ExternalPost;
+    match text(v, "op")? {
+        "boosty_link" => {
+            store.link_boosty_post(
+                id(v, "post")?,
+                text(v, "url")?,
+                flag(v, "confirmed")?,
+                text(v, "state")?,
+            )?;
+            Ok(Value::Null)
+        }
+        "boosty_reschedule" => {
+            store.reschedule_boosty_post(id(v, "post")?, text(v, "when")?, text(v, "now")?)?;
+            Ok(Value::Null)
+        }
+        "boosty_delete" => {
+            store.delete_boosty_ready_post(id(v, "post")?)?;
+            Ok(Value::Null)
+        }
+        "boosty_external" => store.record_boosty_external_post(&ExternalPost {
+            project: id(v, "project")?,
+            creator: text(v, "slug")?,
+            url: text(v, "url")?,
+            title: text(v, "title")?,
+            part: id(v, "part")?,
+            first: id(v, "first")?,
+            last: id(v, "last")?,
+            confirmed: flag(v, "confirmed")?,
+            state: text(v, "state")?,
+            scheduled_at: v["when"].as_str().unwrap_or(""),
+            notes: "",
+        }),
+        "boosty_external_confirm" => {
+            store.confirm_boosty_external_post(id(v, "external")?, true)?;
+            Ok(Value::Null)
+        }
+        "boosty_headers" => Ok(json!(
+            store.boosty_post_headers(id(v, "project")?, v["account"].as_i64())?
+        )),
+        "boosty_external_list" => Ok(json!(
+            store.boosty_external_posts(id(v, "project")?, v["account"].as_i64())?
+        )),
+        _ => Err("unknown Boosty manager fixture".into()),
+    }
+}
+
 fn boosty_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> {
     use fuul_source_core::boosty::{build_plan, PlanSettings};
     use fuul_storage_core::project_store::boosty::{Outcome, PreviewRequest};
@@ -214,6 +261,13 @@ fn execute(store: &mut ProjectStore, v: &Value) -> Result<Value> {
         "reupload_fixture" => reupload_fixture(store, v)?,
         "sync_toc" | "sync_text" => sync_fixture(store, v)?,
         "ad_settings" | "ad_pool" | "ad_counts" | "ad_write" | "ad_bulk" => ad_fixture(store, v)?,
+        "boosty_link"
+        | "boosty_reschedule"
+        | "boosty_delete"
+        | "boosty_external"
+        | "boosty_external_confirm"
+        | "boosty_headers"
+        | "boosty_external_list" => boosty_manager_fixture(store, v)?,
         "boosty_account" | "boosty_auth" | "boosty_levels" | "boosty_plan" | "boosty_preview"
         | "boosty_upload" | "boosty_recover" | "boosty_retry" | "boosty_posts" => {
             boosty_fixture(store, v)?

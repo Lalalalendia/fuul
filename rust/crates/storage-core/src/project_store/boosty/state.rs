@@ -97,7 +97,7 @@ impl ProjectStore {
         if !url.is_empty()
             && !one(
                 &tx,
-                "SELECT id FROM boosty_posts WHERE remote_url=? AND id<>?",
+                "SELECT id FROM boosty_posts WHERE remote_url=? COLLATE NOCASE AND id<>?",
                 params![url, id],
             )?
             .is_null()
@@ -107,7 +107,7 @@ impl ProjectStore {
         if !url.is_empty()
             && !one(
                 &tx,
-                "SELECT id FROM boosty_external_posts WHERE remote_url=?",
+                "SELECT id FROM boosty_external_posts WHERE remote_url=? COLLATE NOCASE",
                 [&url],
             )?
             .is_null()

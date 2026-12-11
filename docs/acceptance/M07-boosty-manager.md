@@ -1,0 +1,7 @@
+# M07 Boosty manager operations — candidate
+
+Manual link and confirmation use the creator stored on the existing planned post, canonical URLs, transactional duplicate checks against both local and external publications, and an explicit human confirmation gate. An unverified link remains uncertain. Active upload claims cannot be edited or replaced. Browser confirmation now checks duplicate URLs case-insensitively as well. External historical entries reserve the part and chapter range across the entire book, including unconfirmed entries; limits and confirmation status follow the original manager.
+
+Rescheduling changes local ready/failed unlinked parts only, with a caller-provided local clock; date normalization is minute-precision and must remain more than a minute in the future after truncation. No timezone offsets. Deletion is intentionally stricter than Python: only pristine ready parts with zero retries, no URL and no past upload claim can be deleted. This preserves uncertain/reviewed history. The existing foreign key cascades release chapter coverage for pristine deleted parts. No remote mutation or network requests. Header reads omit body_text and support shared Boosty creator filtering; full chapter inventory, manager settings/UI and exports remain pending.
+
+15 candidate operations compared against the frozen Python manager and final SQLite tables, four additional Rust test functions for date/identity/coverage/state guards. Stronger safety differences have separate Rust tests. No new dependencies or schema changes. CI pending.
