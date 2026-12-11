@@ -137,7 +137,10 @@ fn reschedule_and_delete_are_local_and_preserve_attempted_journal() {
 #[test]
 fn explicit_queue_selection_is_ordered_and_rejects_mixed_scope() {
     let store = fixture();
-    assert_eq!(store.select_boosty_queue(1, 1, &[3, 1]).unwrap(), vec![1, 3]);
+    assert_eq!(
+        store.select_boosty_queue(1, 1, &[3, 1]).unwrap(),
+        vec![1, 3]
+    );
     assert!(store.select_boosty_queue(1, 1, &[1, 2]).is_err());
     assert!(store.select_boosty_queue(1, 1, &[1, 1]).is_err());
     assert!(store.select_boosty_queue(1, 1, &[1, 999]).is_err());
@@ -145,7 +148,10 @@ fn explicit_queue_selection_is_ordered_and_rejects_mixed_scope() {
     assert!(store.select_boosty_queue(1, 2, &[1]).is_err());
     assert!(store.select_boosty_queue(1, 1, &[]).is_err());
     assert!(store.select_boosty_queue(1, 1, &[-1]).is_err());
-    store.conn.execute("UPDATE boosty_posts SET remote_url=? WHERE id=1", [URL1]).unwrap();
+    store
+        .conn
+        .execute("UPDATE boosty_posts SET remote_url=? WHERE id=1", [URL1])
+        .unwrap();
     assert!(store.select_boosty_queue(1, 1, &[1]).is_err());
 }
 
@@ -155,8 +161,13 @@ fn scoped_claim_rejects_wrong_project_before_any_journal_write() {
     assert!(store.claim_boosty_post_for_project(1, 2, 1).is_err());
     assert!(store.claim_boosty_post_for_project(1, 1, 2).is_err());
     assert_eq!(store.boosty_post(1).unwrap()["status"], "ready");
-    let count: i64 = store.conn.query_row(
-        "SELECT COUNT(*) FROM boosty_publish_events WHERE boosty_post_id=1", [], |r| r.get(0)
-    ).unwrap();
+    let count: i64 = store
+        .conn
+        .query_row(
+            "SELECT COUNT(*) FROM boosty_publish_events WHERE boosty_post_id=1",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
     assert_eq!(count, 1);
 }

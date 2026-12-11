@@ -1,14 +1,22 @@
 use super::{approved_path, owner_id, BoostyProfile};
 use serde_json::json;
-use std::{fs, path::PathBuf, time::SystemTime};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
+    time::SystemTime,
+};
+
+static SERIAL: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture(PathBuf);
 
 impl Fixture {
     fn new() -> Self {
         let path = std::env::temp_dir().join(format!(
-            "fuul-boosty-profile-{}-{}",
+            "fuul-boosty-profile-{}-{}-{}",
             std::process::id(),
+            SERIAL.fetch_add(1, Ordering::Relaxed),
             SystemTime::now()
                 .duration_since(SystemTime::UNIX_EPOCH)
                 .unwrap()

@@ -1,6 +1,9 @@
 //! Typed operation boundaries and a cloneable cooperative stop signal.
 use crate::{
-    boosty_publishing::{page::{Control, FormSnapshot}, runner::PublishResult},
+    boosty_publishing::{
+        page::{Control, FormSnapshot},
+        runner::PublishResult,
+    },
     browser_runtime::BrowserSession,
 };
 use chrono::NaiveDateTime;
@@ -63,10 +66,23 @@ pub enum BoostyQueueStop {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum BoostyQueueEvent {
-    Started { total: usize },
-    PostStarted { post_id: i64, position: usize, total: usize },
-    PostFinished { post_id: i64, completed: usize, total: usize },
-    Finished { reason: BoostyQueueStop, remaining: usize },
+    Started {
+        total: usize,
+    },
+    PostStarted {
+        post_id: i64,
+        position: usize,
+        total: usize,
+    },
+    PostFinished {
+        post_id: i64,
+        completed: usize,
+        total: usize,
+    },
+    Finished {
+        reason: BoostyQueueStop,
+        remaining: usize,
+    },
 }
 
 #[derive(Debug)]
@@ -82,12 +98,19 @@ pub struct BoostyQueueReport {
 impl BoostyQueueReport {
     /// Includes cancelled and unresolved items, excludes settled failures.
     pub fn remaining(&self) -> usize {
-        self.selected.saturating_sub(self.results.iter().filter(|(_,r)|
-            !matches!(r, PublishResult::Cancelled)).count())
+        self.selected.saturating_sub(
+            self.results
+                .iter()
+                .filter(|(_, r)| !matches!(r, PublishResult::Cancelled))
+                .count(),
+        )
     }
 
     pub fn confirmed(&self) -> usize {
-        self.results.iter().filter(|(_,r)| matches!(r, PublishResult::Scheduled { .. })).count()
+        self.results
+            .iter()
+            .filter(|(_, r)| matches!(r, PublishResult::Scheduled { .. }))
+            .count()
     }
 }
 

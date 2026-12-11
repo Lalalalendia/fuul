@@ -30,7 +30,11 @@ pub(super) fn run(
             report.reason = BoostyQueueStop::Cancelled;
             break;
         }
-        emit(BoostyQueueEvent::PostStarted { post_id: id, position: offset + 1, total });
+        emit(BoostyQueueEvent::PostStarted {
+            post_id: id,
+            position: offset + 1,
+            total,
+        });
         if control.stopped() {
             report.reason = BoostyQueueStop::Cancelled;
             break;
@@ -47,7 +51,9 @@ pub(super) fn run(
         report.reason = reason(&result);
         report.results.push((id, result));
         emit(BoostyQueueEvent::PostFinished {
-            post_id: id, completed: total - report.remaining(), total,
+            post_id: id,
+            completed: total - report.remaining(),
+            total,
         });
         if report.reason != BoostyQueueStop::Completed {
             break;
