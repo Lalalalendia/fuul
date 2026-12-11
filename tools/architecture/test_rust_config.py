@@ -39,6 +39,7 @@ class RustConfigTests(unittest.TestCase):
         self.assertEqual(policy["toolchain"], pin)
         workspace = tomllib.loads((ROOT / "rust/Cargo.toml").read_text())["workspace"]
         self.assertEqual(workspace["resolver"], "3")
+        self.assertEqual(workspace["package"]["rust-version"], pin)
         edition = workspace.get("package", {}).get("edition")
         for pattern in workspace["members"]:
             manifests = list((ROOT / "rust").glob(f"{pattern}/Cargo.toml"))
@@ -50,6 +51,7 @@ class RustConfigTests(unittest.TestCase):
                     if actual == {"workspace": True}:
                         actual = edition
                     self.assertEqual(actual, "2024")
+                    self.assertEqual(package.get("rust-version"), {"workspace": True})
         observed = set()
         for path in sorted((ROOT / ".github/workflows").iterdir()):
             if path.suffix not in (".yaml", ".yml"):
