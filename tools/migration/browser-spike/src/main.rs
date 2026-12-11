@@ -150,8 +150,8 @@ async fn navigation_and_storage(pw: &Playwright, origin: &str) -> Result<()> {
 async fn devtools_port(profile: &Path, child: &mut Child) -> Result<u16> {
     timeout(Duration::from_secs(20), async {
         loop {
-            if child.try_wait()?.is_some() {
-                return Err("owned Chromium exited before CDP was ready".into());
+            if let Some(status) = child.try_wait()? {
+                return Err(format!("owned Chromium exited before CDP was ready: {status}").into());
             }
             if let Ok(value) = std::fs::read_to_string(profile.join("DevToolsActivePort")) {
                 if let Some(port) = value.lines().next().and_then(|line| line.parse::<u16>().ok()) {
@@ -168,7 +168,11 @@ async fn devtools_port(profile: &Path, child: &mut Child) -> Result<u16> {
 async fn cdp_attach(pw: &Playwright, origin: &str) -> Result<()> {
     let profile = tempdir()?;
     let browser_type = pw.chromium();
-    let executable = browser_type.executable_path();
+    let selected = std::env::var_os("FUUL_SPIKE_CDP_CHROME");
+    let executable = selected.as_deref().unwrap_or_else(|| std::ffi::OsStr::new(browser_type.executable_path()));
+    let stderr_path = profile.path().join("chromium-stderr.txt");
+    let stderr = std::fs::File::create(&stderr_path)?;
+    println!("CDP executable: {}", std::path::Path::new(executable).display());
     let mut child = Command::new(executable)
         .arg("--headless=new")
         .arg("--remote-debugging-address=127.0.0.1")
@@ -176,7 +180,7 @@ async fn cdp_attach(pw: &Playwright, origin: &str) -> Result<()> {
         .arg(format!("--user-data-dir={}", profile.path().display()))
         .arg("about:blank")
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(Stdio::from(stderr))
         .kill_on_drop(true)
         .spawn()?;
     let result: Result<()> = async {
@@ -196,6 +200,11 @@ async fn cdp_attach(pw: &Playwright, origin: &str) -> Result<()> {
     }.await;
     if child.try_wait()?.is_none() {
         child.kill().await?;
+    }
+    if result.is_err() {
+        let bytes = std::fs::read(&stderr_path)?;
+        let tail = &bytes[bytes.len().saturating_sub(16384)..];
+        eprintln!("CDP process stderr (last 16 KiB):\n{}", String::from_utf8_lossy(tail));
     }
     result?;
     println!("PASS CDP attach to an owned disposable Chromium process");
@@ -226,6 +235,13 @@ async fn main() -> Result<()> {
             Ok(())
         }
         Some("probe") => timeout(Duration::from_secs(120), probe()).await?,
-        _ => Err("expected install [--with-deps] or probe".into()),
+        Some("cdp") => timeout(Duration::from_secs(60), async {
+            let (origin, server) = fixture().await?;
+            let pw = Playwright::launch().await?;
+            let result = cdp_attach(&pw, &origin).await;
+            server.abort();
+            result
+        }).await?,
+        _ => Err("expected install [--with-deps], probe or cdp".into()),
     }
 }

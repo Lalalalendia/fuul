@@ -32,6 +32,14 @@ jobs:
             cargo +1.100.1 generate-lockfile
           fi
           cp Cargo.lock evidence/Cargo.lock
+          # Bootstrap only: expose the non-secret lockfile in Linux CI for exact
+          # byte-for-byte review and commit. Remove this after it is checked in.
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            printf '%s\n' BROWSER_LOCK_BEGIN
+            cat Cargo.lock
+            printf '%s\n' BROWSER_LOCK_END
+          fi
+          sha256sum Cargo.lock | tee evidence/lock-sha256.txt
           cargo +1.100.1 tree --locked > evidence/dependency-tree.txt
           cargo +1.100.1 build --locked 2>&1 | tee evidence/build.txt
       - name: Install matching Chromium
@@ -47,7 +55,23 @@ jobs:
         working-directory: tools/migration/browser-spike
         run: |
           set -euo pipefail
+          # FUUL attaches to installed Chrome. On Linux test the installed
+          # browser explicitly rather than weakening Chromium sandbox policy.
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            FUUL_SPIKE_CDP_CHROME="$(command -v google-chrome || command -v google-chrome-stable)"
+            export FUUL_SPIKE_CDP_CHROME
+            "$FUUL_SPIKE_CDP_CHROME" --version | tee evidence/cdp-browser-version.txt
+          fi
           cargo +1.100.1 run --locked -- probe 2>&1 | tee evidence/probe.txt
+      - name: Diagnose bundled Chromium direct CDP launch (separate non-gating evidence)
+        if: always() && runner.os == 'Linux'
+        continue-on-error: true
+        shell: bash
+        working-directory: tools/migration/browser-spike
+        run: |
+          set -euo pipefail
+          unset FUUL_SPIKE_CDP_CHROME
+          cargo +1.100.1 run --locked -- cdp 2>&1 | tee evidence/bundled-cdp-diagnostic.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
