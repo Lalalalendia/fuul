@@ -118,6 +118,11 @@ impl BoostyPage for Page<'_> {
         }
         Ok(())
     }
+    fn set_tag(&mut self, name: &str) -> BrowserResult<()> {
+        self.calls.push("tag");
+        assert_eq!(name, "Длинное название");
+        Ok(())
+    }
     fn set_level(&mut self, level: &str) -> BrowserResult<()> {
         self.calls.push("level");
         self.form.level = Some(
@@ -197,7 +202,10 @@ fn verified_form_order_and_stop_after_click_preserve_receipt() {
     ));
     assert_eq!(
         page.calls,
-        ["open", "title", "access", "level", "schedule", "body", "verify", "submit", "receipt"]
+        [
+            "open", "title", "access", "tag", "level", "schedule", "body", "verify", "submit",
+            "receipt"
+        ]
     );
     assert!(page.form.title.ends_with("(17)"));
     assert_eq!(page.form.blocks, ["Глава 1", "", "Текст 🐼"]);
@@ -276,4 +284,14 @@ fn invalid_payload_and_unsupported_paid_modes_are_rejected() {
     data["char_count"] = json!(1);
     assert!(Post::from_row("owner", &data).is_err());
     assert!(Post::from_row("other/new-post", &row()).is_err());
+}
+
+#[test]
+fn explicit_form_test_never_clicks_publish() {
+    let clock = Clock::new();
+    let mut page = Page::new(&clock);
+    let observed = super::prepare_only(&mut page, &clock, "owner", &row()).unwrap();
+    assert_eq!(observed.title, "Длинное название(17)");
+    assert!(!page.calls.contains(&"submit"));
+    assert!(!page.calls.contains(&"receipt"));
 }

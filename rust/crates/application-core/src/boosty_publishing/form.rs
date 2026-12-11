@@ -1,7 +1,7 @@
 //! Fail closed before any remote submission.
 use super::page::{Access, BoostyPage, BrowserResult, Control, FormIdentity, FormSnapshot};
 use chrono::{NaiveDateTime, TimeDelta};
-use fuul_source_core::boosty::{editor_lines_match, fit_title, normalized_lines};
+use fuul_source_core::boosty::{editor_lines_match, fit_title, normalized_lines, tag};
 use serde_json::Value;
 
 pub(super) struct Post<'a> {
@@ -116,6 +116,26 @@ fn checkpoint(control: &dyn Control) -> BrowserResult<()> {
     Ok(())
 }
 
+fn prepare_options(
+    page: &mut impl BoostyPage,
+    control: &dyn Control,
+    post: &Post<'_>,
+) -> BrowserResult<()> {
+    page.set_access(post.access)?;
+    checkpoint(control)?;
+    if let Ok(name) = tag(post.title) {
+        page.set_tag(&name)?;
+        checkpoint(control)?;
+    }
+    if let Some(level) = post.level {
+        page.set_level(level)?;
+        checkpoint(control)?;
+    }
+    page.set_schedule(post.date)?;
+    checkpoint(control)?;
+    Ok(())
+}
+
 pub(super) fn prepare(
     page: &mut impl BoostyPage,
     control: &dyn Control,
@@ -127,14 +147,7 @@ pub(super) fn prepare(
     checkpoint(control)?;
     let title = enter_title(page, post.title)?;
     checkpoint(control)?;
-    page.set_access(post.access)?;
-    checkpoint(control)?;
-    if let Some(level) = post.level {
-        page.set_level(level)?;
-        checkpoint(control)?;
-    }
-    page.set_schedule(post.date)?;
-    checkpoint(control)?;
+    prepare_options(page, control, post)?;
     // Write the book last: access and date can re-render the editor.
     page.set_body(&post.lines, control)?;
     checkpoint(control)?;
@@ -155,4 +168,20 @@ fn validate(snapshot: &FormSnapshot, post: &Post<'_>, title: &str) -> BrowserRes
         return Err("Boosty schedule or submit control not confirmed".into());
     }
     Ok(())
+}
+
+/// The same preparation as publication, but no SQLite claim or submit.
+/// Intended for explicit operator inspection of the local browser form.
+pub fn prepare_only(
+    page: &mut impl BoostyPage,
+    control: &dyn Control,
+    creator: &str,
+    row: &Value,
+) -> BrowserResult<FormSnapshot> {
+    let post = Post::from_row(creator, row)?;
+    let title = prepare(page, control, &post)?;
+    let snapshot = page.snapshot()?;
+    validate(&snapshot, &post, &title)?;
+    post.check_date(control)?;
+    Ok(snapshot)
 }

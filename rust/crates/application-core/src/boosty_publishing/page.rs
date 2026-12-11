@@ -9,7 +9,7 @@ pub enum Access {
     Subscribers,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FormIdentity {
     pub url: String,
     /// Authenticated creator verified from the live site's owner controls.
@@ -17,7 +17,7 @@ pub struct FormIdentity {
     pub authenticated: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FormSnapshot {
     pub identity: FormIdentity,
     pub title: String,
@@ -28,7 +28,7 @@ pub struct FormSnapshot {
     pub submit_ready: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Receipt {
     pub url: String,
     pub title: String,
@@ -50,6 +50,7 @@ pub trait BoostyPage {
     /// Return the settled value read from the actual title control.
     fn set_title(&mut self, title: &str) -> BrowserResult<String>;
     fn set_access(&mut self, access: Access) -> BrowserResult<()>;
+    fn set_tag(&mut self, tag: &str) -> BrowserResult<()>;
     fn set_level(&mut self, level: &str) -> BrowserResult<()>;
     fn set_schedule(&mut self, target: NaiveDateTime) -> BrowserResult<()>;
     /// Preserve empty paragraph blocks and stop between insertions.
