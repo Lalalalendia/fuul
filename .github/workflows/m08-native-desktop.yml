@@ -1,0 +1,118 @@
+name: M08 native Qt desktop candidate
+on:
+  pull_request:
+    paths:
+      - 'desktop/qt/**'
+      - 'rust/crates/application-core/src/bin/desktop_read_bridge.rs'
+      - 'rust/crates/application-core/src/bin/desktop_read_bridge/**'
+      - 'rust/crates/application-core/src/desktop/**'
+      - 'rust/crates/storage-core/src/project_store/desktop_read*'
+      - 'rust/crates/storage-core/src/project_store/fixture_write.rs'
+      - 'tools/migration/desktop/**'
+      - '.github/workflows/m08-native-desktop.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
+      - name: Build Rust read-only bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.1 --profile minimal
+          cargo +1.100.1 fetch --manifest-path rust/Cargo.toml --locked
+          cargo +1.100.1 test --manifest-path rust/Cargo.toml -p fuul-application-core --bin desktop_read_bridge --locked --offline
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml -p fuul-application-core --bin desktop_read_bridge --locked --offline
+      - name: Install Qt Widgets development SDK (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m pip install aqtinstall==3.3.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m aqt list-qt windows desktop --arch 6.8.3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O "$env:RUNNER_TEMP/Qt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $qt = Join-Path $env:RUNNER_TEMP 'Qt/6.8.3/msvc2022_64'
+          "QT_SDK=$qt" | Out-File -Encoding utf8 -Append $env:GITHUB_ENV
+          "$qt/bin" | Out-File -Encoding utf8 -Append $env:GITHUB_PATH
+      - name: Install system Qt Widgets development SDK (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qt6-base-dev qt6-base-dev-tools
+      - name: Build native Qt Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cmake -S desktop/qt -B desktop-build -G "Visual Studio 17 2022" -A x64 "-DCMAKE_PREFIX_PATH=$env:QT_SDK"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build desktop-build --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build native Qt Linux
+        if: runner.os == 'Linux'
+        run: |
+          cmake -S desktop/qt -B desktop-build -DCMAKE_BUILD_TYPE=Release
+          cmake --build desktop-build --parallel 2
+      - name: Real isolated GUI interaction and read-only database check
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-evidence
+          root="$(mktemp -d "$RUNNER_TEMP/fuul-native-XXXXXXXX")"
+          export PYTHONPATH="$PWD/src"
+          export FULL_CYCLE_DATA_DIR="$root"
+          export HOME="$root/home"
+          export USERPROFILE="$root/home"
+          mkdir -p "$HOME"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python -m pip install -r tools/migration/requirements-reviewed.txt
+          python tools/migration/desktop/seed_gui_fixture.py "$root/projects.sqlite3"
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/before.txt
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./desktop-build/Release/fuul-desktop.exe --backend "$PWD/rust/target/debug/desktop_read_bridge.exe" --database "$root/projects.sqlite3" --reference-test "$PWD/native-evidence"
+          else
+            QT_QPA_PLATFORM=offscreen ./desktop-build/fuul-desktop --backend "$PWD/rust/target/debug/desktop_read_bridge" --database "$root/projects.sqlite3" --reference-test "$PWD/native-evidence"
+          fi
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/after.txt
+          diff native-evidence/before.txt native-evidence/after.txt
+      - name: Real isolated GUI pin and persisted scoped change
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-evidence/write-fixture
+          root="$(mktemp -d "$RUNNER_TEMP/fuul-native-XXXXXXXX")"
+          export PYTHONPATH="$PWD/src"
+          export FULL_CYCLE_DATA_DIR="$root"
+          export HOME="$root/home" USERPROFILE="$root/home"
+          mkdir -p "$HOME"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python tools/migration/desktop/seed_gui_fixture.py "$root/projects.sqlite3"
+          printf 'disposable\n' > "$root/.fuul-test-profile"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./desktop-build/Release/fuul-desktop.exe --backend "$PWD/rust/target/debug/desktop_read_bridge.exe" --database "$root/projects.sqlite3" --fixture-write --reference-test "$PWD/native-evidence/write-fixture"
+          else
+            QT_QPA_PLATFORM=offscreen ./desktop-build/fuul-desktop --backend "$PWD/rust/target/debug/desktop_read_bridge" --database "$root/projects.sqlite3" --fixture-write --reference-test "$PWD/native-evidence/write-fixture"
+          fi
+          python tools/migration/desktop/check_gui_pin.py "$root" "$PWD/native-evidence/write-fixture"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: m08-native-desktop-${{ matrix.os }}
+          path: native-evidence/
+          if-no-files-found: warn
+          retention-days: 30
