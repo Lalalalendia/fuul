@@ -2,10 +2,12 @@
 mod form;
 mod native;
 mod page;
+mod profile;
 mod runner;
 
 pub use native::{BoostyForm, TagResult};
 pub use page::{Access, BoostyPage, Control, FormIdentity, FormSnapshot, Receipt};
+pub use profile::{BoostyBrowserConfig, BoostyProfile};
 pub use runner::{publish_one, PublishResult};
 
 #[cfg(test)]

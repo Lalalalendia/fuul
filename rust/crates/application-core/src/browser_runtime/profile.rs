@@ -75,6 +75,18 @@ pub(super) struct Profile {
 impl Profile {
     pub fn acquire(root: &Path, account: i64, login: &str) -> Result<Self> {
         let path = shared_profile(root, account, login)?;
+        Self::acquire_path(path, account, true)
+    }
+
+    /// Reopen an explicitly bound legacy directory, never invent a new one.
+    pub fn acquire_existing(path: &Path, account: i64) -> Result<Self> {
+        if account <= 0 || !path.is_absolute() || !path.is_dir() {
+            return Err("invalid or missing existing browser profile".into());
+        }
+        Self::acquire_path(path.to_path_buf(), account, false)
+    }
+
+    fn acquire_path(path: PathBuf, account: i64, create: bool) -> Result<Self> {
         if !active()
             .lock()
             .map_err(|_| "browser registry unavailable")?
@@ -82,12 +94,14 @@ impl Profile {
         {
             return Err("account browser already active".into());
         }
-        Self::lock(path, Registration(account))
+        Self::lock(path, Registration(account), create)
     }
 
-    fn lock(path: PathBuf, registration: Registration) -> Result<Self> {
+    fn lock(path: PathBuf, registration: Registration, create: bool) -> Result<Self> {
         let account = registration.0;
-        fs::create_dir_all(&path).map_err(|_| "cannot create browser profile")?;
+        if create {
+            fs::create_dir_all(&path).map_err(|_| "cannot create browser profile")?;
+        }
         if fs::symlink_metadata(&path)
             .map_err(|_| "profile missing")?
             .file_type()

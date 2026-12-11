@@ -3,7 +3,10 @@ mod process;
 
 use super::{profile::Profile, webdriver::WebDriver};
 use serde_json::json;
-use std::{path::PathBuf, time::Duration};
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -24,6 +27,14 @@ pub struct BrowserSession {
 
 impl BrowserSession {
     pub fn launch(config: BrowserConfig) -> Result<Self> {
+        Self::launch_inner(config, None)
+    }
+
+    pub(crate) fn launch_existing(config: BrowserConfig, path: &Path) -> Result<Self> {
+        Self::launch_inner(config, Some(path))
+    }
+
+    fn launch_inner(config: BrowserConfig, existing: Option<&Path>) -> Result<Self> {
         if tokio::runtime::Handle::try_current().is_ok() {
             return Err("launch browser on a dedicated synchronous worker".into());
         }
@@ -43,7 +54,10 @@ impl BrowserSession {
         if chrome.as_ref().is_some_and(|p| !p.is_file()) {
             return Err("invalid Chrome executable".into());
         }
-        let mut profile = Profile::acquire(&config.profiles_root, config.account, &config.login)?;
+        let mut profile = match existing {
+            Some(path) => Profile::acquire_existing(path, config.account)?,
+            None => Profile::acquire(&config.profiles_root, config.account, &config.login)?,
+        };
         let capabilities = capabilities(&config, &profile, chrome.as_ref())?;
         let mut process = process::DriverProcess::start(&driver)?;
         let page = match process
