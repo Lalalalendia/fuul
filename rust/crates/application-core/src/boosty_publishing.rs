@@ -5,6 +5,7 @@ mod native;
 mod page;
 mod profile;
 mod runner;
+mod worker;
 
 pub use controller::{
     prepare_saved_form, run_boosty_queue, sync_boosty_levels, BoostyQueueEvent, BoostyQueueReport,
@@ -15,6 +16,10 @@ pub use native::{BoostyBrowser, BoostyDomEvidence, BoostyForm, TagResult};
 pub use page::{Access, BoostyPage, Control, FormIdentity, FormSnapshot, Receipt};
 pub use profile::{BoostyBrowserConfig, BoostyProfile};
 pub use runner::{publish_one, PublishResult};
+pub use worker::{
+    BoostyOperation, BoostyVisibleEnd, BoostyWorker, BoostyWorkerEvent, BoostyWorkerOutcome,
+    BoostyWorkerRequest,
+};
 
 #[cfg(test)]
 mod tests;

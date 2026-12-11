@@ -1,0 +1,58 @@
+//! Owned commands and metadata-only events across the UI/worker boundary.
+use crate::boosty_publishing::{
+    controller::{BoostyQueueEvent, BoostyQueueReport, BoostyQueueSelection},
+    native::BoostyDomEvidence,
+    profile::BoostyBrowserConfig,
+};
+use serde_json::Value;
+use std::path::PathBuf;
+
+pub enum BoostyOperation {
+    Publish {
+        selection: BoostyQueueSelection,
+        evidence: BoostyDomEvidence,
+    },
+    SyncLevels {
+        account_id: i64,
+        evidence: BoostyDomEvidence,
+    },
+    InspectForm {
+        selection: BoostyQueueSelection,
+        evidence: BoostyDomEvidence,
+    },
+    ManualProfile {
+        account_id: i64,
+    },
+}
+
+pub struct BoostyWorkerRequest {
+    pub database: PathBuf,
+    pub browser: BoostyBrowserConfig,
+    pub operation: BoostyOperation,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BoostyVisibleEnd {
+    StopRequested,
+    WindowsClosed,
+    ObservationLost,
+}
+
+#[derive(Debug)]
+pub enum BoostyWorkerOutcome {
+    Queue(BoostyQueueReport),
+    Levels(Vec<Value>),
+    VisibleEnded {
+        reason: BoostyVisibleEnd,
+        cleanup_warning: Option<String>,
+    },
+    CancelledBeforeStart,
+}
+
+#[derive(Debug)]
+pub enum BoostyWorkerEvent {
+    Queue(BoostyQueueEvent),
+    ManualProfileReady,
+    InspectionReady { post_id: i64 },
+    Finished(std::result::Result<BoostyWorkerOutcome, String>),
+}
