@@ -73,6 +73,18 @@ fn webdriver_local_http_uses_session_paths_and_preserves_arguments() {
             "200 OK",
         );
         next(
+            "GET",
+            "/session/fixture-session/window/handles",
+            json!(["first","second"]),
+            "200 OK",
+        );
+        next(
+            "GET",
+            "/session/fixture-session/window/handles",
+            json!(["first",null]),
+            "200 OK",
+        );
+        next(
             "POST",
             "/session/fixture-session/execute/sync",
             json!({"error":"javascript error","message":"secret-fixture"}),
@@ -87,6 +99,8 @@ fn webdriver_local_http_uses_session_paths_and_preserves_arguments() {
         true
     );
     assert_eq!(page.url().unwrap(), "data:text/html,test");
+    assert_eq!(page.window_count().unwrap(), 2);
+    assert!(page.window_count().is_err());
     let error = page.script("throw 1;", Vec::new()).unwrap_err();
     assert!(!error.contains("secret-fixture"));
     page.quit().unwrap();
