@@ -1,6 +1,9 @@
 //! Explicit promotion of a terminal, project-bound glossary session.
+mod card_view;
 mod files;
 mod mirror;
+
+pub(super) use card_view::snapshot as card_snapshot;
 
 use super::base::{query, ProjectStore};
 use crate::{queue::glossary::GlossaryExport, Result};

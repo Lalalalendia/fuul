@@ -1,5 +1,6 @@
 //! Isolated, one-shot, query-only card reader. No write session or account loader.
-use fuul_storage_core::project_store::desktop_read::card::{project_card, source_card};
+use fuul_source_core::card_read_model::{rulate_numbering, source_titles};
+use fuul_storage_core::project_store::desktop_read::card::{project_card_with_glossary, source_card};
 use std::path::PathBuf;
 
 pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -22,8 +23,18 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
         return Err("unexpected arguments".into());
     }
     let value = match source {
-        Some(id) => source_card(&db, account, project, id)?,
-        None => project_card(&db, account, project)?,
+        Some(id) => {
+            let mut value = source_card(&db, account, project, id)?;
+            let quality = source_titles(value["chapters"].as_array_mut().ok_or("missing chapters")?);
+            value["quality"] = quality;
+            value
+        }
+        None => {
+            let mut value = project_card_with_glossary(&db, account, project)?;
+            let numbering = rulate_numbering(value["rulate"].as_array_mut().ok_or("missing Rulate TOC")?);
+            value["numbering"] = numbering;
+            value
+        }
     };
     println!("{}", serde_json::to_string(&value)?);
     Ok(())

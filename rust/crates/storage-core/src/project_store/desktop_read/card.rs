@@ -118,6 +118,17 @@ pub fn project_card(db: &Path, account: i64, project: i64) -> Result<Value> {
     }))
 }
 
+/// Original JSON has priority for viewing; no automatic mirror repair.
+pub fn project_card_with_glossary(db: &Path, account: i64, project: i64) -> Result<Value> {
+    let mut value = project_card(db, account, project)?;
+    let mirror = value["glossary_mirror"]
+        .as_array()
+        .ok_or("invalid glossary mirror")?;
+    let glossary = super::super::glossary_ops::card_snapshot(db, project, mirror);
+    value["glossary"] = glossary;
+    Ok(value)
+}
+
 /// Persisted chapter states only. The external catalog TOC must still be merged
 /// by the caller; sparse local prepared-translation sources use these rows directly.
 pub fn source_card(db: &Path, account: i64, project: i64, source: i64) -> Result<Value> {

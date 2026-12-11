@@ -4,6 +4,7 @@
 pub mod advertising;
 pub mod book_text;
 pub mod boosty;
+pub mod card_read_model;
 pub mod chapter_context;
 pub mod chapter_context_wire;
 pub mod chapter_exchange;
