@@ -1,5 +1,7 @@
 //! BROWSER-01: isolated browser capability probe. No production profiles or remote sites.
 mod comparison;
+mod worker;
+mod worker_client;
 
 use playwright_rs::{ConnectOverCdpOptions, GotoOptions, Page, Playwright, WaitUntil};
 use playwright_rs::protocol::BrowserContextOptions;
@@ -241,6 +243,14 @@ async fn main() -> Result<()> {
             let origin = std::env::args().nth(2).ok_or("missing fixture origin")?;
             timeout(Duration::from_secs(90), comparison::run(&origin)).await?
         }
+        Some("worker") => {
+            let origin = std::env::args().nth(2).ok_or("missing fixture origin")?;
+            worker::run(&origin).await
+        }
+        Some("bridge-probe") => {
+            let origin = std::env::args().nth(2).ok_or("missing fixture origin")?;
+            timeout(Duration::from_secs(90), worker_client::probe(&origin)).await?
+        }
         Some("cdp") => timeout(Duration::from_secs(60), async {
             let (origin, server) = fixture().await?;
             let pw = Playwright::launch().await?;
@@ -248,6 +258,6 @@ async fn main() -> Result<()> {
             server.abort();
             result
         }).await?,
-        _ => Err("expected install [--with-deps], probe cdp or compare".into()),
+        _ => Err("expected install [--with-deps], probe, cdp, compare, worker or bridge-probe".into()),
     }
 }

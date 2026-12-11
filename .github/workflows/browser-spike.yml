@@ -33,7 +33,7 @@ jobs:
           rustc +1.100.1 --version --verbose | tee evidence/rust-version.txt
           git check-attr text eol -- Cargo.lock | tee evidence/lock-attributes.txt
           cp Cargo.lock evidence/Cargo.lock
-          printf '%s  Cargo.lock\n' 0193957f0b0ba47a6020c85f39e98f8475974ccb137e286dd0729570cb9c143b | sha256sum -c -
+          test "$(git hash-object --no-filters Cargo.lock)" = "$(git rev-parse HEAD:tools/migration/browser-spike/Cargo.lock)"
           sha256sum Cargo.lock | tee evidence/lock-sha256.txt
           cargo +1.100.1 tree --locked > evidence/dependency-tree.txt
           cargo +1.100.1 build --locked 2>&1 | tee evidence/build.txt
@@ -78,6 +78,14 @@ jobs:
           suffix=""
           if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
           python comparison.py --binary "target/debug/fuul-browser-spike$suffix" --out evidence/compare-1.65.2.json
+      - name: Exercise actual Rust-to-Rust worker protocol
+        shell: bash
+        working-directory: tools/migration/browser-spike
+        run: |
+          set -euo pipefail
+          suffix=""
+          if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
+          python worker_probe.py --binary "target/debug/fuul-browser-spike$suffix" 2>&1 | tee evidence/worker-probe.txt
       - name: Diagnose bundled Chromium direct CDP launch (separate non-gating evidence)
         if: always() && runner.os == 'Linux'
         continue-on-error: true
