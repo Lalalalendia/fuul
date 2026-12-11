@@ -38,13 +38,14 @@ pub fn run_boosty_queue(
     )?;
     evidence.validate()?;
     let profile = profile(store, selection.account_id)?;
-    emit(BoostyQueueEvent::Started { total: ids.len() });
     if control.stopped() {
+        emit(BoostyQueueEvent::Started { total: ids.len() });
         let report = queue::run(&ids, control, |_| unreachable!(), &mut emit);
         finish(&report, &mut emit);
         return Ok(report);
     }
     let mut session = profile.launch(config)?;
+    emit(BoostyQueueEvent::Started { total: ids.len() });
     let mut report = queue::run(&ids, control, |id| {
         let mut page = BoostyBrowser::new(session.page()?, control, profile.creator(), evidence)?;
         publish_scoped(store, &mut page, control, id, selection.project_id, profile.account())
@@ -62,7 +63,7 @@ pub fn prepare_saved_form(
     store: &ProjectStore,
     selection: &BoostyQueueSelection,
     control: &dyn Control,
-    config: BoostyBrowserConfig,
+    mut config: BoostyBrowserConfig,
     evidence: BoostyDomEvidence,
 ) -> Result<PreparedBoostyForm> {
     let ids = store.select_boosty_queue(
@@ -80,6 +81,7 @@ pub fn prepare_saved_form(
         return Err("Boosty inspection selection changed".into());
     }
     Post::from_row(profile.creator(), &row)?.check_date(control)?;
+    config.headless = false;
     let mut session = profile.launch(config)?;
     let snapshot = {
         let mut page = BoostyBrowser::new(session.page()?, control, profile.creator(), evidence)?;

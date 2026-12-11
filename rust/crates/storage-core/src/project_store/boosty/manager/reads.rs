@@ -1,6 +1,6 @@
 //! Manager header reads deliberately exclude multi-megabyte chapter bodies.
 use crate::{
-    project_store::base::{one, query, ProjectStore},
+    project_store::base::{query, ProjectStore},
     Result,
 };
 use rusqlite::params;
