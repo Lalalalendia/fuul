@@ -23,7 +23,10 @@ pub fn pin(
     let pinned = input["pinned"].as_bool().ok_or("invalid pin flag")?;
     if loader.busy()
         || loader.view().account() != Some(account)
-        || !loader.view().rows().any(|row| row["id"].as_i64() == Some(id))
+        || !loader
+            .view()
+            .rows()
+            .any(|row| row["id"].as_i64() == Some(id))
     {
         return Err("project is not in the current visible account".into());
     }
