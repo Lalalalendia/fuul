@@ -125,6 +125,13 @@ def boosty_fixture(store,v):
     if op=="boosty_recover":return store.recover_interrupted_boosty_posts()
     if op=="boosty_retry":return store.retry_boosty_post_after_review(v["post"])
     if op=="boosty_posts":return store.list_boosty_posts(project_id=v["project"])
+    if op=="boosty_link":return store.link_boosty_planned_post(v["post"],remote_url=v["url"],creator_slug=v["slug"],manually_confirmed=v["confirmed"],publication_state=v["state"])
+    if op=="boosty_reschedule":return store.reschedule_boosty_unpublished_post(v["post"],v["when"])
+    if op=="boosty_delete":return store.delete_boosty_ready_post(v["post"])
+    if op=="boosty_external":return store.record_boosty_external_post(project_id=v["project"],creator_slug=v["slug"],remote_url=v["url"],title=v["title"],part_number=v["part"],first_chapter_index=v["first"],last_chapter_index=v["last"],confirmation_status="confirmed" if v["confirmed"] else "linked",publication_state=v["state"],scheduled_at=v.get("when",""))
+    if op=="boosty_external_confirm":return store.confirm_boosty_external_post(v["external"])
+    if op=="boosty_headers":return store.list_boosty_post_headers(v["project"],account_id=v.get("account"))
+    if op=="boosty_external_list":return store.list_boosty_external_posts(v["project"],account_id=v.get("account"))
     raise ValueError(op)
 
 def run_python(store,v):
@@ -384,6 +391,26 @@ def main():
             dict(op="boosty_levels",account=1,levels=[dict(name="Базовый",price_text="120 ₽",remote_key="level1")]),
             dict(op="boosty_levels",account=1,levels=[]),
         ])
+        manager_url="https://boosty.to/fixture-creator/posts/abcdef5678"
+        external=dict(op="boosty_external",project=project,slug="fixture-creator",url="https://boosty.to/fixture-creator/posts/abcdef9999",title="Книга(8)",part=8,first=7,last=8,confirmed=False,state="published")
+        new_rows=[dict(chapter_index=5,translated_text="Глава 5\n\nТекст 5",translated_html="<h2>Глава 5</h2><p>Текст 5</p>")]
+        commands.extend([
+            dict(op="boosty_link",post=2,url=manager_url,slug="fixture-creator",confirmed=False,state="published"),
+            dict(op="boosty_link",post=2,url=manager_url,slug="fixture-creator",confirmed=True,state="published"),
+            dict(op="boosty_link",post=1,url=manager_url,slug="fixture-creator",confirmed=True,state="scheduled"),
+            external,
+            dict(external,part=9,first=9,last=10),
+            dict(external,url="https://boosty.to/fixture-creator/posts/abcdef8888",part=9,first=8,last=9),
+            dict(op="boosty_external_confirm",external=1),
+            dict(op="boosty_external_list",project=project,account=1),
+            dict(op="boosty_headers",project=project,account=1),
+            dict(op="boosty_plan",settings=dict(settings,first_part_number=3),rows=new_rows),
+            dict(op="boosty_reschedule",post=3,when="2037-01-10T18:00",now="2026-12-11T00:00"),
+            dict(op="boosty_reschedule",post=1,when="2037-01-10T18:00",now="2026-12-11T00:00"),
+            dict(op="boosty_delete",post=3),
+            dict(op="boosty_delete",post=1),
+            dict(op="boosty_headers",project=project,account=1),
+        ])
         expected=[];store=ProjectStore(py)
         for command in commands:
             try:expected.append({"ok":True,"value":normalize(run_python(store,command))})
@@ -423,7 +450,7 @@ def main():
         assert check.get_automation_run(1)["status"]=="completed"
         assert check.get_source_chapter(source,7) is None
         check.close()
-        tables=("rulate_accounts","projects","project_sources","source_chapters","project_glossary","automation_project_state","automation_runs","automation_run_events","rulate_chapters","source_rulate_links","project_runtime_summary","rulate_rescued_chapters","chapter_ads","chapter_ad_projects","boosty_accounts","boosty_subscription_levels","boosty_posts","boosty_post_chapters","boosty_publish_events")
+        tables=("rulate_accounts","projects","project_sources","source_chapters","project_glossary","automation_project_state","automation_runs","automation_run_events","rulate_chapters","source_rulate_links","project_runtime_summary","rulate_rescued_chapters","chapter_ads","chapter_ad_projects","boosty_accounts","boosty_subscription_levels","boosty_posts","boosty_post_chapters","boosty_publish_events","boosty_external_posts")
         with closing(sqlite3.connect(py)) as a,closing(sqlite3.connect(rs)) as b:
             a.row_factory=b.row_factory=sqlite3.Row
             for table in tables:

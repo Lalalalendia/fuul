@@ -1,0 +1,106 @@
+//! Transaction and race-boundary tests on the original manager table shapes.
+use super::ExternalPost;
+use crate::project_store::ProjectStore;
+use rusqlite::Connection;
+
+const URL1: &str = "https://boosty.to/owner/posts/abcdef1234";
+const URL2: &str = "https://boosty.to/owner/posts/abcdef5678";
+
+fn fixture() -> ProjectStore {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch(r#"
+        PRAGMA foreign_keys=ON;
+        CREATE TABLE projects(id INTEGER PRIMARY KEY);
+        INSERT INTO projects VALUES(1),(2);
+        CREATE TABLE boosty_accounts(id INTEGER PRIMARY KEY,creator_slug TEXT);
+        INSERT INTO boosty_accounts VALUES(1,'owner'),(2,'other');
+        CREATE TABLE boosty_subscription_levels(id INTEGER PRIMARY KEY,name TEXT);
+        CREATE TABLE boosty_posts(id INTEGER PRIMARY KEY,project_id INTEGER,account_id INTEGER,part_number INTEGER,
+          title TEXT,first_chapter_index INTEGER,last_chapter_index INTEGER,body_text TEXT,char_count INTEGER,
+          scheduled_at TEXT,access_mode TEXT,subscription_level_id INTEGER,status TEXT,remote_url TEXT DEFAULT '',
+          last_error TEXT DEFAULT '',retry_count INTEGER DEFAULT 0,confirmation_method TEXT DEFAULT '',
+          confirmed_at TEXT DEFAULT '',updated_at TEXT DEFAULT '');
+        CREATE TABLE boosty_post_chapters(boosty_post_id INTEGER REFERENCES boosty_posts(id) ON DELETE CASCADE,chapter_index INTEGER);
+        CREATE TABLE boosty_publish_events(id INTEGER PRIMARY KEY,boosty_post_id INTEGER REFERENCES boosty_posts(id) ON DELETE CASCADE,
+          event TEXT,details TEXT DEFAULT '',remote_url TEXT DEFAULT '');
+        CREATE TABLE boosty_external_posts(id INTEGER PRIMARY KEY,project_id INTEGER,creator_slug TEXT,title TEXT,
+          part_number INTEGER,first_chapter_index INTEGER,last_chapter_index INTEGER,remote_url TEXT UNIQUE,
+          confirmation_status TEXT,publication_state TEXT,scheduled_at TEXT,notes TEXT,confirmed_at TEXT,updated_at TEXT DEFAULT '');
+        INSERT INTO boosty_posts(id,project_id,account_id,part_number,title,first_chapter_index,last_chapter_index,
+          body_text,char_count,scheduled_at,access_mode,status)
+          VALUES(1,1,1,1,'Книга(1)',1,2,'Текст',5,'2031-01-01T12:00','public','ready'),
+                (2,1,1,2,'Книга(2)',3,4,'Текст',5,'2031-01-02T12:00','public','uploading'),
+                (3,1,1,3,'Книга(3)',5,6,'Текст',5,'2031-01-03T12:00','public','ready');
+        INSERT INTO boosty_post_chapters VALUES(1,1),(1,2),(2,3),(2,4),(3,5),(3,6);
+        INSERT INTO boosty_publish_events(boosty_post_id,event) VALUES(1,'planned'),(2,'uploading'),(3,'planned'),(3,'uploading');
+    "#).unwrap();
+    ProjectStore { conn }
+}
+
+fn external(url: &str) -> ExternalPost<'_> {
+    ExternalPost {
+        project: 1,
+        creator: "owner",
+        url,
+        title: "Книга(4)",
+        part: 4,
+        first: 7,
+        last: 8,
+        confirmed: false,
+        state: "published",
+        scheduled_at: "",
+        notes: "",
+    }
+}
+
+#[test]
+fn manual_link_requires_owner_confirmation_and_no_active_upload() {
+    let mut store = fixture();
+    assert!(store.link_boosty_post(2, URL1, true, "published").is_err());
+    assert!(store.link_boosty_post(1, "https://boosty.to/other/posts/abcdef1234", true, "published").is_err());
+    store.link_boosty_post(1, URL1, false, "published").unwrap();
+    assert_eq!(store.boosty_post_headers(1, None).unwrap()[0]["status"], "uncertain");
+    store.link_boosty_post(1, URL1, true, "scheduled").unwrap();
+    let headers = store.boosty_post_headers(1, Some(1)).unwrap();
+    assert_eq!(headers[0]["status"], "scheduled");
+    assert_eq!(headers[0]["confirmation_method"], "manual");
+    assert!(headers[0].get("body_text").is_none());
+    assert!(store.link_boosty_post(1, URL2, false, "published").is_err());
+    assert!(store.link_boosty_post(3, URL1, true, "published").is_err());
+}
+
+#[test]
+fn historical_external_post_reserves_url_and_coverage_until_reviewed() {
+    let mut store = fixture();
+    let row = store.record_boosty_external_post(&external(URL1)).unwrap();
+    let id = row["id"].as_i64().unwrap();
+    assert_eq!(row["confirmation_status"], "linked");
+    assert!(store.confirm_boosty_external_post(id, false).is_err());
+    assert!(store.link_boosty_post(1, URL1, true, "published").is_err());
+    assert!(store.record_boosty_external_post(&external("https://boosty.to/OWNER/posts/ABCDEF1234")).is_err());
+    let mut overlap = external(URL2);
+    overlap.part = 5;
+    overlap.first = 6;
+    assert!(store.record_boosty_external_post(&overlap).is_err());
+    overlap.first = 8;
+    assert!(store.record_boosty_external_post(&overlap).is_err());
+    store.confirm_boosty_external_post(id, true).unwrap();
+    assert_eq!(store.boosty_external_posts(1, Some(1)).unwrap()[0]["confirmation_status"], "confirmed");
+    assert!(store.boosty_external_posts(1, Some(2)).unwrap().is_empty());
+}
+
+#[test]
+fn reschedule_and_delete_are_local_and_preserve_attempted_journal() {
+    let mut store = fixture();
+    let now = "2031-01-01T00:00";
+    assert!(store.reschedule_boosty_post(1, now, now).is_err());
+    assert!(store.reschedule_boosty_post(2, "2031-01-04T12:00", now).is_err());
+    store.reschedule_boosty_post(1, "2031-01-04T12:00", now).unwrap();
+    assert_eq!(store.boosty_post_headers(1, None).unwrap()[0]["scheduled_at"], "2031-01-04T12:00");
+    assert!(store.delete_boosty_ready_post(2).is_err());
+    assert!(store.delete_boosty_ready_post(3).is_err());
+    store.delete_boosty_ready_post(1).unwrap();
+    let count: i64 = store.conn.query_row("SELECT COUNT(*) FROM boosty_post_chapters WHERE boosty_post_id=1", [], |r| r.get(0)).unwrap();
+    assert_eq!(count, 0);
+    assert_eq!(store.boosty_post_headers(1, None).unwrap().len(), 2);
+}
