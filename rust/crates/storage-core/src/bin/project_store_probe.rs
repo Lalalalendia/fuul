@@ -253,6 +253,35 @@ fn boosty_manager_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> 
     }
 }
 
+fn boosty_settings_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> {
+    use fuul_storage_core::project_store::boosty::BoostyProjectSettings;
+    match text(v, "op")? {
+        "boosty_get_settings" => store.boosty_project_settings(id(v, "project")?),
+        "boosty_assign" => {
+            store.assign_boosty_book_account(id(v, "project")?, id(v, "account")?)?;
+            Ok(Value::Null)
+        }
+        "boosty_require" => {
+            store.require_boosty_book_account(id(v, "project")?, id(v, "account")?)?;
+            Ok(Value::Null)
+        }
+        "boosty_eligible" => Ok(json!(store.boosty_eligible_books(id(v, "account")?)?)),
+        "boosty_save_settings" => store.save_boosty_project_settings(&BoostyProjectSettings {
+            project_id: id(v, "project")?,
+            account_id: id(v, "account")?,
+            start_chapter_index: id(v, "start")?,
+            first_part_number: id(v, "part")?,
+            char_limit: id(v, "limit")?,
+            access_mode: text(v, "access")?.to_owned(),
+            subscription_level_id: v["level"].as_i64(),
+            first_publish_at: text(v, "date")?.to_owned(),
+            interval_days: id(v, "interval")?,
+            enabled: flag(v, "enabled")?,
+        }),
+        _ => Err("unknown Boosty settings fixture".into()),
+    }
+}
+
 fn boosty_fixture(store: &mut ProjectStore, v: &Value) -> Result<Value> {
     use fuul_source_core::boosty::{build_plan, PlanSettings};
     use fuul_storage_core::project_store::boosty::{Outcome, PreviewRequest};
@@ -332,6 +361,8 @@ fn execute(store: &mut ProjectStore, v: &Value) -> Result<Value> {
         | "boosty_external_confirm"
         | "boosty_headers"
         | "boosty_external_list" => boosty_manager_fixture(store, v)?,
+        "boosty_get_settings" | "boosty_assign" | "boosty_require" | "boosty_eligible"
+        | "boosty_save_settings" => boosty_settings_fixture(store, v)?,
         "boosty_account" | "boosty_auth" | "boosty_levels" | "boosty_plan" | "boosty_preview"
         | "boosty_upload" | "boosty_recover" | "boosty_retry" | "boosty_posts" => {
             boosty_fixture(store, v)?
