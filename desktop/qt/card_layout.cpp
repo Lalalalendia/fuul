@@ -95,6 +95,8 @@ void ProjectCard::build() {
     tabs_->addTab(cardLog_, "Логи");
     connect(sources_, &QTableWidget::itemSelectionChanged, this, &ProjectCard::chooseSource);
     connect(toc_, &QTableWidget::itemSelectionChanged, this, &ProjectCard::updateSelection);
+    connect(toc_, &QTableWidget::cellDoubleClicked, this, &ProjectCard::openSourceChapter);
+    connect(rulate_, &QTableWidget::cellClicked, this, &ProjectCard::openRulateChapter);
 }
 
 QWidget *ProjectCard::buildOverview() {

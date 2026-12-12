@@ -11,6 +11,9 @@
 #include <QListView>
 #include <QListWidget>
 #include <QPlainTextEdit>
+#include <QTextBrowser>
+#include <QTextDocument>
+#include "chapter_dialog.h"
 #include <functional>
 
 namespace {
@@ -29,9 +32,53 @@ bool click(QTableView *view, int row, int col = 0, bool twice = false) {
     else QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, point);
     return true;
 }
-bool shot(ProjectCard *card, const QString &out, const QString &name) {
+bool shot(QWidget *card, const QString &out, const QString &name) {
     QTest::qWait(100);
     return card->grab().save(QDir(out).filePath(name + ".png"));
+}
+
+int chapterViews(ProjectCard *card,QTabWidget *workspace,QTableWidget *rulate,QTableWidget *toc,
+                 const QString &out,bool write) {
+    if (workspace->currentIndex()!=0 || !click(rulate,0,3)) return 70;
+    auto *viewer=card->findChild<QDialog*>("card_rulate_viewer");
+    if (!viewer || !viewer->isModal()) return 71;
+    auto *browser=viewer->findChild<QTextBrowser*>("chapter_rulate_text");
+    if (!browser || !waitFor([&]{return browser->toPlainText().contains("synthetic-rulate-body");}) ||
+        browser->openLinks() || browser->openExternalLinks() || !shot(viewer,out,"chapter_rulate_viewer")) return 72;
+    viewer->reject();
+    if (!waitFor([&]{return !card->findChild<QDialog*>("card_rulate_viewer");})) return 73;
+    workspace->setCurrentIndex(1);
+    if (!click(toc,0,1) || !click(toc,0,1,true)) return 74;
+    auto *editor=card->findChild<QDialog*>("card_source_editor");
+    if (!editor || !editor->isModal()) return 75;
+    auto *text=editor->findChild<QPlainTextEdit*>("chapter_source_text");
+    auto *save=editor->findChild<QPushButton*>("chapter_source_save");
+    auto *next=editor->findChild<QPushButton*>("chapter_source_next");
+    auto *prev=editor->findChild<QPushButton*>("chapter_source_prev");
+    auto *meta=editor->findChild<QLabel*>("chapter_view_meta");
+    auto *status=editor->findChild<QLabel*>("chapter_source_status");
+    if (!text || !save || !next || !prev || !meta || !status ||
+        !waitFor([&]{return next->isEnabled() && text->toPlainText()=="synthetic-source-body 甲乙丙";}) ||
+        text->isReadOnly()==write || save->isEnabled()!=write || prev->isEnabled() ||
+        !shot(editor,out,"chapter_source_editor")) return 76;
+    QTest::mouseClick(next,Qt::LeftButton);
+    if (!waitFor([&]{return prev->isEnabled() && meta->text().contains("Глава #4 |");})) return 77;
+    QTest::mouseClick(prev,Qt::LeftButton);
+    if (!waitFor([&]{return next->isEnabled() && meta->text().contains("Глава #2 |");})) return 78;
+    if (write) {
+        text->setPlainText("手动修订 — сохранённая копия");
+        text->document()->setModified(true);
+        QTest::mouseClick(save,Qt::LeftButton);
+        if (!waitFor([&]{return save->isEnabled() && status->text().contains("ручная копия сохранена") &&
+            text->toPlainText()=="手动修订 — сохранённая копия";}) ||
+            !shot(editor,out,"chapter_source_saved")) return 79;
+    }
+    editor->accept();
+    if (!waitFor([&]{return !card->findChild<QDialog*>("card_source_editor") &&
+        card->loaded() && card->sourceLoaded();})) return 80;
+    if (write && (toc->item(0,2)->text()!="Отредактирована" || toc->item(0,4)->text()!="Устарела")) return 81;
+    workspace->setCurrentIndex(0);
+    return 0;
 }
 
 int qualityAndLogs(ProjectCard *card,QTabWidget *tabs,const QString &output) {
@@ -84,7 +131,7 @@ int qualityAndLogs(ProjectCard *card,QTabWidget *tabs,const QString &output) {
 }
 }
 
-int runCardTest(Window &window, const QString &output) {
+int runCardTest(Window &window, const QString &output, bool write) {
     if (!QDir().mkpath(output)) return 30;
     auto *tabs = window.findChild<QTabWidget*>("main_tabs");
     auto *projects = window.findChild<QTableView*>("projects_table");
@@ -101,7 +148,7 @@ int runCardTest(Window &window, const QString &output) {
                static_cast<ProjectCard*>(window.findChild<QDialog*>("project_card")) : nullptr;
         return card && card->isVisible() && card->loaded() && card->sourceLoaded();
     })) return 34;
-    if (!card->isModal()) return 35;
+    if (!card->isModal() || window.fixtureWritable()!=write) return 35;
     auto *cardTabs = card->findChild<QTabWidget*>("card_tabs");
     auto *workspace = card->findChild<QTabWidget*>("workspace_tabs");
     auto *sources = card->findChild<QTableWidget*>("card_sources");
@@ -114,6 +161,11 @@ int runCardTest(Window &window, const QString &output) {
     const QStringList labels{"Проект","Реклама","Статистика","Задачи","Глоссарий","Единообразие","Перепроверка","Логи"};
     for (int i = 0; i < labels.size(); ++i) if (cardTabs->tabText(i) != labels[i]) return 37;
     if (!shot(card, output, "card_00_project_rulate")) return 38;
+    if (const auto code=chapterViews(card,workspace,rulate,toc,output,write);code!=0) return code;
+    if (write) {
+        card->reject();
+        return waitFor([&]{return !window.findChild<QDialog*>("project_card");})?0:82;
+    }
     QTest::mouseClick(workspace->tabBar(), Qt::LeftButton, Qt::NoModifier, workspace->tabBar()->tabRect(1).center());
     if (workspace->currentIndex() != 1 || !shot(card, output, "card_01_project_source")) return 39;
     if (!click(sources, 1) || !waitFor([&] { return card->sourceLoaded() && toc->rowCount() == 1; }) ||

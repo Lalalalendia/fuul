@@ -1,6 +1,6 @@
 //! Candidate write authority for explicitly disposable, isolated profiles only.
 //! The marker lock coordinates native candidates, not the frozen Python app.
-use super::ProjectStore;
+use super::{desktop_read::chapter_view, ProjectStore};
 use crate::{archive, Result};
 use rusqlite::{params, TransactionBehavior};
 use std::{
@@ -91,6 +91,43 @@ impl FixtureWriteSession {
             store,
             _lease: lease,
         })
+    }
+
+    /// Compare the loaded revision inside the same immediate transaction.
+    /// Only the separate edited source copy and the original stale flag change.
+    pub fn edit_source(
+        &mut self,
+        account: i64,
+        project: i64,
+        source: i64,
+        chapter: i64,
+        expected: &str,
+        text: &str,
+    ) -> Result<()> {
+        if expected.len() != 64 || super::base::clean(text).is_empty() || text.len() > 200_000 {
+            return Err("invalid source edit".into());
+        }
+        let tx = self
+            .store
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let row = chapter_view::source_row(&tx, account, project, source, chapter)?;
+        if chapter_view::revision(&row)? != expected {
+            return Err("chapter changed since opening".into());
+        }
+        let changed = tx.execute(
+            "UPDATE source_chapters SET edited_source_text=?1,edited_text_len=?2,
+                 edited_at=CURRENT_TIMESTAMP,
+                 translation_status=CASE WHEN translated_text<>'' THEN 'stale' ELSE translation_status END,
+                 updated_at=CURRENT_TIMESTAMP
+             WHERE project_source_id=?3 AND chapter_index=?4",
+            params![text, text.chars().count() as i64, source, chapter],
+        )?;
+        if changed != 1 {
+            return Err("source edit affected unexpected rows".into());
+        }
+        tx.commit()?;
+        Ok(())
     }
 
     /// Scoped compare/update in a single transaction: no row-index authority,

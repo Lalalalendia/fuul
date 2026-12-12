@@ -126,6 +126,7 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then metrics_bridge="$metrics_bridge.exe"; fi
           python tools/migration/desktop/check_card_metrics.py "$metrics_bridge" "$root"
           python tools/migration/desktop/check_card_quality.py "$metrics_bridge" "$root"
+          python tools/migration/desktop/check_card_editor.py "$metrics_bridge" "$root" read
           python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/card/before.txt
           if [ "$RUNNER_OS" = "Windows" ]; then
             ./desktop-build/Release/fuul-desktop.exe --backend "$PWD/rust/target/debug/desktop_read_bridge.exe" --database "$root/projects.sqlite3" --card-reference-test "$PWD/native-evidence/card"
@@ -146,6 +147,29 @@ jobs:
           fi
           python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/glossary-large/after.txt
           diff native-evidence/glossary-large/before.txt native-evidence/glossary-large/after.txt
+      - name: Real isolated chapter editing and stale-revision rejection
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-evidence/chapter-write
+          root="$(mktemp -d "$RUNNER_TEMP/fuul-native-XXXXXXXX")"
+          export PYTHONPATH="$PWD/src"
+          export FULL_CYCLE_DATA_DIR="$root"
+          export HOME="$root/home" USERPROFILE="$root/home"
+          mkdir -p "$HOME"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python tools/migration/desktop/seed_gui_fixture.py "$root/projects.sqlite3"
+          python tools/migration/desktop/seed_card_gui_fixture.py "$root/projects.sqlite3"
+          bridge="$PWD/rust/target/debug/desktop_read_bridge"
+          if [ "$RUNNER_OS" = "Windows" ]; then bridge="$bridge.exe"; fi
+          python tools/migration/desktop/check_card_editor.py "$bridge" "$root" before
+          printf 'disposable\n' > "$root/.fuul-test-profile"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./desktop-build/Release/fuul-desktop.exe --backend "$bridge" --database "$root/projects.sqlite3" --fixture-write --card-write-test "$PWD/native-evidence/chapter-write"
+          else
+            QT_QPA_PLATFORM=offscreen ./desktop-build/fuul-desktop --backend "$bridge" --database "$root/projects.sqlite3" --fixture-write --card-write-test "$PWD/native-evidence/chapter-write"
+          fi
+          python tools/migration/desktop/check_card_editor.py "$bridge" "$root" after
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

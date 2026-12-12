@@ -108,7 +108,13 @@ void ProjectCard::loadProject(const QJsonObject &value) {
                 check->setFlags(check->flags() & ~Qt::ItemIsUserCheckable);
             }
         }
-        if (!sourceRows_.isEmpty()) sources_->selectRow(0);
+        if (!sourceRows_.isEmpty()) {
+            int row = 0;
+            for (int i=0;i<sourceRows_.size();++i)
+                if (refreshSource_>0 && num(sourceRows_[i].toObject(),"id") == refreshSource_) { row=i; break; }
+            sources_->selectRow(row);
+        }
+        refreshSource_ = 0;
     }
     loaded_ = true;
     qualityPages_->setSummary(value["quality_summary"].toObject(),
@@ -127,6 +133,7 @@ void ProjectCard::loadProject(const QJsonObject &value) {
 void ProjectCard::chooseSource() {
     if (!loaded_ || failed_) return;
     sourceLoaded_ = false;
+    chapterRows_ = {};
     toc_->setRowCount(0);
     renderRulate({});
     const auto row = sources_->currentRow();
@@ -163,6 +170,7 @@ void ProjectCard::loadSource(const QJsonObject &value) {
     const auto source = sourceRows_[current].toObject();
     const bool prepared = field(source, "domain") == "file" &&
                           field(source, "external_book_id").startsWith("prepared-translations-project-");
+    chapterRows_ = value["chapters"].toArray();
     const auto links = value["links"].toArray();
     QHash<qint64, QList<qint64>> linkedOrders;
     for (const auto &entry : links) {
@@ -265,7 +273,7 @@ void ProjectCard::renderRulate(const QJsonArray &links) {
                 font.setUnderline(true);
                 local->setFont(font);
                 local->setForeground(QColor("#2f6fba"));
-                local->setToolTip("Локальная копия существует; редактор ещё не подключён");
+                local->setToolTip("Открыть сохранённую локальную копию");
             } else if (error) {
                 local->setForeground(QColor("#c23b3b"));
             }

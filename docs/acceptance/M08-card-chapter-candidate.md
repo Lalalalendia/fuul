@@ -1,0 +1,11 @@
+# M08E — single-chapter viewer and disposable source editor
+
+Candidate; CI and visual acceptance pending. #127 original Qt Windows/Linux passed; its architecture/rustfmt repair is in the parent branch. Frozen Windows Python restore failure remains visible.
+
+The saved Rulate text cell opens the original-sized modal local HTML viewer. Links and external resource loads are blocked; no browser, network or filesystem resource access. Source chapter title double-click opens the original Chinese text editor layout with previous/next sparse saved-chapter navigation, UTF-8 TXT export and original-copy reset. Default real profile access is read-only. Source copy saving is enabled only through the already-open disposable fixture writer: named marker, exclusive lease, no pending restore, and verified startup backup. No second writer is opened.
+
+The Rust boundary reads one account/project/source/chapter-scoped snapshot; the source row includes a SHA-256 revision of the actual selected stored fields. Compare-and-save uses an immediate transaction and the same scope predicate; wrong scope, missing chapters, blank text and changed revisions fail without updating rows. Only the edited source fields and original stale-translation status are updated, preserving parser/normalized/translated bodies. Successful save re-reads the chapter and refreshes the selected source and QC state when the editor closes.
+
+Limits: 2 MiB aggregate stored chapter text/HTML per snapshot, 200,000 UTF-8 bytes per edited copy, 260,000-byte JSON command before envelope, 12 s read deadline; user-visible rejection rather than truncation. No production write admission. Translation editor, Rulate maintenance, recollection, manual import and glossary writes remain pending.
+
+CI: original Python single-chapter snapshots against Rust, account/source/unknown chapter rejection, default read-only command refusal, real read-only and fixture-write Qt clicks/navigation/save, verified pre-edit archive, exact full source-chapter row comparison, stale revision, wrong account/source and blank write rejection. Python visual reference captures the original two modal windows. Tests use disposable profiles only; original Python source and architecture limits unchanged.

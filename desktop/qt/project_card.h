@@ -42,6 +42,8 @@ private:
     void loadSource(const QJsonObject &value);
     void renderRulate(const QJsonArray &links);
     void updateSelection();
+    void openRulateChapter(int row, int column);
+    void openSourceChapter(int row, int column);
 
     const QString backend_, database_;
     const qint64 account_, project_;
@@ -49,7 +51,8 @@ private:
     QTimer timeout_;
     quint64 generation_ = 0;
     bool loaded_ = false, sourceLoaded_ = false, failed_ = false;
-    QJsonArray sourceRows_, rulateRows_;
+    QJsonArray sourceRows_, rulateRows_, chapterRows_;
+    qint64 refreshSource_ = 0;
     QLabel *id_ = nullptr, *url_ = nullptr, *count_ = nullptr, *owner_ = nullptr;
     QLabel *sync_ = nullptr, *cover_ = nullptr, *status_ = nullptr, *quality_ = nullptr;
     QLabel *numbering_ = nullptr, *selection_ = nullptr;
@@ -61,4 +64,4 @@ private:
     CardLog *cardLog_ = nullptr;
 };
 
-int runCardTest(Window &window, const QString &output);
+int runCardTest(Window &window, const QString &output, bool write = false);
