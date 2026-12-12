@@ -36,3 +36,7 @@ Install authority needs a stable launcher outside current/, separate trusted roo
 ## CI evidence
 
 M10 matrix runs disposable signing with OpenSSL; consumes it using the actual Rust verifier and real native executable update transaction. It tests failure conditions and source/lock identity. This is not a real FUUL installer, publisher approval or OS signing.
+
+## M10E separate presentation boundary
+
+Candidate process: fuul_update_bridge --stdio. Requests are one UTF-8 JSON object per LF-terminated line, with exactly protocol (1), positive monotonically increasing id (max 2147483647), and op (status/check/download/cancel/discard/close). Replies use the same id, protocol, ok, closed, current_version, channel_ready, install_supported, status object and error (string or null). Check/download may return an accepted in-progress status; poll status until a terminal state. An accepted command is not an installation receipt. Unknown fields/commands, invalid frames or stale IDs terminate the process. No caller-supplied release URL, key, version or path, no serialized package, no install/claim RPC. EOF and close cancel/drop in-flight work. The Qt candidate is built independently in desktop/updater-qt; integrate with the main window only after M08 acceptance. No installation action is enabled in the dialog.

@@ -1,8 +1,8 @@
 //! Consume an independently packaged and OpenSSL-signed release in the
 //! real Rust transaction. The external test public key is not production trust.
-use super::{current, data_unchanged, probe, seed, ver, Temp};
 use super::super::super::release_lab::read_offline_package;
 use super::super::super::transaction::{FixtureInstall, Recovery};
+use super::{current, data_unchanged, probe, seed, ver, Temp};
 use std::fs;
 use std::path::PathBuf;
 
