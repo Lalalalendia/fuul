@@ -7,6 +7,8 @@
 #include <QTabBar>
 #include <QHeaderView>
 #include <QPushButton>
+#include <QLineEdit>
+#include <QListView>
 #include <functional>
 
 namespace {
@@ -92,6 +94,38 @@ int runCardTest(Window &window, const QString &output) {
         if (glossary->rowCount() != 100 || glossary->item(0,0)->text() != "词104") return 48;
     }
     if (!shot(card, output, "card_06_tab_4")) return 49;
+    QTest::mouseClick(cardTabs->tabBar(), Qt::LeftButton, Qt::NoModifier, cardTabs->tabBar()->tabRect(1).center());
+    auto *ads = card->findChild<QTableView*>("card_ad_projects");
+    auto *adTitle = card->findChild<QLineEdit*>("card_ad_title");
+    auto *adUsage = card->findChild<QLabel*>("card_ad_usage");
+    if (!ads || !adTitle || !adUsage ||
+        !waitFor([&] { return ads->model()->rowCount() == 1 && adTitle->text() == "Короткий эталон"; }) ||
+        !adTitle->isReadOnly() || ads->model()->index(0,1).data().toString() != "900002" ||
+        ads->model()->index(0,2).data().toString() != "2" ||
+        ads->model()->index(0,3).data().toString() != "1") return 50;
+    if (!shot(card, output, "card_03_tab_1")) return 51;
+    QTest::mouseClick(cardTabs->tabBar(), Qt::LeftButton, Qt::NoModifier, cardTabs->tabBar()->tabRect(2).center());
+    auto *daily = card->findChild<QTableView*>("card_statistics_daily");
+    auto *bookmarks = card->findChild<QTableView*>("card_statistics_bookmarks");
+    auto *income = card->findChild<QLabel*>("card_stat_income_all");
+    auto *tokens = card->findChild<QLabel*>("card_stat_api_total_tokens");
+    auto *total = card->findChild<QLabel*>("card_stat_bookmarks_total");
+    auto *details = card->findChild<QTabWidget*>("card_statistics_tabs");
+    auto *refresh = card->findChild<QPushButton*>("card_statistics_refresh");
+    if (!daily || !bookmarks || !income || !tokens || !total || !details || !refresh ||
+        daily->model()->rowCount() != 4 || income->text() != "331.00" ||
+        tokens->text() != "3.5k" || total->text() != "17" ||
+        bookmarks->model()->index(0,2).data().toString() != "17") return 52;
+    if (!shot(card, output, "card_04_tab_2")) return 53;
+    QTest::mouseClick(details->tabBar(), Qt::LeftButton, Qt::NoModifier, details->tabBar()->tabRect(1).center());
+    if (details->currentIndex() != 1 || !shot(card, output, "card_04_statistics_bookmarks")) return 54;
+    QTest::mouseClick(refresh, Qt::LeftButton);
+    if (!waitFor([&] { return refresh->isEnabled(); }) || income->text() != "331.00") return 55;
+    QTest::mouseClick(cardTabs->tabBar(), Qt::LeftButton, Qt::NoModifier, cardTabs->tabBar()->tabRect(3).center());
+    auto *tasks = card->findChild<QListView*>("card_tasks_list");
+    auto *tasksStatus = card->findChild<QLabel*>("card_tasks_status");
+    if (!tasks || !tasksStatus || tasks->model()->rowCount() != 0 ||
+        !tasksStatus->text().contains("не подключена") || !shot(card, output, "card_05_tab_3")) return 56;
     card->reject();
     if (!waitFor([&] { return window.findChild<QDialog*>("project_card") == nullptr; })) return 43;
     return 0;

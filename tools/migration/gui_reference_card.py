@@ -4,6 +4,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QDialog
 from full_cycle_app.projects.ui.dialogs import ProjectCardDialog
 from desktop.card_fixture import seed_card
+from desktop.metrics_fixture import seed_metrics
 
 TABS = ["Проект", "Реклама", "Статистика", "Задачи", "Глоссарий",
         "Единообразие", "Перепроверка", "Логи"]
@@ -21,6 +22,7 @@ def capture_card(window, account, capture, wait_for, state):
     pid = int(project["id"])
     assert int(project["account_id"]) == account
     source_ids = seed_card(store, pid, 900001)
+    seed_metrics(store, pid)
     window._refresh_project_row(pid)
     wait_for(lambda: window._projects_model.row_for_project_id(pid) >= 0, "project card row")
     row = window._projects_model.row_for_project_id(pid)
@@ -62,6 +64,19 @@ def capture_card(window, account, capture, wait_for, state):
             for tab in range(1, len(TABS)):
                 click_tab(dialog.tabs, tab, wait_for)
                 capture(f"card_{tab + 2:02d}_tab_{tab}", dialog)
+                if tab == 1:
+                    assert dialog.ad_usage_projects_table.rowCount() == 1
+                    assert dialog.ad_usage_projects_table.item(0, 2).text() == "2"
+                    assert dialog.ad_usage_projects_table.item(0, 3).text() == "1"
+                elif tab == 2:
+                    stats = dialog.project_statistics
+                    assert stats.daily_table.rowCount() == 4
+                    assert stats.bookmarks_total_label.text() == "17"
+                    assert stats.income_all_label.text() == "331.00"
+                    click_tab(stats.details_tabs, 1, wait_for)
+                    assert stats.bookmark_table.item(0, 2).text() == "17"
+                    capture("card_04_statistics_bookmarks", dialog)
+                    click_tab(stats.details_tabs, 0, wait_for)
             state["project_card"] = {"tabs": TABS, "workspace_tabs": ["Rulate", "Источник"],
                                      "source_rows": 2, "rulate_rows": 2,
                                      "primary_source_rows": 3, "secondary_source_rows": 1}
