@@ -12,6 +12,7 @@
 #include <QListWidget>
 #include <QPlainTextEdit>
 #include <QTextBrowser>
+#include <QTextEdit>
 #include <QTextDocument>
 #include "chapter_dialog.h"
 #include <functional>
@@ -81,6 +82,59 @@ int chapterViews(ProjectCard *card,QTabWidget *workspace,QTableWidget *rulate,QT
     return 0;
 }
 
+int translationViews(ProjectCard *card,QTabWidget *workspace,QTableWidget *toc,const QString &out,bool write) {
+    workspace->setCurrentIndex(1);
+    if (!click(toc,0,4)) return 83;
+    auto *dialog=card->findChild<QDialog*>("card_translation_editor");
+    if (!dialog || !dialog->isModal()) return 84;
+    auto *chapters=dialog->findChild<QTableWidget*>("translation_chapters");
+    auto *tabs=dialog->findChild<QTabWidget*>("translation_views");
+    auto *preview=dialog->findChild<QTextEdit*>("translation_preview");
+    auto *rich=dialog->findChild<QTextEdit*>("translation_rich");
+    auto *code=dialog->findChild<QPlainTextEdit*>("translation_code");
+    auto *save=dialog->findChild<QPushButton*>("translation_save");
+    auto *status=dialog->findChild<QLabel*>("translation_status");
+    if (!chapters || !tabs || !preview || !rich || !code || !save || !status ||
+        chapters->rowCount()!=3 || tabs->count()!=4 ||
+        !waitFor([&]{return preview->toPlainText()=="Короткий перевод с остатком 甲.";}) ||
+        !preview->isReadOnly() || save->isEnabled() ||
+        !shot(dialog,out,"chapter_translation_editor")) return 85;
+    tabs->setCurrentIndex(2);
+    const auto original=QString("<p>Короткий перевод с остатком 甲.</p>");
+    if (code->toPlainText()!=original || code->isReadOnly()==write ||
+        !preview->toPlainText().isEmpty()) return 86;
+    tabs->setCurrentIndex(1);
+    if (rich->toPlainText()!="Короткий перевод с остатком 甲." || rich->isReadOnly()==write ||
+        !code->toPlainText().isEmpty()) return 87;
+    tabs->setCurrentIndex(2);
+    if (code->toPlainText()!=original || save->isEnabled()) return 88;
+    if (write) {
+        const auto html=QString("<h2>Глава 2</h2><p>Исправленный перевод.</p><p><b>Сохранённый формат.</b></p>");
+        code->setPlainText(html);
+        if (!save->isEnabled()) return 89;
+        tabs->setCurrentIndex(0);
+        if (!preview->toPlainText().contains("Исправленный перевод.")) return 90;
+        tabs->setCurrentIndex(1);
+        if (!rich->toPlainText().contains("Сохранённый формат.")) return 91;
+        tabs->setCurrentIndex(2);
+        if (code->toPlainText()!=html) return 92;
+        QTest::mouseClick(save,Qt::LeftButton);
+        if (!waitFor([&]{return chapters->item(0,3)->text()=="Отредактирована" &&
+            code->toPlainText()==html && status->text().contains("Сохранённый снимок");}) ||
+            save->isEnabled() || !shot(dialog,out,"chapter_translation_saved")) return 93;
+    }
+    if (!click(chapters,1) || !waitFor([&]{return code->toPlainText()==original &&
+        status->text().contains("Глава #4 | Сохранённый снимок");})) return 94;
+    if (!click(chapters,0) || !waitFor([&]{return status->text().contains("Глава #2 | Сохранённый снимок");})) return 95;
+    if (write && !code->toPlainText().contains("Исправленный перевод.")) return 96;
+    dialog->reject();
+    if (!waitFor([&]{return !card->findChild<QDialog*>("card_translation_editor") &&
+        card->loaded() && card->sourceLoaded();})) return 97;
+    if (write && toc->item(0,4)->text()!="Отредактирована") return 98;
+    workspace->setCurrentIndex(0);
+    return 0;
+}
+
 int qualityAndLogs(ProjectCard *card,QTabWidget *tabs,const QString &output) {
     const auto visit = [tabs](int index) {
         QTest::mouseClick(tabs->tabBar(),Qt::LeftButton,Qt::NoModifier,tabs->tabBar()->tabRect(index).center());
@@ -131,7 +185,7 @@ int qualityAndLogs(ProjectCard *card,QTabWidget *tabs,const QString &output) {
 }
 }
 
-int runCardTest(Window &window, const QString &output, bool write) {
+int runCardTest(Window &window, const QString &output, bool write, bool translationWrite) {
     if (!QDir().mkpath(output)) return 30;
     auto *tabs = window.findChild<QTabWidget*>("main_tabs");
     auto *projects = window.findChild<QTableView*>("projects_table");
@@ -148,7 +202,7 @@ int runCardTest(Window &window, const QString &output, bool write) {
                static_cast<ProjectCard*>(window.findChild<QDialog*>("project_card")) : nullptr;
         return card && card->isVisible() && card->loaded() && card->sourceLoaded();
     })) return 34;
-    if (!card->isModal() || window.fixtureWritable()!=write) return 35;
+    if (!card->isModal() || window.fixtureWritable()!=(write||translationWrite)) return 35;
     auto *cardTabs = card->findChild<QTabWidget*>("card_tabs");
     auto *workspace = card->findChild<QTabWidget*>("workspace_tabs");
     auto *sources = card->findChild<QTableWidget*>("card_sources");
@@ -161,8 +215,13 @@ int runCardTest(Window &window, const QString &output, bool write) {
     const QStringList labels{"Проект","Реклама","Статистика","Задачи","Глоссарий","Единообразие","Перепроверка","Логи"};
     for (int i = 0; i < labels.size(); ++i) if (cardTabs->tabText(i) != labels[i]) return 37;
     if (!shot(card, output, "card_00_project_rulate")) return 38;
-    if (const auto code=chapterViews(card,workspace,rulate,toc,output,write);code!=0) return code;
-    if (write) {
+    if (!translationWrite) {
+        if (const auto code=chapterViews(card,workspace,rulate,toc,output,write);code!=0) return code;
+    }
+    if (!write) {
+        if (const auto code=translationViews(card,workspace,toc,output,translationWrite);code!=0) return code;
+    }
+    if (write||translationWrite) {
         card->reject();
         return waitFor([&]{return !window.findChild<QDialog*>("project_card");})?0:82;
     }

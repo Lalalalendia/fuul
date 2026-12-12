@@ -5,6 +5,7 @@ from PyQt6.QtWidgets import QApplication, QDialog
 from full_cycle_app.projects.ui.dialogs import ProjectCardDialog
 from full_cycle_app.projects.ui.card.rulate_local_viewer import RulateLocalChapterViewer
 from full_cycle_app.sources.ui.chapter_editor import SourceChapterEditorDialog
+from full_cycle_app.translation.ui.editor.window import TranslatedChapterEditorDialog
 from desktop.card_fixture import seed_card
 from desktop.metrics_fixture import seed_metrics
 from desktop.quality_fixture import seed_quality
@@ -31,6 +32,9 @@ def capture_chapter_dialog(card, table, column, expected, name, capture, wait_fo
             assert isinstance(dialog, expected) and dialog is not card
             if isinstance(dialog, RulateLocalChapterViewer):
                 assert "synthetic-rulate-body" in dialog.reader.toPlainText()
+            elif isinstance(dialog, TranslatedChapterEditorDialog):
+                assert dialog.preview_edit.toPlainText() == "Короткий перевод с остатком 甲."
+                assert dialog.editor_tabs.count() == 4
             else:
                 assert dialog.editor.toPlainText() == "synthetic-source-body 甲乙丙"
             capture(name, dialog)
@@ -92,6 +96,8 @@ def capture_card(window, account, capture, wait_for, state):
             capture("card_01_project_source", dialog)
             capture_chapter_dialog(dialog, dialog.toc_table, 1, SourceChapterEditorDialog,
                                    "chapter_source_editor", capture, wait_for, double=True)
+            capture_chapter_dialog(dialog, dialog.toc_table, 4, TranslatedChapterEditorDialog,
+                                   "chapter_translation_editor", capture, wait_for)
             sources = dialog.sources_table
             QTest.mouseClick(sources.viewport(), Qt.MouseButton.LeftButton,
                              pos=sources.visualItemRect(sources.item(1, 0)).center())
