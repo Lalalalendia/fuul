@@ -19,15 +19,31 @@ glossary = folder / "project_glossary.json"
 
 
 def hashes():
-    return {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
-            for path in (db, glossary, db.with_name(db.name+"-wal")) if path.is_file()}
+    # The DB and glossary are durable files. SQLite may create empty WAL and
+    # mutable SHM lock/index sidecars even when opened READ_ONLY and query_only.
+    # An empty WAL contains no committed frames; a nonempty one is durable data.
+    durable = {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
+               for path in (db, glossary) if path.is_file()}
+    wal = db.with_name(db.name + "-wal")
+    if wal.is_file() and wal.stat().st_size != 0:
+        durable[str(wal)] = hashlib.sha256(wal.read_bytes()).hexdigest()
+    return durable
+
+
+def sidecars():
+    return {suffix: path.stat().st_size
+            for suffix in ("-wal", "-shm")
+            if (path := db.with_name(db.name + suffix)).is_file()}
 
 
 def read(owner=account, *source):
-    before = hashes()
+    before, side_before = hashes(), sidecars()
     proc = subprocess.run([str(bridge), "--card-read", str(db), str(owner), str(pid), *map(str, source)],
                           capture_output=True, encoding="utf-8", timeout=20)
-    assert hashes() == before, "view changed original data"
+    after, side_after = hashes(), sidecars()
+    assert after == before, ("view changed durable data", before, after, side_before, side_after)
+    if side_before != side_after:
+        print("SQLite read-only sidecars:", side_before, "->", side_after)
     return proc
 
 
@@ -62,4 +78,13 @@ assert actual["origin"] == "json" and actual["warning"] and len(actual["rows"]) 
 assert actual["rows"][0]["sort_keys"] == ["词000", "перевод 104", ""]
 denied = read(foreign)
 assert denied.returncode != 0 and not denied.stdout
-print("FUUL_CARD_GLOSSARY JSON authority legacy fallback mismatch no repair TOC diagnostics scope PASS")
+# Explicitly cover a nonempty WAL with uncheckpointed committed data.
+# Keep the writer open so SQLite cannot perform a last-writer checkpoint.
+with closing(sqlite3.connect(db)) as writer:
+    assert writer.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+    writer.execute("PRAGMA wal_autocheckpoint=0")
+    writer.execute("UPDATE project_glossary SET note=? WHERE project_id=?", ("wal sentinel", pid))
+    writer.commit()
+    assert db.with_name(db.name+"-wal").stat().st_size > 32
+    assert current()["glossary_mirror"][0]["note"] == "wal sentinel"
+print("FUUL_CARD_GLOSSARY JSON authority legacy fallback mismatch no repair TOC diagnostics scope nonempty WAL PASS")

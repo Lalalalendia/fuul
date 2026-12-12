@@ -75,9 +75,8 @@ pub fn rulate_numbering(rows: &mut [Value]) -> Value {
                 } else {
                     format!("{from}–{to}")
                 };
-                let message = format!(
-                    "Пропуск нумерации: после {prev} идёт {number}; отсутствует {missing}"
-                );
+                let message =
+                    format!("Пропуск нумерации: после {prev} идёт {number}; отсутствует {missing}");
                 issue_row(&mut messages, index, &message);
                 issues.push(message);
                 counts[0] += 1;
@@ -204,12 +203,10 @@ mod tests {
             "⚠ Нумерация Rulate: нарушений 4 · пропуски: 1 · дубли: 1 · назад: 1 · без номера: 1"
         );
         assert!(rows[1]["numbering_issue"].is_null());
-        assert!(
-            rows[2]["numbering_issue"]
-                .as_str()
-                .unwrap()
-                .contains("Дубликат номера главы 4")
-        );
+        assert!(rows[2]["numbering_issue"]
+            .as_str()
+            .unwrap()
+            .contains("Дубликат номера главы 4"));
         assert!(rows[5]["numbering_issue"].as_str().is_some());
         assert_eq!(rulate_numbering(&mut [])["severity"], "neutral");
     }

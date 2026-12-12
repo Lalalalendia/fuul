@@ -1,6 +1,8 @@
 //! Isolated, one-shot, query-only card reader. No write session or account loader.
-use fuul_source_core::card_read_model::{rulate_numbering, source_titles};
-use fuul_storage_core::project_store::desktop_read::card::{project_card_with_glossary, source_card};
+use fuul_source_core::chapter_numbers::card_read_model::{rulate_numbering, source_titles};
+use fuul_storage_core::project_store::desktop_read::card::{
+    project_card_with_glossary, source_card,
+};
 use std::path::PathBuf;
 
 pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -25,7 +27,8 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
     let value = match source {
         Some(id) => {
             let mut value = source_card(&db, account, project, id)?;
-            let quality = source_titles(value["chapters"].as_array_mut().ok_or("missing chapters")?);
+            let quality =
+                source_titles(value["chapters"].as_array_mut().ok_or("missing chapters")?);
             value["quality"] = quality;
             value
         }

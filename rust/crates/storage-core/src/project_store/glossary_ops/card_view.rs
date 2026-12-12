@@ -1,11 +1,41 @@
 //! Read-only glossary display. Never repairs either original mirror.
 use super::files;
 use crate::Result;
-use fuul_source_core::card_read_model::sort_key;
+use fuul_source_core::chapter_numbers::card_read_model::sort_key;
 use serde_json::{json, Value};
 use std::{fs, io::ErrorKind, path::Path};
 
 const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
+
+fn directory_present(folder: &Path) -> Result<bool> {
+    match fs::symlink_metadata(folder) {
+        Ok(meta) if meta.is_dir() && !meta.file_type().is_symlink() => {
+            if folder.canonicalize()? != folder {
+                return Err("glossary directory alias".into());
+            }
+            Ok(true)
+        }
+        Ok(_) => Err("invalid glossary directory".into()),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn file_present(file: &Path) -> Result<bool> {
+    match fs::symlink_metadata(file) {
+        Ok(meta)
+            if meta.is_file() && !meta.file_type().is_symlink() && meta.len() <= MAX_FILE_BYTES =>
+        {
+            if file.canonicalize()? != file {
+                return Err("glossary file alias".into());
+            }
+            Ok(true)
+        }
+        Ok(_) => Err("invalid or oversized glossary file".into()),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error.into()),
+    }
+}
 
 fn checked_rows(db: &Path, project: i64) -> Result<Vec<Value>> {
     let db = db.canonicalize()?;
@@ -17,32 +47,14 @@ fn checked_rows(db: &Path, project: i64) -> Result<Vec<Value>> {
         format!("project_{project}"),
     ] {
         folder.push(part);
-        match fs::symlink_metadata(&folder) {
-            Ok(meta) if meta.is_dir() && !meta.file_type().is_symlink() => {
-                if folder.canonicalize()? != folder {
-                    return Err("glossary directory alias".into());
-                }
-            }
-            Ok(_) => return Err("invalid glossary directory".into()),
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(error) => return Err(error.into()),
+        if !directory_present(&folder)? {
+            return Ok(Vec::new());
         }
     }
-    let file = folder.join("project_glossary.json");
-    match fs::symlink_metadata(&file) {
-        Ok(meta)
-            if meta.is_file()
-                && !meta.file_type().is_symlink()
-                && meta.len() <= MAX_FILE_BYTES =>
-        {
-            if file.canonicalize()? != file {
-                return Err("glossary file alias".into());
-            }
-            files::glossary(&folder)
-        }
-        Ok(_) => Err("invalid or oversized glossary file".into()),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(Vec::new()),
-        Err(error) => Err(error.into()),
+    if file_present(&folder.join("project_glossary.json"))? {
+        files::glossary(&folder)
+    } else {
+        Ok(Vec::new())
     }
 }
 
@@ -79,7 +91,7 @@ fn signature(rows: &[Value]) -> Vec<[String; 3]> {
 }
 
 /// Call only after the account/project-scoped database snapshot succeeds.
-pub(in crate::project_store) fn snapshot(db: &Path, project: i64, mirror: &[Value]) -> Value {
+pub(super) fn snapshot(db: &Path, project: i64, mirror: &[Value]) -> Value {
     let stored = display(mirror);
     let (rows, origin, warning) = match checked_rows(db, project) {
         Ok(file) if !file.is_empty() => {

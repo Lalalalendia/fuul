@@ -403,3 +403,6 @@ mod tests {
         assert_eq!(positions, vec![1, 2, 0]);
     }
 }
+
+// Original chapter-number and title diagnostics used by the desktop card.
+pub mod card_read_model;
