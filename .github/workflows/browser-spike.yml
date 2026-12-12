@@ -5,6 +5,10 @@ on:
       - 'tools/migration/browser-spike/**'
       - 'rust/crates/application-core/src/browser_runtime/**'
       - 'rust/crates/application-core/src/browser_runtime.rs'
+      - 'rust/crates/application-core/src/rulate_publishing/**'
+      - 'rust/crates/application-core/src/rulate_publishing.rs'
+      - 'rust/crates/application-core/src/boosty_publishing/**'
+      - 'rust/crates/application-core/src/boosty_publishing.rs'
       - 'rust/crates/application-core/src/bin/playwright_bridge_probe.rs'
       - 'rust/crates/application-core/src/bin/playwright_profile_probe.rs'
       - 'rust/crates/application-core/src/bin/playwright_source_store_probe.rs'
@@ -131,7 +135,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install -r ../requirements-reviewed.txt selectolax==1.0.2
-          python -c "from selectolax.parser import HTMLParser; assert HTMLParser('<h1>x</h1>').css_first('h1').text() == 'x'"
+          python -c "from selectolax.lexbor import LexborHTMLParser; assert LexborHTMLParser('<h1>x</h1>').css_first('h1').text() == 'x'"
           suffix=""
           if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
           python toc_probe.py --binary "../../../rust/target/debug/reader_toc_probe$suffix" 2>&1 | tee evidence/source-toc.txt
@@ -145,6 +149,15 @@ jobs:
           suffix=""
           if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
           python profile_probe.py --binary "../../../rust/target/debug/playwright_profile_probe$suffix" --worker "target/debug/fuul-browser-spike$suffix" 2>&1 | tee evidence/profile-roundtrip.txt
+      - name: Exercise actual publication preparation contracts with Playwright
+        if: always() && steps.core_build.outcome == 'success'
+        shell: bash
+        working-directory: tools/migration/browser-spike
+        run: |
+          set -euo pipefail
+          suffix=""
+          if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
+          python publication_probe.py --worker "target/debug/fuul-browser-spike$suffix" 2>&1 | tee evidence/publication-contracts.txt
       - name: Diagnose bundled Chromium direct CDP launch (separate non-gating evidence)
         if: always() && runner.os == 'Linux'
         continue-on-error: true

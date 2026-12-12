@@ -40,7 +40,9 @@ fn session(
     read(&mut reopened, after)?;
     reopened.close()?;
     assert!(!path.join(".lock").exists());
-    println!("PASS profile {account}: Python state, exclusive lock, Rust update, reopen, clean close");
+    println!(
+        "PASS profile {account}: Python state, exclusive lock, Rust update, reopen, clean close"
+    );
     Ok(())
 }
 

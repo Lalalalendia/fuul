@@ -10,7 +10,8 @@ SITES = ("69shuba", "101kanshu", "101kks")
 
 
 def metadata_cases(runtime, site):
-    from full_cycle_app.sources.china.service import parse_book_page
+    from full_cycle_app.sources.china import service
+    from selectolax.lexbor import LexborHTMLParser
 
     url = runtime.profile.format_book_url("123")
     card = (
@@ -34,7 +35,18 @@ def metadata_cases(runtime, site):
         ("missing", "<p>推荐小说</p>" if site == "69shuba" else "<p>对不起，依照其他人</p>",
          "", 0, [], "missing"),
     ):
-        parsed = parse_book_page(url=url, html_text=html)
+        baseline = service.parse_book_page(url=url, html_text=html)
+        if label == "keywords" and service.HTMLParser is None:
+            assert baseline.tags == [], (site, baseline)
+            print(f"BASELINE {site}: legacy Modest import unavailable; keyword tags absent")
+        backend = service.HTMLParser
+        try:
+            # Explicit, temporary compatibility oracle. The frozen production
+            # module stays unchanged; compare intended keyword extraction too.
+            service.HTMLParser = LexborHTMLParser
+            parsed = service.parse_book_page(url=url, html_text=html)
+        finally:
+            service.HTMLParser = backend
         wanted = {
             "exists": bool(title), "title": title, "chapter_count": count,
             "tags": tags, "status": status,
@@ -44,6 +56,8 @@ def metadata_cases(runtime, site):
             "tags": parsed.tags, "status": parsed.status_text,
         }
         assert actual == wanted, (site, label, actual)
+        if label != "keywords" or backend is not None:
+            assert baseline == parsed, (site, label, baseline, parsed)
         cases.append({
             "op": "metadata", "layout": site, "name": label,
             "html": html, "expected": actual,

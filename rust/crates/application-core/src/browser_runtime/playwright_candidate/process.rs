@@ -19,11 +19,7 @@ pub(super) struct PipeProcess {
 }
 
 impl PipeProcess {
-    pub(super) fn launch(
-        binary: &Path,
-        origin: &str,
-        profile: Option<&Path>,
-    ) -> Result<Self> {
+    pub(super) fn launch(binary: &Path, origin: &str, profile: Option<&Path>) -> Result<Self> {
         let binary = binary
             .canonicalize()
             .map_err(|_| "browser worker executable unavailable")?;

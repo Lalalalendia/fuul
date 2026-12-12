@@ -138,6 +138,35 @@ def source_fixture(path):
     return None
 
 
+RULATE_FIXTURE = """<title>Local Rulate contract fixture</title>
+<div class="user-menu"><a href="/users/111">Owner</a><a href="/logout">Logout</a></div>
+<input id="Chapter_title" value="Existing chapter">
+<select id="Chapter_status"><option value="1">Draft</option><option value="3" selected>Ready</option></select>
+<label><input id="subscription_fixture" type="checkbox" checked>Paid</label>
+<label><input id="post_open_fixture" type="checkbox">Delayed</label>"""
+
+BOOSTY_FIXTURE = """<title>Local Boosty contract fixture</title>
+<span id="fixture-owner">owner</span>
+<input id="boosty-title" maxlength="30">
+<select id="boosty-access"><option value="public">Public</option><option value="subscribers">Subscribers</option></select>
+<select id="boosty-level"><option>Basic</option><option>Premium</option></select>
+<input id="boosty-tag"><input id="boosty-schedule" type="datetime-local">
+<div id="blocks"><div class="ce-paragraph" contenteditable="true" style="min-height:24px"></div></div>
+<button id="fixture-prepare" type="button">Local preparation only</button>
+<script>
+document.getElementById('blocks').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !e.target.matches('.ce-paragraph')) return;
+    e.preventDefault();
+    const node = document.createElement('div');
+    node.className = 'ce-paragraph';
+    node.contentEditable = 'true';
+    node.style.minHeight = '24px';
+    document.getElementById('blocks').appendChild(node);
+    node.focus();
+});
+</script>"""
+
+
 class Fixture(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
@@ -156,6 +185,8 @@ class Fixture(BaseHTTPRequestHandler):
             "/rate-limit": (429, DENIED), "/unavailable": (503, DENIED),
             "/slow": (200, READY),
             "/form": (200, FORM), "/form-frame": (200, '<input id="frame-input">'),
+            "/rulate-fixture": (200, RULATE_FIXTURE),
+            "/boosty-fixture": (200, BOOSTY_FIXTURE),
         }
         if self.path == "/slow":
             time.sleep(2)

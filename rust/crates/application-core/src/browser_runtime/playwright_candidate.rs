@@ -90,7 +90,9 @@ impl CandidateWorker {
     ) -> Result<Self> {
         wire::validate_origin(origin)?;
         let parent = path.parent().ok_or("missing fixture profile parent")?;
-        if std::fs::read(parent.join(".fuul-browser-fixture")).ok().as_deref()
+        if std::fs::read(parent.join(".fuul-browser-fixture"))
+            .ok()
+            .as_deref()
             != Some(b"disposable\n")
         {
             return Err("refusing non-fixture profile".into());
