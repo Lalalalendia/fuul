@@ -9,6 +9,7 @@ import tempfile
 
 from prepare_release import ROOT, public_der
 from publisher_probe import exercise as exercise_publisher
+from multiplatform_probe import exercise as exercise_multiplatform
 
 
 def run(args, env=None, ok=True, timeout=180):
@@ -60,6 +61,8 @@ def main():
                    "--version", "0.2.0", "--previous", "0.1.0", "--commit", commit]
         exercise_publisher(root, key, public_pem, other, other_public, command, run)
         print(run(command).strip())
+        exercise_multiplatform(root, bundle, platform, key, public_pem, raw,
+                               commit, verifier, run)
         # Release contains only the four assets, never private/public key files.
         manifest = json.loads((release / "latest.json").read_bytes())
         artifact = manifest["artifacts"][platform]

@@ -49,3 +49,7 @@ The run-update and update-run paths no longer launch a disposable probe and then
 ## M10H3 functional acceptance and M10I1
 
 At 766f5889, M08 native Qt desktop run 49033321101 SUCCESS on Windows and Linux including real signed live handoff/rollback, and the four other functional workflows SUCCESS. Repository rules run 49033321139 reports zero structural debt and two rustfmt differences; apply the exact reported formatting in boot.rs and transaction/recovery.rs. The independent publisher proof and committed-key signing gate are added without provisioning a real key. Pending new CI; no production activation.
+
+## M10I1 acceptance and M10J1 candidate builds
+
+At 64a41197 all six workflows SUCCESS, including repository rules and independent publisher proof/gate. The source publisher key remains unset. Add an offline two-platform packager and native build/combine/verify Actions workflow. The exact same manifest is verified on each OS using an ephemeral key; no production authority or GitHub Release is created. The test candidate is not the final product and the stable launcher remains separate. New CI pending.

@@ -180,19 +180,71 @@ def require_pinned_publisher(raw_public, expected_fingerprint):
         raise ValueError("publisher fingerprint mismatch")
 
 
+def bundle_inputs(args):
+    if args.bundle is not None or args.platform is not None:
+        if (args.bundle is None or args.platform is None
+                or args.windows_bundle is not None or args.linux_bundle is not None):
+            raise ValueError("use --bundle with --platform, or both platform bundle paths")
+        if args.require_pinned_publisher:
+            raise ValueError("pinned stable release requires both supported platforms")
+        return {args.platform: args.bundle}
+    if args.windows_bundle is None or args.linux_bundle is None:
+        raise ValueError("both Windows and Linux bundles are required")
+    return {"windows-x64": args.windows_bundle, "linux-x64": args.linux_bundle}
+
+
+def overlaps(a, b):
+    return a.is_relative_to(b) or b.is_relative_to(a)
+
+
+def checked_bundles(inputs, out, key, public):
+    bundles = {}
+    for platform, path in inputs.items():
+        if not stat.S_ISDIR(ordinary(path).st_mode):
+            raise ValueError("expected ordinary bundle directory")
+        bundle = path.resolve(strict=True)
+        if (overlaps(out, bundle) or key.is_relative_to(bundle)
+                or public.is_relative_to(bundle)
+                or any(overlaps(bundle, previous[0]) for previous in bundles.values())):
+            raise ValueError("platform bundles, keys and output must be isolated")
+        entries = inventory(bundle)
+        entrypoint = "fuul.exe" if platform == "windows-x64" else "fuul"
+        if not any(relative == entrypoint and meta.st_size > 0
+                   and (platform == "windows-x64" or meta.st_mode & 0o111)
+                   for relative, _, meta in entries):
+            raise ValueError(f"missing native FUUL entrypoint: {platform}")
+        bundles[platform] = (bundle, entries)
+    return bundles
+
+
+def build_artifact(out, release_version, platform, entries):
+    filename = f"FUUL-{release_version}-{platform}.zip"
+    archive_path = out / filename
+    with zipfile.ZipFile(archive_path, "x", allowZip64=True) as archive:
+        files = [write_entry(archive, *entry, platform) for entry in entries]
+    size = archive_path.stat().st_size
+    if not 0 < size <= MAX_PACKAGE:
+        raise ValueError("compressed package outside size limit")
+    return {"filename": filename, "size": size, "sha256": digest(archive_path),
+            "files": files}
+
+
+def sign_artifact(artifact, release_version, key, public, out):
+    filename = artifact["filename"]
+    canonical = (f"{release_version}\n{filename}\n{artifact['size']}\n"
+                 f"{artifact['sha256']}\n").encode("ascii")
+    signature(b"FUUL-PACKAGE-V1\0" + canonical, key, public, out / f"{filename}.sig")
+
+
 def prepare(args):
     if version(args.version) <= version(args.previous):
         raise ValueError("release version must increase")
     commit, lock_sha = provenance(args.commit)
-    if not stat.S_ISDIR(ordinary(args.bundle).st_mode):
-        raise ValueError("expected ordinary bundle directory")
-    bundle = args.bundle.resolve(strict=True)
+    inputs = bundle_inputs(args)
     out = args.out.resolve()
     key = args.private_key.resolve(strict=True)
     public = args.public_key.resolve(strict=True)
-    if (out.is_relative_to(bundle) or bundle.is_relative_to(out)
-            or key.is_relative_to(bundle) or key.is_relative_to(out)
-            or key.is_relative_to(ROOT) or public.is_relative_to(out)):
+    if (key.is_relative_to(out) or public.is_relative_to(out) or key.is_relative_to(ROOT)):
         raise ValueError("private key, source bundle and output must be isolated")
     raw_public = public_der(public)
     if args.require_pinned_publisher:
@@ -201,51 +253,48 @@ def prepare(args):
         raise ValueError("publisher fingerprint requires the pinned-publisher mode")
     if public_der(key, private=True) != raw_public:
         raise ValueError("private key does not match independent public key")
-    entries = inventory(bundle)
-    entrypoint = "fuul.exe" if args.platform == "windows-x64" else "fuul"
-    if not any(relative == entrypoint and meta.st_size > 0
-               and (args.platform == "windows-x64" or meta.st_mode & 0o111)
-               for relative, _, meta in entries):
-        raise ValueError("missing native FUUL entrypoint")
+    bundles = checked_bundles(inputs, out, key, public)
     out.mkdir(parents=False, exist_ok=False)
-    filename = f"FUUL-{args.version}-{args.platform}.zip"
-    archive_path = out / filename
-    with zipfile.ZipFile(archive_path, "x", allowZip64=True) as archive:
-        files = [write_entry(archive, *entry, args.platform) for entry in entries]
-    size = archive_path.stat().st_size
-    if not 0 < size <= MAX_PACKAGE:
-        raise ValueError("compressed package outside size limit")
-    artifact = {"filename": filename, "size": size, "sha256": digest(archive_path),
-                "files": files}
+    artifacts = {platform: build_artifact(out, args.version, platform, entries)
+                 for platform, (_, entries) in bundles.items()}
     manifest = {
         "schema": 1, "product": "FUUL", "channel": "stable", "version": args.version,
         "source_commit": commit, "cargo_lock_sha256": lock_sha,
-        "artifacts": {args.platform: artifact},
+        "artifacts": artifacts,
     }
     raw = json.dumps(manifest, ensure_ascii=True, sort_keys=True,
                      separators=(",", ":")).encode("utf-8")
     if len(raw) > MAX_MANIFEST:
         raise ValueError("manifest exceeds limit")
+    for artifact in artifacts.values():
+        sign_artifact(artifact, args.version, key, public, out)
+    # The single shared manifest is written and signed only after both
+    # package signatures succeed. Never publish output from a failed run.
     (out / "latest.json").write_bytes(raw)
     signature(b"FUUL-MANIFEST-V1\0" + raw, key, public, out / "latest.json.sig")
-    canonical = f"{args.version}\n{filename}\n{size}\n{artifact['sha256']}\n".encode("ascii")
-    signature(b"FUUL-PACKAGE-V1\0" + canonical, key, public, out / f"{filename}.sig")
-    # Keep the public key fingerprint as a receipt outside the release assets.
-    print(json.dumps({"commit": commit, "version": args.version,
-                      "platform": args.platform, "files": len(files), "bytes": size,
-                      "sha256": artifact["sha256"],
-                      "public_key_sha256": hashlib.sha256(raw_public).hexdigest(),
-                      "pinned_publisher_checked": args.require_pinned_publisher,
-                      "published": False}))
+    summaries = {platform: {"files": len(artifact["files"]), "bytes": artifact["size"],
+                             "sha256": artifact["sha256"]}
+                 for platform, artifact in artifacts.items()}
+    receipt = {"commit": commit, "version": args.version,
+               "platforms": summaries,
+               "public_key_sha256": hashlib.sha256(raw_public).hexdigest(),
+               "pinned_publisher_checked": args.require_pinned_publisher,
+               "published": False}
+    if len(summaries) == 1:
+        platform, summary = next(iter(summaries.items()))
+        receipt.update({"platform": platform, **summary})
+    print(json.dumps(receipt))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bundle", type=Path, required=True)
+    parser.add_argument("--bundle", type=Path)
+    parser.add_argument("--windows-bundle", type=Path)
+    parser.add_argument("--linux-bundle", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--private-key", type=Path, required=True)
     parser.add_argument("--public-key", type=Path, required=True)
-    parser.add_argument("--platform", choices=("windows-x64", "linux-x64"), required=True)
+    parser.add_argument("--platform", choices=("windows-x64", "linux-x64"))
     parser.add_argument("--version", required=True)
     parser.add_argument("--previous", required=True)
     parser.add_argument("--commit", required=True)
