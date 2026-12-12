@@ -1,0 +1,67 @@
+name: M10 signed updater transaction
+on:
+  pull_request:
+    paths:
+      - 'rust/crates/application-core/src/updater/**'
+      - 'rust/crates/application-core/src/updater.rs'
+      - 'rust/crates/application-core/Cargo.toml'
+      - 'rust/Cargo.lock'
+      - 'tools/migration/update/**'
+      - '.github/workflows/m10-updater.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rust/crates/application-core/src/updater/**'
+      - 'rust/crates/application-core/src/updater.rs'
+      - 'rust/crates/application-core/Cargo.toml'
+      - 'rust/Cargo.lock'
+      - 'tools/migration/update/**'
+      - '.github/workflows/m10-updater.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  updater:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compile independent native generations and exercise signed updates
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.1 --profile minimal
+          mkdir -p update-evidence
+          suffix=""
+          if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
+          rustc +1.100.1 --edition 2024 tools/migration/update/fixture.rs -o "update-evidence/fixture-v1$suffix"
+          rustc +1.100.1 --edition 2024 --cfg fixture_v2 tools/migration/update/fixture.rs -o "update-evidence/fixture-v2$suffix"
+          rustc +1.100.1 --edition 2024 --cfg fixture_bad tools/migration/update/fixture.rs -o "update-evidence/fixture-bad$suffix"
+          export FUUL_UPDATE_V1="$(pwd)/update-evidence/fixture-v1$suffix"
+          export FUUL_UPDATE_V2="$(pwd)/update-evidence/fixture-v2$suffix"
+          export FUUL_UPDATE_BAD="$(pwd)/update-evidence/fixture-bad$suffix"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            export FUUL_UPDATE_V1="$(cygpath -w "$FUUL_UPDATE_V1")"
+            export FUUL_UPDATE_V2="$(cygpath -w "$FUUL_UPDATE_V2")"
+            export FUUL_UPDATE_BAD="$(cygpath -w "$FUUL_UPDATE_BAD")"
+          fi
+          cargo +1.100.1 test --manifest-path rust/Cargo.toml --locked -p fuul-application-core --lib updater:: -- --nocapture 2>&1 | tee update-evidence/unit.txt
+          cargo +1.100.1 test --manifest-path rust/Cargo.toml --locked -p fuul-application-core --lib updater::tests::transaction_fixture::real_executable_upgrade_and_rollback -- --ignored --exact --nocapture 2>&1 | tee update-evidence/executables.txt
+          grep -F 'PASS real distinct executable upgrade: Confirmed' update-evidence/executables.txt
+          grep -F 'PASS real distinct executable upgrade: RolledBack' update-evidence/executables.txt
+          for phase in prepared retained activated rollback-gap; do
+            grep -F "PASS independent process termination and cold recovery: $phase" update-evidence/unit.txt
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: m10-updater-${{ matrix.os }}
+          path: update-evidence/*.txt
+          if-no-files-found: warn
+          retention-days: 30

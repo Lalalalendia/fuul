@@ -1,7 +1,9 @@
 //! Real ephemeral Ed25519 signing and ZIP checks. No publisher secret in Git.
 use super::archive::stage;
 use super::manifest::{Artifact, Artifacts, FileSpec, Manifest, Platform, Version};
-use super::trust::{admit, digest, test_manifest_message, test_package_message, verify_package, VerifiedOffer};
+use super::trust::{
+    admit, digest, test_manifest_message, test_package_message, verify_package, VerifiedOffer,
+};
 use ring::rand::{SecureRandom, SystemRandom};
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use std::fs;
@@ -38,7 +40,9 @@ fn offer(key: &Ed25519KeyPair, raw: &[u8]) -> Option<VerifiedOffer> {
 fn zip(files: &[(&str, &[u8])]) -> Vec<u8> {
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
     for (name, bytes) in files {
-        writer.start_file(*name, SimpleFileOptions::default()).unwrap();
+        writer
+            .start_file(*name, SimpleFileOptions::default())
+            .unwrap();
         writer.write_all(bytes).unwrap();
     }
     writer.finish().unwrap().into_inner()
@@ -93,7 +97,10 @@ impl Drop for Temp {
 #[test]
 fn signed_offer_package_and_new_stage_preserve_existing_data() {
     let key = key();
-    let files: &[(&str, &[u8])] = &[("fuul.exe", b"fixture-v2"), ("runtime/driver.bin", b"runtime")];
+    let files: &[(&str, &[u8])] = &[
+        ("fuul.exe", b"fixture-v2"),
+        ("runtime/driver.bin", b"runtime"),
+    ];
     let archive = zip(files);
     let raw = serde_json::to_vec(&fixture(files, &archive)).unwrap();
     let offer = offer(&key, &raw).unwrap();
@@ -170,7 +177,9 @@ fn signed_schema_version_and_identity_are_strict() {
         ver("0.2.0"),
         ver("0.1.0"),
         Platform::WindowsX64
-    ).unwrap().is_none());
+    )
+    .unwrap()
+    .is_none());
     assert!(admit(
         &public(&key),
         &raw,
@@ -178,8 +187,12 @@ fn signed_schema_version_and_identity_are_strict() {
         ver("0.1.0"),
         ver("0.1.0"),
         Platform::LinuxX64
-    ).is_err());
-    let duplicate = format!("{{\"product\":\"FUUL\",{}", std::str::from_utf8(&raw).unwrap().trim_start_matches('{'));
+    )
+    .is_err());
+    let duplicate = format!(
+        "{{\"product\":\"FUUL\",{}",
+        std::str::from_utf8(&raw).unwrap().trim_start_matches('{')
+    );
     reject_manifest(&key, duplicate.as_bytes(), ver("0.1.0"), ver("0.1.0"));
 }
 
@@ -198,7 +211,8 @@ fn tampered_signatures_and_same_size_payload_fail() {
         ver("0.1.0"),
         ver("0.1.0"),
         Platform::WindowsX64
-    ).is_err());
+    )
+    .is_err());
     let mut altered = raw.clone();
     altered.push(b' ');
     assert!(admit(
@@ -208,7 +222,8 @@ fn tampered_signatures_and_same_size_payload_fail() {
         ver("0.1.0"),
         ver("0.1.0"),
         Platform::WindowsX64
-    ).is_err());
+    )
+    .is_err());
     for corrupt in ["same-size", "short", "wrong-key"] {
         let offer = offer(&signer, &raw).unwrap();
         let mut bytes = archive.clone();
@@ -231,18 +246,42 @@ fn unsafe_signed_paths_and_unsigned_zip_entries_fail_closed() {
     let signer = key();
     let base: &[(&str, &[u8])] = &[("fuul.exe", b"fixture")];
     let archive = zip(base);
-    for path in ["../escape", "/absolute", "C:/escape", "aux.txt", "a/../b", "FUUL.EXE", "fuul.exe/child", "a\\b"] {
+    for path in [
+        "../escape",
+        "/absolute",
+        "C:/escape",
+        "aux.txt",
+        "a/../b",
+        "FUUL.EXE",
+        "fuul.exe/child",
+        "a\\b",
+    ] {
         let mut manifest = fixture(base, &archive);
-        manifest.artifacts.windows.as_mut().unwrap().files.push(FileSpec {
-            path: path.into(), size: 1, sha256: digest(b"x"), executable: false,
-        });
+        manifest
+            .artifacts
+            .windows
+            .as_mut()
+            .unwrap()
+            .files
+            .push(FileSpec {
+                path: path.into(),
+                size: 1,
+                sha256: digest(b"x"),
+                executable: false,
+            });
         reject_manifest(
-            &signer, &serde_json::to_vec(&manifest).unwrap(), ver("0.1.0"), ver("0.1.0"),
+            &signer,
+            &serde_json::to_vec(&manifest).unwrap(),
+            ver("0.1.0"),
+            ver("0.1.0"),
         );
     }
     let root = Temp::new();
     for entries in [
-        vec![("fuul.exe", b"fixture".as_slice()), ("extra", b"x".as_slice())],
+        vec![
+            ("fuul.exe", b"fixture".as_slice()),
+            ("extra", b"x".as_slice()),
+        ],
         vec![("fuul.exe", b"altered".as_slice())],
         vec![("../escape", b"fixture".as_slice())],
     ] {
@@ -260,9 +299,19 @@ fn unsafe_signed_paths_and_unsigned_zip_entries_fail_closed() {
 
 #[test]
 fn strict_versions_compare_numerically() {
-    for version in ["v1.0.0", "1.0", "1.0.0-beta", "01.0.0", "1.0.0.0", "1.0.4294967296", " 1.0.0"] {
+    for version in [
+        "v1.0.0",
+        "1.0",
+        "1.0.0-beta",
+        "01.0.0",
+        "1.0.0.0",
+        "1.0.4294967296",
+        " 1.0.0",
+    ] {
         assert!(Version::parse(version).is_err(), "{version}");
     }
     assert!(ver("1.10.0") > ver("1.9.9"));
     assert!(!super::channel_ready());
 }
+
+mod transaction_fixture;

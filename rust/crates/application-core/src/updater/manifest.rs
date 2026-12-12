@@ -7,7 +7,7 @@ type Result<T> = std::result::Result<T, String>;
 pub(super) const MAX_MANIFEST: u64 = 512 * 1024;
 pub(super) const MAX_PACKAGE: u64 = 512 * 1024 * 1024;
 pub(super) const MAX_INSTALLED: u64 = 1024 * 1024 * 1024;
-const MAX_FILES: usize = 4096;
+pub(super) const MAX_FILES: usize = 4096;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Version([u32; 3]);
@@ -157,7 +157,9 @@ fn validate_files(artifact: &Artifact, platform: Platform) -> Result<()> {
         {
             return Err("invalid or duplicate signed file path/hash".into());
         }
-        total = total.checked_add(file.size).ok_or("installed size overflow")?;
+        total = total
+            .checked_add(file.size)
+            .ok_or("installed size overflow")?;
         if total > MAX_INSTALLED {
             return Err("signed installed tree exceeds limit".into());
         }

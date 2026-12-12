@@ -7,8 +7,7 @@ use std::time::Duration;
 
 type Result<T> = std::result::Result<T, String>;
 
-const LATEST: &str =
-    "https://github.com/Lalalalendia/fuul/releases/latest/download/latest.json";
+const LATEST: &str = "https://github.com/Lalalalendia/fuul/releases/latest/download/latest.json";
 
 fn client() -> Result<Client> {
     Client::builder()
@@ -17,7 +16,11 @@ fn client() -> Result<Client> {
             let url = attempt.url();
             let allowed = matches!(
                 url.host_str(),
-                Some("github.com" | "release-assets.githubusercontent.com" | "objects.githubusercontent.com")
+                Some(
+                    "github.com"
+                        | "release-assets.githubusercontent.com"
+                        | "objects.githubusercontent.com"
+                )
             );
             if !allowed
                 || url.scheme() != "https"
@@ -82,7 +85,11 @@ async fn bounded(
         return Err("release Content-Length conflicts with budget".into());
     }
     let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|_| "release stream failed")? {
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|_| "release stream failed")?
+    {
         append(&mut bytes, &chunk, cap)?;
         progress(bytes.len() as u64, cap);
     }
@@ -93,7 +100,9 @@ async fn bounded(
 }
 
 fn authority() -> Result<(&'static [u8; 32], Platform)> {
-    let key = PUBLISHER_KEY.as_ref().ok_or("HOLD: FUUL publisher key not provisioned")?;
+    let key = PUBLISHER_KEY
+        .as_ref()
+        .ok_or("HOLD: FUUL publisher key not provisioned")?;
     let platform = Platform::native().ok_or("unsupported update platform")?;
     Ok((key, platform))
 }

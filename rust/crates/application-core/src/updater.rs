@@ -2,11 +2,14 @@
 //! No production installer, process shutdown, or update application yet.
 mod archive;
 mod manifest;
+mod transaction;
+mod tree;
 mod transport;
 mod trust;
 
 pub use archive::{stage, StagedUpdate};
 pub use manifest::{Platform, Version};
+pub use transaction::{FixtureInstall, Recovery};
 pub use transport::{check, download};
 pub use trust::{VerifiedOffer, VerifiedPackage};
 

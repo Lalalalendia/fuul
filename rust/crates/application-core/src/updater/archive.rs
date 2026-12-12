@@ -58,7 +58,9 @@ fn copy_exact(reader: &mut impl Read, file: &mut File, spec: &FileSpec) -> Resul
         if count == 0 {
             break;
         }
-        total = total.checked_add(count as u64).ok_or("file size overflow")?;
+        total = total
+            .checked_add(count as u64)
+            .ok_or("file size overflow")?;
         if total > spec.size {
             return Err("ZIP entry exceeds signed expanded size".into());
         }
@@ -72,7 +74,8 @@ fn copy_exact(reader: &mut impl Read, file: &mut File, spec: &FileSpec) -> Resul
     {
         use std::os::unix::fs::PermissionsExt;
         let mode = if spec.executable { 0o755 } else { 0o644 };
-        file.set_permissions(fs::Permissions::from_mode(mode)).map_err(io)?;
+        file.set_permissions(fs::Permissions::from_mode(mode))
+            .map_err(io)?;
     }
     file.sync_all().map_err(io)
 }
@@ -130,6 +133,7 @@ pub fn stage(package: &VerifiedPackage, parent: &Path) -> Result<StagedUpdate> {
     let destination = parent.join(format!("fuul-stage-{version}"));
     fs::create_dir(&destination).map_err(io)?;
     extract(package, &destination)?;
+    super::tree::verify_signed(&destination, &package.offer().artifact().files)?;
     Ok(StagedUpdate {
         directory: destination,
         version,
