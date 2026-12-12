@@ -72,7 +72,10 @@ fn archive(install: &FixtureInstall, plan: &Plan, terminal: Terminal) -> Result<
             Recovery::Confirmed
         }
         Terminal::RolledBack
-            if matches!(layout.state(), (true, false, true, false) | (true, false, false, true)) =>
+            if matches!(
+                layout.state(),
+                (true, false, true, false) | (true, false, false, true)
+            ) =>
         {
             check_restored(install, plan)?;
             Recovery::RolledBack

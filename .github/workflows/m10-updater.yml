@@ -53,6 +53,12 @@ jobs:
           fi
           cargo +1.100.1 test --manifest-path rust/Cargo.toml --locked -p fuul-application-core --lib updater:: -- --nocapture 2>&1 | tee update-evidence/unit.txt
           cargo +1.100.1 test --manifest-path rust/Cargo.toml --locked -p fuul-application-core --lib updater::tests::transaction_fixture::real_executable_upgrade_and_rollback -- --ignored --exact --nocapture 2>&1 | tee update-evidence/executables.txt
+          cargo +1.100.1 test --manifest-path rust/Cargo.toml --locked -p fuul-application-core --lib updater::tests::transaction_fixture::handoff::real_process_shutdown_and_control_handoff -- --ignored --exact --nocapture 2>&1 | tee update-evidence/handoff.txt
+          grep -F 'PASS real process shutdown and independent control handoff: Confirmed' update-evidence/handoff.txt
+          grep -F 'PASS real process shutdown and independent control handoff: RolledBack' update-evidence/handoff.txt
+          grep -F 'PASS controller progress and single sealed package claim' update-evidence/unit.txt
+          grep -F 'PASS controller check cancellation and fresh retry' update-evidence/unit.txt
+          grep -F 'PASS controller download cancellation and abandoned worker recovery' update-evidence/unit.txt
           grep -F 'PASS real distinct executable upgrade: Confirmed' update-evidence/executables.txt
           grep -F 'PASS real distinct executable upgrade: RolledBack' update-evidence/executables.txt
           for phase in prepared retained activated rollback-gap; do

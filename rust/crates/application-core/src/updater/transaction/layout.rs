@@ -19,7 +19,8 @@ impl FixtureInstall {
         }
         let root = root.canonicalize().map_err(io)?;
         let marker = root.join(".fuul-install-fixture");
-        if !ordinary(&marker)?.is_some_and(|meta| meta.is_file() && meta.len() == MARKER.len() as u64)
+        if !ordinary(&marker)?
+            .is_some_and(|meta| meta.is_file() && meta.len() == MARKER.len() as u64)
             || fs::read(&marker).map_err(io)? != MARKER
         {
             return Err("HOLD: only disposable FUUL installation fixtures are admitted".into());

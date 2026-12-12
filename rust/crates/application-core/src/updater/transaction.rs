@@ -10,10 +10,10 @@ mod journal;
 mod layout;
 mod recovery;
 
-pub use layout::FixtureInstall;
-pub use recovery::Recovery;
 use journal::Plan;
 use layout::rename;
+pub use layout::FixtureInstall;
+pub use recovery::Recovery;
 
 impl FixtureInstall {
     /// Record immutable journal evidence before renaming the active tree.

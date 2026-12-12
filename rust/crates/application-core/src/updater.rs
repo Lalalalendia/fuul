@@ -1,13 +1,15 @@
 //! M10: signed update discovery and bounded staging, inactive release channel.
 //! No production installer, process shutdown, or update application yet.
 mod archive;
+mod controller;
 mod manifest;
 mod transaction;
-mod tree;
 mod transport;
+mod tree;
 mod trust;
 
 pub use archive::{stage, StagedUpdate};
+pub use controller::{UpdateController, UpdateStatus};
 pub use manifest::{Platform, Version};
 pub use transaction::{FixtureInstall, Recovery};
 pub use transport::{check, download};

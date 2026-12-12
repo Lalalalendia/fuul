@@ -43,7 +43,9 @@ pub(super) fn is_dir(path: &Path) -> Result<bool> {
 
 pub(super) fn sync_dir(path: &Path) -> Result<()> {
     #[cfg(unix)]
-    File::open(path).and_then(|file| file.sync_all()).map_err(io)?;
+    File::open(path)
+        .and_then(|file| file.sync_all())
+        .map_err(io)?;
     #[cfg(not(unix))]
     let _ = path;
     Ok(())
@@ -112,7 +114,10 @@ impl Inventory {
         let before = self.files.len();
         for entry in fs::read_dir(directory).map_err(io)? {
             let entry = entry.map_err(io)?;
-            let name = entry.file_name().into_string().map_err(|_| "non-UTF8 installed path")?;
+            let name = entry
+                .file_name()
+                .into_string()
+                .map_err(|_| "non-UTF8 installed path")?;
             let relative = format!("{prefix}{name}");
             if !safe_path(&relative) {
                 return Err("unsupported installed path".into());
