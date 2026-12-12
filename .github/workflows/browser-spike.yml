@@ -8,6 +8,9 @@ on:
       - 'rust/crates/application-core/src/bin/playwright_bridge_probe.rs'
       - 'rust/crates/application-core/src/bin/playwright_source_store_probe.rs'
       - 'rust/crates/storage-core/src/project_store/chapter_ops.rs'
+      - 'rust/crates/source-core/src/reader_page/**'
+      - 'rust/crates/source-core/src/reader_page.rs'
+      - 'rust/crates/source-core/src/lib.rs'
       - 'tools/migration/requirements-reviewed.txt'
       - 'rust/Cargo.lock'
       - '.github/workflows/browser-spike.yml'
@@ -108,6 +111,14 @@ jobs:
           suffix=""
           if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
           python storage_probe.py --binary "../../../rust/target/debug/playwright_source_store_probe$suffix" --worker "target/debug/fuul-browser-spike$suffix" 2>&1 | tee evidence/source-storage.txt
+      - name: Compare reader cleanup against the frozen Python parser
+        shell: bash
+        working-directory: tools/migration/browser-spike
+        run: |
+          set -euo pipefail
+          suffix=""
+          if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
+          python parser_probe.py --binary "../../../rust/target/debug/playwright_bridge_probe$suffix" --worker "target/debug/fuul-browser-spike$suffix" 2>&1 | tee evidence/source-parser.txt
       - name: Diagnose bundled Chromium direct CDP launch (separate non-gating evidence)
         if: always() && runner.os == 'Linux'
         continue-on-error: true

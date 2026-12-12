@@ -79,7 +79,7 @@ impl CandidateWorker {
         layout: SourceLayout,
         chapter: u32,
     ) -> Result<ChapterRead> {
-        if !(1..=9).contains(&chapter) {
+        if !(1..=14).contains(&chapter) {
             return Err("invalid source fixture chapter".into());
         }
         let receipt = self.exchange(json!({
@@ -87,7 +87,7 @@ impl CandidateWorker {
             "site":layout.name(),
             "chapter":chapter
         }))?;
-        ChapterRead::decode(receipt).inspect_err(|_| self.poisoned = true)
+        ChapterRead::decode(receipt, layout).inspect_err(|_| self.poisoned = true)
     }
 }
 
@@ -123,13 +123,13 @@ impl CandidateWorker {
         let mut unavailable = Vec::new();
         for chapter in chapters {
             match self.read_fixture_chapter(layout, *chapter)? {
-                ChapterRead::Ready(text) => {
+                ChapterRead::Ready(page) => {
                     ready.push(i64::from(*chapter));
                     items.push(json!({
                         "chapter_index":chapter,
                         "chapter_title":format!("Fixture chapter {chapter}"),
                         "chapter_url":format!("{url}/{chapter}"),
-                        "source_text":text
+                        "source_text":page.text
                     }));
                 }
                 ChapterRead::Unavailable { .. } => unavailable.push(*chapter),

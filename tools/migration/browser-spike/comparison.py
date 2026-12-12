@@ -104,6 +104,32 @@ def source_fixture(path):
     if chapter == "9":
         long_text = "\u957f\u7bc7\u6b63\u6587\u3002" * 4096
         return 200, title + f"<div {attr}>{long_text}</div>"
+    if chapter == "10":
+        heading = "第十章 静夜"
+        metadata = (
+            '<div class="hide720 txtinfo">2026-08-22 00:41:46 作者：佚名</div>'
+            '<div class="chase-book-btn">标签</div>'
+            if site != "69shuba" else '<div id="ad_extra">广告</div>'
+        )
+        return 200, title + f'<h1>{heading}</h1><div {attr}><h1>{heading}</h1>' + metadata + (
+            '<p>第一段正文。</p><div class="ad">广告</div>'
+            '<p>第二段正文。</p><p>下一章</p><p>https://example.test</p></div>'
+        )
+    if chapter == "11":
+        # BR, inline nodes, entities and whitespace are extracted by the
+        # reference's get_text("\\n", strip=True), not browser innerText.
+        attr = 'id="txtcontent"' if site == "69shuba" else attr
+        return 200, title + f'<h1>第十一章</h1><div {attr}>' + (
+            '甲&nbsp;乙<br>丙<em>丁。</em><br><span>戊。</span></div>'
+        )
+    if chapter == "12":
+        return 200, title + f'<h1>第十二章</h1><div {attr}>' + (
+            '<p>第一段。</p><p>第一段。</p><p>第二段。</p><p>第二段。</p></div>'
+        )
+    if chapter == "13":
+        return 200, title + f'<h1>第十三章</h1><div {attr}><p>他看见广告，继续走。</p></div>'
+    if chapter == "14":
+        return 200, title + f'<h1>第十四章</h1><div {attr}><p class="ad">仅广告。</p><p>下一章</p></div>'
     return None
 
 

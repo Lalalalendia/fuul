@@ -2,15 +2,12 @@
 //! Prepared target HTML/text has already passed the caller's title cleanup.
 use super::base::{changed, clean, query, require_id, ProjectStore};
 use crate::Result;
-use regex::Regex;
+use fuul_source_core::reader_page::clean_for_domain as source_text;
 use rusqlite::{
     params, params_from_iter, types::Value as SqlValue, OptionalExtension, TransactionBehavior,
 };
 use serde_json::{json, Value};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::OnceLock,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 fn field<'a>(item: &'a Value, key: &str) -> &'a str {
     item[key].as_str().unwrap_or("")
@@ -34,71 +31,6 @@ fn unique_indexes(indexes: &[i64]) -> Vec<i64> {
 fn placeholders(n: usize) -> String {
     vec!["?"; n].join(",")
 }
-fn source_text(domain: &str, text: &str) -> String {
-    let domain = clean(domain).to_lowercase();
-    let host = domain
-        .split("://")
-        .last()
-        .unwrap_or("")
-        .split('/')
-        .next()
-        .unwrap_or("")
-        .split(':')
-        .next()
-        .unwrap_or("")
-        .trim_matches(|c| matches!(c, '.' | '/' | ' '));
-    let host = host.strip_prefix("www.").unwrap_or(host);
-    if host != "101kks.com" && !host.ends_with(".101kks.com") {
-        return text.to_owned();
-    }
-    static PATTERNS: OnceLock<(Regex, Regex, Regex, Regex)> = OnceLock::new();
-    let (date, author, both, tag) = PATTERNS.get_or_init(|| {
-        (
-            Regex::new(r"^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\s+\d{1,2}:\d{2}(?::\d{2})?$").unwrap(),
-            Regex::new(r"^作者\s*[：:]\s*\S.*$").unwrap(),
-            Regex::new(
-                r"^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\s+\d{1,2}:\d{2}(?::\d{2})?\s+作者\s*[：:]\s*\S.*$",
-            )
-            .unwrap(),
-            Regex::new(r"^[\p{L}\p{N}_\u{3400}-\u{9fff}\u{F900}-\u{FAFF}·・-]{1,12}$").unwrap(),
-        )
-    });
-    let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
-    let lines = normalized.split('\n').collect::<Vec<_>>();
-    let next = |start: usize| (start..lines.len()).find(|&i| !clean(lines[i]).is_empty());
-    let Some(first) = next(0) else {
-        return text.to_owned();
-    };
-    let mut cursor = if both.is_match(clean(lines[first])) {
-        first + 1
-    } else if date.is_match(clean(lines[first])) {
-        let Some(a) = next(first + 1) else {
-            return text.to_owned();
-        };
-        if !author.is_match(clean(lines[a])) {
-            return text.to_owned();
-        }
-        a + 1
-    } else {
-        return text.to_owned();
-    };
-    for _ in 0..32 {
-        let Some(i) = next(cursor) else {
-            break;
-        };
-        let line = clean(lines[i]);
-        if !tag.is_match(line)
-            || line
-                .chars()
-                .any(|c| "。！？!?；;，,：:“”‘’（）()【】[]《》〈〉…～~".contains(c))
-        {
-            break;
-        }
-        cursor = i + 1;
-    }
-    clean(&lines[cursor..].join("\n")).to_owned()
-}
-
 #[derive(Clone, Debug)]
 pub struct PreparedTranslation {
     pub chapter_index: i64,

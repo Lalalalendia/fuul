@@ -1,0 +1,120 @@
+//! Offline reader-page extraction for the three source layouts.
+//! No fetching, credentials, browser decisions or database access.
+mod profile;
+mod text;
+
+use crate::html_dom::Fragment;
+use crate::text_whitespace::trim;
+pub use text::clean_for_domain;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReaderPage {
+    pub title: String,
+    pub text: String,
+    pub warning: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReaderError {
+    UnknownLayout,
+    Missing,
+    Ambiguous,
+    Empty,
+    Verification,
+}
+
+impl ReaderError {
+    pub fn reason(self) -> &'static str {
+        match self {
+            Self::UnknownLayout => "unknown_layout",
+            Self::Missing | Self::Empty => "empty",
+            Self::Ambiguous => "ambiguous",
+            Self::Verification => "verification",
+        }
+    }
+}
+
+/// Parse an already available HTML snapshot. This is a conservative candidate:
+/// do not treat an unrecognized or duplicate container as successful text.
+pub fn parse(layout: &str, html: &str, title_hint: &str) -> Result<ReaderPage, ReaderError> {
+    let rules = profile::get(layout).ok_or(ReaderError::UnknownLayout)?;
+    let mut dom = Fragment::new(html);
+    if let Some(node) = dom.first(dom.root(), &["title"]) {
+        let title = dom.text(node, " ").to_lowercase();
+        if title.contains("access verification required")
+            || title.contains("just a moment")
+            || title.contains("verify you are human")
+        {
+            return Err(ReaderError::Verification);
+        }
+    }
+    profile::remove_noise(&mut dom, &rules);
+    let page_title = text::normalize(&profile::title(&dom, &rules));
+    let hint = text::normalize(title_hint);
+    let title = if hint.is_empty() { &page_title } else { &hint };
+    let node = profile::container(&dom, &rules).map_err(|ambiguous| {
+        if ambiguous {
+            ReaderError::Ambiguous
+        } else {
+            ReaderError::Missing
+        }
+    })?;
+    let raw = text::normalize(&dom.text(node, "\n"));
+    let body = text::finish(&raw, &page_title, title, rules.domain);
+    if trim(&body).is_empty() {
+        return Err(ReaderError::Empty);
+    }
+    let count = body.chars().count();
+    let warning = if count < rules.short_warning {
+        format!("short chapter accepted: {count} < {}", rules.short_warning)
+    } else {
+        String::new()
+    };
+    Ok(ReaderPage {
+        title: title.to_owned(),
+        text: body,
+        warning,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse, ReaderError};
+
+    #[test]
+    fn short_prose_is_a_warning_not_a_failure() {
+        let page = parse(
+            "101kks",
+            "<h1>第1章</h1><div id='txtcontent'><p>正文。</p></div>",
+            "",
+        )
+        .unwrap();
+        assert_eq!(page.title, "第1章");
+        assert_eq!(page.text, "正文。");
+        assert_eq!(page.warning, "short chapter accepted: 3 < 600");
+    }
+
+    #[test]
+    fn refuse_ambiguous_or_verification_documents() {
+        assert_eq!(
+            parse(
+                "69shuba",
+                "<div class='txtnav'>one</div><div class='txtnav'>two</div>",
+                ""
+            ),
+            Err(ReaderError::Ambiguous)
+        );
+        assert_eq!(
+            parse(
+                "101kanshu",
+                "<title>Just a moment</title><div id='txtcontent'>fake</div>",
+                ""
+            ),
+            Err(ReaderError::Verification)
+        );
+        assert_eq!(
+            parse("69shuba", "<div class='txtnav'><p class='ad'>ad</p></div>", ""),
+            Err(ReaderError::Empty)
+        );
+    }
+}
