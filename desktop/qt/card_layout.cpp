@@ -96,6 +96,7 @@ void ProjectCard::build() {
     connect(sources_, &QTableWidget::itemSelectionChanged, this, &ProjectCard::chooseSource);
     connect(toc_, &QTableWidget::itemSelectionChanged, this, &ProjectCard::updateSelection);
     connect(toc_, &QTableWidget::cellDoubleClicked, this, &ProjectCard::openSourceChapter);
+    connect(toc_, &QTableWidget::cellClicked, this, &ProjectCard::openTranslation);
     connect(rulate_, &QTableWidget::cellClicked, this, &ProjectCard::openRulateChapter);
 }
 

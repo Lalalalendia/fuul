@@ -22,8 +22,12 @@ public:
     bool fixtureWritable() const { return fixtureWritable_; }
     bool saveSourceCopy(qint64 account, qint64 project, qint64 source, qint64 chapter,
                         const QString &revision, const QString &text, std::function<void(bool)> done);
+    bool saveTranslation(qint64 account, qint64 project, qint64 source, qint64 chapter,
+                         const QString &revision, const QString &html, std::function<void(bool)> done);
 
 private:
+    bool saveChapterEdit(const QString &operation, qint64 account, qint64 project, qint64 source,
+                         qint64 chapter, const QString &revision, const QString &text, std::function<void(bool)> done);
     void build();
     QWidget *buildAccounts();
     QWidget *buildProjects();

@@ -44,6 +44,7 @@ private:
     void updateSelection();
     void openRulateChapter(int row, int column);
     void openSourceChapter(int row, int column);
+    void openTranslation(int row, int column);
 
     const QString backend_, database_;
     const qint64 account_, project_;
