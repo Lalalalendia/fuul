@@ -9,6 +9,8 @@
 #include <QPushButton>
 #include <QLineEdit>
 #include <QListView>
+#include <QListWidget>
+#include <QPlainTextEdit>
 #include <functional>
 
 namespace {
@@ -30,6 +32,55 @@ bool click(QTableView *view, int row, int col = 0, bool twice = false) {
 bool shot(ProjectCard *card, const QString &out, const QString &name) {
     QTest::qWait(100);
     return card->grab().save(QDir(out).filePath(name + ".png"));
+}
+
+int qualityAndLogs(ProjectCard *card,QTabWidget *tabs,const QString &output) {
+    const auto visit = [tabs](int index) {
+        QTest::mouseClick(tabs->tabBar(),Qt::LeftButton,Qt::NoModifier,tabs->tabBar()->tabRect(index).center());
+        return tabs->currentIndex() == index;
+    };
+    if (!visit(5)) return 57;
+    auto *terms = card->findChild<QTableWidget*>("card_consistency_terms");
+    auto *evidence = card->findChild<QTableWidget*>("card_consistency_evidence");
+    auto *termSummary = card->findChild<QLabel*>("card_consistency_summary");
+    if (!terms || !evidence || !termSummary || terms->columnCount()!=8 || evidence->columnCount()!=6 ||
+        !termSummary->text().contains("переведённых глав: 4") ||
+        !termSummary->text().contains("Нет глав с alignment provenance.") ||
+        !shot(card,output,"card_07_tab_5")) return 58;
+    if (!visit(6)) return 59;
+    auto *quick = card->findChild<QPushButton*>("card_review_quick");
+    auto *stop = card->findChild<QPushButton*>("card_review_stop");
+    auto *summary = card->findChild<QLabel*>("card_review_summary");
+    auto *findings = card->findChild<QTableWidget*>("card_review_findings");
+    auto *detail = card->findChild<QPlainTextEdit*>("card_review_details");
+    if (!quick || !stop || !summary || !findings || !detail || !quick->isEnabled() ||
+        findings->columnCount()!=7 || !shot(card,output,"card_08_tab_6")) return 60;
+    QTest::mouseClick(quick,Qt::LeftButton);
+    if (!waitFor([&]{return quick->isEnabled() && summary->text().contains("проверено 3 из 4");}) ||
+        stop->isEnabled() || findings->rowCount()==0) return 61;
+    if (!click(findings,0) || !detail->toPlainText().contains("DETAILS:") ||
+        !shot(card,output,"card_08_review_results")) return 62;
+    if (!visit(7)) return 63;
+    auto *events = card->findChild<QListWidget*>("card_log_events");
+    auto *filter = card->findChild<QComboBox*>("card_log_filter");
+    auto *search = card->findChild<QLineEdit*>("card_log_search");
+    auto *raw = card->findChild<QPlainTextEdit*>("card_log_raw");
+    auto *logTabs = card->findChild<QTabWidget*>("card_log_tabs");
+    auto *clear = card->findChild<QPushButton*>("card_log_clear");
+    if (!events || !filter || !search || !raw || !logTabs || !clear || events->count()<3 ||
+        !shot(card,output,"card_09_tab_7")) return 64;
+    filter->setCurrentText("Качество");
+    search->setText("завершена");
+    if (events->count()!=1 || !events->item(0)->text().contains("Быстрая проверка завершена")) return 65;
+    events->setCurrentRow(0);
+    if (!card->findChild<QPlainTextEdit*>("card_log_details")->toPlainText().contains("QC-кэш не изменён")) return 66;
+    logTabs->setCurrentIndex(1);
+    if (!raw->toPlainText().contains("Оглавление прочитано") ||
+        !raw->toPlainText().contains("Быстрая проверка завершена") ||
+        !shot(card,output,"card_09_technical_log")) return 67;
+    QTest::mouseClick(clear,Qt::LeftButton);
+    if (events->count()!=0 || !raw->toPlainText().isEmpty()) return 68;
+    return 0;
 }
 }
 
@@ -126,6 +177,7 @@ int runCardTest(Window &window, const QString &output) {
     auto *tasksStatus = card->findChild<QLabel*>("card_tasks_status");
     if (!tasks || !tasksStatus || tasks->model()->rowCount() != 0 ||
         !tasksStatus->text().contains("не подключена") || !shot(card, output, "card_05_tab_3")) return 56;
+    if (const auto code = qualityAndLogs(card,cardTabs,output); code != 0) return code;
     card->reject();
     if (!waitFor([&] { return window.findChild<QDialog*>("project_card") == nullptr; })) return 43;
     return 0;

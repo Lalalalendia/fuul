@@ -91,6 +91,7 @@ pub fn account_projects(db: &Path, account: i64) -> Result<Vec<Value>> {
 
 pub mod card;
 pub mod metrics;
+pub mod quality_view;
 
 #[cfg(test)]
 mod tests;

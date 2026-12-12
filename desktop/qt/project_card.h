@@ -12,6 +12,8 @@
 
 class Window;
 class GlossaryPage;
+class CardQuality;
+class CardLog;
 class QShowEvent;
 
 class ProjectCard final : public QDialog {
@@ -55,6 +57,8 @@ private:
     QTableWidget *sources_ = nullptr, *rulate_ = nullptr, *toc_ = nullptr;
     QTabWidget *tabs_ = nullptr, *workspace_ = nullptr;
     GlossaryPage *glossary_ = nullptr;
+    CardQuality *qualityPages_ = nullptr;
+    CardLog *cardLog_ = nullptr;
 };
 
 int runCardTest(Window &window, const QString &output);

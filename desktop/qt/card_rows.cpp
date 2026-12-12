@@ -1,5 +1,7 @@
 #include "project_card.h"
 #include "card_glossary.h"
+#include "card_quality.h"
+#include "card_log.h"
 #include <QHash>
 #include <QColor>
 #include <QBrush>
@@ -109,6 +111,14 @@ void ProjectCard::loadProject(const QJsonObject &value) {
         if (!sourceRows_.isEmpty()) sources_->selectRow(0);
     }
     loaded_ = true;
+    qualityPages_->setSummary(value["quality_summary"].toObject(),
+                              value["glossary"].toObject()["rows"].toArray().size());
+    cardLog_->record("success","Rulate","Карточка прочитана",
+        QString("Источников: %1 · глав Rulate: %2").arg(sourceRows_.size()).arg(rulateRows_.size()));
+    const auto numbering = value["numbering"].toObject();
+    if (numbering["issue_count"].toInteger() > 0)
+        cardLog_->record("warning","Rulate","Нумерация Rulate",
+            numbering["label"].toString());
     status_->setText("Режим чтения — действия не подключены");
     renderRulate({});
     chooseSource();
@@ -207,6 +217,8 @@ void ProjectCard::loadSource(const QJsonObject &value) {
     sourceLoaded_ = true;
     renderRulate(links);
     updateSelection();
+    cardLog_->record("success","Источник","Оглавление прочитано",
+        QString("Источник #%1 · сохранённых глав: %2").arg(num(source,"id")).arg(toc_->rowCount()));
 }
 
 void ProjectCard::renderRulate(const QJsonArray &links) {
