@@ -135,11 +135,10 @@ fn database() -> Result<(PathBuf, bool), String> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mode = std::env::args_os().nth(1);
-    if mode.as_deref() == Some(std::ffi::OsStr::new("--card-read")) {
-        return card_once::run(false);
-    }
-    if mode.as_deref() == Some(std::ffi::OsStr::new("--card-metrics")) {
-        return card_once::run(true);
+    if let Some(option @ ("--card-read" | "--card-metrics" | "--card-quick-review")) =
+        mode.as_deref().and_then(std::ffi::OsStr::to_str)
+    {
+        return card_once::run(option);
     }
     let (db, fixture_write) = database()?;
     // The loader is dropped before the writer, including its joined read worker.

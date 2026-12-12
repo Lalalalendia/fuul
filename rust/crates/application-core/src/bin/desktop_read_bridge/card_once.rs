@@ -3,10 +3,10 @@ use fuul_source_core::chapter_numbers::card_read_model::{rulate_numbering, sourc
 use fuul_storage_core::project_store::desktop_read::card::{
     project_card_with_glossary, source_card,
 };
-use fuul_storage_core::project_store::desktop_read::metrics;
+use fuul_storage_core::project_store::desktop_read::{metrics, quality_view};
 use std::path::PathBuf;
 
-pub(super) fn run(metrics_only: bool) -> Result<(), Box<dyn std::error::Error>> {
+pub(super) fn run(mode: &str) -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args_os().skip(2);
     let db = PathBuf::from(args.next().ok_or("missing database")?);
     if !db.is_absolute() || !db.is_file() {
@@ -25,11 +25,15 @@ pub(super) fn run(metrics_only: bool) -> Result<(), Box<dyn std::error::Error>> 
     if args.next().is_some() {
         return Err("unexpected arguments".into());
     }
-    if metrics_only {
+    if mode != "--card-read" {
         if source.is_some() {
             return Err("unexpected source identity".into());
         }
-        let value = metrics::snapshot(&db, account, project)?;
+        let value = match mode {
+            "--card-metrics" => metrics::snapshot(&db, account, project)?,
+            "--card-quick-review" => quality_view::quick_review(&db, account, project)?,
+            _ => return Err("unsupported card read mode".into()),
+        };
         println!("{}", serde_json::to_string(&value)?);
         return Ok(());
     }
@@ -46,6 +50,7 @@ pub(super) fn run(metrics_only: bool) -> Result<(), Box<dyn std::error::Error>> 
             let numbering =
                 rulate_numbering(value["rulate"].as_array_mut().ok_or("missing Rulate TOC")?);
             value["numbering"] = numbering;
+            value["quality_summary"] = quality_view::summary(&db, account, project)?;
             value
         }
     };
