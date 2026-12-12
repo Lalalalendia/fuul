@@ -1,6 +1,7 @@
 //! Offline release admission and isolated installed-generation lifecycle.
 mod installed;
 
+pub use super::offline_release::verify_offline_release;
 pub use installed::run_installed_lab;
 
 #[cfg(test)]
