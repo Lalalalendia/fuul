@@ -1,7 +1,9 @@
 //! Actual rendered GUI and joined read-only data startup receipt.
 #include "window.h"
 #include "build_version.h"
+#include <QApplication>
 #include <QDir>
+#include <QSaveFile>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -43,6 +45,13 @@ bool validateUpdateBootProbe(const QString &database, const QString &receipt, co
         && ticket.open(QIODevice::ReadOnly) && ticket.read(33) == nonce.toLatin1();
 }
 
+void Window::restrictSupervisedSession() {
+    // M10H1 owns only the main read bridge. Other dialogs may launch
+    // additional helpers whose quiescence is not yet a production contract.
+    supervisedSession_ = true;
+    if (auto *settings = buttons_.value("settings_button", nullptr)) settings->setEnabled(false);
+}
+
 bool Window::shutdownReaderForHealth() {
     poll_.stop();
     disconnect(&backend_, nullptr, this, nullptr);
@@ -52,7 +61,39 @@ bool Window::shutdownReaderForHealth() {
         && backend_.exitCode() == 0;
 }
 
-int runUpdateBootProbe(Window &window, const QString &database, const QString &receipt, const QString &nonce) {
+namespace {
+bool ticketMatches(const QString &path, const QString &nonce) {
+    const QFileInfo info(path);
+    if (!info.isFile() || info.isSymLink() || info.size() != 32) return false;
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) && file.read(33) == nonce.toLatin1();
+}
+
+bool publishReceipt(const QString &path, const QJsonObject &result) {
+    if (QFileInfo::exists(path)) return false;
+    QSaveFile file(path);
+    const auto bytes = QJsonDocument(result).toJson(QJsonDocument::Compact);
+    return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
+}
+
+bool liveSession(Window &window, const QString &receipt, const QString &nonce, QJsonObject result) {
+    const QDir pending = QFileInfo(receipt).dir();
+    window.setEnabled(false);
+    if (!publishReceipt(pending.filePath("ready.json"), result)
+        || !await([&] { return ticketMatches(pending.filePath("continue"), nonce); })
+        || !window.isVisible()) return false;
+    window.setEnabled(true);
+    QTimer close;
+    QObject::connect(&close, &QTimer::timeout, &window, [&] {
+        // Explicit disposable CI close request; never an arbitrary path or PID.
+        if (ticketMatches(pending.filePath("test-close"), nonce)) window.close();
+    });
+    close.start(100);
+    return QApplication::exec() == 0;
+}
+}
+
+int runUpdateBootProbe(Window &window, const QString &database, const QString &receipt, const QString &nonce, bool live) {
     if (!validateUpdateBootProbe(database, receipt, nonce)) {
         std::fputs("HOLD: disposable boot admission rejected\n", stderr);
         return 32;
@@ -75,6 +116,9 @@ int runUpdateBootProbe(Window &window, const QString &database, const QString &r
     }
     const int accountCount = accounts ? accounts->model()->rowCount() : 0;
     const int projectCount = projects ? projects->model()->rowCount() : 0;
+    QJsonObject result{{"schema",1},{"nonce",nonce},{"version",FUUL_DESKTOP_BUILD_VERSION},
+        {"ready",ready},{"reader_closed",false},{"accounts",accountCount},{"projects",projectCount}};
+    if (live && ready) ready = liveSession(window, receipt, nonce, result);
     // No receipt if the reader failed to exit cleanly. The launcher retains
     // its pending marker and cannot initiate a potentially unsafe rollback.
     if (!window.shutdownReaderForHealth()) {
@@ -82,8 +126,8 @@ int runUpdateBootProbe(Window &window, const QString &database, const QString &r
         return 33;
     }
     window.hide();
-    const QJsonObject result{{"schema",1},{"nonce",nonce},{"version",FUUL_DESKTOP_BUILD_VERSION},
-        {"ready",ready},{"reader_closed",true},{"accounts",accountCount},{"projects",projectCount}};
+    result["ready"] = ready;
+    result["reader_closed"] = true;
     const auto bytes = QJsonDocument(result).toJson(QJsonDocument::Compact);
     QFile file(receipt);
     if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)

@@ -67,7 +67,7 @@ fn wait(child: &mut Child) -> Result<()> {
     }
 }
 
-fn read_receipt(path: &Path, expected_nonce: &str) -> Result<Receipt> {
+fn read_receipt(path: &Path, expected_nonce: &str, closed: bool) -> Result<Receipt> {
     if !ordinary(path)?.is_some_and(|meta| meta.is_file() && meta.len() <= 4096) {
         return Err("HOLD: startup receipt absent or oversized".into());
     }
@@ -81,14 +81,14 @@ fn read_receipt(path: &Path, expected_nonce: &str) -> Result<Receipt> {
         return Err("oversized startup receipt".into());
     }
     let receipt: Receipt = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
-    if receipt.schema != 1 || receipt.nonce != expected_nonce || !receipt.reader_closed {
+    if receipt.schema != 1 || receipt.nonce != expected_nonce || receipt.reader_closed != closed {
         return Err("HOLD: invalid startup identity or reader shutdown".into());
     }
     Ok(receipt)
 }
 
-fn create_ticket(pending: &Path, token: &str) -> Result<()> {
-    let path = pending.join("admission");
+fn create_ticket(pending: &Path, name: &str, token: &str) -> Result<()> {
+    let path = pending.join(name);
     let mut ticket = OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -99,7 +99,13 @@ fn create_ticket(pending: &Path, token: &str) -> Result<()> {
     sync_dir(pending)
 }
 
-fn start_gui(directory: &Path, database: &Path, receipt: &Path, token: &str) -> Result<Child> {
+fn start_gui(
+    directory: &Path,
+    database: &Path,
+    receipt: &Path,
+    token: &str,
+    live: bool,
+) -> Result<Child> {
     let platform = Platform::native().ok_or("unsupported installed platform")?;
     let gui = directory.join(platform.executable());
     let reader = executable(directory, "desktop_read_bridge")?;
@@ -107,7 +113,11 @@ fn start_gui(directory: &Path, database: &Path, receipt: &Path, token: &str) -> 
     if !ordinary(&gui)?.is_some_and(|meta| meta.is_file()) {
         return Err("missing installed FUUL GUI".into());
     }
-    Command::new(gui)
+    let mut command = Command::new(gui);
+    if live {
+        command.arg("--update-health-live");
+    }
+    command
         .arg("--backend")
         .arg(reader)
         .arg("--database")
@@ -137,19 +147,80 @@ pub(super) fn probe(
     fs::create_dir(&pending).map_err(io)?;
     sync_dir(root)?;
     let token = nonce()?;
-    create_ticket(&pending, &token)?;
+    create_ticket(&pending, "admission", &token)?;
     let receipt_path = pending.join("receipt.json");
-    let mut child = start_gui(directory, profile.database(), &receipt_path, &token)?;
+    let mut child = start_gui(directory, profile.database(), &receipt_path, &token, false)?;
     wait(&mut child)?;
-    let receipt = read_receipt(&receipt_path, &token)?;
+    let receipt = read_receipt(&receipt_path, &token, true)?;
     profile.unchanged()?;
-    let healthy = receipt.ready
-        && receipt.accounts > 0
-        && receipt.projects > 0
-        && Version::parse(&receipt.version)? == version;
+    let healthy = healthy(&receipt, version)?;
     fs::remove_file(receipt_path).map_err(io)?;
     fs::remove_file(pending.join("admission")).map_err(io)?;
     fs::remove_dir(pending).map_err(io)?;
     sync_dir(root)?;
     Ok(healthy)
+}
+
+fn healthy(receipt: &Receipt, version: Version) -> Result<bool> {
+    Ok(receipt.ready
+        && receipt.accounts > 0
+        && receipt.projects > 0
+        && Version::parse(&receipt.version)? == version)
+}
+
+fn await_ready(child: &mut Child, path: &Path, token: &str, version: Version) -> Result<()> {
+    let start = Instant::now();
+    loop {
+        if let Some(status) = child.try_wait().map_err(io)? {
+            return Err(format!("HOLD: live GUI exited before admission: {status}"));
+        }
+        if ordinary(path)?.is_some() {
+            if !healthy(&read_receipt(path, token, false)?, version)? {
+                return Err("HOLD: live GUI readiness identity mismatch".into());
+            }
+            return Ok(());
+        }
+        if start.elapsed() >= Duration::from_secs(60) {
+            return Err("HOLD: live GUI readiness timed out".into());
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+}
+
+/// Keep the stable install and profile leases owned by the caller until the
+/// same admitted GUI and its sole read bridge have both exited normally.
+pub(super) fn session(
+    root: &Path,
+    directory: &Path,
+    profile: &Profile,
+    version: Version,
+) -> Result<()> {
+    profile.unchanged()?;
+    let pending = root.join(".fuul-boot-pending");
+    fs::create_dir(&pending).map_err(io)?;
+    sync_dir(root)?;
+    let token = nonce()?;
+    create_ticket(&pending, "admission", &token)?;
+    let receipt_path = pending.join("receipt.json");
+    let ready_path = pending.join("ready.json");
+    let mut child = start_gui(directory, profile.database(), &receipt_path, &token, true)?;
+    await_ready(&mut child, &ready_path, &token, version)?;
+    profile.unchanged()?;
+    create_ticket(&pending, "continue", &token)?;
+    if !child.wait().map_err(io)?.success() {
+        return Err("HOLD: live GUI did not exit normally".into());
+    }
+    let receipt = read_receipt(&receipt_path, &token, true)?;
+    if !healthy(&receipt, version)? {
+        return Err("HOLD: live GUI shutdown identity mismatch".into());
+    }
+    profile.unchanged()?;
+    for name in ["admission", "continue", "ready.json", "receipt.json", "test-close"] {
+        let path = pending.join(name);
+        if ordinary(&path)?.is_some() {
+            fs::remove_file(path).map_err(io)?;
+        }
+    }
+    fs::remove_dir(pending).map_err(io)?;
+    sync_dir(root)
 }

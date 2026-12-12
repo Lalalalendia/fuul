@@ -5,7 +5,7 @@ use std::path::Path;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if !(args.len() == 3 || args.len() == 4) || args[0] != "--disposable-installation" {
-        return Err("usage: fuul_update_install --disposable-installation ROOT install|update|probe [VERSION]".into());
+        return Err("usage: fuul_update_install --disposable-installation ROOT install|update|probe|run|update-run [VERSION]".into());
     }
     let root = Path::new(&args[1]);
     if !root.is_absolute() {

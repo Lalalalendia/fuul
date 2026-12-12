@@ -110,6 +110,12 @@ fn update(
     }))
 }
 
+fn run_session(root: &Path, install: &FixtureInstall, profile: &Profile) -> Result<Value> {
+    let version = verified_current(root, install)?;
+    boot::session(root, &install.current(), profile, version)?;
+    Ok(json!({"outcome":"session_closed","version":version.to_string(),"production_authority":false}))
+}
+
 /// Root and profile must already be deliberately marked disposable. The
 /// operator supplies signed releases under fixed local paths; no arbitrary
 /// production executable, database, network URL, or restart authority.
@@ -126,6 +132,13 @@ pub fn run_installed_lab(root: &Path, op: &str, version: Option<Version>) -> Res
     match (op, version) {
         ("install", Some(version)) => initial(&root, &install, &profile, version),
         ("update", Some(version)) => update(&root, &install, &profile, version),
+        ("run", None) => run_session(&root, &install, &profile),
+        ("update-run", Some(version)) => {
+            let mut result = update(&root, &install, &profile, version)?;
+            run_session(&root, &install, &profile)?;
+            result["session_closed"] = json!(true);
+            Ok(result)
+        }
         ("probe", None) => {
             let version = verified_current(&root, &install)?;
             if !boot::probe(&root, &install.current(), &profile, version)? {

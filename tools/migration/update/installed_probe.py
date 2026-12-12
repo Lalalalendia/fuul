@@ -12,6 +12,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 
 from prepare_release import ROOT, digest, public_der
 from release_probe import run
@@ -82,6 +83,45 @@ def installed_command(launcher, root, env, op, version=None, ok=True):
     return json.loads(output) if ok else None
 
 
+def installed_live_update(launcher, root, env, version, expected):
+    pending = root / ".fuul-boot-pending"
+    process = subprocess.Popen(
+        [launcher, "--disposable-installation", root, "update-run", version],
+        env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    try:
+        deadline = time.monotonic() + 240
+        while not (pending / "continue").is_file():
+            assert process.poll() is None, "supervisor exited before live admission"
+            assert time.monotonic() < deadline, "live admission timeout"
+            time.sleep(0.1)
+        token = (pending / "admission").read_bytes()
+        assert len(token) == 32
+        ready = json.loads((pending / "ready.json").read_bytes())
+        assert ready["ready"] and not ready["reader_closed"]
+        assert ready["nonce"].encode() == token and ready["version"] == expected
+        time.sleep(0.5)
+        assert process.poll() is None and not (pending / "receipt.json").exists()
+        # A concurrent installer cannot acquire the supervisor's lease.
+        installed_command(launcher, root, env, "probe", ok=False)
+        (pending / "test-close").write_bytes(token)
+        stdout, stderr = process.communicate(timeout=30)
+        assert process.returncode == 0, (stdout, stderr)
+        assert not pending.exists()
+        result = json.loads(stdout)
+        assert result["session_closed"] is True and result["version"] == expected
+        return result
+    finally:
+        if process.poll() is None:
+            if (pending / "admission").is_file():
+                (pending / "test-close").write_bytes((pending / "admission").read_bytes())
+            try:
+                process.communicate(timeout=30)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.communicate()
+
+
 def main():
     commit = run(["git", "rev-parse", "HEAD"]).strip()
     with tempfile.TemporaryDirectory(prefix="fuul signed Qt installation ") as temp:
@@ -130,10 +170,10 @@ def main():
         result = installed_command(launcher, root, env, "install", "0.1.0")
         assert result["outcome"] == "installed" and result["version"] == "0.1.0"
         assert installed_command(launcher, root, env, "probe")["version"] == "0.1.0"
-        result = installed_command(launcher, root, env, "update", "0.2.0")
+        result = installed_live_update(launcher, root, env, "0.2.0", "0.2.0")
         assert result["outcome"] == "Confirmed" and result["version"] == "0.2.0"
         assert installed_command(launcher, root, env, "probe")["version"] == "0.2.0"
-        result = installed_command(launcher, root, env, "update", "0.3.0")
+        result = installed_live_update(launcher, root, env, "0.3.0", "0.2.0")
         assert result["outcome"] == "RolledBack" and result["version"] == "0.2.0"
         installed_command(launcher, root, env, "update", "0.1.0", ok=False)
         assert installed_command(launcher, root, env, "probe")["version"] == "0.2.0"
@@ -155,7 +195,7 @@ def main():
         installed_command(launcher, root, env, "probe", ok=False)
         assert digest(database) == before
         pending.rmdir()
-        print("PASS signed native Qt v1/v2 install, version-bound render, verified SQLite backup, rollback and persisted floor")
+        print("PASS signed native Qt v1/v2 install, version-bound render, verified SQLite backup, rollback, live supervised session and persisted floor")
 
 
 if __name__ == "__main__":

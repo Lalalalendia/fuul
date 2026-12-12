@@ -18,11 +18,13 @@ int main(int argc, char **argv) {
     parser.addOption({"update-reference-test", "Exercise integrated updater in an isolated read-only GUI", "output"});
     parser.addOption({"update-health-probe", "Disposable installed GUI startup receipt", "path"});
     parser.addOption({"update-health-nonce", "One-time startup nonce", "nonce"});
+    parser.addOption({"update-health-live", "Supervised disposable read-only GUI session"});
     parser.addOption({"reference-test", "Run real offline GUI fixture interactions", "output"});
     parser.addOption({"card-reference-test", "Run real offline project card interactions", "output"});
     parser.addOption({"card-write-test", "Exercise source-copy saving on a disposable profile", "output"});
     parser.addOption({"card-translation-write-test", "Exercise manual translation saving on a disposable profile", "output"});
     parser.process(app);
+    if (parser.isSet("update-health-live") && !parser.isSet("update-health-probe")) return 2;
     const QFileInfo backend(parser.value("backend"));
     const QFileInfo db(parser.value("database"));
     if (!backend.isAbsolute() || !backend.isFile() || !db.isAbsolute() || !db.isFile()) {
@@ -46,11 +48,12 @@ int main(int argc, char **argv) {
             || updater.canonicalFilePath() == db.canonicalFilePath()
             || !window.configureUpdateEntry(updater.canonicalFilePath())) return 2;
     }
+    if (parser.isSet("update-health-live")) window.restrictSupervisedSession();
     window.show();
     if (parser.isSet("update-health-probe")) {
         if (!parser.isSet("update-backend") || parser.isSet("fixture-write")) return 2;
         return runUpdateBootProbe(window, db.canonicalFilePath(), parser.value("update-health-probe"),
-                                  parser.value("update-health-nonce"));
+                                  parser.value("update-health-nonce"), parser.isSet("update-health-live"));
     }
     if (parser.isSet("update-reference-test")) {
         const auto output = parser.value("update-reference-test");

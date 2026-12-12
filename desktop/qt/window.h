@@ -19,6 +19,7 @@ public:
     ~Window() override;
     bool configureUpdateEntry(const QString &backend);
     bool shutdownReaderForHealth();
+    void restrictSupervisedSession();
     bool loaded() const { return ready_ && !busy_ && !failed_; }
     bool failed() const { return failed_; }
     bool fixtureWritable() const { return fixtureWritable_; }
@@ -69,6 +70,7 @@ private:
     bool ready_ = false;
     bool failed_ = false;
     bool fixtureMode_ = false;
+    bool supervisedSession_ = false;
     bool fixtureWritable_ = false;
     std::function<void(bool)> sourceEditDone_;
     QJsonObject sourceEditRequest_;
@@ -79,4 +81,4 @@ int runReferenceTest(Window &window, const QString &output);
 int runIntegratedUpdateTest(Window &window, const QString &output);
 
 bool validateUpdateBootProbe(const QString &database, const QString &receipt, const QString &nonce);
-int runUpdateBootProbe(Window &window, const QString &database, const QString &receipt, const QString &nonce);
+int runUpdateBootProbe(Window &window, const QString &database, const QString &receipt, const QString &nonce, bool live = false);
