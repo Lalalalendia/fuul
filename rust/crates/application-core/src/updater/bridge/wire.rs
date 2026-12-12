@@ -74,7 +74,11 @@ fn snapshot(status: UpdateStatus) -> Value {
         UpdateStatus::Available { version, bytes } => {
             json!({"state":"available","version":version.to_string(),"bytes":bytes})
         }
-        UpdateStatus::Downloading { version, done, total } => {
+        UpdateStatus::Downloading {
+            version,
+            done,
+            total,
+        } => {
             json!({"state":"downloading","version":version.to_string(),"done":done,"total":total})
         }
         UpdateStatus::Cancelling => json!({"state":"cancelling"}),

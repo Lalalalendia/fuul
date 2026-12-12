@@ -20,7 +20,10 @@ struct Work {
 
 fn read_request(input: &mut impl BufRead, last: &mut u32) -> Result<Option<Request>> {
     let mut line = Vec::new();
-    let count = input.take(MAX_LINE + 1).read_until(b'\n', &mut line).map_err(|error| error.to_string())?;
+    let count = input
+        .take(MAX_LINE + 1)
+        .read_until(b'\n', &mut line)
+        .map_err(|error| error.to_string())?;
     if count == 0 {
         return Ok(None);
     }
@@ -32,15 +35,26 @@ fn read_request(input: &mut impl BufRead, last: &mut u32) -> Result<Option<Reque
     Ok(Some(request))
 }
 
-fn exchange(input: &mut impl BufRead, output: &mut impl Write, sender: &mpsc::Sender<Work>) -> Result<()> {
+fn exchange(
+    input: &mut impl BufRead,
+    output: &mut impl Write,
+    sender: &mpsc::Sender<Work>,
+) -> Result<()> {
     let mut last = 0;
     while let Some(request) = read_request(input, &mut last)? {
         let closing = request.op == Command::Close;
         let (reply, receive) = oneshot::channel();
-        sender.blocking_send(Work { request, reply }).map_err(|_| "update worker stopped")?;
-        let response = receive.blocking_recv().map_err(|_| "update worker did not reply")?;
+        sender
+            .blocking_send(Work { request, reply })
+            .map_err(|_| "update worker stopped")?;
+        let response = receive
+            .blocking_recv()
+            .map_err(|_| "update worker did not reply")?;
         serde_json::to_writer(&mut *output, &response).map_err(|error| error.to_string())?;
-        output.write_all(b"\n").and_then(|_| output.flush()).map_err(|error| error.to_string())?;
+        output
+            .write_all(b"\n")
+            .and_then(|_| output.flush())
+            .map_err(|error| error.to_string())?;
         if closing {
             return Ok(());
         }
@@ -101,8 +115,11 @@ mod tests {
         let commands = b"{\"protocol\":1,\"id\":1,\"op\":\"status\"}\n{\"protocol\":1,\"id\":2,\"op\":\"check\"}\n{\"protocol\":1,\"id\":3,\"op\":\"status\"}\n{\"protocol\":1,\"id\":4,\"op\":\"close\"}\n";
         let mut output = Vec::new();
         run_desktop_bridge(Cursor::new(commands), &mut output).unwrap();
-        let replies: Vec<serde_json::Value> = std::str::from_utf8(&output).unwrap().lines()
-            .map(|line| serde_json::from_str(line).unwrap()).collect();
+        let replies: Vec<serde_json::Value> = std::str::from_utf8(&output)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
         assert_eq!(replies.len(), 4);
         assert_eq!(replies[0]["status"]["state"], "idle");
         assert_eq!(replies[0]["channel_ready"], false);
@@ -123,11 +140,16 @@ mod tests {
             "{\"protocol\":1,\"id\":0,\"op\":\"status\"}\n",
             "{\"protocol\":1,\"id\":1,\"op\":\"status\"}",
         ] {
-            assert!(read_request(&mut Cursor::new(bad), &mut 0).is_err(), "{bad}");
+            assert!(
+                read_request(&mut Cursor::new(bad), &mut 0).is_err(),
+                "{bad}"
+            );
         }
         let mut last = 0;
         let line = b"{\"protocol\":1,\"id\":7,\"op\":\"status\"}\n";
-        assert!(read_request(&mut Cursor::new(line), &mut last).unwrap().is_some());
+        assert!(read_request(&mut Cursor::new(line), &mut last)
+            .unwrap()
+            .is_some());
         assert!(read_request(&mut Cursor::new(line), &mut last).is_err());
         assert!(read_request(&mut Cursor::new(vec![b'x'; 4097]), &mut 0).is_err());
     }

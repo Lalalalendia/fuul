@@ -65,11 +65,13 @@ impl Session {
             Command::Status => Ok(()),
             Command::Check => {
                 let controller = self.controller.clone();
-                self.start(Box::pin(async move { controller.check().await })).await
+                self.start(Box::pin(async move { controller.check().await }))
+                    .await
             }
             Command::Download => {
                 let controller = self.controller.clone();
-                self.start(Box::pin(async move { controller.download().await })).await
+                self.start(Box::pin(async move { controller.download().await }))
+                    .await
             }
             Command::Cancel if self.controller.cancel() => Ok(()),
             Command::Cancel => Err("no cancellable update".into()),
@@ -95,19 +97,24 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use super::{Session, Command};
     use super::super::super::controller::UpdateStatus;
     use super::super::super::manifest::Version;
     use super::super::super::trust::VerifiedOffer;
+    use super::{Command, Session};
     use std::future::pending;
 
     #[tokio::test]
     async fn session_claims_before_cancel_and_drops_abandoned_job() {
         let mut session = Session::new(Version::parse("0.1.0").unwrap());
         let controller = session.controller.clone();
-        session.start(Box::pin(async move {
-            controller.check_with(pending::<Result<Option<VerifiedOffer>, String>>()).await
-        })).await.unwrap();
+        session
+            .start(Box::pin(async move {
+                controller
+                    .check_with(pending::<Result<Option<VerifiedOffer>, String>>())
+                    .await
+            }))
+            .await
+            .unwrap();
         assert_eq!(session.controller.status(), UpdateStatus::Checking);
         assert!(session.perform(Command::Check).await.is_err());
         session.perform(Command::Cancel).await.unwrap();
@@ -115,9 +122,14 @@ mod tests {
         session.clear_active();
         assert_eq!(session.controller.status(), UpdateStatus::Cancelled);
         let controller = session.controller.clone();
-        session.start(Box::pin(async move {
-            controller.check_with(pending::<Result<Option<VerifiedOffer>, String>>()).await
-        })).await.unwrap();
+        session
+            .start(Box::pin(async move {
+                controller
+                    .check_with(pending::<Result<Option<VerifiedOffer>, String>>())
+                    .await
+            }))
+            .await
+            .unwrap();
         session.perform(Command::Close).await.unwrap();
         assert_eq!(session.controller.status(), UpdateStatus::Cancelled);
     }

@@ -29,6 +29,7 @@ UpdateDialog::UpdateDialog(const QString &backend, QWidget *parent) : QDialog(pa
     });
     connect(&poll_, &QTimer::timeout, this, &UpdateDialog::tick);
     poll_.start(200);
+    deadline_.start();
     process_.start(backend, {QStringLiteral("--stdio")});
 }
 
@@ -133,7 +134,7 @@ void UpdateDialog::receive() {
 
 void UpdateDialog::tick() {
     if (failed_) return;
-    if ((waitingId_ || closeAcknowledged_) && deadline_.isValid() && deadline_.elapsed() > 10000) {
+    if ((!ready_ || waitingId_ || closeAcknowledged_) && deadline_.isValid() && deadline_.elapsed() > 10000) {
         fail(tr("Модуль обновления не ответил вовремя."));
         return;
     }
@@ -154,7 +155,7 @@ void UpdateDialog::fail(const QString &message) {
 }
 
 void UpdateDialog::finished(int exitCode, QProcess::ExitStatus exitStatus) {
-    if (!failed_) receive();
+    if (!failed_ && process_.bytesAvailable() > 0) receive();
     cleanClose_ = closeAcknowledged_ && !failed_ && incoming_.isEmpty()
         && exitStatus == QProcess::NormalExit && exitCode == 0;
     if (!cleanClose_ && !failed_) fail(tr("Модуль обновления завершился без подтверждения."));

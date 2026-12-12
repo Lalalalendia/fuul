@@ -72,7 +72,9 @@ jobs:
           else
             QT_QPA_PLATFORM=offscreen ./updater-qt-build/fuul-updater-qt --backend "$PWD/rust/target/debug/fuul_update_bridge" --reference-test "$PWD/updater-qt-evidence" 2>&1 | tee updater-qt-evidence/interaction.txt
           fi
-          grep -F 'PASS real Qt updater dialog' updater-qt-evidence/interaction.txt
+          grep -F 'PASS real Qt updater dialog' updater-qt-evidence/result.txt
+          test -s updater-qt-evidence/01-idle.png
+          test -s updater-qt-evidence/02-channel-hold.png
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

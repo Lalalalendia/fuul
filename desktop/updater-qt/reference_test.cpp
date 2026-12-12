@@ -1,5 +1,7 @@
 #include "update_dialog.h"
 #include <QDir>
+#include <QFile>
+#include <cstdio>
 #include <QLabel>
 #include <QPushButton>
 #include <QTest>
@@ -32,6 +34,16 @@ int runUpdateReferenceTest(UpdateDialog &dialog, const QString &output) {
     if (!dialog.grab().save(QDir(output).filePath("02-channel-hold.png"))) return 9;
     QTest::mouseClick(close, Qt::LeftButton);
     if (!await([&] { return dialog.bridgeStopped() && !dialog.isVisible(); }) || !dialog.cleanClose()) return 10;
-    qInfo("PASS real Qt updater dialog: inactive channel, check refusal, disabled installation and clean bridge close");
+    // On Windows Qt's default message handler can send qInfo to the
+    // debugger instead of stderr. Publish independent file evidence only
+    // after the actual close and child-exit assertions above succeed.
+    const QByteArray receipt = "PASS real Qt updater dialog: inactive channel, check refusal, disabled installation and clean bridge close\n";
+    QFile result(QDir(output).filePath("result.txt"));
+    if (!result.open(QIODevice::WriteOnly | QIODevice::NewOnly)
+        || result.write(receipt) != receipt.size() || !result.flush()) return 11;
+    result.close();
+    if (result.error() != QFileDevice::NoError) return 12;
+    std::fputs(receipt.constData(), stdout);
+    std::fflush(stdout);
     return 0;
 }

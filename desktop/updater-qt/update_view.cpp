@@ -72,6 +72,8 @@ void UpdateDialog::render() {
     status_->setText(label);
 
     QString details = error_;
+    if (details.startsWith("HOLD: FUUL publisher key not provisioned"))
+        details = tr("HOLD: ключ издателя FUUL ещё не настроен.");
     if (total_ > 0) {
         const auto size = tr("%1 / %2 байт").arg(done_).arg(total_);
         details = details.isEmpty() ? size : details + '\n' + size;
