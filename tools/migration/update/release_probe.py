@@ -61,8 +61,11 @@ def main():
                    "--version", "0.2.0", "--previous", "0.1.0", "--commit", commit]
         exercise_publisher(root, key, public_pem, other, other_public, command, run)
         print(run(command).strip())
-        exercise_multiplatform(root, bundle, platform, key, public_pem, raw,
-                               commit, verifier, run)
+        # The synthetic Linux bundle needs POSIX executable permission bits.
+        # Windows consumes the real combined package in the native matrix.
+        if os.name != "nt":
+            exercise_multiplatform(root, bundle, platform, key, public_pem, raw,
+                                   commit, verifier, run)
         # Release contains only the four assets, never private/public key files.
         manifest = json.loads((release / "latest.json").read_bytes())
         artifact = manifest["artifacts"][platform]

@@ -3,7 +3,7 @@ import hashlib
 import json
 import sys
 
-from prepare_release import ROOT, pinned_publisher, public_der
+from prepare_release import ROOT, pinned_publisher, public_der, require_pinned_publisher
 
 
 def exercise(root, key, public, other_key, other_public, pack_command, run):
@@ -51,8 +51,15 @@ def exercise(root, key, public, other_key, other_public, pack_command, run):
     changed[0] ^= 1
     proof.write_bytes(changed)
     run(review, ok=False)
-    # The source tree is not provisioned; production-intended signing must
-    # fail before generating any output, even for an otherwise valid keypair.
+    # The source tree is not provisioned. Check the actual committed pin
+    # directly, independently of the single-platform argument restriction.
+    try:
+        require_pinned_publisher(raw, fingerprint)
+    except ValueError as error:
+        assert "publisher key not provisioned" in str(error)
+    else:
+        raise AssertionError("unprovisioned publisher unexpectedly authorized")
+    # Production-intended signing must fail before generating any output.
     command = pack_command.copy()
     out = root / "pinned-release"
     command[command.index("--out") + 1] = out

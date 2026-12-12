@@ -3,8 +3,8 @@
 Actual cross-platform Qt/Rust executable packaging is tested separately by
 M10J1's two native build jobs. This fast probe tests the shared schema.
 """
+import hashlib
 import json
-from pathlib import Path
 import sys
 
 from prepare_release import ROOT
@@ -47,6 +47,10 @@ def exercise(root, native_bundle, platform, key, public, raw, commit, verifier, 
     rejected = root / "combined-rejected"
     reject = command.copy()
     reject[reject.index("--out") + 1] = rejected
+    fingerprint = hashlib.sha256(raw.read_bytes()).hexdigest()
+    run(reject + ["--require-pinned-publisher", "--publisher-fingerprint", fingerprint],
+        ok=False)
+    assert not rejected.exists()
     missing = reject.copy()
     i = missing.index("--linux-bundle")
     del missing[i:i + 2]
