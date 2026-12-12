@@ -2,6 +2,7 @@
 mod comparison;
 mod worker;
 mod publication_fixture;
+mod reader_pilot;
 mod source_fixture;
 
 use playwright_rs::{ConnectOverCdpOptions, GotoOptions, Page, Playwright, WaitUntil};
@@ -253,6 +254,18 @@ async fn main() -> Result<()> {
             let path = std::env::args_os().nth(3).ok_or("missing fixture profile")?;
             worker::run_existing_fixture(&origin, std::path::Path::new(&path)).await
         }
+        Some("reader-pilot") => {
+            let url = std::env::args().nth(2).ok_or("missing public chapter URL")?;
+            if std::env::args().nth(3).as_deref() != Some("--allow-public-read") {
+                return Err("explicit public read approval required".into());
+            }
+            reader_pilot::run(&url, None).await
+        }
+        Some("reader-pilot-fixture") => {
+            let url = std::env::args().nth(2).ok_or("missing fixture chapter URL")?;
+            let origin = std::env::args().nth(3).ok_or("missing fixture origin")?;
+            reader_pilot::run(&url, Some(&origin)).await
+        }
         Some("cdp") => timeout(Duration::from_secs(60), async {
             let (origin, server) = fixture().await?;
             let pw = Playwright::launch().await?;
@@ -260,6 +273,6 @@ async fn main() -> Result<()> {
             server.abort();
             result
         }).await?,
-        _ => Err("expected install [--with-deps], probe, cdp, compare, worker, or worker-profile".into()),
+        _ => Err("expected install [--with-deps], probe, cdp, compare, worker, worker-profile, reader-pilot, or reader-pilot-fixture".into()),
     }
 }

@@ -19,8 +19,7 @@ impl Control for Clock {
 }
 
 fn date(raw: &str) -> Result<NaiveDateTime> {
-    NaiveDateTime::parse_from_str(raw, "%Y-%m-%dT%H:%M")
-        .map_err(|_| "invalid fixture date".into())
+    NaiveDateTime::parse_from_str(raw, "%Y-%m-%dT%H:%M").map_err(|_| "invalid fixture date".into())
 }
 
 struct FixturePage {
@@ -44,7 +43,9 @@ impl FixturePage {
 }
 
 fn field<'a>(value: &'a Value, key: &str) -> Result<&'a str> {
-    value[key].as_str().ok_or_else(|| "invalid fixture field".into())
+    value[key]
+        .as_str()
+        .ok_or_else(|| "invalid fixture field".into())
 }
 
 fn identity(value: &Value) -> Result<FormIdentity> {
@@ -176,7 +177,10 @@ fn playwright_publication_boosty_contract() {
         let prepared = prepare_only(&mut page, &clock, "owner", &row(access)).unwrap();
         assert_eq!(prepared.blocks, ["Глава 1", "", "林月 🐼"]);
         assert_eq!(prepared.access.storage_key(), access);
-        assert_eq!(prepared.scheduled_at, Some(date("2027-01-10T18:00").unwrap()));
+        assert_eq!(
+            prepared.scheduled_at,
+            Some(date("2027-01-10T18:00").unwrap())
+        );
         assert_eq!(
             page.request("snapshot", Value::Null).unwrap()["tag"],
             "Книга 🐼"

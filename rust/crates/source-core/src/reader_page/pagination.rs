@@ -24,7 +24,7 @@ fn shuba_path(url: &str) -> Option<(&str, &str, &str)> {
     Some((book, stem, extension))
 }
 
-pub(super) fn continuation(
+pub fn continuation(
     layout: &str,
     url: &str,
     html: &str,

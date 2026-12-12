@@ -24,12 +24,13 @@ def main():
             "FUUL_FIXTURE_WORKER": str(args.worker.resolve()),
         }
         try:
-            subprocess.run(
-                ["cargo", "+1.100.1", "test", "--manifest-path", str(ROOT / "rust/Cargo.toml"),
-                 "--locked", "-p", "fuul-application-core", "--lib",
-                 "playwright_publication_", "--", "--ignored", "--nocapture", "--test-threads=1"],
-                env=env, check=True, timeout=180,
-            )
+            for pattern in ("playwright_publication_", "playwright_reader_pilot_contract"):
+                subprocess.run(
+                    ["cargo", "+1.100.1", "test", "--manifest-path", str(ROOT / "rust/Cargo.toml"),
+                     "--locked", "-p", "fuul-application-core", "--lib",
+                     pattern, "--", "--ignored", "--nocapture", "--test-threads=1"],
+                    env=env, check=True, timeout=240,
+                )
         finally:
             server.shutdown()
             thread.join()

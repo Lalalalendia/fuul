@@ -20,18 +20,40 @@ pub(super) struct PipeProcess {
 
 impl PipeProcess {
     pub(super) fn launch(binary: &Path, origin: &str, profile: Option<&Path>) -> Result<Self> {
+        let mut command = Self::command(binary)?;
+        if let Some(path) = profile {
+            command.args(["worker-profile", origin]).arg(path);
+        } else {
+            command.args(["worker", origin]);
+        }
+        Self::spawn(command)
+    }
+
+    pub(super) fn launch_reader(
+        binary: &Path,
+        url: &str,
+        fixture_origin: Option<&str>,
+    ) -> Result<Self> {
+        let mut command = Self::command(binary)?;
+        if let Some(origin) = fixture_origin {
+            command.args(["reader-pilot-fixture", url, origin]);
+        } else {
+            command.args(["reader-pilot", url, "--allow-public-read"]);
+        }
+        Self::spawn(command)
+    }
+
+    fn command(binary: &Path) -> Result<Command> {
         let binary = binary
             .canonicalize()
             .map_err(|_| "browser worker executable unavailable")?;
         if !binary.is_file() {
             return Err("invalid browser worker executable".into());
         }
-        let mut command = Command::new(binary);
-        if let Some(path) = profile {
-            command.args(["worker-profile", origin]).arg(path);
-        } else {
-            command.args(["worker", origin]);
-        }
+        Ok(Command::new(binary))
+    }
+
+    fn spawn(mut command: Command) -> Result<Self> {
         let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -78,8 +100,12 @@ impl PipeProcess {
     }
 
     pub(super) fn read(&self) -> Result<Value> {
+        self.read_for(Duration::from_secs(30))
+    }
+
+    pub(super) fn read_for(&self, limit: Duration) -> Result<Value> {
         self.output
-            .recv_timeout(Duration::from_secs(30))
+            .recv_timeout(limit)
             .map_err(|_| "browser worker reply unavailable or timed out")?
     }
 

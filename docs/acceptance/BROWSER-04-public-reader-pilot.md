@@ -1,0 +1,23 @@
+# BROWSER-04: public reader pilot
+
+Status: candidate, pending Windows/Linux CI. Do not switch default runtime.
+
+## Run locally
+
+Requires installed Google Chrome and Rust 1.100.1. From repository root:
+
+    cargo +1.100.1 build --locked --manifest-path tools/migration/browser-spike/Cargo.toml
+    cargo +1.100.1 build --locked --manifest-path rust/Cargo.toml -p fuul-application-core --bin playwright_read_chapter
+
+Run the core CLI with the exact built worker executable and one authorized public chapter URL, followed by --allow-public-read. On Windows append .exe to both binary paths.
+
+    rust/target/debug/playwright_read_chapter tools/migration/browser-spike/target/debug/fuul-browser-spike "<authorized public chapter URL>" --allow-public-read
+
+Output is a JSON preview with title, text, warning and status. No database or existing profile is opened. Do not use this command for bulk acquisition, login, circumventing access restrictions or protected material. If access is refused or verification appears, the result is unavailable and the program stops without retrying. One normal navigation per physical page, at most two pages for a validated Shuba continuation. No challenge-solving or access-control fallback.
+
+## Acceptance
+
+- CI must pass all prior browser/source/profile and publication-preparation tests, the actual reader pilot loopback tests, reusable core, storage and repository rules.
+- Operator manually selects authorized representative public chapters for each source and verifies visible browser behavior, chapter identity, text and completeness against a normal browser and existing FUUL. Record status, warnings, equality and differences; do not record cookies, account credentials or protected text.
+- Profile ownership, driver distribution/licensing, cancellation, process-tree cleanup, real source URL variants, full source catalogue/collection and real Rulate/Boosty DOM acceptance remain blockers to default runtime migration.
+- Keep the existing browser backend until explicit cutover criteria are satisfied. This is a preview, not a released GUI feature.

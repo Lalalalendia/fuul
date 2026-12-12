@@ -167,11 +167,41 @@ document.getElementById('blocks').addEventListener('keydown', e => {
 </script>"""
 
 
+def reader_pilot_fixture(path):
+    parts = path.split("/")
+    if len(parts) != 6 or parts[1] != "pilot" or parts[3:5] != ["txt", "123"]:
+        return None
+    site, file = parts[2], parts[5]
+    if site not in ("69shuba", "101kanshu", "101kks"):
+        return None
+    attr = 'class="txtnav"' if site == "69shuba" else 'id="txtcontent"'
+    if file in ("9_2.html", "12_2.html"):
+        if file == "12_2.html":
+            return 403, DENIED
+        return 200, f'<title>Local reader</title><div {attr}>Second part.</div>'
+    if file == "10.html":
+        return 403, f'<title>Denied</title><div {attr}>Not chapter text.</div>'
+    if file == "11.html":
+        return 200, f'<title>Verify you are human</title><div {attr}>Not chapter text.</div>'
+    if file == "9.html" or file == "12.html":
+        link = ""
+        if site == "69shuba":
+            stem = file.split(".")[0]
+            link = f'<a id="next" href="/txt/123/{stem}_2.html">下一页</a>'
+        return 200, f'<title>Local reader</title><h1>Local chapter</h1><div {attr}>First part.</div>' + link
+    return 404, "<title>Missing</title>"
+
+
 class Fixture(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
     def do_GET(self):
+        if self.path == "/pilot/101kks/txt/123/13.html":
+            self.send_response(302)
+            self.send_header("Location", "/pilot/101kks/txt/123/9.html")
+            self.end_headers()
+            return
         if self.path in ("/redirect", "/denied-redirect"):
             self.send_response(302)
             self.send_header("Location", "/ready" if self.path == "/redirect" else "/denied")
@@ -190,7 +220,8 @@ class Fixture(BaseHTTPRequestHandler):
         }
         if self.path == "/slow":
             time.sleep(2)
-        status, body = source_fixture(self.path) or routes.get(self.path, (404, "Not found"))
+        status, body = (reader_pilot_fixture(self.path) or source_fixture(self.path)
+                        or routes.get(self.path, (404, "Not found")))
         data = body.encode("utf-8")
         try:
             self.send_response(status)

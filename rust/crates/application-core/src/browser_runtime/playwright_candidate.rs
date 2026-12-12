@@ -2,9 +2,11 @@
 //! Restricted to the local acceptance fixture until the site adapters and
 //! legacy profile lifecycle have been reviewed. No production routing change.
 mod process;
+mod reader_pilot;
 mod source;
 mod wire;
 
+pub use reader_pilot::read_public_chapter;
 pub use source::{ChapterRead, SourceLayout};
 
 use self::process::PipeProcess;

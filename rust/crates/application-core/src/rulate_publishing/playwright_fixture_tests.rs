@@ -71,10 +71,12 @@ impl RulatePage for FixturePage {
                 value,
             } => self.set("status", json!(value)),
             Command::Checked {
+                selector, checked, ..
+            } if matches!(
                 selector,
-                checked,
-                ..
-            } if matches!(selector, "input[id^='subscription_']" | "input[id^='post_open_']") => {
+                "input[id^='subscription_']" | "input[id^='post_open_']"
+            ) =>
+            {
                 let action = if selector == "input[id^='subscription_']" {
                     "paid"
                 } else {
@@ -161,5 +163,7 @@ fn playwright_publication_rulate_contract() {
         })
         .is_err());
     page.worker.close().unwrap();
-    println!("PASS Rulate typed authentication, metadata readback, controls and no-submit boundary");
+    println!(
+        "PASS Rulate typed authentication, metadata readback, controls and no-submit boundary"
+    );
 }

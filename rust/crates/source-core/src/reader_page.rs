@@ -9,7 +9,7 @@ mod toc;
 use crate::html_dom::Fragment;
 use crate::text_whitespace::trim;
 pub use metadata::{parse_metadata, BookMetadata};
-pub use pagination::PageSnapshot;
+pub use pagination::{continuation as next_physical_page, PageSnapshot};
 pub use text::clean_for_domain;
 pub use toc::{parse_toc, TocEntry, TocError};
 
