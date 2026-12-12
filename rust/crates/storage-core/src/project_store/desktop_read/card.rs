@@ -44,7 +44,7 @@ const LINKS: &str = "
     WHERE l.project_id=?1 AND l.project_source_id=?2
     ORDER BY l.source_chapter_index ASC,r.toc_order ASC,l.rulate_chapter_id ASC";
 
-fn scoped_project(conn: &Connection, account: i64, project: i64) -> Result<Value> {
+pub(super) fn scoped_project(conn: &Connection, account: i64, project: i64) -> Result<Value> {
     if account < 0 || project <= 0 {
         return Err("invalid project scope".into());
     }

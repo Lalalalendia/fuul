@@ -3,9 +3,10 @@ use fuul_source_core::chapter_numbers::card_read_model::{rulate_numbering, sourc
 use fuul_storage_core::project_store::desktop_read::card::{
     project_card_with_glossary, source_card,
 };
+use fuul_storage_core::project_store::desktop_read::metrics;
 use std::path::PathBuf;
 
-pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
+pub(super) fn run(metrics_only: bool) -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args_os().skip(2);
     let db = PathBuf::from(args.next().ok_or("missing database")?);
     if !db.is_absolute() || !db.is_file() {
@@ -23,6 +24,14 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
     let source = args.next().map(|arg| number(Some(arg))).transpose()?;
     if args.next().is_some() {
         return Err("unexpected arguments".into());
+    }
+    if metrics_only {
+        if source.is_some() {
+            return Err("unexpected source identity".into());
+        }
+        let value = metrics::snapshot(&db, account, project)?;
+        println!("{}", serde_json::to_string(&value)?);
+        return Ok(());
     }
     let value = match source {
         Some(id) => {
