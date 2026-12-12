@@ -55,7 +55,7 @@ void Window::connectView() {
     connect(projects_->selectionModel(), &QItemSelectionModel::selectionChanged,
             this, [this] { selectIds(); });
     connect(projects_, &QTableView::doubleClicked, this, [this](const QModelIndex &index) {
-        if (supervisedSession_ || !loaded() || !projects_->isEnabled() || !index.isValid()) return;
+        if (!loaded() || !projects_->isEnabled() || !index.isValid()) return;
         const auto owners = accounts_->selectionModel()->selectedRows(0);
         if (owners.size() != 1) return;
         const auto id = index.data(Qt::UserRole).toLongLong();

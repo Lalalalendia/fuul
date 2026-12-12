@@ -70,7 +70,6 @@ private:
     bool ready_ = false;
     bool failed_ = false;
     bool fixtureMode_ = false;
-    bool supervisedSession_ = false;
     bool fixtureWritable_ = false;
     std::function<void(bool)> sourceEditDone_;
     QJsonObject sourceEditRequest_;

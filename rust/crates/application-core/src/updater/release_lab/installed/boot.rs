@@ -119,7 +119,9 @@ fn start_gui(
         command.arg("--update-health-live");
     }
     if let Some(version) = offer {
-        command.arg("--update-health-offer").arg(version.to_string());
+        command
+            .arg("--update-health-offer")
+            .arg(version.to_string());
     }
     command
         .arg("--backend")
@@ -153,7 +155,14 @@ pub(super) fn probe(
     let token = nonce()?;
     create_ticket(&pending, "admission", &token)?;
     let receipt_path = pending.join("receipt.json");
-    let mut child = start_gui(directory, profile.database(), &receipt_path, &token, false, None)?;
+    let mut child = start_gui(
+        directory,
+        profile.database(),
+        &receipt_path,
+        &token,
+        false,
+        None,
+    )?;
     wait(&mut child)?;
     let receipt = read_receipt(&receipt_path, &token, true)?;
     profile.unchanged()?;
@@ -219,6 +228,8 @@ fn clean_session(pending: &Path, root: &Path) -> Result<()> {
         "receipt.json",
         "test-close",
         "test-update",
+        "test-card",
+        "card-closed.json",
         "apply",
     ] {
         let path = pending.join(name);

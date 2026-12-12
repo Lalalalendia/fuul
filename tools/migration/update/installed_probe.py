@@ -103,6 +103,19 @@ def await_session(process, pending, expected, previous=None):
     raise AssertionError("live admission timeout")
 
 
+def exercise_card(process, pending, token):
+    (pending / "test-card").write_bytes(token)
+    deadline = time.monotonic() + 90
+    proof = pending / "card-closed.json"
+    while not proof.is_file():
+        assert process.poll() is None, "card interaction terminated the session"
+        assert time.monotonic() < deadline, "card quiescence proof timed out"
+        time.sleep(0.1)
+    report = json.loads(proof.read_bytes())
+    assert report["schema"] == 1 and report["nonce"].encode() == token
+    assert report["successful_readers"] >= 2 and report["blocked_while_card_open"] is True
+
+
 def installed_live_update(launcher, root, env, version, expected, current=None, apply=True):
     pending = root / ".fuul-boot-pending"
     operation = "run-update" if current is not None else "update-run"
@@ -117,6 +130,7 @@ def installed_live_update(launcher, root, env, version, expected, current=None, 
         # A concurrent installer cannot acquire the supervisor's lease.
         installed_command(launcher, root, env, "probe", ok=False)
         if current is not None and apply:
+            exercise_card(process, pending, token)
             (pending / "test-update").write_bytes(token)
             token = await_session(process, pending, expected, previous=token)
             time.sleep(0.5)

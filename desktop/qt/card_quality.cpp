@@ -20,7 +20,7 @@ CardQuality::CardQuality(QTabWidget *tabs,const QString &backend,const QString &
     : QObject(parent),backend_(backend),database_(database),account_(account),project_(project),log_(log) {
     tabs->addTab(buildConsistency(),"Единообразие");
     tabs->addTab(buildReview(),"Перепроверка");
-    process_ = new QProcess(this);
+    process_ = new OwnedReadProcess(this);
     timeout_ = new QTimer(this);
     timeout_->setSingleShot(true);
     connect(timeout_,&QTimer::timeout,this,[this]{abort("Превышено время проверки");});

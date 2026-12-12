@@ -1,5 +1,7 @@
 //! Actual rendered GUI and joined read-only data startup receipt.
 #include "window.h"
+#include "project_card.h"
+#include "owned_read_process.h"
 #include "build_version.h"
 #include <QApplication>
 #include <QAction>
@@ -50,9 +52,9 @@ bool validateUpdateBootProbe(const QString &database, const QString &receipt, co
 }
 
 void Window::restrictSupervisedSession() {
-    // M10H1 owns only the main read bridge. Other dialogs may launch
-    // additional helpers whose quiescence is not yet a production contract.
-    supervisedSession_ = true;
+    // The audited card helpers are one-shot local read processes only.
+    // The separate network updater dialog remains disabled in this session.
+    OwnedReadProcess::beginSupervised(backend_.program(), backend_.arguments().front());
     if (auto *settings = buttons_.value("settings_button", nullptr)) settings->setEnabled(false);
 }
 
@@ -88,6 +90,43 @@ bool writeApply(const QDir &pending, const QString &nonce) {
     return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
 }
 
+bool auxiliaryReady(Window &window) {
+    for (auto *dialog : window.findChildren<QDialog *>())
+        if (dialog->isVisible()) return false;
+    return OwnedReadProcess::allStopped();
+}
+
+bool exerciseReadOnlyCard(Window &window, const QDir &pending, const QString &nonce) {
+    auto *projects = window.findChild<QTableView *>("projects_table");
+    if (!projects || projects->model()->rowCount() == 0) return false;
+    const auto index = projects->model()->index(0, 1);
+    if (!index.isValid()) return false;
+    projects->scrollTo(index);
+    const auto point = projects->visualRect(index).center();
+    const int initial = OwnedReadProcess::successfulExits();
+    QTest::mouseClick(projects->viewport(), Qt::LeftButton, Qt::NoModifier, point);
+    QTest::mouseDClick(projects->viewport(), Qt::LeftButton, Qt::NoModifier, point);
+    ProjectCard *card = nullptr;
+    if (!await([&] {
+        auto *dialog = window.findChild<QDialog *>("project_card");
+        card = dialog ? static_cast<ProjectCard *>(dialog) : nullptr;
+        return card && card->isVisible() && card->loaded();
+    }) || auxiliaryReady(window)) return false;
+    auto *tabs = card->findChild<QTabWidget *>("card_tabs");
+    if (!tabs) return false;
+    const int beforeMetrics = OwnedReadProcess::successfulExits();
+    tabs->setCurrentIndex(1);
+    if (!await([&] {
+        return OwnedReadProcess::successfulExits() > beforeMetrics && OwnedReadProcess::allStopped();
+    })) return false;
+    card->reject();
+    if (!await([&] { return auxiliaryReady(window) && !window.findChild<QDialog *>("project_card"); }))
+        return false;
+    const int joined = OwnedReadProcess::successfulExits() - initial;
+    return joined >= 2 && publishReceipt(pending.filePath("card-closed.json"),
+        QJsonObject{{"schema",1},{"nonce",nonce},{"successful_readers",joined},{"blocked_while_card_open",true}});
+}
+
 QAction *preparedAction(Window &window, const QDir &pending, const QString &nonce, const QString &offer) {
     if (!QRegularExpression("^[0-9]+\\.[0-9]+\\.[0-9]+$").match(offer).hasMatch()) return nullptr;
     auto *settings = window.findChild<QPushButton *>("settings_button");
@@ -97,6 +136,11 @@ QAction *preparedAction(Window &window, const QDir &pending, const QString &nonc
     auto *action = menu->addAction(QObject::tr("Установить подготовленное обновление %1…").arg(offer));
     action->setObjectName("applyPreparedUpdate");
     QObject::connect(action, &QAction::triggered, &window, [&window, pending, nonce, offer] {
+        if (!auxiliaryReady(window)) {
+            QMessageBox::information(&window, QObject::tr("Обновление FUUL"),
+                QObject::tr("Закройте карточки и дождитесь завершения локальных операций."));
+            return;
+        }
         QMessageBox consent(QMessageBox::Question, QObject::tr("Обновление FUUL"),
             QObject::tr("Установить проверенную версию %1? Программа будет закрыта и запущена снова.").arg(offer),
             QMessageBox::Yes | QMessageBox::No, &window);
@@ -107,9 +151,15 @@ QAction *preparedAction(Window &window, const QDir &pending, const QString &nonc
                 QTest::mouseClick(consent.button(QMessageBox::Yes), Qt::LeftButton);
             });
         }
-        if (consent.exec() != QMessageBox::Yes) return;
-        if (writeApply(pending, nonce)) window.close();
-        else QMessageBox::critical(&window, QObject::tr("Обновление FUUL"),
+        if (consent.exec() != QMessageBox::Yes || !auxiliaryReady(window)) return;
+        if (writeApply(pending, nonce)) {
+            window.setEnabled(false);
+            if (!OwnedReadProcess::beginDrain()) {
+                QApplication::exit(36);
+                return;
+            }
+            window.close();
+        } else QMessageBox::critical(&window, QObject::tr("Обновление FUUL"),
                                    QObject::tr("Не удалось передать запрос установщику."));
     });
     settings->setEnabled(true);
@@ -127,11 +177,16 @@ bool liveSession(Window &window, const QString &receipt, const QString &nonce, Q
     if (!offer.isEmpty() && !action) return false;
     window.setEnabled(true);
     QTimer close;
-    bool testTriggered = false;
+    bool testTriggered = false, cardTestTriggered = false;
     QObject::connect(&close, &QTimer::timeout, &window, [&] {
         // Explicit disposable CI tickets; never an arbitrary path or PID.
         if (ticketMatches(pending.filePath("test-close"), nonce)) window.close();
-        else if (action && !testTriggered && ticketMatches(pending.filePath("test-update"), nonce)) {
+        else if (!cardTestTriggered && ticketMatches(pending.filePath("test-card"), nonce)) {
+            cardTestTriggered = true;
+            close.stop();
+            if (!exerciseReadOnlyCard(window, pending, nonce)) QApplication::exit(36);
+            else close.start(100);
+        } else if (action && !testTriggered && ticketMatches(pending.filePath("test-update"), nonce)) {
             testTriggered = true;
             action->trigger();
         }
@@ -169,6 +224,11 @@ int runUpdateBootProbe(Window &window, const QString &database, const QString &r
     if (live && ready) ready = liveSession(window, receipt, nonce, result, offer);
     // No receipt if the reader failed to exit cleanly. The launcher retains
     // its pending marker and cannot initiate a potentially unsafe rollback.
+    window.setEnabled(false);
+    if (live && !OwnedReadProcess::beginDrain()) {
+        std::fputs("HOLD: auxiliary read process quiescence not proved\n", stderr);
+        return 36;
+    }
     if (!window.shutdownReaderForHealth()) {
         std::fputs("HOLD: native reader did not exit normally\n", stderr);
         return 33;
