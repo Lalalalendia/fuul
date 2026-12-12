@@ -15,6 +15,8 @@ int main(int argc, char **argv) {
     parser.addOption({"fixture-write", "Enable the disposable fixture-only write gate"});
     parser.addOption({"update-backend", "Explicit absolute local updater candidate bridge", "path"});
     parser.addOption({"update-reference-test", "Exercise integrated updater in an isolated read-only GUI", "output"});
+    parser.addOption({"update-health-probe", "Disposable installed GUI startup receipt", "path"});
+    parser.addOption({"update-health-nonce", "One-time startup nonce", "nonce"});
     parser.addOption({"reference-test", "Run real offline GUI fixture interactions", "output"});
     parser.addOption({"card-reference-test", "Run real offline project card interactions", "output"});
     parser.addOption({"card-write-test", "Exercise source-copy saving on a disposable profile", "output"});
@@ -35,6 +37,11 @@ int main(int argc, char **argv) {
             || !window.configureUpdateEntry(updater.canonicalFilePath())) return 2;
     }
     window.show();
+    if (parser.isSet("update-health-probe")) {
+        if (!parser.isSet("update-backend") || parser.isSet("fixture-write")) return 2;
+        return runUpdateBootProbe(window, db.canonicalFilePath(), parser.value("update-health-probe"),
+                                  parser.value("update-health-nonce"));
+    }
     if (parser.isSet("update-reference-test")) {
         const auto output = parser.value("update-reference-test");
         if (!parser.isSet("update-backend") || parser.isSet("fixture-write") || !QDir::isAbsolutePath(output)) return 2;

@@ -3,6 +3,7 @@
 mod archive;
 mod bridge;
 mod controller;
+mod installed_lab;
 mod manifest;
 mod release_lab;
 mod transaction;
@@ -13,6 +14,7 @@ mod trust;
 pub use archive::{stage, StagedUpdate};
 pub use bridge::run_desktop_bridge;
 pub use controller::{UpdateController, UpdateStatus};
+pub use installed_lab::run_installed_lab;
 pub use manifest::{Platform, Version};
 pub use release_lab::verify_offline_release;
 pub use transaction::{FixtureInstall, Recovery};

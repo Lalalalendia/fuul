@@ -1,0 +1,145 @@
+"""Install/update two real native Qt FUUL generations in an isolated root.
+
+Windows bundles actual Qt DLLs/plugins, Linux uses the system Qt SDK runtime.
+Both generations use the current actual Rust read-only bridge and update bridge.
+No private key, release asset, profile or database is uploaded.
+"""
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+
+from prepare_release import ROOT, digest, public_der
+from release_probe import run
+
+SUFFIX = ".exe" if os.name == "nt" else ""
+PLATFORM = "windows-x64" if os.name == "nt" else "linux-x64"
+BUILD = ROOT / "desktop-build"
+GUI = BUILD / ("Release" if os.name == "nt" else "") / f"fuul-desktop{SUFFIX}"
+RUST = ROOT / "rust/target/debug"
+
+
+def bundle(directory):
+    directory.mkdir()
+    target = directory / f"fuul{SUFFIX}"
+    shutil.copy2(GUI, target)
+    for name in ("desktop_read_bridge", "fuul_update_bridge"):
+        shutil.copy2(RUST / f"{name}{SUFFIX}", directory / f"{name}{SUFFIX}")
+    if os.name == "nt":
+        deploy = Path(os.environ["QT_SDK"]) / "bin/windeployqt.exe"
+        run([deploy, "--release", "--no-translations", "--no-compiler-runtime", target], timeout=180)
+        assert (directory / "Qt6Widgets.dll").is_file()
+        assert (directory / "platforms/qwindows.dll").is_file()
+
+
+def package(directory, release, private, public, commit, version, previous):
+    return json.loads(run([
+        sys.executable, ROOT / "tools/migration/update/prepare_release.py",
+        "--bundle", directory, "--out", release, "--private-key", private,
+        "--public-key", public, "--platform", PLATFORM, "--version", version,
+        "--previous", previous, "--commit", commit,
+    ], timeout=240))
+
+
+def seed(root):
+    profile = root / "fuul-native-profile"
+    profile.mkdir()
+    database = profile / "projects.sqlite3"
+    home = root / "home"
+    home.mkdir()
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "src"),
+           "FULL_CYCLE_DATA_DIR": str(profile), "HOME": str(home),
+           "USERPROFILE": str(home), "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+    run([sys.executable, ROOT / "tools/migration/desktop/seed_gui_fixture.py", database], env=env)
+    connection = sqlite3.connect(database)
+    try:
+        connection.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+        assert connection.execute("PRAGMA journal_mode=DELETE").fetchone()[0] == "delete"
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    finally:
+        connection.close()
+    (profile / ".fuul-test-profile").write_bytes(b"disposable\n")
+    return database, env
+
+
+def installed_command(launcher, root, env, op, version=None, ok=True):
+    args = [launcher, "--disposable-installation", root, op]
+    if version is not None:
+        args.append(version)
+    output = run(args, env=env, ok=ok, timeout=300)
+    return json.loads(output) if ok else None
+
+
+def main():
+    commit = run(["git", "rev-parse", "HEAD"]).strip()
+    with tempfile.TemporaryDirectory(prefix="fuul signed Qt installation ") as temp:
+        temp = Path(temp)
+        root = temp / "installation"
+        root.mkdir()
+        (root / ".fuul-install-fixture").write_bytes(b"FUUL disposable installation v1\n")
+        releases = root / "releases"
+        releases.mkdir()
+        key, public = temp / "signing.pem", temp / "public.pem"
+        run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", key])
+        run(["openssl", "pkey", "-in", key, "-pubout", "-out", public])
+        (root / "publisher.raw").write_bytes(public_der(public))
+        old, new = temp / "bundle-v1", temp / "bundle-v2"
+        bundle(old)
+        run(["cmake", "-S", ROOT / "desktop/qt", "-B", BUILD,
+             "-DFUUL_DESKTOP_BUILD_VERSION=0.2.0"])
+        run(["cmake", "--build", BUILD, "--config", "Release", "--parallel", "2"], timeout=240)
+        bundle(new)
+        assert digest(old / f"fuul{SUFFIX}") != digest(new / f"fuul{SUFFIX}")
+        for directory, version, previous in [(old, "0.1.0", "0.0.0"),
+                (new, "0.2.0", "0.1.0"), (old, "0.3.0", "0.2.0")]:
+            # v3 is a validly signed but wrong-build payload: v1's actual
+            # generation-bound receipt cannot satisfy signed v3 identity.
+            print(json.dumps(package(directory, releases / version, key, public,
+                                     commit, version, previous)))
+        database, env = seed(root)
+        before = digest(database)
+        # Keep the actual supervisor outside either installed generation.
+        launcher = root / f"fuul_update_install{SUFFIX}"
+        shutil.copy2(RUST / launcher.name, launcher)
+        for name in ("QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH", "QTDIR"):
+            env.pop(name, None)
+        if os.name == "nt":
+            sdk = (Path(os.environ["QT_SDK"]) / "bin").resolve()
+            env["PATH"] = os.pathsep.join(part for part in env["PATH"].split(os.pathsep)
+                                         if Path(part).resolve() != sdk)
+        else:
+            env["QT_QPA_PLATFORM"] = "offscreen"
+        result = installed_command(launcher, root, env, "install", "0.1.0")
+        assert result["outcome"] == "installed" and result["version"] == "0.1.0"
+        assert installed_command(launcher, root, env, "probe")["version"] == "0.1.0"
+        result = installed_command(launcher, root, env, "update", "0.2.0")
+        assert result["outcome"] == "Confirmed" and result["version"] == "0.2.0"
+        assert installed_command(launcher, root, env, "probe")["version"] == "0.2.0"
+        result = installed_command(launcher, root, env, "update", "0.3.0")
+        assert result["outcome"] == "RolledBack" and result["version"] == "0.2.0"
+        installed_command(launcher, root, env, "update", "0.1.0", ok=False)
+        assert installed_command(launcher, root, env, "probe")["version"] == "0.2.0"
+        assert digest(root / "current" / f"fuul{SUFFIX}") == digest(new / f"fuul{SUFFIX}")
+        assert digest(root / ".fuul-history-0.2.0/previous" / f"fuul{SUFFIX}") == digest(old / f"fuul{SUFFIX}")
+        assert digest(database) == before
+        with sqlite3.connect(database) as check:
+            assert check.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        backups = sorted(database.parent.glob("db_backups/db_m10_*.zip"))
+        assert len(backups) == 3
+        assert not (root / ".fuul-update").exists()
+        # Simulate the durable guard after an uncertain owned process; a
+        # subsequent invocation must not apply/boot even with a free OS lock.
+        pending = root / ".fuul-boot-pending"
+        pending.mkdir()
+        installed_command(launcher, root, env, "probe", ok=False)
+        assert digest(database) == before
+        pending.rmdir()
+        print("PASS signed native Qt v1/v2 install, version-bound render, verified SQLite backup, rollback and persisted floor")
+
+
+if __name__ == "__main__":
+    main()

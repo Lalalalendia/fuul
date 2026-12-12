@@ -8,6 +8,7 @@ use std::path::Path;
 
 mod journal;
 mod layout;
+mod ledger;
 mod recovery;
 
 use journal::Plan;
@@ -16,6 +17,14 @@ pub use layout::FixtureInstall;
 pub use recovery::Recovery;
 
 impl FixtureInstall {
+    pub(super) fn record_initial(&self, version: Version) -> Result<()> {
+        ledger::record_initial(&self.root, version)
+    }
+
+    pub(super) fn installed_version(&self) -> Result<Version> {
+        ledger::installed_version(&self.root)
+    }
+
     /// Record immutable journal evidence before renaming the active tree.
     pub fn prepare(&self, current: Version, package: &VerifiedPackage) -> Result<()> {
         let version = package.offer().version();

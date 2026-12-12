@@ -23,7 +23,7 @@ jobs:
       matrix:
         os: [windows-2022, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -38,7 +38,7 @@ jobs:
           rustup toolchain install 1.100.1 --profile minimal
           cargo +1.100.1 fetch --manifest-path rust/Cargo.toml --locked
           cargo +1.100.1 test --manifest-path rust/Cargo.toml -p fuul-application-core --bin desktop_read_bridge --locked --offline
-          cargo +1.100.1 build --manifest-path rust/Cargo.toml -p fuul-application-core --bin desktop_read_bridge --bin fuul_update_bridge --locked --offline
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml -p fuul-application-core --bin desktop_read_bridge --bin fuul_update_bridge --bin fuul_update_install --locked --offline
       - name: Install Qt Widgets development SDK (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -219,6 +219,14 @@ jobs:
             QT_QPA_PLATFORM=offscreen ./desktop-build/fuul-desktop --backend "$bridge" --database "$root/projects.sqlite3" --fixture-write --card-translation-write-test "$PWD/native-evidence/translation-write"
           fi
           python tools/migration/desktop/check_translation_editor.py "$bridge" "$root" after
+      - name: Signed installed GUI upgrade and rollback with real profile backup
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-evidence/installed-update
+          openssl version
+          python tools/migration/update/installed_probe.py 2>&1 | tee native-evidence/installed-update/receipt.txt
+          grep -F 'PASS signed native Qt v1/v2 install' native-evidence/installed-update/receipt.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

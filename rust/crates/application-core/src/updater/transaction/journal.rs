@@ -50,7 +50,7 @@ fn plan_hash(plan: &Plan) -> Result<String> {
     Ok(digest(&json(plan)?))
 }
 
-fn read_small(path: &Path) -> Result<Vec<u8>> {
+pub(super) fn read_small(path: &Path) -> Result<Vec<u8>> {
     if !ordinary(path)?.is_some_and(|meta| meta.is_file() && meta.len() <= MAX_JOURNAL) {
         return Err("missing or oversized update journal record".into());
     }
@@ -66,7 +66,7 @@ fn read_small(path: &Path) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn publish(directory: &Path, name: &str, data: &[u8]) -> Result<()> {
+pub(super) fn publish(directory: &Path, name: &str, data: &[u8]) -> Result<()> {
     let next = directory.join(format!("{name}.next"));
     let destination = directory.join(name);
     if ordinary(&destination)?.is_some() || ordinary(&next)?.is_some() {

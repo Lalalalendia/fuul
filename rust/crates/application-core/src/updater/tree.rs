@@ -177,3 +177,12 @@ pub(super) fn verify_signed(path: &Path, expected: &[FileSpec]) -> Result<String
     }
     inventory.digest()
 }
+
+
+pub(super) fn file_fingerprint(path: &Path) -> Result<String> {
+    let meta = ordinary(path)?.ok_or("fingerprinted file absent")?;
+    if !meta.is_file() || meta.len() > MAX_INSTALLED {
+        return Err("fingerprinted file outside limits".into());
+    }
+    Ok(file_record(path, String::new(), &meta)?.sha256)
+}

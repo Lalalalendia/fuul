@@ -1,0 +1,112 @@
+//! Generation-bound startup receipt from the actual native Qt application.
+use super::super::manifest::{Platform, Version};
+use super::super::tree::{io, ordinary, sync_dir, Result};
+use super::profile::Profile;
+use ring::rand::{SecureRandom, SystemRandom};
+use serde::Deserialize;
+use std::fs::{self, File};
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Receipt {
+    schema: u8,
+    nonce: String,
+    version: String,
+    ready: bool,
+    reader_closed: bool,
+    accounts: i32,
+    projects: i32,
+}
+
+fn nonce() -> Result<String> {
+    let mut bytes = [0u8; 16];
+    SystemRandom::new().fill(&mut bytes).map_err(|_| "startup nonce unavailable")?;
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+fn executable(directory: &Path, name: &str) -> Result<PathBuf> {
+    let name = if cfg!(windows) { format!("{name}.exe") } else { name.to_owned() };
+    let path = directory.join(name);
+    if !ordinary(&path)?.is_some_and(|meta| meta.is_file() && meta.len() > 0) {
+        return Err("missing installed native executable".into());
+    }
+    Ok(path)
+}
+
+fn wait(child: &mut Child) -> Result<()> {
+    let start = Instant::now();
+    loop {
+        if let Some(status) = child.try_wait().map_err(io)? {
+            return if status.success() {
+                Ok(())
+            } else {
+                Err("HOLD: GUI exit did not prove reader shutdown".into())
+            };
+        }
+        if start.elapsed() >= Duration::from_secs(60) {
+            // Kill only our direct child; uncertain descendants prevent any
+            // automatic tree rename. Keep the durable pending marker.
+            if child.kill().is_ok() {
+                let _ = child.wait();
+            }
+            return Err("HOLD: GUI startup exceeded the time budget".into());
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+}
+
+fn read_receipt(path: &Path, expected_nonce: &str) -> Result<Receipt> {
+    if !ordinary(path)?.is_some_and(|meta| meta.is_file() && meta.len() <= 4096) {
+        return Err("HOLD: startup receipt absent or oversized".into());
+    }
+    let mut bytes = Vec::new();
+    File::open(path).map_err(io)?.take(4097).read_to_end(&mut bytes).map_err(io)?;
+    if bytes.len() > 4096 {
+        return Err("oversized startup receipt".into());
+    }
+    let receipt: Receipt = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
+    if receipt.schema != 1 || receipt.nonce != expected_nonce || !receipt.reader_closed {
+        return Err("HOLD: invalid startup identity or reader shutdown".into());
+    }
+    Ok(receipt)
+}
+
+pub(super) fn probe(root: &Path, directory: &Path, profile: &Profile, version: Version) -> Result<bool> {
+    let platform = Platform::native().ok_or("unsupported installed platform")?;
+    let gui = directory.join(platform.executable());
+    let reader = executable(directory, "desktop_read_bridge")?;
+    let updater = executable(directory, "fuul_update_bridge")?;
+    if !ordinary(&gui)?.is_some_and(|meta| meta.is_file()) {
+        return Err("missing installed FUUL GUI".into());
+    }
+    profile.unchanged()?;
+    let pending = root.join(".fuul-boot-pending");
+    fs::create_dir(&pending).map_err(io)?;
+    sync_dir(root)?;
+    let token = nonce()?;
+    let receipt_path = pending.join("receipt.json");
+    let mut child = Command::new(gui)
+        .arg("--backend").arg(reader)
+        .arg("--database").arg(profile.database())
+        .arg("--update-backend").arg(updater)
+        .arg("--update-health-probe").arg(&receipt_path)
+        .arg("--update-health-nonce").arg(&token)
+        .current_dir(directory)
+        .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
+        .spawn().map_err(io)?;
+    wait(&mut child)?;
+    let receipt = read_receipt(&receipt_path, &token)?;
+    profile.unchanged()?;
+    let healthy = receipt.ready
+        && receipt.accounts > 0
+        && receipt.projects > 0
+        && Version::parse(&receipt.version)? == version;
+    fs::remove_file(receipt_path).map_err(io)?;
+    fs::remove_dir(pending).map_err(io)?;
+    sync_dir(root)?;
+    Ok(healthy)
+}

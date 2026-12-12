@@ -1,0 +1,133 @@
+//! M10G: independently runnable, signed native installation lab.
+//! This is an explicit disposable/read-only root, not production authority.
+use super::archive::stage;
+use super::manifest::Version;
+use super::release_lab::read_offline_package;
+use super::transaction::{FixtureInstall, Recovery};
+use super::tree::{io, is_dir, ordinary, sync_dir, verify_signed, Result};
+use super::trust::VerifiedPackage;
+use serde_json::{json, Value};
+use std::fs;
+use std::path::Path;
+
+mod boot;
+mod profile;
+
+use profile::Profile;
+
+fn release(root: &Path, version: Version, current: Version) -> Result<VerifiedPackage> {
+    let releases = root.join("releases");
+    if !is_dir(&releases)? {
+        return Err("missing fixture releases".into());
+    }
+    let package = read_offline_package(
+        &releases.join(version.to_string()),
+        &root.join("publisher.raw"),
+        current,
+        current,
+    )?;
+    if package.offer().version() != version {
+        return Err("release directory and signed version differ".into());
+    }
+    Ok(package)
+}
+
+fn zero() -> Version {
+    Version::parse("0.0.0").expect("fixed version")
+}
+
+fn verified_current(root: &Path, install: &FixtureInstall) -> Result<Version> {
+    let version = install.installed_version()?;
+    let package = release(root, version, zero())?;
+    verify_signed(&install.current(), &package.offer().artifact().files)?;
+    Ok(version)
+}
+
+fn initial(
+    root: &Path,
+    install: &FixtureInstall,
+    profile: &Profile,
+    version: Version,
+) -> Result<Value> {
+    for name in ["current", "initial.json", "initial.json.next", ".fuul-update"] {
+        if ordinary(&root.join(name))?.is_some() {
+            return Err("fixture installation already exists or is incomplete".into());
+        }
+    }
+    let package = release(root, version, zero())?;
+    profile.backup(root, version)?;
+    let staged = stage(&package, root)?;
+    let current = install.current();
+    fs::rename(staged.directory(), &current).map_err(io)?;
+    sync_dir(root)?;
+    if !boot::probe(root, &current, profile, version)? {
+        return Err("initial executable failed its generation-bound startup; HOLD".into());
+    }
+    verify_signed(&current, &package.offer().artifact().files)?;
+    install.record_initial(version)?;
+    Ok(json!({"outcome":"installed","version":version.to_string(),"production_authority":false}))
+}
+
+fn update(
+    root: &Path,
+    install: &FixtureInstall,
+    profile: &Profile,
+    version: Version,
+) -> Result<Value> {
+    let current = verified_current(root, install)?;
+    if version <= current {
+        return Err("candidate is not newer than the confirmed local version floor".into());
+    }
+    let package = release(root, version, current)?;
+    profile.backup(root, version)?;
+    install.prepare(current, &package)?;
+    install.retain()?;
+    install.activate()?;
+    // Only a completed probe with joined reader permits rollback on a
+    // negative receipt. A crash/timeout leaves the pending marker and HOLD.
+    let healthy = boot::probe(root, &install.current(), profile, version)?;
+    let outcome = install.finish_fixture(|_, _| {
+        if healthy {
+            Ok(())
+        } else {
+            Err("generation startup refused".into())
+        }
+    })?;
+    let actual = verified_current(root, install)?;
+    if outcome == Recovery::RolledBack && !boot::probe(root, &install.current(), profile, actual)? {
+        return Err("retained version failed startup after rollback".into());
+    }
+    profile.unchanged()?;
+    Ok(json!({
+        "outcome": format!("{outcome:?}"),
+        "version":actual.to_string(),
+        "production_authority":false
+    }))
+}
+
+/// Root and profile must already be deliberately marked disposable. The
+/// operator supplies signed releases under fixed local paths; no arbitrary
+/// production executable, database, network URL, or restart authority.
+pub fn run_installed_lab(root: &Path, op: &str, version: Option<Version>) -> Result<Value> {
+    let install = FixtureInstall::open(root)?;
+    let root = root.canonicalize().map_err(io)?;
+    if ordinary(&root.join(".fuul-boot-pending"))?.is_some() {
+        return Err("HOLD: previous startup did not prove process quiescence".into());
+    }
+    let profile = Profile::open(&root)?;
+    if op != "install" {
+        install.recover()?;
+    }
+    match (op, version) {
+        ("install", Some(version)) => initial(&root, &install, &profile, version),
+        ("update", Some(version)) => update(&root, &install, &profile, version),
+        ("probe", None) => {
+            let version = verified_current(&root, &install)?;
+            if !boot::probe(&root, &install.current(), &profile, version)? {
+                return Err("confirmed generation startup refused".into());
+            }
+            Ok(json!({"outcome":"ready","version":version.to_string(),"production_authority":false}))
+        }
+        _ => Err("unsupported disposable installation operation".into()),
+    }
+}
