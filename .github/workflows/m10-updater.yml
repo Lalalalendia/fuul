@@ -4,6 +4,7 @@ on:
     paths:
       - 'rust/crates/application-core/src/updater/**'
       - 'rust/crates/application-core/src/updater.rs'
+      - 'rust/crates/application-core/src/bin/fuul_update_verify.rs'
       - 'rust/crates/application-core/Cargo.toml'
       - 'rust/Cargo.lock'
       - 'tools/migration/update/**'
@@ -13,6 +14,7 @@ on:
     paths:
       - 'rust/crates/application-core/src/updater/**'
       - 'rust/crates/application-core/src/updater.rs'
+      - 'rust/crates/application-core/src/bin/fuul_update_verify.rs'
       - 'rust/crates/application-core/Cargo.toml'
       - 'rust/Cargo.lock'
       - 'tools/migration/update/**'
@@ -32,6 +34,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
       - name: Compile independent native generations and exercise signed updates
         shell: bash
         run: |
@@ -54,6 +59,11 @@ jobs:
           cargo +1.100.1 test --manifest-path rust/Cargo.toml --locked -p fuul-application-core --lib updater:: -- --nocapture 2>&1 | tee update-evidence/unit.txt
           cargo +1.100.1 test --manifest-path rust/Cargo.toml --locked -p fuul-application-core --lib updater::tests::transaction_fixture::real_executable_upgrade_and_rollback -- --ignored --exact --nocapture 2>&1 | tee update-evidence/executables.txt
           cargo +1.100.1 test --manifest-path rust/Cargo.toml --locked -p fuul-application-core --lib updater::tests::transaction_fixture::handoff::real_process_shutdown_and_control_handoff -- --ignored --exact --nocapture 2>&1 | tee update-evidence/handoff.txt
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml --locked -p fuul-application-core --bin fuul_update_verify
+          openssl version
+          python tools/migration/update/release_probe.py 2>&1 | tee update-evidence/release.txt
+          grep -F 'PASS external OpenSSL signed release consumed by actual FUUL transaction' update-evidence/release.txt
+          grep -F 'PASS independent release signer, Rust verifier, wrong keys, tamper, floor and upgrade' update-evidence/release.txt
           grep -F 'PASS real process shutdown and independent control handoff: Confirmed' update-evidence/handoff.txt
           grep -F 'PASS real process shutdown and independent control handoff: RolledBack' update-evidence/handoff.txt
           grep -F 'PASS controller progress and single sealed package claim' update-evidence/unit.txt

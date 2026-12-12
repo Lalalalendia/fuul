@@ -15,12 +15,23 @@ pub enum UpdateStatus {
     Idle,
     Checking,
     Latest,
-    Available { version: Version, bytes: u64 },
-    Downloading { version: Version, done: u64, total: u64 },
+    Available {
+        version: Version,
+        bytes: u64,
+    },
+    Downloading {
+        version: Version,
+        done: u64,
+        total: u64,
+    },
     Cancelling,
     Cancelled,
-    Ready { version: Version },
-    PackageClaimed { version: Version },
+    Ready {
+        version: Version,
+    },
+    PackageClaimed {
+        version: Version,
+    },
     Failed(String),
 }
 
@@ -74,7 +85,8 @@ impl UpdateController {
     /// The public transport still fails closed before network access until
     /// a dedicated FUUL publisher key is approved.
     pub async fn check(&self) -> Result<()> {
-        self.check_with(transport::check(self.current, self.floor)).await
+        self.check_with(transport::check(self.current, self.floor))
+            .await
     }
 
     pub async fn download(&self) -> Result<()> {
@@ -176,7 +188,10 @@ impl UpdateController {
                 }
             }
         });
-        let result = operation.run(fetch(offer, progress)).await.map(Completion::Package);
+        let result = operation
+            .run(fetch(offer, progress))
+            .await
+            .map(Completion::Package);
         operation.complete(result)
     }
 }

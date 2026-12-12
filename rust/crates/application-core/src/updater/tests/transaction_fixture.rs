@@ -288,7 +288,8 @@ fn real_executable_upgrade_and_rollback() {
     }
 }
 
-
 // The handoff test process is the trusted test binary outside current/.
 // No public production API accepts an arbitrary handoff command.
 mod handoff;
+
+mod signed_release;

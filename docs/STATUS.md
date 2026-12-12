@@ -36,7 +36,7 @@
 | Исходный архитектурный checker | FAIL: 19 замечаний |
 | Изучено / реализовано / принято функций | Не рассчитывается до фиксации реестра |
 | Подтверждённый Rust-паритет | M04 lab: 8650 domain states + 14049 watchdog states + 692 marker results на ОС, 4/4 CI PASS; reusable core 2/2 PASS; 6 unit tests + 23391 comparisons per OS; SOURCE-001 typed order + title extraction PASS; PR #5 merged; 31 unit tests PASS after PR #10; offline restore 9/10 checks (Linux/Windows); individually accepted 39399 source comparisons, 17 readonly, 13 snapshot, 22 archive and 845 policy cases per OS; production-функции не приняты |
-| Автообновление FUUL | M10B CI 48991015930 SUCCESS (10 unit groups + real executable fixture per OS, 4 process-death boundaries and 2 outcomes per OS); M10C controller and process handoff candidate, CI NOT RUN; real installed GUI and release channel HOLD |
+| Автообновление FUUL | M10C CI 48996315162 SUCCESS (14 unit groups, executable upgrade/rollback and independent handoff per OS); M10D offline release packaging and independent signature acceptance candidate, CI NOT RUN; installed GUI, publisher root and release channel HOLD |
 | M06 storage | PR #6–#10 merged; offline restore PASS; project-store PR #11 accepted; chapter persistence PR #12 accepted; source binding and automation PR #13 merged (33 unit tests, 97 operations, 9 expected errors, 8 matching tables per OS, [CI](https://github.com/Lalalalendia/fuul/actions/runs/48069025352)); book/document/ready-translation PR #14 merged (66/66 per OS, CI 48076145236); startup lifecycle open |
 
 ## Следующее действие

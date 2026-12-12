@@ -3,6 +3,7 @@
 mod archive;
 mod controller;
 mod manifest;
+mod release_lab;
 mod transaction;
 mod transport;
 mod tree;
@@ -11,6 +12,7 @@ mod trust;
 pub use archive::{stage, StagedUpdate};
 pub use controller::{UpdateController, UpdateStatus};
 pub use manifest::{Platform, Version};
+pub use release_lab::verify_offline_release;
 pub use transaction::{FixtureInstall, Recovery};
 pub use transport::{check, download};
 pub use trust::{VerifiedOffer, VerifiedPackage};
