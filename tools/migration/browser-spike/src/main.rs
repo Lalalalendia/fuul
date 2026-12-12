@@ -1,5 +1,6 @@
 //! BROWSER-01: isolated browser capability probe. No production profiles or remote sites.
 mod comparison;
+mod driver_info;
 mod worker;
 mod publication_fixture;
 mod reader_pilot;
@@ -240,6 +241,7 @@ async fn main() -> Result<()> {
             }
             Ok(())
         }
+        Some("driver-info") => driver_info::report(),
         Some("probe") => timeout(Duration::from_secs(120), probe()).await?,
         Some("compare") => {
             let origin = std::env::args().nth(2).ok_or("missing fixture origin")?;

@@ -21,3 +21,7 @@ Output is a JSON preview with title, text, warning and status. No database or ex
 - Operator manually selects authorized representative public chapters for each source and verifies visible browser behavior, chapter identity, text and completeness against a normal browser and existing FUUL. Record status, warnings, equality and differences; do not record cookies, account credentials or protected text.
 - Profile ownership, driver distribution/licensing, cancellation, process-tree cleanup, real source URL variants, full source catalogue/collection and real Rulate/Boosty DOM acceptance remain blockers to default runtime migration.
 - Keep the existing browser backend until explicit cutover criteria are satisfied. This is a preview, not a released GUI feature.
+
+## Portable acceptance artifact
+
+Once the Windows CI job succeeds, use its fuul-reader-pilot-windows-x64 artifact instead of installing build tools. It contains the exact tested debug binaries, their matched Playwright driver and Node.js runtime, build provenance, licenses/inventory, SHA-256 manifest and run-reader.ps1. Read the included README. Run -VerifyOnly first, then -Url with one authorized public chapter and explicit confirmation. The package is unsigned and for internal acceptance only. It requires installed Chrome and remains subject to license/security review; it is not the final installer or a proof of real-site compatibility. Do not replace working FUUL files.

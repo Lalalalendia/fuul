@@ -8,14 +8,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let url = args.next().ok_or("missing public chapter URL")?;
     let url = url.to_str().ok_or("invalid chapter URL")?;
     if args.next().as_deref() != Some(std::ffi::OsStr::new("--allow-public-read")) {
-        return Err("explicit --allow-public-read required; use only authorized public pages".into());
+        return Err(
+            "explicit --allow-public-read required; use only authorized public pages".into(),
+        );
     }
     if args.next().is_some() {
         return Err("one chapter URL only".into());
     }
     let result = read_public_chapter(&worker, url, "")?;
     let available = result.text().is_some();
-    println!("{}", serde_json::to_string_pretty(&result.into_parser_value())?);
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&result.into_parser_value())?
+    );
     if !available {
         return Err("chapter not confirmed; no text saved and no retry".into());
     }

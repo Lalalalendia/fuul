@@ -49,7 +49,9 @@ fn decode(receipt: Value, url: &str) -> Result<Capture> {
         return Err("reader pilot receipt not confirmed".into());
     }
     let status = receipt["status"].as_u64().ok_or("missing reader status")?;
-    let outcome = receipt["outcome"].as_str().ok_or("missing reader outcome")?;
+    let outcome = receipt["outcome"]
+        .as_str()
+        .ok_or("missing reader outcome")?;
     if (status, outcome) == (200, "ready") {
         let html = receipt["html"]
             .as_str()
@@ -102,8 +104,7 @@ fn read_chapter(
     };
     // A positive source parser result is required before considering even a
     // normal same-chapter continuation. Do not retry failed access.
-    if let Err(error) =
-        fuul_source_core::reader_page::parse(layout.name(), &first.html, title_hint)
+    if let Err(error) = fuul_source_core::reader_page::parse(layout.name(), &first.html, title_hint)
     {
         return Ok(unavailable(error.reason()));
     }

@@ -24,11 +24,7 @@ fn shuba_path(url: &str) -> Option<(&str, &str, &str)> {
     Some((book, stem, extension))
 }
 
-pub fn continuation(
-    layout: &str,
-    url: &str,
-    html: &str,
-) -> Result<Option<String>, &'static str> {
+pub fn continuation(layout: &str, url: &str, html: &str) -> Result<Option<String>, &'static str> {
     // Both 101 layouts own a one-physical-page contract.
     if matches!(layout, "101kanshu" | "101kks") {
         return Ok(None);

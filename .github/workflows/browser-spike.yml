@@ -31,7 +31,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-2022]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -159,6 +159,27 @@ jobs:
           suffix=""
           if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
           python publication_probe.py --worker "target/debug/fuul-browser-spike$suffix" 2>&1 | tee evidence/publication-contracts.txt
+      - name: Assemble and exercise relocatable Windows pilot package
+        if: runner.os == 'Windows' && success()
+        shell: bash
+        working-directory: tools/migration/browser-spike
+        run: |
+          set -euo pipefail
+          python package_windows.py --out portable-pilot 2>&1 | tee evidence/portable-pilot.txt
+      - name: Verify packaged manifest from Windows PowerShell
+        if: runner.os == 'Windows' && success()
+        shell: pwsh
+        working-directory: tools/migration/browser-spike
+        run: |
+          & .\portable-pilot\run-reader.ps1 -VerifyOnly
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: runner.os == 'Windows' && success()
+        with:
+          name: fuul-reader-pilot-windows-x64
+          path: tools/migration/browser-spike/portable-pilot/
+          if-no-files-found: error
+          retention-days: 14
       - name: Diagnose bundled Chromium direct CDP launch (separate non-gating evidence)
         if: always() && runner.os == 'Linux'
         continue-on-error: true
