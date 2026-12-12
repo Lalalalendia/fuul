@@ -11,6 +11,7 @@
 #include <QTabWidget>
 #include <QTimer>
 #include <QHash>
+#include <functional>
 
 class Window final : public QMainWindow {
 public:
@@ -19,6 +20,8 @@ public:
     bool loaded() const { return ready_ && !busy_ && !failed_; }
     bool failed() const { return failed_; }
     bool fixtureWritable() const { return fixtureWritable_; }
+    bool saveSourceCopy(qint64 account, qint64 project, qint64 source, qint64 chapter,
+                        const QString &revision, const QString &text, std::function<void(bool)> done);
 
 private:
     void build();
@@ -61,6 +64,8 @@ private:
     bool failed_ = false;
     bool fixtureMode_ = false;
     bool fixtureWritable_ = false;
+    std::function<void(bool)> sourceEditDone_;
+    QJsonObject sourceEditRequest_;
 };
 
 int runReferenceTest(Window &window, const QString &output);

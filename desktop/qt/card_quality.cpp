@@ -51,6 +51,10 @@ void CardQuality::setSummary(const QJsonObject &counts,qsizetype glossaryTerms) 
 }
 
 void CardQuality::invalidate() {
+    findings_.clear();
+    page_ = 0;
+    render();
+    reviewSummary_->setText("Снимок устарел — перечитайте данные");
     ready_ = false;
     quick_->setEnabled(false);
     termStatus_->setText("Данные карточки недоступны");
