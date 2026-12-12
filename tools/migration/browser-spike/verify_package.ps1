@@ -1,5 +1,6 @@
 param([Parameter(Mandatory=$true)][string]$Package)
 $ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
 $root = (Resolve-Path -LiteralPath $Package).Path
 $launcher = Join-Path $root 'run-reader.ps1'
 $pwsh = (Get-Process -Id $PID).Path

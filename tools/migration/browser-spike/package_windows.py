@@ -22,6 +22,17 @@ WORKER = SPIKE / "target/debug/fuul-browser-spike.exe"
 READER = ROOT / "rust/target/debug/playwright_read_chapter.exe"
 VERSION = "1.65.2"
 NODE = "v26.13.1"
+SUPPLEMENTAL_NOTICES = {
+    ("playwright-rs", "0.22.0"): ("playwright-rs-0.22.0-LICENSE",
+        "https://github.com/padamson/playwright-rust/blob/v0.22.0/LICENSE",
+        "cc8db5128bc8ac7a738c74c57471dfa6bb701f81"),
+    ("playwright-rs-macros", "0.1.2"): ("playwright-rs-0.22.0-LICENSE",
+        "https://github.com/padamson/playwright-rust/blob/v0.22.0/LICENSE",
+        "cc8db5128bc8ac7a738c74c57471dfa6bb701f81"),
+    ("r-efi", "7.2.0"): ("r-efi-7.2.0-AUTHORS",
+        "https://github.com/r-efi/r-efi/blob/v7.2.0/AUTHORS",
+        "d4a0956a0facf1a4ea7f8df94b0910c0a983fc68"),
+}
 
 
 def run(args, *, env=None, cwd=None, timeout=90):
@@ -101,6 +112,21 @@ def collect_notices(out):
             file = (path / package["license_file"]).resolve()
             if file.is_file():
                 files.add(file)
+        supplemental = SUPPLEMENTAL_NOTICES.get((name, version))
+        origin = None
+        if supplemental is not None:
+            filename, url, blob = supplemental
+            notice = SPIKE / "notices" / filename
+            # Verify the exact upstream Git blob, not a generic license template.
+            actual = run(["git", "hash-object", "--no-filters", notice], cwd=ROOT).strip()
+            # Core Git may have converted checkout newlines on Windows. The
+            # upstream texts are normalized to their original LF bytes.
+            if actual != blob:
+                data = notice.read_bytes().replace(b"\r\n", b"\n")
+                header = f"blob {len(data)}\0".encode("ascii")
+                assert hashlib.sha1(header + data).hexdigest() == blob, filename
+            files.add(notice.resolve())
+            origin = {"url": url, "git_blob": blob}
         folder = notices / f"{index:04d}-{name}-{version}"
         copied = []
         if files:
@@ -112,6 +138,7 @@ def collect_notices(out):
         inventory.append({
             "name": name, "version": version, "source": source,
             "license_expression": package.get("license"), "notices": copied,
+            "supplemental_notice": origin,
             "needs_review": not copied or not package.get("license"),
         })
     (out / "licenses/cargo-inventory.json").write_text(
@@ -119,6 +146,7 @@ def collect_notices(out):
     )
     shutil.copy2(ROOT / "rust/crates/source-core/data/LICENSE-unicode.txt",
                  out / "licenses/LICENSE-unicode.txt")
+    shutil.copy2(SPIKE / "notices/README.md", out / "licenses/upstream-notices.md")
     missing = sum(item["needs_review"] for item in inventory)
     print(f"License review inventory: {len(inventory)} resolved packages; {missing} require manual review")
     for item in inventory:
