@@ -23,12 +23,20 @@ GUI = BUILD / ("Release" if os.name == "nt" else "") / f"fuul-desktop{SUFFIX}"
 RUST = ROOT / "rust/target/debug"
 
 
-def bundle(directory):
+def bundle(directory, version):
     directory.mkdir()
     target = directory / f"fuul{SUFFIX}"
     shutil.copy2(GUI, target)
     for name in ("desktop_read_bridge", "fuul_update_bridge"):
         shutil.copy2(RUST / f"{name}{SUFFIX}", directory / f"{name}{SUFFIX}")
+    result = subprocess.run(
+        [str(directory / f"fuul_update_bridge{SUFFIX}"), "--stdio"],
+        input=b'{"protocol":1,"id":1,"op":"status"}\n{"protocol":1,"id":2,"op":"close"}\n',
+        capture_output=True, check=True, timeout=20,
+    )
+    status, closed = map(json.loads, result.stdout.splitlines())
+    assert status["current_version"] == version
+    assert closed["closed"] is True and not status["install_supported"]
     if os.name == "nt":
         deploy = Path(os.environ["QT_SDK"]) / "bin/windeployqt.exe"
         run([deploy, "--release", "--no-translations", "--no-compiler-runtime", target], timeout=180)
@@ -88,11 +96,17 @@ def main():
         run(["openssl", "pkey", "-in", key, "-pubout", "-out", public])
         (root / "publisher.raw").write_bytes(public_der(public))
         old, new = temp / "bundle-v1", temp / "bundle-v2"
-        bundle(old)
+        bundle(old, "0.1.0")
         run(["cmake", "-S", ROOT / "desktop/qt", "-B", BUILD,
              "-DFUUL_DESKTOP_BUILD_VERSION=0.2.0"])
         run(["cmake", "--build", BUILD, "--config", "Release", "--parallel", "2"], timeout=240)
-        bundle(new)
+        # Rebuild the actual Rust update bridge with the same compile-time
+        # product generation. option_env! participates in Cargo invalidation.
+        env = {**os.environ, "FUUL_DESKTOP_BUILD_VERSION": "0.2.0"}
+        run(["cargo", "+1.100.1", "build", "--manifest-path", ROOT / "rust/Cargo.toml",
+             "--locked", "--offline", "-p", "fuul-application-core",
+             "--bin", "fuul_update_bridge"], env=env, timeout=240)
+        bundle(new, "0.2.0")
         assert digest(old / f"fuul{SUFFIX}") != digest(new / f"fuul{SUFFIX}")
         for directory, version, previous in [(old, "0.1.0", "0.0.0"),
                 (new, "0.2.0", "0.1.0"), (old, "0.3.0", "0.2.0")]:
@@ -126,8 +140,11 @@ def main():
         assert digest(root / "current" / f"fuul{SUFFIX}") == digest(new / f"fuul{SUFFIX}")
         assert digest(root / ".fuul-history-0.2.0/previous" / f"fuul{SUFFIX}") == digest(old / f"fuul{SUFFIX}")
         assert digest(database) == before
-        with sqlite3.connect(database) as check:
+        check = sqlite3.connect(database)
+        try:
             assert check.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        finally:
+            check.close()
         backups = sorted(database.parent.glob("db_backups/db_m10_*.zip"))
         assert len(backups) == 3
         assert not (root / ".fuul-update").exists()

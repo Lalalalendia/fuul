@@ -86,7 +86,10 @@ async fn worker(mut receiver: mpsc::Receiver<Work>, current: Version) {
 /// sends no requests. EOF, framing failure and close drop the active future.
 /// Call on the synchronous child-process main thread, never the Qt thread.
 pub fn run_desktop_bridge(mut input: impl BufRead, mut output: impl Write) -> Result<()> {
-    let current = Version::parse(env!("CARGO_PKG_VERSION"))?;
+    // The release build pins the same version into Qt and the Rust bridge.
+    // No runtime caller or JSON request may override the installed identity.
+    let current =
+        Version::parse(option_env!("FUUL_DESKTOP_BUILD_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")))?;
     let (sender, receiver) = mpsc::channel(1);
     let worker = std::thread::Builder::new()
         .name("fuul-update-runtime".into())

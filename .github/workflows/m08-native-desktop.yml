@@ -6,6 +6,8 @@ on:
       - 'desktop/updater-qt/**'
       - 'rust/crates/application-core/src/updater/**'
       - 'rust/crates/application-core/src/bin/fuul_update_bridge.rs'
+      - 'rust/crates/application-core/src/bin/fuul_update_install.rs'
+      - 'tools/migration/update/**'
       - 'rust/crates/application-core/src/bin/desktop_read_bridge.rs'
       - 'rust/crates/application-core/src/bin/desktop_read_bridge/**'
       - 'rust/crates/application-core/src/desktop/**'
