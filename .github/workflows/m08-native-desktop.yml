@@ -78,7 +78,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p native-evidence/update
-          root="$(mktemp -d "$RUNNER_TEMP/fuul-update-integrated-XXXXXXXX")"
+          root="$(mktemp -d "$RUNNER_TEMP/fuul-native-update-integrated-XXXXXXXX")"
           export PYTHONPATH="$PWD/src"
           export FULL_CYCLE_DATA_DIR="$root"
           export HOME="$root/home" USERPROFILE="$root/home"
