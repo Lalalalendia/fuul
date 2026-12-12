@@ -1,8 +1,9 @@
 //! Real read-only SQLite startup and verified backup in a disposable profile.
-use super::super::manifest::Version;
-use super::super::tree::{file_fingerprint, io, is_dir, ordinary, Result};
+use super::super::super::manifest::Version;
+use super::super::super::tree::{file_fingerprint, io, is_dir, ordinary, Result};
 use fuul_storage_core::{archive, snapshot};
 use std::fs::{self, File, OpenOptions};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 pub(super) struct Profile {
@@ -30,18 +31,31 @@ impl Profile {
             return Err("disposable profile absent".into());
         }
         let marker = root.join(".fuul-test-profile");
-        if !ordinary(&marker)?.is_some_and(|meta| meta.is_file() && meta.len() == 11)
-            || fs::read(&marker).map_err(io)? != b"disposable\n"
-        {
+        if !ordinary(&marker)?.is_some_and(|meta| meta.is_file() && meta.len() == 11) {
             return Err("fixture profile marker absent".into());
         }
-        let lease = OpenOptions::new().read(true).write(true).open(marker).map_err(io)?;
+        let mut lease = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(marker)
+            .map_err(io)?;
         lease.try_lock().map_err(|error| error.to_string())?;
+        let mut marker_bytes = Vec::new();
+        (&mut lease)
+            .take(32)
+            .read_to_end(&mut marker_bytes)
+            .map_err(io)?;
+        if marker_bytes != b"disposable\n" {
+            return Err("invalid locked disposable profile marker".into());
+        }
         let database = root.join("projects.sqlite3");
         let initial_hash = file_fingerprint(&database)?;
         no_sidecars(&database)?;
         let discovered = snapshot::discover_databases(&root).map_err(|error| error.to_string())?;
-        if discovered.len() != 1 || discovered[0].0 != "projects.sqlite3" || discovered[0].1 != database {
+        if discovered.len() != 1
+            || discovered[0].0 != "projects.sqlite3"
+            || discovered[0].1 != database
+        {
             return Err("lab accepts only the closed disposable projects database".into());
         }
         Ok(Self {
@@ -82,7 +96,8 @@ impl Profile {
             .map_err(|error| error.to_string())?;
         if report["manifest"]["database_count"].as_u64() != Some(1)
             || !report["cleanup_warning"].is_null()
-            || archive::verify_archive(&target).map_err(|error| error.to_string())? != report["manifest"]
+            || archive::verify_archive(&target).map_err(|error| error.to_string())?
+                != report["manifest"]
         {
             return Err("verified pre-update profile snapshot required".into());
         }

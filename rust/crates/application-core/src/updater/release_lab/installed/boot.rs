@@ -1,11 +1,11 @@
 //! Generation-bound startup receipt from the actual native Qt application.
-use super::super::manifest::{Platform, Version};
-use super::super::tree::{io, ordinary, sync_dir, Result};
+use super::super::super::manifest::{Platform, Version};
+use super::super::super::tree::{io, ordinary, sync_dir, Result};
 use super::profile::Profile;
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::Deserialize;
-use std::fs::{self, File};
-use std::io::Read;
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -24,12 +24,18 @@ struct Receipt {
 
 fn nonce() -> Result<String> {
     let mut bytes = [0u8; 16];
-    SystemRandom::new().fill(&mut bytes).map_err(|_| "startup nonce unavailable")?;
+    SystemRandom::new()
+        .fill(&mut bytes)
+        .map_err(|_| "startup nonce unavailable")?;
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 fn executable(directory: &Path, name: &str) -> Result<PathBuf> {
-    let name = if cfg!(windows) { format!("{name}.exe") } else { name.to_owned() };
+    let name = if cfg!(windows) {
+        format!("{name}.exe")
+    } else {
+        name.to_owned()
+    };
     let path = directory.join(name);
     if !ordinary(&path)?.is_some_and(|meta| meta.is_file() && meta.len() > 0) {
         return Err("missing installed native executable".into());
@@ -44,7 +50,7 @@ fn wait(child: &mut Child) -> Result<()> {
             return if status.success() {
                 Ok(())
             } else {
-                Err("HOLD: GUI exit did not prove reader shutdown".into())
+                Err(format!("HOLD: GUI exit {status} did not prove reader shutdown"))
             };
         }
         if start.elapsed() >= Duration::from_secs(60) {
@@ -64,7 +70,11 @@ fn read_receipt(path: &Path, expected_nonce: &str) -> Result<Receipt> {
         return Err("HOLD: startup receipt absent or oversized".into());
     }
     let mut bytes = Vec::new();
-    File::open(path).map_err(io)?.take(4097).read_to_end(&mut bytes).map_err(io)?;
+    File::open(path)
+        .map_err(io)?
+        .take(4097)
+        .read_to_end(&mut bytes)
+        .map_err(io)?;
     if bytes.len() > 4096 {
         return Err("oversized startup receipt".into());
     }
@@ -75,7 +85,24 @@ fn read_receipt(path: &Path, expected_nonce: &str) -> Result<Receipt> {
     Ok(receipt)
 }
 
-pub(super) fn probe(root: &Path, directory: &Path, profile: &Profile, version: Version) -> Result<bool> {
+fn create_ticket(pending: &Path, token: &str) -> Result<()> {
+    let path = pending.join("admission");
+    let mut ticket = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map_err(io)?;
+    ticket.write_all(token.as_bytes()).map_err(io)?;
+    ticket.sync_all().map_err(io)?;
+    sync_dir(pending)
+}
+
+fn start_gui(
+    directory: &Path,
+    database: &Path,
+    receipt: &Path,
+    token: &str,
+) -> Result<Child> {
     let platform = Platform::native().ok_or("unsupported installed platform")?;
     let gui = directory.join(platform.executable());
     let reader = executable(directory, "desktop_read_bridge")?;
@@ -83,21 +110,39 @@ pub(super) fn probe(root: &Path, directory: &Path, profile: &Profile, version: V
     if !ordinary(&gui)?.is_some_and(|meta| meta.is_file()) {
         return Err("missing installed FUUL GUI".into());
     }
+    Command::new(gui)
+        .arg("--backend")
+        .arg(reader)
+        .arg("--database")
+        .arg(database)
+        .arg("--update-backend")
+        .arg(updater)
+        .arg("--update-health-probe")
+        .arg(receipt)
+        .arg("--update-health-nonce")
+        .arg(token)
+        .current_dir(directory)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .map_err(io)
+}
+
+pub(super) fn probe(
+    root: &Path,
+    directory: &Path,
+    profile: &Profile,
+    version: Version,
+) -> Result<bool> {
     profile.unchanged()?;
     let pending = root.join(".fuul-boot-pending");
     fs::create_dir(&pending).map_err(io)?;
     sync_dir(root)?;
     let token = nonce()?;
+    create_ticket(&pending, &token)?;
     let receipt_path = pending.join("receipt.json");
-    let mut child = Command::new(gui)
-        .arg("--backend").arg(reader)
-        .arg("--database").arg(profile.database())
-        .arg("--update-backend").arg(updater)
-        .arg("--update-health-probe").arg(&receipt_path)
-        .arg("--update-health-nonce").arg(&token)
-        .current_dir(directory)
-        .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
-        .spawn().map_err(io)?;
+    let mut child = start_gui(directory, profile.database(), &receipt_path, &token)?;
     wait(&mut child)?;
     let receipt = read_receipt(&receipt_path, &token)?;
     profile.unchanged()?;
@@ -106,6 +151,7 @@ pub(super) fn probe(root: &Path, directory: &Path, profile: &Profile, version: V
         && receipt.projects > 0
         && Version::parse(&receipt.version)? == version;
     fs::remove_file(receipt_path).map_err(io)?;
+    fs::remove_file(pending.join("admission")).map_err(io)?;
     fs::remove_dir(pending).map_err(io)?;
     sync_dir(root)?;
     Ok(healthy)

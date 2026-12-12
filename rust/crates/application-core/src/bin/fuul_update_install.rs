@@ -12,7 +12,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("absolute disposable root required".into());
     }
     let op = args[2].to_str().ok_or("invalid operation")?;
-    let version = args.get(3).map(|arg| Version::parse(arg.to_str().ok_or("invalid version")?)).transpose()?;
+    let version = args
+        .get(3)
+        .map(|arg| Version::parse(arg.to_str().ok_or("invalid version")?))
+        .transpose()?;
     let receipt = run_installed_lab(root, op, version)?;
     println!("{}", serde_json::to_string(&receipt)?);
     Ok(())

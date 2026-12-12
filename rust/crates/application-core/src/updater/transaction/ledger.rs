@@ -21,7 +21,10 @@ fn history(root: &Path) -> Result<Vec<(Version, journal::Plan)>> {
     for entry in fs::read_dir(root).map_err(io)? {
         let entry = entry.map_err(io)?;
         let name = entry.file_name();
-        let Some(version) = name.to_str().and_then(|name| name.strip_prefix(".fuul-history-")) else {
+        let Some(version) = name
+            .to_str()
+            .and_then(|name| name.strip_prefix(".fuul-history-"))
+        else {
             continue;
         };
         let version = Version::parse(version)?;
@@ -57,15 +60,19 @@ pub(super) fn record_initial(root: &Path, version: Version) -> Result<()> {
 }
 
 pub(super) fn installed_version(root: &Path) -> Result<Version> {
-    let initial: Initial = serde_json::from_slice(&journal::read_small(&root.join("initial.json"))?)
-        .map_err(|error| error.to_string())?;
+    let initial: Initial =
+        serde_json::from_slice(&journal::read_small(&root.join("initial.json"))?)
+            .map_err(|error| error.to_string())?;
     if initial.schema != 1 || !hex(&initial.hash, 64) {
         return Err("invalid initial installation receipt".into());
     }
     let mut version = Version::parse(&initial.version)?;
     let mut hash = initial.hash;
     for (next, plan) in history(root)? {
-        if next <= version || Version::parse(&plan.previous_version)? != version || plan.previous_hash != hash {
+        if next <= version
+            || Version::parse(&plan.previous_version)? != version
+            || plan.previous_hash != hash
+        {
             return Err("discontinuous confirmed update history".into());
         }
         version = next;

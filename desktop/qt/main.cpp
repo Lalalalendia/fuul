@@ -4,6 +4,7 @@
 #include <QCommandLineParser>
 #include <QFileInfo>
 #include <QDir>
+#include <cstdio>
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
@@ -27,6 +28,15 @@ int main(int argc, char **argv) {
     if (!backend.isAbsolute() || !backend.isFile() || !db.isAbsolute() || !db.isFile()) {
         qCritical("Existing absolute backend and database paths are required");
         return 2;
+    }
+    // Validate the supervisor ticket before starting even the read-only
+    // bridge; health mode cannot be used against an unmarked profile.
+    if (parser.isSet("update-health-probe")
+        && (parser.isSet("fixture-write") || !parser.isSet("update-backend")
+            || !validateUpdateBootProbe(db.canonicalFilePath(), parser.value("update-health-probe"),
+                                        parser.value("update-health-nonce")))) {
+        std::fputs("HOLD: invalid installed GUI startup admission\n", stderr);
+        return 32;
     }
     Window window(backend.canonicalFilePath(), db.canonicalFilePath(), parser.isSet("fixture-write"));
     if (parser.isSet("update-backend")) {

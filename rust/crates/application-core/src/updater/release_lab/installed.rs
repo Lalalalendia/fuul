@@ -1,11 +1,11 @@
 //! M10G: independently runnable, signed native installation lab.
 //! This is an explicit disposable/read-only root, not production authority.
-use super::archive::stage;
-use super::manifest::Version;
-use super::release_lab::read_offline_package;
-use super::transaction::{FixtureInstall, Recovery};
-use super::tree::{io, is_dir, ordinary, sync_dir, verify_signed, Result};
-use super::trust::VerifiedPackage;
+use super::super::archive::stage;
+use super::super::manifest::Version;
+use super::offline::read_offline_package;
+use super::super::transaction::{FixtureInstall, Recovery};
+use super::super::tree::{io, is_dir, ordinary, sync_dir, verify_signed, Result};
+use super::super::trust::VerifiedPackage;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::Path;
@@ -49,7 +49,12 @@ fn initial(
     profile: &Profile,
     version: Version,
 ) -> Result<Value> {
-    for name in ["current", "initial.json", "initial.json.next", ".fuul-update"] {
+    for name in [
+        "current",
+        "initial.json",
+        "initial.json.next",
+        ".fuul-update",
+    ] {
         if ordinary(&root.join(name))?.is_some() {
             return Err("fixture installation already exists or is incomplete".into());
         }
@@ -126,7 +131,9 @@ pub fn run_installed_lab(root: &Path, op: &str, version: Option<Version>) -> Res
             if !boot::probe(&root, &install.current(), &profile, version)? {
                 return Err("confirmed generation startup refused".into());
             }
-            Ok(json!({"outcome":"ready","version":version.to_string(),"production_authority":false}))
+            Ok(
+                json!({"outcome":"ready","version":version.to_string(),"production_authority":false}),
+            )
         }
         _ => Err("unsupported disposable installation operation".into()),
     }
