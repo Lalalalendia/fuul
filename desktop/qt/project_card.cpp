@@ -1,4 +1,6 @@
 #include "project_card.h"
+#include "card_quality.h"
+#include "card_log.h"
 #include <QJsonDocument>
 #include <QScreen>
 #include <QShowEvent>
@@ -95,6 +97,8 @@ void ProjectCard::receive(QProcess *proc, quint64 generation, qint64 source) {
 
 void ProjectCard::fail() {
     failed_ = true;
+    qualityPages_->invalidate();
+    cardLog_->record("error","Источник","Ошибка чтения карточки","Данные не удалось загрузить");
     loaded_ = false;
     sourceLoaded_ = false;
     timeout_.stop();

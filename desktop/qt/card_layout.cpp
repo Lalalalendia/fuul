@@ -1,6 +1,8 @@
 #include "project_card.h"
 #include "card_glossary.h"
 #include "card_metrics.h"
+#include "card_quality.h"
+#include "card_log.h"
 #include <QApplication>
 #include <QClipboard>
 #include <QCheckBox>
@@ -86,19 +88,11 @@ void ProjectCard::build() {
     projectRoot->addWidget(progress);
     tabs_->addTab(project, "Проект");
     new CardMetrics(tabs_, backend_, database_, account_, project_, this);
-    for (const QString &title : QStringList{"Глоссарий", "Единообразие", "Перепроверка", "Логи"}) {
-        if (title == "Глоссарий") {
-            glossary_ = new GlossaryPage;
-            tabs_->addTab(glossary_, title);
-            continue;
-        }
-        auto *page = new QWidget;
-        auto *layout = column(page, 4, 8);
-        auto *label = new QLabel(title + " — интерфейс ещё не перенесён");
-        label->setAlignment(Qt::AlignCenter);
-        layout->addWidget(label, 1);
-        tabs_->addTab(page, title);
-    }
+    glossary_ = new GlossaryPage;
+    tabs_->addTab(glossary_, "Глоссарий");
+    cardLog_ = new CardLog;
+    qualityPages_ = new CardQuality(tabs_, backend_, database_, account_, project_, cardLog_, this);
+    tabs_->addTab(cardLog_, "Логи");
     connect(sources_, &QTableWidget::itemSelectionChanged, this, &ProjectCard::chooseSource);
     connect(toc_, &QTableWidget::itemSelectionChanged, this, &ProjectCard::updateSelection);
 }
