@@ -312,7 +312,9 @@ fn live_session(
         offer,
     )?;
     let admission = await_ready(&mut child, &pending.join("ready.json"), &token, version)?;
-    let result = admit_session(child, &pending, &token, profile, version, offer, admission, confirm)?;
+    let result = admit_session(
+        child, &pending, &token, profile, version, offer, admission, confirm,
+    )?;
     clean_session(&pending, root)?;
     Ok(result)
 }

@@ -153,6 +153,33 @@ def provenance(expected_commit):
     return commit, hashlib.sha256(committed_lock).hexdigest()
 
 
+def pinned_publisher(source):
+    """Only the committed literal pin is authority; no environment override."""
+    matches = re.findall(
+        r"(?m)^pub\(super\) const PUBLISHER_KEY: Option<\[u8; 32\]>\s*=\s*(None|Some\(\s*\[\s*[0-9a-fx,\s]+\]\s*\))\s*;",
+        source,
+    )
+    if len(matches) != 1:
+        raise ValueError("unrecognized committed publisher pin")
+    if matches[0] == "None":
+        raise ValueError("HOLD: FUUL publisher key not provisioned")
+    body = matches[0].split("[", 1)[1].split("]", 1)[0].strip()
+    if not re.fullmatch(r"(?:0x[0-9a-f]{2}\s*,\s*){31}0x[0-9a-f]{2}\s*,?", body):
+        raise ValueError("invalid pinned Ed25519 key")
+    return bytes.fromhex("".join(re.findall(r"0x([0-9a-f]{2})", body)))
+
+
+def require_pinned_publisher(raw_public, expected_fingerprint):
+    if not re.fullmatch(r"[a-f0-9]{64}", expected_fingerprint or ""):
+        raise ValueError("independently reviewed public key SHA-256 required")
+    source = run(["git", "show",
+                  "HEAD:rust/crates/application-core/src/updater/trust.rs"], cwd=ROOT)
+    if pinned_publisher(source.decode("utf-8")) != raw_public:
+        raise ValueError("signer is not the committed FUUL publisher")
+    if hashlib.sha256(raw_public).hexdigest() != expected_fingerprint:
+        raise ValueError("publisher fingerprint mismatch")
+
+
 def prepare(args):
     if version(args.version) <= version(args.previous):
         raise ValueError("release version must increase")
@@ -168,6 +195,10 @@ def prepare(args):
             or key.is_relative_to(ROOT) or public.is_relative_to(out)):
         raise ValueError("private key, source bundle and output must be isolated")
     raw_public = public_der(public)
+    if args.require_pinned_publisher:
+        require_pinned_publisher(raw_public, args.publisher_fingerprint)
+    elif args.publisher_fingerprint is not None:
+        raise ValueError("publisher fingerprint requires the pinned-publisher mode")
     if public_der(key, private=True) != raw_public:
         raise ValueError("private key does not match independent public key")
     entries = inventory(bundle)
@@ -204,6 +235,7 @@ def prepare(args):
                       "platform": args.platform, "files": len(files), "bytes": size,
                       "sha256": artifact["sha256"],
                       "public_key_sha256": hashlib.sha256(raw_public).hexdigest(),
+                      "pinned_publisher_checked": args.require_pinned_publisher,
                       "published": False}))
 
 
@@ -217,6 +249,8 @@ def main():
     parser.add_argument("--version", required=True)
     parser.add_argument("--previous", required=True)
     parser.add_argument("--commit", required=True)
+    parser.add_argument("--require-pinned-publisher", action="store_true")
+    parser.add_argument("--publisher-fingerprint")
     prepare(parser.parse_args())
 
 

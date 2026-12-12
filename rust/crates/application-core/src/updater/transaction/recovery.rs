@@ -63,7 +63,11 @@ fn rollback(install: &FixtureInstall, plan: &Plan, layout: &Layout) -> Result<()
     check_restored(install, plan)
 }
 
-pub(super) fn archive(install: &FixtureInstall, plan: &Plan, terminal: Terminal) -> Result<Recovery> {
+pub(super) fn archive(
+    install: &FixtureInstall,
+    plan: &Plan,
+    terminal: Terminal,
+) -> Result<Recovery> {
     let layout = Layout::read(install, plan)?;
     let result = match terminal {
         Terminal::Confirmed if layout.state() == (true, true, false, false) => {

@@ -8,6 +8,7 @@ import sys
 import tempfile
 
 from prepare_release import ROOT, public_der
+from publisher_probe import exercise as exercise_publisher
 
 
 def run(args, env=None, ok=True, timeout=180):
@@ -57,6 +58,7 @@ def main():
                    "--bundle", bundle, "--out", release, "--private-key", key,
                    "--public-key", public_pem, "--platform", platform,
                    "--version", "0.2.0", "--previous", "0.1.0", "--commit", commit]
+        exercise_publisher(root, key, public_pem, other, other_public, command, run)
         print(run(command).strip())
         # Release contains only the four assets, never private/public key files.
         manifest = json.loads((release / "latest.json").read_bytes())
