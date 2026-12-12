@@ -354,8 +354,12 @@ dependencies = [
  "fuul-source-core",
  "fuul-storage-core",
  "reqwest",
+ "ring",
+ "serde",
  "serde_json",
+ "sha2",
  "tokio",
+ "zip",
 ]
 
 [[package]]
