@@ -79,7 +79,7 @@ impl CandidateWorker {
         layout: SourceLayout,
         chapter: u32,
     ) -> Result<ChapterRead> {
-        if !(1..=14).contains(&chapter) {
+        if !(1..=15).contains(&chapter) {
             return Err("invalid source fixture chapter".into());
         }
         let receipt = self.exchange(json!({

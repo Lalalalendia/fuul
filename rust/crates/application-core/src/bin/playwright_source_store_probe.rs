@@ -30,7 +30,8 @@ fn check_source(
     assert_eq!(after[5]["chapter_index"], 9);
     assert_eq!(
         after[5]["source_text"],
-        "\u{957f}\u{7bc7}\u{6b63}\u{6587}\u{3002}".repeat(4096)
+        "\u{957f}\u{7bc7}\u{6b63}\u{6587}\u{3002}".repeat(2048)
+            + &"\u{672b}\u{5c3e}\u{6545}\u{4e8b}\u{3002}".repeat(2048)
     );
     assert_eq!(after[5]["text_len"], 20480);
 

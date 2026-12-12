@@ -2,10 +2,12 @@
 //! No fetching, credentials, browser decisions or database access.
 mod profile;
 mod text;
+mod toc;
 
 use crate::html_dom::Fragment;
 use crate::text_whitespace::trim;
 pub use text::clean_for_domain;
+pub use toc::{parse_toc, TocEntry, TocError};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReaderPage {
@@ -113,7 +115,11 @@ mod tests {
             Err(ReaderError::Verification)
         );
         assert_eq!(
-            parse("69shuba", "<div class='txtnav'><p class='ad'>ad</p></div>", ""),
+            parse(
+                "69shuba",
+                "<div class='txtnav'><p class='ad'>ad</p></div>",
+                ""
+            ),
             Err(ReaderError::Empty)
         );
     }

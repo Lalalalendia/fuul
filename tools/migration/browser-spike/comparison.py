@@ -102,7 +102,9 @@ def source_fixture(path):
     if chapter == "8":
         return 200, title + "<p>Other page content</p>"
     if chapter == "9":
-        long_text = "\u957f\u7bc7\u6b63\u6587\u3002" * 4096
+        # Equal length, deliberately different halves: independent of the
+        # reference's whole-body duplicate detection.
+        long_text = "\u957f\u7bc7\u6b63\u6587\u3002" * 2048 + "\u672b\u5c3e\u6545\u4e8b\u3002" * 2048
         return 200, title + f"<div {attr}>{long_text}</div>"
     if chapter == "10":
         heading = "第十章 静夜"
@@ -130,6 +132,9 @@ def source_fixture(path):
         return 200, title + f'<h1>第十三章</h1><div {attr}><p>他看见广告，继续走。</p></div>'
     if chapter == "14":
         return 200, title + f'<h1>第十四章</h1><div {attr}><p class="ad">仅广告。</p><p>下一章</p></div>'
+    if chapter == "15":
+        duplicated = "\u957f\u7bc7\u6b63\u6587\u3002" * 4096
+        return 200, title + f"<div {attr}>{duplicated}</div>"
     return None
 
 

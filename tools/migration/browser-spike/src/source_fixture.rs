@@ -11,7 +11,7 @@ pub(super) async fn collect(page: &Page, origin: &str, request: &Value) -> Resul
         "101kanshu" | "101kks" => &["#txtcontent"],
         _ => return Err("unknown source fixture layout".into()),
     };
-    let chapter = request["chapter"].as_u64().filter(|n| (1..=14).contains(n))
+    let chapter = request["chapter"].as_u64().filter(|n| (1..=15).contains(n))
         .ok_or("unknown source fixture chapter")?;
     let url = format!("{origin}/source/{site}/{chapter}");
     let response = page.goto(&url, Some(GotoOptions::new().wait_until(WaitUntil::DomContentLoaded)))

@@ -106,7 +106,13 @@ pub(super) fn title(dom: &Fragment, rules: &Rules) -> String {
 
 pub(super) fn container(dom: &Fragment, rules: &Rules) -> Result<usize, bool> {
     let selectors: &[&str] = if rules.shuba {
-        &[".txtnav", "#txtcontent", ".content", ".page-content", ".con"]
+        &[
+            ".txtnav",
+            "#txtcontent",
+            ".content",
+            ".page-content",
+            ".con",
+        ]
     } else {
         &["#txtcontent"]
     };

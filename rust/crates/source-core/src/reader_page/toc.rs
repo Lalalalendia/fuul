@@ -1,0 +1,208 @@
+//! Read-only TOC candidate for known chapter URL shapes. No fetching or writes.
+use crate::html_dom::{Fragment, Kind};
+use crate::text_whitespace::trim;
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TocEntry {
+    pub title: String,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TocError {
+    Unsupported,
+    Verification,
+    Empty,
+    ForeignChapter,
+    ConflictingTitle,
+    Limit,
+}
+
+fn digits(value: &str) -> bool {
+    !value.is_empty() && value.len() <= 20 && value.bytes().all(|b| b.is_ascii_digit())
+}
+
+fn origin(layout: &str) -> Option<&'static str> {
+    match layout {
+        "69shuba" => Some("https://www.69shuba.com"),
+        "101kanshu" => Some("https://101kanshu.com"),
+        "101kks" => Some("https://101kks.com"),
+        _ => None,
+    }
+}
+
+// Intentionally limited to reviewed absolute or root-relative chapter links.
+// A cross-book or foreign chapter link cannot be merged into this catalogue.
+fn chapter_url(href: &str, host: &str, book: &str) -> Result<Option<String>, TocError> {
+    let path = if let Some(path) = href.strip_prefix(host) {
+        path
+    } else if href.starts_with('/') && !href.starts_with("//") {
+        href
+    } else if href.contains("/txt/") {
+        return Err(TocError::ForeignChapter);
+    } else {
+        return Ok(None);
+    };
+    let Some(rest) = path.strip_prefix("/txt/") else {
+        return Ok(None);
+    };
+    let (book_id, file) = rest.split_once('/').ok_or(TocError::Unsupported)?;
+    let id = file
+        .strip_suffix(".html")
+        .or_else(|| file.strip_suffix(".htm"))
+        .ok_or(TocError::Unsupported)?;
+    if book_id != book {
+        return Err(TocError::ForeignChapter);
+    }
+    if !digits(id) {
+        return Err(TocError::Unsupported);
+    }
+    Ok(Some(format!("{host}{path}")))
+}
+
+fn li_has_number(dom: &Fragment, id: usize) -> bool {
+    let Some(li) = dom.parent_named(id, |tag| tag == "li") else {
+        return false;
+    };
+    matches!(&dom.nodes[li].kind, Kind::Tag(_, attrs, _) if attrs.contains_key("data-num"))
+}
+
+fn inside_qustime(dom: &Fragment, id: usize) -> bool {
+    let mut parent = dom.nodes[id].parent;
+    while let Some(node) = parent {
+        if let Kind::Tag(_, attrs, _) = &dom.nodes[node].kind {
+            if attrs
+                .get("class")
+                .is_some_and(|s| s.split_whitespace().any(|c| c == "qustime"))
+            {
+                return dom.parent_named(id, |tag| tag == "li").is_some();
+            }
+        }
+        parent = dom.nodes[node].parent;
+    }
+    false
+}
+
+fn eligible(dom: &Fragment, id: usize, layout: &str, pass: usize) -> bool {
+    match layout {
+        "69shuba" if pass == 0 => li_has_number(dom, id),
+        "69shuba" => inside_qustime(dom, id),
+        "101kanshu" if pass == 0 => dom.parent_named(id, |tag| tag == "li").is_some(),
+        _ => true,
+    }
+}
+
+fn collect(
+    dom: &Fragment,
+    layout: &str,
+    book: &str,
+    host: &str,
+    pass: usize,
+    limit: usize,
+) -> Result<Vec<TocEntry>, TocError> {
+    let mut rows = Vec::new();
+    let mut seen: BTreeMap<String, String> = BTreeMap::new();
+    for id in dom.order(dom.root()) {
+        let Kind::Tag(tag, attrs, _) = &dom.nodes[id].kind else {
+            continue;
+        };
+        if tag != "a" || !eligible(dom, id, layout, pass) {
+            continue;
+        }
+        let Some(href) = attrs.get("href") else {
+            continue;
+        };
+        let Some(url) = chapter_url(trim(href), host, book)? else {
+            continue;
+        };
+        let title = dom.text(id, " ");
+        if title.is_empty() {
+            return Err(TocError::Unsupported);
+        }
+        if let Some(previous) = seen.get(&url) {
+            if previous != &title {
+                return Err(TocError::ConflictingTitle);
+            }
+            continue;
+        }
+        if rows.len() == limit {
+            return Err(TocError::Limit);
+        }
+        seen.insert(url.clone(), title.clone());
+        rows.push(TocEntry { title, url });
+    }
+    Ok(rows)
+}
+
+/// Preserve DOM order and repeated titles at distinct chapter URLs. Refuse an
+/// empty, conflicting, cross-book or truncated catalogue; never interpret an
+/// empty observation as deletion of previously saved chapters.
+pub fn parse_toc(
+    layout: &str,
+    book: &str,
+    html: &str,
+    limit: usize,
+) -> Result<Vec<TocEntry>, TocError> {
+    let host = origin(layout).ok_or(TocError::Unsupported)?;
+    if !digits(book) || limit == 0 || limit > 5000 {
+        return Err(TocError::Limit);
+    }
+    let dom = Fragment::new(html);
+    if let Some(node) = dom.first(dom.root(), &["title"]) {
+        let title = dom.text(node, " ").to_lowercase();
+        if title.contains("access verification required")
+            || title.contains("just a moment")
+            || title.contains("verify you are human")
+        {
+            return Err(TocError::Verification);
+        }
+    }
+    for pass in 0..2 {
+        let rows = collect(&dom, layout, book, host, pass, limit)?;
+        if !rows.is_empty() {
+            return Ok(rows);
+        }
+    }
+    Err(TocError::Empty)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_toc, TocError};
+
+    #[test]
+    fn distinct_urls_keep_equal_titles_and_original_order() {
+        let html = concat!(
+            "<ul><li><a href='/txt/123/9.html'>Same</a></li>",
+            "<li><a href='/txt/123/2.html'>Same</a></li>",
+            "<li><a href='/txt/123/9.html'>Same</a></li></ul>"
+        );
+        let rows = parse_toc("101kanshu", "123", html, 10).unwrap();
+        assert_eq!(rows.len(), 2);
+        assert!(rows[0].url.ends_with("/9.html"));
+        assert!(rows[1].url.ends_with("/2.html"));
+        assert_eq!(rows[0].title, rows[1].title);
+        assert_eq!(
+            parse_toc("101kanshu", "123", html, 1),
+            Err(TocError::Limit)
+        );
+    }
+
+    #[test]
+    fn never_accept_unconfirmed_or_cross_book_catalogue() {
+        let html = "<a href='/txt/124/2.html'>Other book</a>";
+        assert_eq!(
+            parse_toc("101kks", "123", html, 10),
+            Err(TocError::ForeignChapter)
+        );
+        assert_eq!(
+            parse_toc("101kks", "123", "<title>Just a moment</title>", 10),
+            Err(TocError::Verification)
+        );
+        assert_eq!(
+            parse_toc("101kks", "123", "<p>No catalogue</p>", 10),
+            Err(TocError::Empty)
+        );
+    }
+}

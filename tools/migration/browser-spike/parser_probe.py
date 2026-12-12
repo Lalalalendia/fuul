@@ -23,10 +23,12 @@ def reference_cases():
         11: "甲 乙\n丙\n丁。\n戊。",
         12: "第一段。\n第二段。",
         13: "他看见广告，继续走。",
+        9: "\u957f\u7bc7\u6b63\u6587\u3002" * 2048 + "\u672b\u5c3e\u6545\u4e8b\u3002" * 2048,
+        15: "\u957f\u7bc7\u6b63\u6587\u3002" * 2048,
     }
     cases = []
     for site in SITES:
-        for chapter in range(10, 15):
+        for chapter in range(9, 16):
             status, html = source_fixture(f"/source/{site}/{chapter}")
             assert status == 200
             request = {"op":"source_parse", "site":site, "chapter":chapter}

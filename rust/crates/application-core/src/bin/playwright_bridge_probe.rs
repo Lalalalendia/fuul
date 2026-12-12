@@ -14,7 +14,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let count = cases.len();
     let mut client = CandidateWorker::launch(&worker, origin)?;
     for (index, [request, expected]) in cases.into_iter().enumerate() {
-        let observed = if matches!(request["op"].as_str(), Some("source_chapter" | "source_parse")) {
+        let observed = if matches!(
+            request["op"].as_str(),
+            Some("source_chapter" | "source_parse")
+        ) {
             let layout = SourceLayout::from_name(request["site"].as_str().ok_or("missing site")?)
                 .ok_or("invalid fixture source")?;
             let chapter = u32::try_from(request["chapter"].as_u64().ok_or("missing chapter")?)?;

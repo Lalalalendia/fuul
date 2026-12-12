@@ -10,6 +10,7 @@ on:
       - 'rust/crates/storage-core/src/project_store/chapter_ops.rs'
       - 'rust/crates/source-core/src/reader_page/**'
       - 'rust/crates/source-core/src/reader_page.rs'
+      - 'rust/crates/source-core/src/bin/reader_toc_probe.rs'
       - 'rust/crates/source-core/src/lib.rs'
       - 'tools/migration/requirements-reviewed.txt'
       - 'rust/Cargo.lock'
@@ -89,11 +90,13 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
           python comparison.py --binary "target/debug/fuul-browser-spike$suffix" --out evidence/compare-1.65.2.json
       - name: Build and test the application-core browser client
+        id: core_build
         shell: bash
         run: |
           set -euo pipefail
           cargo +1.100.1 test --manifest-path rust/Cargo.toml --locked -p fuul-application-core browser_runtime::playwright_candidate 2>&1 | tee tools/migration/browser-spike/evidence/core-client-tests.txt
           cargo +1.100.1 build --manifest-path rust/Cargo.toml --locked -p fuul-application-core --bin playwright_bridge_probe --bin playwright_source_store_probe
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml --locked -p fuul-source-core --bin reader_toc_probe
       - name: Exercise application-core to browser-worker protocol
         shell: bash
         working-directory: tools/migration/browser-spike
@@ -112,6 +115,7 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
           python storage_probe.py --binary "../../../rust/target/debug/playwright_source_store_probe$suffix" --worker "target/debug/fuul-browser-spike$suffix" 2>&1 | tee evidence/source-storage.txt
       - name: Compare reader cleanup against the frozen Python parser
+        if: always() && steps.core_build.outcome == 'success'
         shell: bash
         working-directory: tools/migration/browser-spike
         run: |
@@ -119,6 +123,16 @@ jobs:
           suffix=""
           if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
           python parser_probe.py --binary "../../../rust/target/debug/playwright_bridge_probe$suffix" --worker "target/debug/fuul-browser-spike$suffix" 2>&1 | tee evidence/source-parser.txt
+      - name: Compare offline TOC extraction with Python profiles
+        if: always() && steps.core_build.outcome == 'success'
+        shell: bash
+        working-directory: tools/migration/browser-spike
+        run: |
+          set -euo pipefail
+          python -m pip install -r ../requirements-reviewed.txt
+          suffix=""
+          if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
+          python toc_probe.py --binary "../../../rust/target/debug/reader_toc_probe$suffix" 2>&1 | tee evidence/source-toc.txt
       - name: Diagnose bundled Chromium direct CDP launch (separate non-gating evidence)
         if: always() && runner.os == 'Linux'
         continue-on-error: true

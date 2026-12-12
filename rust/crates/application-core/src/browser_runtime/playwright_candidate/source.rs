@@ -116,11 +116,9 @@ mod tests {
         )
         .unwrap();
         assert_eq!(ready.text(), Some("Local chapter"));
-        let denied = ChapterRead::decode(
-            json!({"status":403,"outcome":"denied","html":null}),
-            layout,
-        )
-        .unwrap();
+        let denied =
+            ChapterRead::decode(json!({"status":403,"outcome":"denied","html":null}), layout)
+                .unwrap();
         assert_eq!(denied.text(), None);
         let empty = ChapterRead::decode(
             json!({"status":200,"outcome":"ready","html":"<p>Wrong container</p>"}),

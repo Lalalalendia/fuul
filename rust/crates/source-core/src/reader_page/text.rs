@@ -57,7 +57,11 @@ fn line_whitespace(raw: &str) -> String {
 fn title_key(value: &str) -> String {
     nfkc(value)
         .chars()
-        .filter(|c| !py_space(*c) && !"·•-—–:：,，。.!！?？()（）[]【】<>《》“”\"'".contains(*c) && !matches!(*c, '~' | '\x60'))
+        .filter(|c| {
+            !py_space(*c)
+                && !"·•-—–:：,，。.!！?？()（）[]【】<>《》“”\"'".contains(*c)
+                && !matches!(*c, '~' | '\x60')
+        })
         .flat_map(char::to_lowercase)
         .collect()
 }
@@ -75,7 +79,8 @@ fn similar_title(line: &str, title: &str) -> bool {
 fn strip_leading_title(raw: &str, title: &str) -> String {
     static META: OnceLock<Regex> = OnceLock::new();
     let meta = META.get_or_init(|| {
-        Regex::new(r"(?i)^\s*(\d{4}[-/.]\d{1,2}[-/.]\d{1,2}).{0,20}(作者|author|作\s*者)\s*[:：]").unwrap()
+        Regex::new(r"(?i)^\s*(\d{4}[-/.]\d{1,2}[-/.]\d{1,2}).{0,20}(作者|author|作\s*者)\s*[:：]")
+            .unwrap()
     });
     let key = title_key(title);
     let lines = raw
@@ -94,7 +99,14 @@ fn deduplicate(raw: &str) -> String {
             .chunks_exact(2)
             .all(|pair| trim(pair[0]) == trim(pair[1]))
     {
-        return normalize(&lines.iter().step_by(2).copied().collect::<Vec<_>>().join("\n"));
+        return normalize(
+            &lines
+                .iter()
+                .step_by(2)
+                .copied()
+                .collect::<Vec<_>>()
+                .join("\n"),
+        );
     }
     let norm = normalize(raw);
     let count = norm.chars().count();
@@ -110,11 +122,35 @@ fn deduplicate(raw: &str) -> String {
 
 fn reader_noise(line: &str) -> bool {
     const NAV: &[&str] = &[
-        "上一章", "下一章", "上一节", "下一节", "上一節", "下一節",
-        "上一页", "下一页", "上页", "下页", "上一頁", "下一頁", "上頁", "下頁",
-        "目录", "目錄", "返回目录", "返回目錄", "章节目录", "章節目錄",
-        "加入书签", "加入書籤", "收藏本章", "回到顶部", "回到頂部",
-        "首页", "首頁", "书页", "書頁",
+        "上一章",
+        "下一章",
+        "上一节",
+        "下一节",
+        "上一節",
+        "下一節",
+        "上一页",
+        "下一页",
+        "上页",
+        "下页",
+        "上一頁",
+        "下一頁",
+        "上頁",
+        "下頁",
+        "目录",
+        "目錄",
+        "返回目录",
+        "返回目錄",
+        "章节目录",
+        "章節目錄",
+        "加入书签",
+        "加入書籤",
+        "收藏本章",
+        "回到顶部",
+        "回到頂部",
+        "首页",
+        "首頁",
+        "书页",
+        "書頁",
     ];
     static URL: OnceLock<Regex> = OnceLock::new();
     static SITE: OnceLock<regex::RegexSet> = OnceLock::new();
@@ -140,9 +176,17 @@ fn reader_noise(line: &str) -> bool {
 
 fn promo_tail(line: &str) -> &str {
     const MARKERS: &[&str] = &[
-        "请收藏本站", "請收藏本站", "请记住本站", "請記住本站",
-        "记住本站域名", "記住本站域名", "本书首发", "本書首發",
-        "最新网址", "最新網址", "最新域名",
+        "请收藏本站",
+        "請收藏本站",
+        "请记住本站",
+        "請記住本站",
+        "记住本站域名",
+        "記住本站域名",
+        "本书首发",
+        "本書首發",
+        "最新网址",
+        "最新網址",
+        "最新域名",
     ];
     static DOMAIN: OnceLock<Regex> = OnceLock::new();
     let domain = DOMAIN.get_or_init(|| {
