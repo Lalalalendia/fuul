@@ -183,10 +183,7 @@ mod tests {
         assert!(rows[0].url.ends_with("/9.html"));
         assert!(rows[1].url.ends_with("/2.html"));
         assert_eq!(rows[0].title, rows[1].title);
-        assert_eq!(
-            parse_toc("101kanshu", "123", html, 1),
-            Err(TocError::Limit)
-        );
+        assert_eq!(parse_toc("101kanshu", "123", html, 1), Err(TocError::Limit));
     }
 
     #[test]

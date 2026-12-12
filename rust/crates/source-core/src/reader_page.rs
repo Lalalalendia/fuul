@@ -1,11 +1,15 @@
 //! Offline reader-page extraction for the three source layouts.
 //! No fetching, credentials, browser decisions or database access.
+mod metadata;
+mod pagination;
 mod profile;
 mod text;
 mod toc;
 
 use crate::html_dom::Fragment;
 use crate::text_whitespace::trim;
+pub use metadata::{parse_metadata, BookMetadata};
+pub use pagination::PageSnapshot;
 pub use text::clean_for_domain;
 pub use toc::{parse_toc, TocEntry, TocError};
 
@@ -75,6 +79,39 @@ pub fn parse(layout: &str, html: &str, title_hint: &str) -> Result<ReaderPage, R
     Ok(ReaderPage {
         title: title.to_owned(),
         text: body,
+        warning,
+    })
+}
+
+/// Assemble only complete, already supplied physical pages. There is no
+/// partial-success body when a page is missing, denied, or belongs elsewhere.
+pub fn assemble(
+    layout: &str,
+    url: &str,
+    title_hint: &str,
+    pages: &[PageSnapshot<'_>],
+) -> Result<ReaderPage, &'static str> {
+    pagination::validate(layout, url, pages)?;
+    let rules = profile::get(layout).ok_or("unknown_layout")?;
+    let mut title = String::new();
+    let mut parts = Vec::new();
+    for &(_, _, html) in pages {
+        let page = parse(layout, html, title_hint).map_err(ReaderError::reason)?;
+        if title.is_empty() {
+            title = page.title;
+        }
+        parts.push(page.text);
+    }
+    let text = text::normalize(&parts.join("\n"));
+    let count = text.chars().count();
+    let warning = if count < rules.short_warning {
+        format!("short chapter accepted: {count} < {}", rules.short_warning)
+    } else {
+        String::new()
+    };
+    Ok(ReaderPage {
+        title,
+        text,
         warning,
     })
 }
