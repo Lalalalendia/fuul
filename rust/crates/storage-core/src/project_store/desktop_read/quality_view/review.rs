@@ -71,7 +71,9 @@ pub(super) fn inspect(groups: Groups) -> Result<(usize, Vec<Value>)> {
                 return Err("invalid chapter identity".into());
             }
             let qc = &result[id.to_string()];
-            let issues = qc["issues"].as_array().ok_or("missing quick review result")?;
+            let issues = qc["issues"]
+                .as_array()
+                .ok_or("missing quick review result")?;
             for issue in issues {
                 if findings.len() >= LIMIT_FINDINGS {
                     return Err("quick review exceeds candidate finding limit".into());
