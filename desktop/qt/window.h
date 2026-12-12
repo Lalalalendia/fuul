@@ -17,6 +17,7 @@ class Window final : public QMainWindow {
 public:
     Window(const QString &backend, const QString &database, bool fixtureMode = false);
     ~Window() override;
+    bool configureUpdateEntry(const QString &backend);
     bool loaded() const { return ready_ && !busy_ && !failed_; }
     bool failed() const { return failed_; }
     bool fixtureWritable() const { return fixtureWritable_; }
@@ -73,3 +74,5 @@ private:
 };
 
 int runReferenceTest(Window &window, const QString &output);
+
+int runIntegratedUpdateTest(Window &window, const QString &output);

@@ -13,6 +13,8 @@ int main(int argc, char **argv) {
     parser.addOption({{"b", "backend"}, "Absolute Rust reader executable", "path"});
     parser.addOption({{"d", "database"}, "Existing absolute projects.sqlite3", "path"});
     parser.addOption({"fixture-write", "Enable the disposable fixture-only write gate"});
+    parser.addOption({"update-backend", "Explicit absolute local updater candidate bridge", "path"});
+    parser.addOption({"update-reference-test", "Exercise integrated updater in an isolated read-only GUI", "output"});
     parser.addOption({"reference-test", "Run real offline GUI fixture interactions", "output"});
     parser.addOption({"card-reference-test", "Run real offline project card interactions", "output"});
     parser.addOption({"card-write-test", "Exercise source-copy saving on a disposable profile", "output"});
@@ -25,7 +27,19 @@ int main(int argc, char **argv) {
         return 2;
     }
     Window window(backend.canonicalFilePath(), db.canonicalFilePath(), parser.isSet("fixture-write"));
+    if (parser.isSet("update-backend")) {
+        const QFileInfo updater(parser.value("update-backend"));
+        if (parser.isSet("fixture-write") || !updater.isAbsolute() || !updater.isFile()
+            || updater.canonicalFilePath() == backend.canonicalFilePath()
+            || updater.canonicalFilePath() == db.canonicalFilePath()
+            || !window.configureUpdateEntry(updater.canonicalFilePath())) return 2;
+    }
     window.show();
+    if (parser.isSet("update-reference-test")) {
+        const auto output = parser.value("update-reference-test");
+        if (!parser.isSet("update-backend") || parser.isSet("fixture-write") || !QDir::isAbsolutePath(output)) return 2;
+        return runIntegratedUpdateTest(window, output);
+    }
     if (parser.isSet("reference-test")) {
         const auto output = parser.value("reference-test");
         if (!QDir::isAbsolutePath(output)) return 2;

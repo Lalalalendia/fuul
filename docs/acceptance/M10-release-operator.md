@@ -1,0 +1,42 @@
+# FUUL M10 release and desktop integration
+
+Status: offline candidate tools; NOT an approved production release. The compiled FUUL publisher key is unset. No public release is created or published by this change.
+
+## Offline signing contract
+
+Use an independently reviewed build from a pinned, accepted commit. A release must package the native GUI, Rust bridge, trusted updater/launcher, Qt runtime and any approved browser sidecar/driver as one product generation. User databases, translations, profiles, credentials and settings belong outside the installed binaries. Review actual bundle inventory, provenance, dependency licenses and platform compatibility. No use of the temporary fixture signing key for a real release.
+
+Owner creates an independent Ed25519 keypair on a trusted signing machine (not in Git and not in ChatGPT). Preserve private key in owner-controlled encrypted storage with a recovery policy. Example commands to be executed by the owner, not CI for a production key:
+
+    openssl genpkey -algorithm ED25519 -aes-256-cbc -out /private/fuul-publisher.pem
+    openssl pkey -in /private/fuul-publisher.pem -pubout -out /private/fuul-public.pem
+
+The public key and its fingerprint must be independently reviewed before pinning the raw 32-byte Ed25519 key in FUUL. Never reuse Akula keys. The offline tool expects OpenSSL 3.x, Python 3.13, an explicit reviewed bundle and an empty output destination outside it:
+
+    python tools/migration/update/prepare_release.py --bundle <reviewed_bundle> --out <new_release_dir> --private-key <private_pem> --public-key <independently_reviewed_public_pem> --platform windows-x64 --version 0.2.0 --previous 0.1.0 --commit <exact_checkout_sha>
+
+The version numbers are examples, not an authorized tag. The signer may prompt locally for a password. Do not pass passwords on command lines, log secrets, or upload private keys. The tool creates exactly four assets (ZIP, ZIP.sig, latest.json, latest.json.sig), not a GitHub Release. If packaging stops, do not publish partial output; inspect and use a new directory. It supports a single platform per invocation; combined multi-platform manifest and publication policy require a separately reviewed extension. Do not overwrite an existing version/tag. A signature is not an Authenticode certificate.
+
+Export the independently reviewed raw public key for the verifier using the final 32 bytes of standard Ed25519 SubjectPublicKeyInfo DER after checking its exact 12-byte prefix 302a300506032b6570032100. The packager's public_der() validates this format. The verifier is built with:
+
+    cargo +1.100.1 build --manifest-path rust/Cargo.toml --locked -p fuul-application-core --bin fuul_update_verify
+
+    fuul_update_verify --offline-preview <release_dir> <public_key_raw> 0.1.0 0.1.0 <existing_disposable_stage_parent>
+
+The Rust CLI verifies exact signatures/size/digests, stages to a new child and reports a receipt. It cannot authorize production installation with a caller-provided key. Use no working profile.
+
+## Native Qt contract (M08 and M10 integration)
+
+Reviewed M08 #130 head e380f96999ea8b89af451513475933a59f5915cb: desktop/qt/main.cpp opens the GUI with absolute backend/database; window.h owns QProcess and a QTimer; Rust src/bin/desktop_read_bridge.rs processes JSONL. It is not yet a final installed product.
+
+Keep the original Python-layout equivalence. Add an update entry in the existing application settings/help area only after reviewing the original layout; no redesign of book/project tables. Rust UpdateController owns state and verified offer/package, not Qt. Run async transport on a dedicated Rust worker runtime. Expose status snapshots (Idle/Checking/Latest/Available/Downloading/Cancelling/Cancelled/Ready/PackageClaimed/Failed) and fixed check/download/cancel/discard requests through the local bridge. A ready package must remain in Rust; never serialize raw package or permit arbitrary path/URL from Qt. Display update size, version and byte progress. Explicit consent before closing application. Channel unavailable means unavailable, not "latest version".
+
+Install authority needs a stable launcher outside current/, separate trusted root and lock, bounded handoff, joined database/translation/browser workers, verified startup backup and recovery policy. Start the new generation under the supervisor and confirm only after its identity-bound first GUI frame and successful data startup. On failure stop the owned child, restore retained generation and restore data if migration changed it. Do not delete the previous version before proof. Keep production apply disabled until all real installed two-version checks pass. No automatic publication on PR/main push. Protected release environment and immutable tag/version checks, independently held publisher key and signed package provenance remain required before activation.
+
+## CI evidence
+
+M10 matrix runs disposable signing with OpenSSL; consumes it using the actual Rust verifier and real native executable update transaction. It tests failure conditions and source/lock identity. This is not a real FUUL installer, publisher approval or OS signing.
+
+## M10E separate presentation boundary
+
+Candidate process: fuul_update_bridge --stdio. Requests are one UTF-8 JSON object per LF-terminated line, with exactly protocol (1), positive monotonically increasing id (max 2147483647), and op (status/check/download/cancel/discard/close). Replies use the same id, protocol, ok, closed, current_version, channel_ready, install_supported, status object and error (string or null). Check/download may return an accepted in-progress status; poll status until a terminal state. An accepted command is not an installation receipt. Unknown fields/commands, invalid frames or stale IDs terminate the process. No caller-supplied release URL, key, version or path, no serialized package, no install/claim RPC. EOF and close cancel/drop in-flight work. The Qt candidate is built independently in desktop/updater-qt; integrate with the main window only after M08 acceptance. No installation action is enabled in the dialog.

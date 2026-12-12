@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'desktop/qt/**'
+      - 'desktop/updater-qt/**'
+      - 'rust/crates/application-core/src/updater/**'
+      - 'rust/crates/application-core/src/bin/fuul_update_bridge.rs'
       - 'rust/crates/application-core/src/bin/desktop_read_bridge.rs'
       - 'rust/crates/application-core/src/bin/desktop_read_bridge/**'
       - 'rust/crates/application-core/src/desktop/**'
@@ -35,7 +38,7 @@ jobs:
           rustup toolchain install 1.100.1 --profile minimal
           cargo +1.100.1 fetch --manifest-path rust/Cargo.toml --locked
           cargo +1.100.1 test --manifest-path rust/Cargo.toml -p fuul-application-core --bin desktop_read_bridge --locked --offline
-          cargo +1.100.1 build --manifest-path rust/Cargo.toml -p fuul-application-core --bin desktop_read_bridge --locked --offline
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml -p fuul-application-core --bin desktop_read_bridge --bin fuul_update_bridge --locked --offline
       - name: Install Qt Widgets development SDK (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -68,6 +71,29 @@ jobs:
         run: |
           cmake -S desktop/qt -B desktop-build -DCMAKE_BUILD_TYPE=Release
           cmake --build desktop-build --parallel 2
+      - name: Integrated updater in existing settings control and unchanged database
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-evidence/update
+          root="$(mktemp -d "$RUNNER_TEMP/fuul-update-integrated-XXXXXXXX")"
+          export PYTHONPATH="$PWD/src"
+          export FULL_CYCLE_DATA_DIR="$root"
+          export HOME="$root/home" USERPROFILE="$root/home"
+          mkdir -p "$HOME"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python -m pip install -r tools/migration/requirements-reviewed.txt
+          python tools/migration/desktop/seed_gui_fixture.py "$root/projects.sqlite3"
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/update/before.txt
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./desktop-build/Release/fuul-desktop.exe --backend "$PWD/rust/target/debug/desktop_read_bridge.exe" --database "$root/projects.sqlite3" --update-backend "$PWD/rust/target/debug/fuul_update_bridge.exe" --update-reference-test "$PWD/native-evidence/update"
+          else
+            QT_QPA_PLATFORM=offscreen ./desktop-build/fuul-desktop --backend "$PWD/rust/target/debug/desktop_read_bridge" --database "$root/projects.sqlite3" --update-backend "$PWD/rust/target/debug/fuul_update_bridge" --update-reference-test "$PWD/native-evidence/update"
+          fi
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/update/after.txt
+          diff native-evidence/update/before.txt native-evidence/update/after.txt
+          grep -F 'PASS integrated Qt settings update action' native-evidence/update/integration-result.txt
+          grep -F 'PASS real Qt updater dialog' native-evidence/update/result.txt
       - name: Real isolated GUI interaction and read-only database check
         shell: bash
         run: |

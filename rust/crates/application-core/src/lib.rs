@@ -25,6 +25,7 @@ pub mod session_runtime;
 mod session_settings;
 pub mod targeted_repair;
 mod types;
+pub mod updater;
 pub mod worker_dispatch;
 mod worker_effects;
 pub mod worker_lifecycle;
