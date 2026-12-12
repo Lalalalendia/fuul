@@ -95,6 +95,12 @@ pub(super) fn validate(
     if url != first_url || status != 200 {
         return Err("unconfirmed_page");
     }
+    if layout == "69shuba" {
+        let (_, stem, _) = shuba_path(url).ok_or("unsupported_chapter_url")?;
+        if stem.ends_with("_2") {
+            return Err("missing_first_page");
+        }
+    }
     match continuation(layout, url, html)? {
         None if pages.len() == 1 => Ok(()),
         None => Err("unexpected_page"),

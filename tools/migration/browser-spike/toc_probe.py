@@ -111,6 +111,8 @@ def pagination_cases(site):
             case("unconfirmed link", [row(url, body1 + '<a id="next" href="/txt/124/9_2.html">下一页</a>')],
                  {"error": "unconfirmed_continuation"}),
             case("explicit next chapter", [row(url, body1 + neighbour)], reference(single)),
+            {**case("second page alone", [row(second, body2)], {"error": "missing_first_page"}),
+             "url": second},
         ])
     else:
         pages = [row(url, body1 + neighbour)]
