@@ -2,6 +2,10 @@
 #include "window.h"
 #include "build_version.h"
 #include <QApplication>
+#include <QAction>
+#include <QMenu>
+#include <QMessageBox>
+#include <QAbstractButton>
 #include <QDir>
 #include <QSaveFile>
 #include <QFile>
@@ -76,24 +80,68 @@ bool publishReceipt(const QString &path, const QJsonObject &result) {
     return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
 }
 
-bool liveSession(Window &window, const QString &receipt, const QString &nonce, QJsonObject result) {
+bool writeApply(const QDir &pending, const QString &nonce) {
+    const auto path = pending.filePath("apply");
+    if (QFileInfo::exists(path)) return false;
+    QSaveFile file(path);
+    const auto bytes = nonce.toLatin1();
+    return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
+}
+
+QAction *preparedAction(Window &window, const QDir &pending, const QString &nonce, const QString &offer) {
+    if (!QRegularExpression("^[0-9]+\\.[0-9]+\\.[0-9]+$").match(offer).hasMatch()) return nullptr;
+    auto *settings = window.findChild<QPushButton *>("settings_button");
+    if (!settings || !settings->menu()) return nullptr;
+    auto *menu = settings->menu();
+    for (auto *action : menu->actions()) action->setEnabled(false);
+    auto *action = menu->addAction(QObject::tr("Установить подготовленное обновление %1…").arg(offer));
+    action->setObjectName("applyPreparedUpdate");
+    QObject::connect(action, &QAction::triggered, &window, [&window, pending, nonce, offer] {
+        QMessageBox consent(QMessageBox::Question, QObject::tr("Обновление FUUL"),
+            QObject::tr("Установить проверенную версию %1? Программа будет закрыта и запущена снова.").arg(offer),
+            QMessageBox::Yes | QMessageBox::No, &window);
+        consent.setDefaultButton(QMessageBox::No);
+        // Only the nonce-bound disposable CI fixture drives this real dialog.
+        if (ticketMatches(pending.filePath("test-update"), nonce)) {
+            QTimer::singleShot(0, &consent, [&consent] {
+                QTest::mouseClick(consent.button(QMessageBox::Yes), Qt::LeftButton);
+            });
+        }
+        if (consent.exec() != QMessageBox::Yes) return;
+        if (writeApply(pending, nonce)) window.close();
+        else QMessageBox::critical(&window, QObject::tr("Обновление FUUL"),
+                                   QObject::tr("Не удалось передать запрос установщику."));
+    });
+    settings->setEnabled(true);
+    return action;
+}
+
+bool liveSession(Window &window, const QString &receipt, const QString &nonce, QJsonObject result,
+                 const QString &offer) {
     const QDir pending = QFileInfo(receipt).dir();
     window.setEnabled(false);
     if (!publishReceipt(pending.filePath("ready.json"), result)
         || !await([&] { return ticketMatches(pending.filePath("continue"), nonce); })
         || !window.isVisible()) return false;
+    QAction *action = offer.isEmpty() ? nullptr : preparedAction(window, pending, nonce, offer);
+    if (!offer.isEmpty() && !action) return false;
     window.setEnabled(true);
     QTimer close;
+    bool testTriggered = false;
     QObject::connect(&close, &QTimer::timeout, &window, [&] {
-        // Explicit disposable CI close request; never an arbitrary path or PID.
+        // Explicit disposable CI tickets; never an arbitrary path or PID.
         if (ticketMatches(pending.filePath("test-close"), nonce)) window.close();
+        else if (action && !testTriggered && ticketMatches(pending.filePath("test-update"), nonce)) {
+            testTriggered = true;
+            action->trigger();
+        }
     });
     close.start(100);
     return QApplication::exec() == 0;
 }
 }
 
-int runUpdateBootProbe(Window &window, const QString &database, const QString &receipt, const QString &nonce, bool live) {
+int runUpdateBootProbe(Window &window, const QString &database, const QString &receipt, const QString &nonce, bool live, const QString &offer) {
     if (!validateUpdateBootProbe(database, receipt, nonce)) {
         std::fputs("HOLD: disposable boot admission rejected\n", stderr);
         return 32;
@@ -118,7 +166,7 @@ int runUpdateBootProbe(Window &window, const QString &database, const QString &r
     const int projectCount = projects ? projects->model()->rowCount() : 0;
     QJsonObject result{{"schema",1},{"nonce",nonce},{"version",FUUL_DESKTOP_BUILD_VERSION},
         {"ready",ready},{"reader_closed",false},{"accounts",accountCount},{"projects",projectCount}};
-    if (live && ready) ready = liveSession(window, receipt, nonce, result);
+    if (live && ready) ready = liveSession(window, receipt, nonce, result, offer);
     // No receipt if the reader failed to exit cleanly. The launcher retains
     // its pending marker and cannot initiate a potentially unsafe rollback.
     if (!window.shutdownReaderForHealth()) {

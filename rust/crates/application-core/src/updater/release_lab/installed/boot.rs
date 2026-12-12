@@ -105,6 +105,7 @@ fn start_gui(
     receipt: &Path,
     token: &str,
     live: bool,
+    offer: Option<Version>,
 ) -> Result<Child> {
     let platform = Platform::native().ok_or("unsupported installed platform")?;
     let gui = directory.join(platform.executable());
@@ -116,6 +117,9 @@ fn start_gui(
     let mut command = Command::new(gui);
     if live {
         command.arg("--update-health-live");
+    }
+    if let Some(version) = offer {
+        command.arg("--update-health-offer").arg(version.to_string());
     }
     command
         .arg("--backend")
@@ -149,7 +153,7 @@ pub(super) fn probe(
     let token = nonce()?;
     create_ticket(&pending, "admission", &token)?;
     let receipt_path = pending.join("receipt.json");
-    let mut child = start_gui(directory, profile.database(), &receipt_path, &token, false)?;
+    let mut child = start_gui(directory, profile.database(), &receipt_path, &token, false, None)?;
     wait(&mut child)?;
     let receipt = read_receipt(&receipt_path, &token, true)?;
     profile.unchanged()?;
@@ -187,6 +191,64 @@ fn await_ready(child: &mut Child, path: &Path, token: &str, version: Version) ->
     }
 }
 
+fn requested(pending: &Path, token: &str, offered: bool) -> Result<bool> {
+    let path = pending.join("apply");
+    let Some(meta) = ordinary(&path)? else {
+        return Ok(false);
+    };
+    if !offered || !meta.is_file() || meta.len() != 32 {
+        return Err("HOLD: unexpected update request".into());
+    }
+    let mut bytes = Vec::new();
+    File::open(path)
+        .map_err(io)?
+        .take(33)
+        .read_to_end(&mut bytes)
+        .map_err(io)?;
+    if bytes != token.as_bytes() {
+        return Err("HOLD: update request identity mismatch".into());
+    }
+    Ok(true)
+}
+
+fn clean_session(pending: &Path, root: &Path) -> Result<()> {
+    for name in [
+        "admission",
+        "continue",
+        "ready.json",
+        "receipt.json",
+        "test-close",
+        "test-update",
+        "apply",
+    ] {
+        let path = pending.join(name);
+        if ordinary(&path)?.is_some() {
+            fs::remove_file(path).map_err(io)?;
+        }
+    }
+    fs::remove_dir(pending).map_err(io)?;
+    sync_dir(root)
+}
+
+fn finish_session(
+    mut child: Child,
+    pending: &Path,
+    token: &str,
+    profile: &Profile,
+    version: Version,
+    offered: bool,
+) -> Result<bool> {
+    if !child.wait().map_err(io)?.success() {
+        return Err("HOLD: live GUI did not exit normally".into());
+    }
+    let receipt = read_receipt(&pending.join("receipt.json"), token, true)?;
+    if !healthy(&receipt, version)? {
+        return Err("HOLD: live GUI shutdown identity mismatch".into());
+    }
+    profile.unchanged()?;
+    requested(pending, token, offered)
+}
+
 /// Keep the stable install and profile leases owned by the caller until the
 /// same admitted GUI and its sole read bridge have both exited normally.
 pub(super) fn session(
@@ -194,7 +256,8 @@ pub(super) fn session(
     directory: &Path,
     profile: &Profile,
     version: Version,
-) -> Result<()> {
+    offer: Option<Version>,
+) -> Result<bool> {
     profile.unchanged()?;
     let pending = root.join(".fuul-boot-pending");
     fs::create_dir(&pending).map_err(io)?;
@@ -203,24 +266,18 @@ pub(super) fn session(
     create_ticket(&pending, "admission", &token)?;
     let receipt_path = pending.join("receipt.json");
     let ready_path = pending.join("ready.json");
-    let mut child = start_gui(directory, profile.database(), &receipt_path, &token, true)?;
+    let mut child = start_gui(
+        directory,
+        profile.database(),
+        &receipt_path,
+        &token,
+        true,
+        offer,
+    )?;
     await_ready(&mut child, &ready_path, &token, version)?;
     profile.unchanged()?;
     create_ticket(&pending, "continue", &token)?;
-    if !child.wait().map_err(io)?.success() {
-        return Err("HOLD: live GUI did not exit normally".into());
-    }
-    let receipt = read_receipt(&receipt_path, &token, true)?;
-    if !healthy(&receipt, version)? {
-        return Err("HOLD: live GUI shutdown identity mismatch".into());
-    }
-    profile.unchanged()?;
-    for name in ["admission", "continue", "ready.json", "receipt.json", "test-close"] {
-        let path = pending.join(name);
-        if ordinary(&path)?.is_some() {
-            fs::remove_file(path).map_err(io)?;
-        }
-    }
-    fs::remove_dir(pending).map_err(io)?;
-    sync_dir(root)
+    let apply = finish_session(child, &pending, &token, profile, version, offer.is_some())?;
+    clean_session(&pending, root)?;
+    Ok(apply)
 }

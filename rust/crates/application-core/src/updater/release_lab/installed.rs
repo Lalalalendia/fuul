@@ -84,8 +84,19 @@ fn update(
         return Err("candidate is not newer than the confirmed local version floor".into());
     }
     let package = release(root, version, current)?;
+    apply_admitted(root, install, profile, current, &package)
+}
+
+fn apply_admitted(
+    root: &Path,
+    install: &FixtureInstall,
+    profile: &Profile,
+    current: Version,
+    package: &VerifiedPackage,
+) -> Result<Value> {
+    let version = package.offer().version();
     profile.backup(root, version)?;
-    install.prepare(current, &package)?;
+    install.prepare(current, package)?;
     install.retain()?;
     install.activate()?;
     // Only a completed probe with joined reader permits rollback on a
@@ -112,8 +123,34 @@ fn update(
 
 fn run_session(root: &Path, install: &FixtureInstall, profile: &Profile) -> Result<Value> {
     let version = verified_current(root, install)?;
-    boot::session(root, &install.current(), profile, version)?;
-    Ok(json!({"outcome":"session_closed","version":version.to_string(),"production_authority":false}))
+    boot::session(root, &install.current(), profile, version, None)?;
+    Ok(
+        json!({"outcome":"session_closed","version":version.to_string(),"production_authority":false}),
+    )
+}
+
+// Admit the exact signed package before offering it. Keep the sealed package
+// in the supervisor; the GUI never receives an install path or package bytes.
+fn run_prepared(
+    root: &Path,
+    install: &FixtureInstall,
+    profile: &Profile,
+    candidate: Version,
+) -> Result<Value> {
+    let current = verified_current(root, install)?;
+    let package = release(root, candidate, current)?;
+    if !boot::session(root, &install.current(), profile, current, Some(candidate))? {
+        return Ok(
+            json!({"outcome":"unchanged","version":current.to_string(),"production_authority":false}),
+        );
+    }
+    if verified_current(root, install)? != current {
+        return Err("HOLD: confirmed generation changed during the session".into());
+    }
+    let mut result = apply_admitted(root, install, profile, current, &package)?;
+    run_session(root, install, profile)?;
+    result["session_closed"] = json!(true);
+    Ok(result)
 }
 
 /// Root and profile must already be deliberately marked disposable. The
@@ -133,6 +170,7 @@ pub fn run_installed_lab(root: &Path, op: &str, version: Option<Version>) -> Res
         ("install", Some(version)) => initial(&root, &install, &profile, version),
         ("update", Some(version)) => update(&root, &install, &profile, version),
         ("run", None) => run_session(&root, &install, &profile),
+        ("run-update", Some(version)) => run_prepared(&root, &install, &profile, version),
         ("update-run", Some(version)) => {
             let mut result = update(&root, &install, &profile, version)?;
             run_session(&root, &install, &profile)?;

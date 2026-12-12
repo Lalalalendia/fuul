@@ -81,4 +81,4 @@ int runReferenceTest(Window &window, const QString &output);
 int runIntegratedUpdateTest(Window &window, const QString &output);
 
 bool validateUpdateBootProbe(const QString &database, const QString &receipt, const QString &nonce);
-int runUpdateBootProbe(Window &window, const QString &database, const QString &receipt, const QString &nonce, bool live = false);
+int runUpdateBootProbe(Window &window, const QString &database, const QString &receipt, const QString &nonce, bool live = false, const QString &offer = {});

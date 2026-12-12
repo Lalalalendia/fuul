@@ -83,33 +83,54 @@ def installed_command(launcher, root, env, op, version=None, ok=True):
     return json.loads(output) if ok else None
 
 
-def installed_live_update(launcher, root, env, version, expected):
+def await_session(process, pending, expected, previous=None):
+    deadline = time.monotonic() + 240
+    while time.monotonic() < deadline:
+        assert process.poll() is None, "supervisor exited before live admission"
+        try:
+            token = (pending / "admission").read_bytes()
+            if token == previous or len(token) != 32:
+                time.sleep(0.1)
+                continue
+            if (pending / "continue").read_bytes() == token:
+                ready = json.loads((pending / "ready.json").read_bytes())
+                assert ready["ready"] and not ready["reader_closed"]
+                assert ready["nonce"].encode() == token and ready["version"] == expected
+                return token
+        except FileNotFoundError:
+            pass
+        time.sleep(0.1)
+    raise AssertionError("live admission timeout")
+
+
+def installed_live_update(launcher, root, env, version, expected, current=None, apply=True):
     pending = root / ".fuul-boot-pending"
+    operation = "run-update" if current is not None else "update-run"
     process = subprocess.Popen(
-        [launcher, "--disposable-installation", root, "update-run", version],
+        [launcher, "--disposable-installation", root, operation, version],
         env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
     )
     try:
-        deadline = time.monotonic() + 240
-        while not (pending / "continue").is_file():
-            assert process.poll() is None, "supervisor exited before live admission"
-            assert time.monotonic() < deadline, "live admission timeout"
-            time.sleep(0.1)
-        token = (pending / "admission").read_bytes()
-        assert len(token) == 32
-        ready = json.loads((pending / "ready.json").read_bytes())
-        assert ready["ready"] and not ready["reader_closed"]
-        assert ready["nonce"].encode() == token and ready["version"] == expected
+        token = await_session(process, pending, current or expected)
         time.sleep(0.5)
         assert process.poll() is None and not (pending / "receipt.json").exists()
         # A concurrent installer cannot acquire the supervisor's lease.
         installed_command(launcher, root, env, "probe", ok=False)
+        if current is not None and apply:
+            (pending / "test-update").write_bytes(token)
+            token = await_session(process, pending, expected, previous=token)
+            time.sleep(0.5)
+            assert process.poll() is None and not (pending / "receipt.json").exists()
         (pending / "test-close").write_bytes(token)
         stdout, stderr = process.communicate(timeout=30)
         assert process.returncode == 0, (stdout, stderr)
         assert not pending.exists()
         result = json.loads(stdout)
-        assert result["session_closed"] is True and result["version"] == expected
+        assert result["version"] == expected
+        if apply:
+            assert result["session_closed"] is True
+        else:
+            assert result["outcome"] == "unchanged"
         return result
     finally:
         if process.poll() is None:
@@ -170,10 +191,13 @@ def main():
         result = installed_command(launcher, root, env, "install", "0.1.0")
         assert result["outcome"] == "installed" and result["version"] == "0.1.0"
         assert installed_command(launcher, root, env, "probe")["version"] == "0.1.0"
-        result = installed_live_update(launcher, root, env, "0.2.0", "0.2.0")
+        result = installed_live_update(launcher, root, env, "0.2.0", "0.1.0", current="0.1.0", apply=False)
+        assert result["outcome"] == "unchanged"
+        assert not (root / ".fuul-history-0.2.0").exists()
+        result = installed_live_update(launcher, root, env, "0.2.0", "0.2.0", current="0.1.0")
         assert result["outcome"] == "Confirmed" and result["version"] == "0.2.0"
         assert installed_command(launcher, root, env, "probe")["version"] == "0.2.0"
-        result = installed_live_update(launcher, root, env, "0.3.0", "0.2.0")
+        result = installed_live_update(launcher, root, env, "0.3.0", "0.2.0", current="0.2.0")
         assert result["outcome"] == "RolledBack" and result["version"] == "0.2.0"
         installed_command(launcher, root, env, "update", "0.1.0", ok=False)
         assert installed_command(launcher, root, env, "probe")["version"] == "0.2.0"
@@ -195,7 +219,7 @@ def main():
         installed_command(launcher, root, env, "probe", ok=False)
         assert digest(database) == before
         pending.rmdir()
-        print("PASS signed native Qt v1/v2 install, version-bound render, verified SQLite backup, rollback, live supervised session and persisted floor")
+        print("PASS signed native Qt v1/v2 install, version-bound render, verified SQLite backup, rollback, live supervised handoff and persisted floor")
 
 
 if __name__ == "__main__":
