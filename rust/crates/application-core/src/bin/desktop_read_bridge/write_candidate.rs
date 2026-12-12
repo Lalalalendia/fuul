@@ -37,7 +37,7 @@ pub fn pin(
     loader.request(Some(account))
 }
 
-pub fn edit_source(
+pub fn edit_chapter(
     writer: Option<&mut FixtureWriteSession>,
     loader: &AccountProjectLoader,
     input: &Value,
@@ -60,8 +60,13 @@ pub fn edit_source(
     }
     // Ordinary conflicts are a command-level rejection, not a broken main
     // window connection. No successful result is synthesized on errors.
-    let saved = writer
-        .edit_source(account, id, source, chapter, expected, text)
-        .is_ok();
+    let saved = match input["op"].as_str() {
+        Some("source_edit") => writer.edit_source(account, id, source, chapter, expected, text),
+        Some("translation_edit") => {
+            writer.edit_translation(account, id, source, chapter, expected, text)
+        }
+        _ => return Err("unsupported edit".into()),
+    }
+    .is_ok();
     Ok(json!({"saved":saved,"project_id":id,"source":source,"chapter":chapter}))
 }

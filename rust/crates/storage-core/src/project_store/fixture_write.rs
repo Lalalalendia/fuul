@@ -130,6 +130,38 @@ impl FixtureWriteSession {
         Ok(())
     }
 
+    /// Reuse the canonical manual-edit persistence path after verifying the
+    /// loaded revision under the same immediate transaction. The HTML, rather
+    /// than a second caller-supplied text body, is the input authority.
+    pub fn edit_translation(
+        &mut self,
+        account: i64,
+        project: i64,
+        source: i64,
+        chapter: i64,
+        expected: &str,
+        html: &str,
+    ) -> Result<()> {
+        if expected.len() != 64 || html.len() > 200_000 {
+            return Err("invalid translation edit".into());
+        }
+        let (html, text, _) = fuul_source_core::publish_text::remove_duplicate(html);
+        if super::base::clean(&text).is_empty() {
+            return Err("empty translation edit".into());
+        }
+        let tx = self
+            .store
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let row = chapter_view::translation_row(&tx, account, project, source, chapter)?;
+        if chapter_view::revision(&row)? != expected {
+            return Err("chapter changed since opening".into());
+        }
+        super::chapter_ops::save_edit_in(&tx, source, chapter, &html, &text)?;
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Scoped compare/update in a single transaction: no row-index authority,
     /// no cross-account mutation and no change to unrelated project fields.
     pub fn set_pinned(&mut self, account: i64, id: i64, pinned: bool) -> Result<()> {
