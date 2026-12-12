@@ -247,6 +247,11 @@ async fn main() -> Result<()> {
             let origin = std::env::args().nth(2).ok_or("missing fixture origin")?;
             worker::run(&origin).await
         }
+        Some("worker-profile") => {
+            let origin = std::env::args().nth(2).ok_or("missing fixture origin")?;
+            let path = std::env::args_os().nth(3).ok_or("missing fixture profile")?;
+            worker::run_existing_fixture(&origin, std::path::Path::new(&path)).await
+        }
         Some("cdp") => timeout(Duration::from_secs(60), async {
             let (origin, server) = fixture().await?;
             let pw = Playwright::launch().await?;
@@ -254,6 +259,6 @@ async fn main() -> Result<()> {
             server.abort();
             result
         }).await?,
-        _ => Err("expected install [--with-deps], probe, cdp, compare, or worker".into()),
+        _ => Err("expected install [--with-deps], probe, cdp, compare, worker, or worker-profile".into()),
     }
 }

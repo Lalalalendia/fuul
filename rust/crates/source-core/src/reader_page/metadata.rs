@@ -43,13 +43,7 @@ fn property(dom: &Fragment, key: &str, value: &str) -> Option<String> {
 
 fn clean_title(raw: &str) -> String {
     let collapsed = raw.split_whitespace().collect::<Vec<_>>().join(" ");
-    trim(
-        collapsed
-            .split(['-', '|', '_'])
-            .next()
-            .unwrap_or(""),
-    )
-    .to_owned()
+    trim(collapsed.split(['-', '|', '_']).next().unwrap_or("")).to_owned()
 }
 
 fn title(dom: &Fragment) -> String {
@@ -100,9 +94,7 @@ fn chapter_count(dom: &Fragment) -> u64 {
     }
     dom.order(dom.root())
         .into_iter()
-        .filter(|&id| {
-            matches!(&dom.nodes[id].kind, Kind::Tag(tag, _, _) if tag == "a")
-        })
+        .filter(|&id| matches!(&dom.nodes[id].kind, Kind::Tag(tag, _, _) if tag == "a"))
         .filter_map(|id| {
             let raw = dom.text(id, " ");
             patterns[5]
@@ -122,9 +114,9 @@ fn tag_parent(dom: &Fragment, id: usize, selector: &str) -> bool {
                 "#infotag" => attrs.get("id").is_some_and(|s| s == "infotag"),
                 "ul.tagul" | ".tagul" => {
                     (selector != "ul.tagul" || tag == "ul")
-                        && attrs.get("class").is_some_and(|s| {
-                            s.split_whitespace().any(|c| c == "tagul")
-                        })
+                        && attrs
+                            .get("class")
+                            .is_some_and(|s| s.split_whitespace().any(|c| c == "tagul"))
                 }
                 _ => false,
             };
@@ -148,8 +140,7 @@ fn unique_tags(values: impl IntoIterator<Item = String>, keywords: bool) -> Vec<
                     .chars()
                     .filter(|c| {
                         !py_space(*c)
-                            && !"《》「」『』【】[]()（）<>〈〉·•,.;:!?\"'“”‘’-—_~|/\\"
-                                .contains(*c)
+                            && !"《》「」『』【】[]()（）<>〈〉·•,.;:!?\"'“”‘’-—_~|/\\".contains(*c)
                             && *c != '\x60'
                     })
                     .collect::<String>()
@@ -247,8 +238,7 @@ pub fn parse_metadata(layout: &str, html: &str) -> BookMetadata {
     if title.is_empty() {
         return BookMetadata::unavailable("unknown");
     }
-    if layout == "69shuba"
-        && ["章节列表", "目录", "最新章节", "完整目录"].contains(&title.as_str())
+    if layout == "69shuba" && ["章节列表", "目录", "最新章节", "完整目录"].contains(&title.as_str())
     {
         return BookMetadata::unavailable("catalog_only");
     }

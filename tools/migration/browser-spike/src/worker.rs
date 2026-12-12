@@ -5,6 +5,7 @@ use playwright_rs::{GotoOptions, Page, Playwright, WaitUntil};
 use playwright_rs::protocol::BrowserContextOptions;
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Read, Write};
+use std::path::Path;
 use std::time::Duration;
 use tempfile::tempdir;
 use tokio::time::timeout;
@@ -81,6 +82,26 @@ impl Session<'_> {
                 return Ok(json!({"error":"path_not_allowed"}));
             }
             return self.navigate(path).await;
+        }
+        if matches!(op, "fixture_session_read" | "fixture_session_update") {
+            if !self.scope(false).await? || self.page.url() != format!("{}/ready", self.origin) {
+                return Ok(json!({"error":"session_fixture_not_confirmed"}));
+            }
+            if op == "fixture_session_update" {
+                let value = request["value"].as_str().ok_or("missing fixture session value")?;
+                if !matches!(value, "rust-a" | "rust-b") {
+                    return Ok(json!({"error":"fixture_value_not_allowed"}));
+                }
+                let _: () = self.page.evaluate(
+                    "(value) => { localStorage.setItem('fuul-profile-test', value); document.cookie = 'fuul-profile-test=' + value + '; Max-Age=3600; Path=/'; }",
+                    value,
+                ).await?;
+            }
+            let receipt: Value = self.page.evaluate(
+                "() => ({local: localStorage.getItem('fuul-profile-test'), cookie: document.cookie.split('; ').find(s => s.startsWith('fuul-profile-test='))?.split('=')[1] ?? null})",
+                (),
+            ).await?;
+            return Ok(receipt);
         }
         if op == "read" {
             if !self.scope(false).await? {
@@ -196,9 +217,32 @@ async fn serve(page: &Page, origin: &str) -> Result<Option<u64>> {
 
 pub(super) async fn run(origin: &str) -> Result<()> {
     validate_origin(origin)?;
-    let pw = Playwright::launch().await?;
     let profile = tempdir()?;
-    let path = profile.path().to_str().ok_or("non-UTF-8 profile")?;
+    run_profile(origin, profile.path()).await
+}
+
+pub(super) async fn run_existing_fixture(origin: &str, profile: &Path) -> Result<()> {
+    validate_origin(origin)?;
+    let parent = profile.parent().ok_or("missing fixture parent")?;
+    if !profile.is_absolute()
+        || std::fs::symlink_metadata(profile)?.file_type().is_symlink()
+        || std::fs::read(parent.join(".fuul-browser-fixture"))? != b"disposable\n"
+    {
+        return Err("refusing non-fixture profile".into());
+    }
+    let marker: Value = serde_json::from_slice(&std::fs::read(profile.join(".my_project_profile.json"))?)?;
+    let lock: Value = serde_json::from_slice(&std::fs::read(profile.join(".lock"))?)?;
+    if marker["schema"] != 1 || marker["account_id"].as_i64().is_none_or(|id| id <= 0)
+        || lock["owner"] != "fuul-rust"
+    {
+        return Err("fixture profile ownership not confirmed".into());
+    }
+    run_profile(origin, profile).await
+}
+
+async fn run_profile(origin: &str, profile: &Path) -> Result<()> {
+    let pw = Playwright::launch().await?;
+    let path = profile.to_str().ok_or("non-UTF-8 profile")?;
     let options = BrowserContextOptions::builder()
         .channel("chrome".to_owned()).headless(true).chromium_sandbox(true).build();
     let context = pw.chromium().launch_persistent_context_with_options(path, options).await?;

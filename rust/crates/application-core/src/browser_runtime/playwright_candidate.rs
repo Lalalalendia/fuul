@@ -8,6 +8,7 @@ mod wire;
 pub use source::{ChapterRead, SourceLayout};
 
 use self::process::PipeProcess;
+use super::profile::Profile;
 use fuul_storage_core::project_store::ProjectStore;
 use serde_json::{json, Value};
 use std::path::Path;
@@ -16,6 +17,7 @@ type Result<T> = std::result::Result<T, String>;
 
 pub struct CandidateWorker {
     process: PipeProcess,
+    profile: Option<Profile>,
     origin: String,
     next_id: u64,
     poisoned: bool,
@@ -26,12 +28,17 @@ impl CandidateWorker {
     /// Call on a dedicated synchronous worker, never on a GUI event loop.
     pub fn launch(binary: &Path, origin: &str) -> Result<Self> {
         wire::validate_origin(origin)?;
-        let process = PipeProcess::launch(binary, origin)?;
+        let process = PipeProcess::launch(binary, origin, None)?;
+        Self::from_process(process, origin)
+    }
+
+    fn from_process(process: PipeProcess, origin: &str) -> Result<Self> {
         if process.read()? != json!({"protocol":1,"ready":true}) {
             return Err("browser worker handshake mismatch".into());
         }
         Ok(Self {
             process,
+            profile: None,
             origin: origin.to_owned(),
             next_id: 1,
             poisoned: false,
@@ -67,7 +74,54 @@ impl CandidateWorker {
         if self.exchange(json!({"op":"close"}))? != json!({"closed":true}) {
             return Err("browser worker shutdown not confirmed".into());
         }
-        self.process.finish()
+        self.process.finish()?;
+        // Release only after the close receipt AND a successful child exit.
+        self.profile.take();
+        Ok(())
+    }
+
+    /// Reopen only an explicitly marked disposable test profile.
+    /// The caller must not run this against a user's browser data.
+    pub fn launch_fixture_profile(
+        binary: &Path,
+        origin: &str,
+        path: &Path,
+        account: i64,
+    ) -> Result<Self> {
+        wire::validate_origin(origin)?;
+        let parent = path.parent().ok_or("missing fixture profile parent")?;
+        if std::fs::read(parent.join(".fuul-browser-fixture")).ok().as_deref()
+            != Some(b"disposable\n")
+        {
+            return Err("refusing non-fixture profile".into());
+        }
+        let marker = path.join(".my_project_profile.json");
+        if !marker.is_file() {
+            return Err("fixture profile must already be marked".into());
+        }
+        let mut profile = Profile::acquire_existing(path, account)?;
+        let result = PipeProcess::launch(binary, origin, Some(path))
+            .and_then(|process| Self::from_process(process, origin));
+        match result {
+            Ok(mut client) => {
+                client.profile = Some(profile);
+                Ok(client)
+            }
+            Err(error) => {
+                // A failed startup cannot certify Chromium process-tree exit.
+                profile.retain_lock();
+                Err(error)
+            }
+        }
+    }
+}
+
+impl Drop for CandidateWorker {
+    fn drop(&mut self) {
+        // An abandoned or uncertain session must not permit another owner.
+        if let Some(profile) = &mut self.profile {
+            profile.retain_lock();
+        }
     }
 }
 

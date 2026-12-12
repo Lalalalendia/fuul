@@ -6,7 +6,9 @@ use std::io::{self, BufRead};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 fn strv<'a>(request: &'a Value, key: &str) -> Result<&'a str> {
-    request[key].as_str().ok_or_else(|| format!("missing {key}").into())
+    request[key]
+        .as_str()
+        .ok_or_else(|| format!("missing {key}").into())
 }
 
 fn pagination(request: &Value, layout: &str) -> Result<Value> {
@@ -22,7 +24,12 @@ fn pagination(request: &Value, layout: &str) -> Result<Value> {
         })
         .collect::<Result<Vec<PageSnapshot<'_>>>>()?;
     Ok(
-        match assemble(layout, strv(request, "url")?, strv(request, "title")?, &pages) {
+        match assemble(
+            layout,
+            strv(request, "url")?,
+            strv(request, "title")?,
+            &pages,
+        ) {
             Ok(page) => json!({"title":page.title,"text":page.text,"warning":page.warning}),
             Err(reason) => json!({"error":reason}),
         },
@@ -41,12 +48,14 @@ fn observe(request: &Value) -> Result<Value> {
     if request["op"] == "pagination" {
         return pagination(request, layout);
     }
-    Ok(match parse_toc(layout, "123", strv(request, "html")?, 5000) {
-        Ok(rows) => json!({
-            "entries":rows.into_iter().map(|row| json!({"title":row.title,"url":row.url})).collect::<Vec<_>>()
-        }),
-        Err(error) => json!({"error":format!("{error:?}")}),
-    })
+    Ok(
+        match parse_toc(layout, "123", strv(request, "html")?, 5000) {
+            Ok(rows) => json!({
+                "entries":rows.into_iter().map(|row| json!({"title":row.title,"url":row.url})).collect::<Vec<_>>()
+            }),
+            Err(error) => json!({"error":format!("{error:?}")}),
+        },
+    )
 }
 
 fn main() -> Result<()> {

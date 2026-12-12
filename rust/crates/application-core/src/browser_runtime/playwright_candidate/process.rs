@@ -19,15 +19,24 @@ pub(super) struct PipeProcess {
 }
 
 impl PipeProcess {
-    pub(super) fn launch(binary: &Path, origin: &str) -> Result<Self> {
+    pub(super) fn launch(
+        binary: &Path,
+        origin: &str,
+        profile: Option<&Path>,
+    ) -> Result<Self> {
         let binary = binary
             .canonicalize()
             .map_err(|_| "browser worker executable unavailable")?;
         if !binary.is_file() {
             return Err("invalid browser worker executable".into());
         }
-        let mut child = Command::new(binary)
-            .args(["worker", origin])
+        let mut command = Command::new(binary);
+        if let Some(path) = profile {
+            command.args(["worker-profile", origin]).arg(path);
+        } else {
+            command.args(["worker", origin]);
+        }
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

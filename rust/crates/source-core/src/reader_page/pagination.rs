@@ -49,14 +49,14 @@ pub(super) fn continuation(
         };
         let label = dom.text(node, " ").to_lowercase();
         let link_next = tag == "link"
-            && attrs.get("rel").is_some_and(|s| {
-                s.split_whitespace().any(|word| word == "next")
-            });
+            && attrs
+                .get("rel")
+                .is_some_and(|s| s.split_whitespace().any(|word| word == "next"));
         let anchor_next = tag == "a"
             && (attrs.get("id").is_some_and(|s| s == "next")
-                || attrs.get("class").is_some_and(|s| {
-                    s.split_whitespace().any(|word| word == "next")
-                }));
+                || attrs
+                    .get("class")
+                    .is_some_and(|s| s.split_whitespace().any(|word| word == "next")));
         if !link_next && !anchor_next {
             continue;
         }
