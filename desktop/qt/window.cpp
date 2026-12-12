@@ -101,12 +101,13 @@ void Window::reply(const QJsonObject &message) {
     if (operation == "poll") {
         pollPending_ = false;
     }
-    if (operation == "source_edit") {
+    if (operation == "source_edit" || operation == "translation_edit") {
         if (!sourceEditDone_) return;
         auto done = std::move(sourceEditDone_);
         sourceEditDone_ = {};
         const auto result = message["value"].toObject();
         const bool saved = message["epoch"].toInt(-1) == epoch_ && message["ok"].toBool() &&
+            operation == sourceEditRequest_["op"].toString() &&
             result["saved"].toBool() && result["project_id"] == sourceEditRequest_["id"] &&
             result["source"] == sourceEditRequest_["source"] && result["chapter"] == sourceEditRequest_["chapter"];
         sourceEditRequest_ = {};
@@ -239,13 +240,21 @@ void Window::selectIds() {
 
 bool Window::saveSourceCopy(qint64 account,qint64 project,qint64 source,qint64 chapter,
                             const QString &revision,const QString &text,std::function<void(bool)> done) {
+    return saveChapterEdit("source_edit",account,project,source,chapter,revision,text,std::move(done));
+}
+bool Window::saveTranslation(qint64 account,qint64 project,qint64 source,qint64 chapter,
+                             const QString &revision,const QString &html,std::function<void(bool)> done) {
+    return saveChapterEdit("translation_edit",account,project,source,chapter,revision,html,std::move(done));
+}
+bool Window::saveChapterEdit(const QString &operation,qint64 account,qint64 project,qint64 source,qint64 chapter,
+                            const QString &revision,const QString &text,std::function<void(bool)> done) {
     if (!fixtureWritable_ || !loaded() || sourceEditDone_ ||
         backend_.state() != QProcess::Running || account < 0 ||
         project <= 0 || source <= 0 || chapter <= 0 || revision.size() != 64 || text.trimmed().isEmpty())
         return false;
     const auto owners = accounts_->selectionModel()->selectedRows(0);
     if (owners.size() != 1 || owners.front().data(Qt::UserRole).toLongLong() != account) return false;
-    QJsonObject request{{"op","source_edit"},{"account",QJsonValue(account)},{"id",QJsonValue(project)},
+    QJsonObject request{{"op",operation},{"account",QJsonValue(account)},{"id",QJsonValue(project)},
         {"source",QJsonValue(source)},{"chapter",QJsonValue(chapter)},{"revision",revision},{"text",text}};
     // The persistent bridge bounds the JSON line at 262144 bytes.
     if (QJsonDocument(request).toJson(QJsonDocument::Compact).size() > 260000 || text.toUtf8().size() > 200000)

@@ -1,5 +1,6 @@
 #include "project_card.h"
 #include "chapter_dialog.h"
+#include "translation_dialog.h"
 #include "card_quality.h"
 #include "card_log.h"
 #include "window.h"
@@ -46,6 +47,28 @@ void ProjectCard::openSourceChapter(int row,int column) {
     connect(dialog,&QDialog::finished,this,[this,dialog,source]{
         if (!dialog->changed()) return;
         cardLog_->record("success","Источник","Ручная копия сохранена",QString("Источник #%1").arg(source));
+        qualityPages_->invalidate();
+        refreshSource_=source;
+        loaded_=false;
+        sourceLoaded_=false;
+        request();
+    });
+    dialog->open();
+}
+
+void ProjectCard::openTranslation(int row,int column) {
+    if (!loaded_ || failed_ || !sourceLoaded_ || column!=4 || row<0 || row>=chapterRows_.size()) return;
+    const auto chapter=chapterRows_[row].toObject();
+    const auto source=chapter["project_source_id"].toInteger(), index=chapter["chapter_index"].toInteger();
+    const auto status=chapter["translation_status"].toString();
+    if (source<=0 || index<=0 || chapter["translated_text_len"].toInteger()<=0 ||
+        (status!="translated" && status!="edited" && status!="stale")) return;
+    auto *dialog=new TranslationDialog(backend_,database_,account_,project_,source,index,chapterRows_,
+                                       dynamic_cast<Window*>(parentWidget()),this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    connect(dialog,&QDialog::finished,this,[this,dialog,source]{
+        if (!dialog->changed()) return;
+        cardLog_->record("success","Качество","Перевод сохранён",QString("Источник #%1").arg(source));
         qualityPages_->invalidate();
         refreshSource_=source;
         loaded_=false;

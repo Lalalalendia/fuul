@@ -89,6 +89,9 @@ fn chapter() -> Result<(), Box<dyn std::error::Error>> {
         Some("source") => {
             chapter_view::source_snapshot(&db, account, project, id, number(args.next())?)?
         }
+        Some("translation") => {
+            chapter_view::translation_snapshot(&db, account, project, id, number(args.next())?)?
+        }
         Some("rulate") => chapter_view::rulate_snapshot(&db, account, project, id)?,
         _ => return Err("invalid chapter kind".into()),
     };

@@ -312,18 +312,7 @@ impl ProjectStore {
         html: &str,
         text: &str,
     ) -> Result<()> {
-        require_id(source)?;
-        require_id(idx)?;
-        if clean(text).is_empty() {
-            return Err("Отредактированный перевод пуст".into());
-        }
-        changed(self.conn.execute(r#"UPDATE source_chapters
-                SET translated_html = ?, translated_text = ?, translated_text_len = ?,
-                    translation_status = 'edited', translation_error = '', translation_qc_json = '{}',
-                    translation_quality_status = '', translation_quality_json = '{}', translation_revision_id = 0,
-                    translated_at = CASE WHEN translated_at <> '' THEN translated_at ELSE CURRENT_TIMESTAMP END,
-                    translation_edited_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-                WHERE project_source_id = ? AND chapter_index = ?"#,params![html,text,text.chars().count() as i64,source,idx])?,"Глава источника не найдена")
+        save_edit_in(&self.conn, source, idx, html, text)
     }
     pub fn save_translation_cleanup(
         &mut self,
@@ -418,4 +407,26 @@ mod tests {
         assert_eq!(source_text("www.101kks.com", noise), "这是正常正文。");
         assert_eq!(source_text("example.test", noise), noise);
     }
+}
+
+/// Shared manual translation update, also used within the guarded fixture transaction.
+pub(super) fn save_edit_in(
+    conn: &rusqlite::Connection,
+    source: i64,
+    idx: i64,
+    html: &str,
+    text: &str,
+) -> Result<()> {
+    require_id(source)?;
+    require_id(idx)?;
+    if clean(text).is_empty() {
+        return Err("Отредактированный перевод пуст".into());
+    }
+    changed(conn.execute(r#"UPDATE source_chapters
+            SET translated_html = ?, translated_text = ?, translated_text_len = ?,
+                translation_status = 'edited', translation_error = '', translation_qc_json = '{}',
+                translation_quality_status = '', translation_quality_json = '{}', translation_revision_id = 0,
+                translated_at = CASE WHEN translated_at <> '' THEN translated_at ELSE CURRENT_TIMESTAMP END,
+                translation_edited_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+            WHERE project_source_id = ? AND chapter_index = ?"#,params![html,text,text.chars().count() as i64,source,idx])?,"Глава источника не найдена")
 }

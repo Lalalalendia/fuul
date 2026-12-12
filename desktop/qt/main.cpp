@@ -16,6 +16,7 @@ int main(int argc, char **argv) {
     parser.addOption({"reference-test", "Run real offline GUI fixture interactions", "output"});
     parser.addOption({"card-reference-test", "Run real offline project card interactions", "output"});
     parser.addOption({"card-write-test", "Exercise source-copy saving on a disposable profile", "output"});
+    parser.addOption({"card-translation-write-test", "Exercise manual translation saving on a disposable profile", "output"});
     parser.process(app);
     const QFileInfo backend(parser.value("backend"));
     const QFileInfo db(parser.value("database"));
@@ -39,6 +40,11 @@ int main(int argc, char **argv) {
         const auto output=parser.value("card-write-test");
         if (!QDir::isAbsolutePath(output) || !parser.isSet("fixture-write")) return 2;
         return runCardTest(window,output,true);
+    }
+    if (parser.isSet("card-translation-write-test")) {
+        const auto output=parser.value("card-translation-write-test");
+        if (!QDir::isAbsolutePath(output) || !parser.isSet("fixture-write")) return 2;
+        return runCardTest(window,output,false,true);
     }
     return app.exec();
 }

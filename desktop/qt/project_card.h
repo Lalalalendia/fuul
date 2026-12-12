@@ -44,6 +44,7 @@ private:
     void updateSelection();
     void openRulateChapter(int row, int column);
     void openSourceChapter(int row, int column);
+    void openTranslation(int row, int column);
 
     const QString backend_, database_;
     const qint64 account_, project_;
@@ -64,4 +65,4 @@ private:
     CardLog *cardLog_ = nullptr;
 };
 
-int runCardTest(Window &window, const QString &output, bool write = false);
+int runCardTest(Window &window, const QString &output, bool write = false, bool translationWrite = false);
