@@ -171,7 +171,11 @@ bool liveSession(Window &window, const QString &receipt, const QString &nonce, Q
     const QDir pending = QFileInfo(receipt).dir();
     window.setEnabled(false);
     if (!publishReceipt(pending.filePath("ready.json"), result)
-        || !await([&] { return ticketMatches(pending.filePath("continue"), nonce); })
+        || !await([&] {
+            return ticketMatches(pending.filePath("continue"), nonce)
+                || ticketMatches(pending.filePath("reject"), nonce);
+        })
+        || ticketMatches(pending.filePath("reject"), nonce)
         || !window.isVisible()) return false;
     QAction *action = offer.isEmpty() ? nullptr : preparedAction(window, pending, nonce, offer);
     if (!offer.isEmpty() && !action) return false;

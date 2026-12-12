@@ -133,6 +133,16 @@ def installed_live_update(launcher, root, env, version, expected, current=None, 
             exercise_card(process, pending, token)
             (pending / "test-update").write_bytes(token)
             token = await_session(process, pending, expected, previous=token)
+            # Confirmation must already be durable while this same GUI is
+            # alive; the rollback session must not claim candidate authority.
+            history = root / f".fuul-history-{version}"
+            assert history.is_dir() and not (root / ".fuul-update").exists()
+            if expected == version:
+                assert (history / "confirmed").is_file()
+                assert (pending / "confirmed-live").read_bytes() == token
+            else:
+                assert (history / "rolled-back").is_file()
+                assert not (pending / "confirmed-live").exists()
             time.sleep(0.5)
             assert process.poll() is None and not (pending / "receipt.json").exists()
         (pending / "test-close").write_bytes(token)

@@ -95,10 +95,7 @@ fn apply_admitted(
     package: &VerifiedPackage,
 ) -> Result<Value> {
     let version = package.offer().version();
-    profile.backup(root, version)?;
-    install.prepare(current, package)?;
-    install.retain()?;
-    install.activate()?;
+    activate(root, install, profile, current, package)?;
     // Only a completed probe with joined reader permits rollback on a
     // negative receipt. A crash/timeout leaves the pending marker and HOLD.
     let healthy = boot::probe(root, &install.current(), profile, version)?;
@@ -119,6 +116,19 @@ fn apply_admitted(
         "version":actual.to_string(),
         "production_authority":false
     }))
+}
+
+fn activate(
+    root: &Path,
+    install: &FixtureInstall,
+    profile: &Profile,
+    current: Version,
+    package: &VerifiedPackage,
+) -> Result<()> {
+    profile.backup(root, package.offer().version())?;
+    install.prepare(current, package)?;
+    install.retain()?;
+    install.activate()
 }
 
 fn run_session(root: &Path, install: &FixtureInstall, profile: &Profile) -> Result<Value> {
@@ -147,10 +157,43 @@ fn run_prepared(
     if verified_current(root, install)? != current {
         return Err("HOLD: confirmed generation changed during the session".into());
     }
-    let mut result = apply_admitted(root, install, profile, current, &package)?;
-    run_session(root, install, profile)?;
-    result["session_closed"] = json!(true);
-    Ok(result)
+    apply_live(root, install, profile, current, &package)
+}
+
+// No preflight GUI on the interactive path. The exact window that submits
+// the ready receipt is admitted only after the immutable journal is confirmed.
+fn apply_live(
+    root: &Path,
+    install: &FixtureInstall,
+    profile: &Profile,
+    current: Version,
+    package: &VerifiedPackage,
+) -> Result<Value> {
+    let candidate = package.offer().version();
+    activate(root, install, profile, current, package)?;
+    let admitted = boot::candidate_session(root, &install.current(), profile, candidate, || {
+        install.confirm_live(candidate)
+    })?;
+    let outcome = if admitted {
+        Recovery::Confirmed
+    } else {
+        // Only a nonce-bound negative receipt AND joined GUI/readers permit
+        // this cold rollback. An ambiguous startup returns Err above.
+        let outcome = install.finish_fixture(|_, _| Err("live generation refused".into()))?;
+        if outcome != Recovery::RolledBack {
+            return Err("HOLD: expected rollback after clean live rejection".into());
+        }
+        run_session(root, install, profile)?;
+        outcome
+    };
+    let actual = verified_current(root, install)?;
+    profile.unchanged()?;
+    Ok(json!({
+        "outcome": format!("{outcome:?}"),
+        "version":actual.to_string(),
+        "session_closed":true,
+        "production_authority":false
+    }))
 }
 
 /// Root and profile must already be deliberately marked disposable. The
@@ -172,10 +215,9 @@ pub fn run_installed_lab(root: &Path, op: &str, version: Option<Version>) -> Res
         ("run", None) => run_session(&root, &install, &profile),
         ("run-update", Some(version)) => run_prepared(&root, &install, &profile, version),
         ("update-run", Some(version)) => {
-            let mut result = update(&root, &install, &profile, version)?;
-            run_session(&root, &install, &profile)?;
-            result["session_closed"] = json!(true);
-            Ok(result)
+            let current = verified_current(&root, &install)?;
+            let package = release(&root, version, current)?;
+            apply_live(&root, &install, &profile, current, &package)
         }
         ("probe", None) => {
             let version = verified_current(&root, &install)?;

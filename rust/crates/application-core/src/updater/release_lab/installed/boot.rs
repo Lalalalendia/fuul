@@ -181,17 +181,24 @@ fn healthy(receipt: &Receipt, version: Version) -> Result<bool> {
         && Version::parse(&receipt.version)? == version)
 }
 
-fn await_ready(child: &mut Child, path: &Path, token: &str, version: Version) -> Result<()> {
+// Some(true) is a live healthy generation, Some(false) a valid but negative
+// ready receipt, None a normally exited GUI that still needs a final receipt.
+fn await_ready(
+    child: &mut Child,
+    path: &Path,
+    token: &str,
+    version: Version,
+) -> Result<Option<bool>> {
     let start = Instant::now();
     loop {
         if let Some(status) = child.try_wait().map_err(io)? {
+            if status.success() {
+                return Ok(None);
+            }
             return Err(format!("HOLD: live GUI exited before admission: {status}"));
         }
         if ordinary(path)?.is_some() {
-            if !healthy(&read_receipt(path, token, false)?, version)? {
-                return Err("HOLD: live GUI readiness identity mismatch".into());
-            }
-            return Ok(());
+            return Ok(Some(healthy(&read_receipt(path, token, false)?, version)?));
         }
         if start.elapsed() >= Duration::from_secs(60) {
             return Err("HOLD: live GUI readiness timed out".into());
@@ -224,6 +231,8 @@ fn clean_session(pending: &Path, root: &Path) -> Result<()> {
     for name in [
         "admission",
         "continue",
+        "reject",
+        "confirmed-live",
         "ready.json",
         "receipt.json",
         "test-close",
@@ -260,8 +269,83 @@ fn finish_session(
     requested(pending, token, offered)
 }
 
-/// Keep the stable install and profile leases owned by the caller until the
-/// same admitted GUI and its sole read bridge have both exited normally.
+fn reject_session(
+    mut child: Child,
+    pending: &Path,
+    token: &str,
+    profile: &Profile,
+    admission: Option<bool>,
+) -> Result<()> {
+    if admission == Some(false) {
+        create_ticket(pending, "reject", token)?;
+        wait(&mut child)?;
+    }
+    let receipt = read_receipt(&pending.join("receipt.json"), token, true)?;
+    if receipt.ready || requested(pending, token, false)? {
+        return Err("HOLD: missing clean negative startup receipt".into());
+    }
+    profile.unchanged()
+}
+
+/// Keep the stable install and profile leases until the same GUI and all
+/// admitted readers close. None means a proved cold negative startup.
+fn live_session(
+    root: &Path,
+    directory: &Path,
+    profile: &Profile,
+    version: Version,
+    offer: Option<Version>,
+    confirm: impl FnOnce(&Path, &str) -> Result<()>,
+) -> Result<Option<bool>> {
+    profile.unchanged()?;
+    let pending = root.join(".fuul-boot-pending");
+    fs::create_dir(&pending).map_err(io)?;
+    sync_dir(root)?;
+    let token = nonce()?;
+    create_ticket(&pending, "admission", &token)?;
+    let mut child = start_gui(
+        directory,
+        profile.database(),
+        &pending.join("receipt.json"),
+        &token,
+        true,
+        offer,
+    )?;
+    let admission = await_ready(&mut child, &pending.join("ready.json"), &token, version)?;
+    let result = admit_session(child, &pending, &token, profile, version, offer, admission, confirm)?;
+    clean_session(&pending, root)?;
+    Ok(result)
+}
+
+fn admit_session(
+    child: Child,
+    pending: &Path,
+    token: &str,
+    profile: &Profile,
+    version: Version,
+    offer: Option<Version>,
+    admission: Option<bool>,
+    confirm: impl FnOnce(&Path, &str) -> Result<()>,
+) -> Result<Option<bool>> {
+    if admission != Some(true) {
+        reject_session(child, pending, token, profile, admission)?;
+        return Ok(None);
+    }
+    profile.unchanged()?;
+    // This callback cannot roll back a running tree. On failure retain the
+    // pending guard; the GUI never receives permission to accept user input.
+    confirm(pending, token)?;
+    create_ticket(pending, "continue", token)?;
+    Ok(Some(finish_session(
+        child,
+        pending,
+        token,
+        profile,
+        version,
+        offer.is_some(),
+    )?))
+}
+
 pub(super) fn session(
     root: &Path,
     directory: &Path,
@@ -269,26 +353,20 @@ pub(super) fn session(
     version: Version,
     offer: Option<Version>,
 ) -> Result<bool> {
-    profile.unchanged()?;
-    let pending = root.join(".fuul-boot-pending");
-    fs::create_dir(&pending).map_err(io)?;
-    sync_dir(root)?;
-    let token = nonce()?;
-    create_ticket(&pending, "admission", &token)?;
-    let receipt_path = pending.join("receipt.json");
-    let ready_path = pending.join("ready.json");
-    let mut child = start_gui(
-        directory,
-        profile.database(),
-        &receipt_path,
-        &token,
-        true,
-        offer,
-    )?;
-    await_ready(&mut child, &ready_path, &token, version)?;
-    profile.unchanged()?;
-    create_ticket(&pending, "continue", &token)?;
-    let apply = finish_session(child, &pending, &token, profile, version, offer.is_some())?;
-    clean_session(&pending, root)?;
-    Ok(apply)
+    live_session(root, directory, profile, version, offer, |_, _| Ok(()))?
+        .ok_or_else(|| "confirmed generation refused live startup".into())
+}
+
+pub(super) fn candidate_session(
+    root: &Path,
+    directory: &Path,
+    profile: &Profile,
+    version: Version,
+    confirm: impl FnOnce() -> Result<()>,
+) -> Result<bool> {
+    let session = live_session(root, directory, profile, version, None, |pending, token| {
+        confirm()?;
+        create_ticket(pending, "confirmed-live", token)
+    })?;
+    Ok(session.is_some())
 }

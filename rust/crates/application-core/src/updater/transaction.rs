@@ -108,6 +108,24 @@ impl FixtureInstall {
         self.recover()
     }
 
+    /// A live, disabled GUI has acknowledged its signed generation. Unlike
+    /// finish_fixture, every failure here is HOLD, never a live-tree rollback.
+    pub(super) fn confirm_live(&self, version: Version) -> Result<()> {
+        let plan = self.plan()?;
+        if Version::parse(&plan.version)? != version
+            || journal::terminal(&self.active(), &plan)?.is_some()
+            || ordinary(&self.staged(&plan))?.is_some()
+            || ordinary(&self.failed())?.is_some()
+            || fingerprint(&self.previous())? != plan.previous_hash
+        {
+            return Err("HOLD: live confirmation layout mismatch".into());
+        }
+        self.verify_current(&plan)?;
+        journal::mark(&self.active(), &plan, journal::Terminal::Confirmed)?;
+        recovery::archive(self, &plan, journal::Terminal::Confirmed)?;
+        Ok(())
+    }
+
     pub fn recover(&self) -> Result<Recovery> {
         recovery::recover(self)
     }
