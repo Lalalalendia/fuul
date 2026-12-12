@@ -1,5 +1,6 @@
 #include "project_card.h"
 #include "card_glossary.h"
+#include "card_metrics.h"
 #include <QApplication>
 #include <QClipboard>
 #include <QCheckBox>
@@ -84,8 +85,8 @@ void ProjectCard::build() {
     progress->setValue(0);
     projectRoot->addWidget(progress);
     tabs_->addTab(project, "Проект");
-    for (const QString &title : QStringList{"Реклама", "Статистика", "Задачи", "Глоссарий",
-                                          "Единообразие", "Перепроверка", "Логи"}) {
+    new CardMetrics(tabs_, backend_, database_, account_, project_, this);
+    for (const QString &title : QStringList{"Глоссарий", "Единообразие", "Перепроверка", "Логи"}) {
         if (title == "Глоссарий") {
             glossary_ = new GlossaryPage;
             tabs_->addTab(glossary_, title);
