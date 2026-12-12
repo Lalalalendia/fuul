@@ -64,4 +64,4 @@ private:
     CardLog *cardLog_ = nullptr;
 };
 
-int runCardTest(Window &window, const QString &output);
+int runCardTest(Window &window, const QString &output, bool write = false);

@@ -1,6 +1,8 @@
 #include "chapter_dialog.h"
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
+#include <QTextDocument>
+#include <QUrl>
 #include <QVBoxLayout>
 
 namespace {

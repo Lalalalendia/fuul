@@ -6,6 +6,7 @@
 #include <QPointer>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QTextDocument>
 #include <utility>
 
 ChapterDialog::ChapterDialog(const QString &backend,const QString &database,qint64 account,qint64 project,
@@ -172,7 +173,7 @@ void ChapterDialog::saveCopy(qint64 next,bool close) {
         self->saving_=false;
         if (!saved) {
             self->updateControls();
-            self->status_->setText("Копия не сохранена: данные изменились или запись недоступна");
+            self->status_->setText("Сохранение не подтверждено: перечитайте главу перед повтором");
             return;
         }
         self->changed_=true;

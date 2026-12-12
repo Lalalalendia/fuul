@@ -111,7 +111,7 @@ void ProjectCard::loadProject(const QJsonObject &value) {
         if (!sourceRows_.isEmpty()) {
             int row = 0;
             for (int i=0;i<sourceRows_.size();++i)
-                if (num(sourceRows_[i].toObject(),"id") == refreshSource_) { row=i; break; }
+                if (refreshSource_>0 && num(sourceRows_[i].toObject(),"id") == refreshSource_) { row=i; break; }
             sources_->selectRow(row);
         }
         refreshSource_ = 0;

@@ -3,6 +3,8 @@ from PyQt6.QtCore import QTimer, Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QDialog
 from full_cycle_app.projects.ui.dialogs import ProjectCardDialog
+from full_cycle_app.projects.ui.card.rulate_local_viewer import RulateLocalChapterViewer
+from full_cycle_app.sources.ui.chapter_editor import SourceChapterEditorDialog
 from desktop.card_fixture import seed_card
 from desktop.metrics_fixture import seed_metrics
 from desktop.quality_fixture import seed_quality
@@ -15,6 +17,40 @@ def click_tab(tabs, index, wait_for):
     bar = tabs.tabBar()
     QTest.mouseClick(bar, Qt.MouseButton.LeftButton, pos=bar.tabRect(index).center())
     wait_for(lambda: tabs.currentIndex() == index, "project card tab " + str(index))
+
+
+def capture_chapter_dialog(card, table, column, expected, name, capture, wait_for, double=False):
+    index = table.model().index(0, column)
+    table.scrollTo(index)
+    pos = table.visualRect(index).center()
+    outcome = {"finished": False, "error": None}
+
+    def inspect():
+        dialog = QApplication.activeModalWidget()
+        try:
+            assert isinstance(dialog, expected) and dialog is not card
+            if isinstance(dialog, RulateLocalChapterViewer):
+                assert "synthetic-rulate-body" in dialog.reader.toPlainText()
+            else:
+                assert dialog.editor.toPlainText() == "synthetic-source-body 甲乙丙"
+            capture(name, dialog)
+        except Exception as exc:
+            outcome["error"] = exc
+        finally:
+            if isinstance(dialog, QDialog) and dialog is not card:
+                dialog.reject()
+            outcome["finished"] = True
+
+    if double:
+        QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+    QTimer.singleShot(150, inspect)
+    if double:
+        QTest.mouseDClick(table.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+    else:
+        QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+    wait_for(lambda: outcome["finished"], "chapter dialog closed")
+    if outcome["error"] is not None:
+        raise outcome["error"]
 
 
 def capture_card(window, account, capture, wait_for, state):
@@ -49,9 +85,13 @@ def capture_card(window, account, capture, wait_for, state):
             assert dialog.selected_project_source_id == source_ids[0]
             assert dialog.rulate_table.model().rowCount() == 2
             capture("card_00_project_rulate", dialog)
+            capture_chapter_dialog(dialog, dialog.rulate_table, 3, RulateLocalChapterViewer,
+                                   "chapter_rulate_viewer", capture, wait_for)
             click_tab(dialog.workspace_tabs, 1, wait_for)
             wait_for(lambda: dialog.toc_table.model().rowCount() == 3, "primary sparse TOC")
             capture("card_01_project_source", dialog)
+            capture_chapter_dialog(dialog, dialog.toc_table, 1, SourceChapterEditorDialog,
+                                   "chapter_source_editor", capture, wait_for, double=True)
             sources = dialog.sources_table
             QTest.mouseClick(sources.viewport(), Qt.MouseButton.LeftButton,
                              pos=sources.visualItemRect(sources.item(1, 0)).center())
