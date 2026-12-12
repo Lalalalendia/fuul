@@ -1,4 +1,5 @@
 #include "project_card.h"
+#include "card_glossary.h"
 #include <QApplication>
 #include <QClipboard>
 #include <QCheckBox>
@@ -85,6 +86,11 @@ void ProjectCard::build() {
     tabs_->addTab(project, "Проект");
     for (const QString &title : QStringList{"Реклама", "Статистика", "Задачи", "Глоссарий",
                                           "Единообразие", "Перепроверка", "Логи"}) {
+        if (title == "Глоссарий") {
+            glossary_ = new GlossaryPage;
+            tabs_->addTab(glossary_, title);
+            continue;
+        }
         auto *page = new QWidget;
         auto *layout = column(page, 4, 8);
         auto *label = new QLabel(title + " — интерфейс ещё не перенесён");
@@ -174,7 +180,9 @@ QWidget *ProjectCard::buildRulate() {
     pending(file, "♻ Перевыкладка из файла");
     file->addStretch();
     root->addLayout(file);
-    numbering_ = new QLabel("Нумерация Rulate: проверка ещё не подключена");
+    numbering_ = new QLabel("Нумерация Rulate: —");
+    numbering_->setTextFormat(Qt::PlainText);
+    numbering_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     numbering_->setWordWrap(true);
     root->addWidget(numbering_);
     rulate_ = table("card_rulate", {"#", "Глава Rulate", "Доступ", "Собранный текст", "Источник ↔", "URL"}, false, {1, 5});
@@ -192,6 +200,8 @@ QWidget *ProjectCard::buildSource() {
     auto *layout = column(group, 0, 6);
     quality_ = new QLabel("Проверка TOC: —");
     quality_->setWordWrap(true);
+    quality_->setTextFormat(Qt::PlainText);
+    quality_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     layout->addWidget(quality_);
     auto *exchange = new QHBoxLayout;
     exchange->addWidget(new QLabel("Обмен данными:"));

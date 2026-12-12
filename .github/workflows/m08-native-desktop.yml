@@ -130,6 +130,18 @@ jobs:
           fi
           python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/card/after.txt
           diff native-evidence/card/before.txt native-evidence/card/after.txt
+          bridge="$PWD/rust/target/debug/desktop_read_bridge"
+          if [ "$RUNNER_OS" = "Windows" ]; then bridge="$bridge.exe"; fi
+          python tools/migration/desktop/check_card_glossary_view.py "$bridge" "$root"
+          mkdir -p native-evidence/glossary-large
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/glossary-large/before.txt
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./desktop-build/Release/fuul-desktop.exe --backend "$bridge" --database "$root/projects.sqlite3" --card-reference-test "$PWD/native-evidence/glossary-large"
+          else
+            QT_QPA_PLATFORM=offscreen ./desktop-build/fuul-desktop --backend "$bridge" --database "$root/projects.sqlite3" --card-reference-test "$PWD/native-evidence/glossary-large"
+          fi
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/glossary-large/after.txt
+          diff native-evidence/glossary-large/before.txt native-evidence/glossary-large/after.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

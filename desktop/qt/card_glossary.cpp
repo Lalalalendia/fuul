@@ -1,0 +1,137 @@
+#include "card_glossary.h"
+#include <QHeaderView>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
+#include <algorithm>
+#include <numeric>
+
+namespace {
+constexpr int pageSize = 100;
+QPushButton *button(QHBoxLayout *layout, const QString &title, const QString &id = {}) {
+    auto *b = new QPushButton(title);
+    if (!id.isEmpty()) b->setObjectName(id);
+    layout->addWidget(b);
+    return b;
+}
+void pending(QHBoxLayout *layout, const QString &title) {
+    auto *b = button(layout, title);
+    b->setEnabled(false);
+    b->setToolTip("Действие ещё не подключено; просмотр не изменяет глоссарий");
+}
+}
+
+GlossaryPage::GlossaryPage(QWidget *parent) : QWidget(parent) {
+    auto *root = new QVBoxLayout(this);
+    root->setContentsMargins(4,4,4,4);
+    root->setSpacing(6);
+    auto *status = new QHBoxLayout;
+    status_ = new QLabel("Глоссарий проекта: не загружен");
+    warning_ = new QLabel;
+    warning_->setTextFormat(Qt::PlainText);
+    warning_->setStyleSheet("font-weight:bold; color:#b27600;");
+    status->addWidget(status_);
+    status->addStretch();
+    status->addWidget(warning_);
+    root->addLayout(status);
+    table_ = new QTableWidget(0,3);
+    table_->setObjectName("card_glossary_table");
+    table_->setHorizontalHeaderLabels({"Оригинал", "Перевод", "Примечание (Контекст)"});
+    table_->verticalHeader()->setDefaultSectionSize(30);
+    table_->setWordWrap(true);
+    table_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table_->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    auto *header = table_->horizontalHeader();
+    for (int i=0; i<3; ++i) header->setSectionResizeMode(i, QHeaderView::Stretch);
+    header->setSectionsClickable(true);
+    header->setSortIndicatorShown(true);
+    header->setSortIndicator(column_, direction_);
+    connect(header, &QHeaderView::sectionClicked, this, [this](int col) {
+        if (col < 0 || col >= 3) return;
+        direction_ = col == column_ && direction_ == Qt::AscendingOrder ? Qt::DescendingOrder : Qt::AscendingOrder;
+        column_ = col;
+        page_ = 0;
+        table_->horizontalHeader()->setSortIndicator(column_, direction_);
+        render();
+    });
+    root->addWidget(table_,1);
+    auto *pagination = new QHBoxLayout;
+    pagination->addStretch();
+    first_ = button(pagination,"<< В начало","glossary_first");
+    prev_ = button(pagination,"< Назад","glossary_prev");
+    pageInfo_ = new QLabel("Страница 1 / 1 (Всего: 0)");
+    pageInfo_->setObjectName("glossary_page_info");
+    pageInfo_->setAlignment(Qt::AlignCenter);
+    pagination->addWidget(pageInfo_);
+    next_ = button(pagination,"Вперед >","glossary_next");
+    last_ = button(pagination,"В конец >>","glossary_last");
+    pagination->addStretch();
+    root->addLayout(pagination);
+    connect(first_, &QPushButton::clicked, this, [this] { changePage(0); });
+    connect(prev_, &QPushButton::clicked, this, [this] { changePage(page_-1); });
+    connect(next_, &QPushButton::clicked, this, [this] { changePage(page_+1); });
+    connect(last_, &QPushButton::clicked, this, [this] { changePage(totalPages()-1); });
+    auto *actions = new QHBoxLayout;
+    for (const QString &title : QStringList{"➕ Добавить","➖ Удалить","💾 Сохранить в проект","↻ Перечитать"})
+        pending(actions,title);
+    actions->addStretch();
+    for (const QString &title : QStringList{"Импорт…","Экспорт…","🛠️ Менеджер…","✨ Обновить по новым главам","✨ Генерация AI…","❌ Прервать"})
+        pending(actions,title);
+    root->addLayout(actions);
+    render();
+}
+
+void GlossaryPage::setSnapshot(const QJsonObject &value) {
+    rows_ = value["rows"].toArray();
+    page_ = 0;
+    const auto warning = value["warning"].toString();
+    status_->setText(QString("Глоссарий проекта: %1 терминов").arg(rows_.size()));
+    status_->setToolTip(value["origin"].toString() == "json" ? "JSON — только чтение" : "SQLite — только чтение");
+    warning_->setText(warning.isEmpty() ? "" : "Проверьте зеркала · только чтение");
+    warning_->setToolTip(warning);
+    render();
+}
+
+int GlossaryPage::totalPages() const {
+    return qMax(1, (int(rows_.size()) + pageSize - 1) / pageSize);
+}
+
+void GlossaryPage::changePage(int page) {
+    page_ = qBound(0, page, totalPages()-1);
+    render();
+}
+
+void GlossaryPage::render() {
+    // Rust supplies Python-compatible Unicode casefold/trim keys. Sort over the
+    // full list, not the current 100-row page; keep empty cells last in both orders.
+    order_.resize(rows_.size());
+    std::iota(order_.begin(),order_.end(),0);
+    QList<QByteArray> keys;
+    keys.reserve(rows_.size());
+    for (const auto &row : rows_)
+        keys.append(row.toObject()["sort_keys"].toArray().at(column_).toString().toUtf8());
+    std::sort(order_.begin(), order_.end(), [&](int a, int b) {
+        if (keys[a].isEmpty() != keys[b].isEmpty()) return !keys[a].isEmpty();
+        if (keys[a].isEmpty()) return a < b;
+        const int cmp = keys[a].compare(keys[b]);
+        if (cmp == 0) return direction_ == Qt::AscendingOrder ? a < b : a > b;
+        return direction_ == Qt::AscendingOrder ? cmp < 0 : cmp > 0;
+    });
+    table_->setRowCount(0);
+    const QStringList fields{"original","rus","note"};
+    for (int i=page_*pageSize; i<qMin((page_+1)*pageSize, int(order_.size())); ++i) {
+        const auto row = rows_[order_[i]].toObject();
+        const int visible = table_->rowCount();
+        table_->insertRow(visible);
+        for (int col=0; col<3; ++col) {
+            auto *item = new QTableWidgetItem(row[fields[col]].toString());
+            item->setFlags(item->flags() & ~Qt::ItemIsEditable);
+            table_->setItem(visible,col,item);
+        }
+    }
+    pageInfo_->setText(QString("Страница %1 / %2 (Всего: %3)").arg(page_+1).arg(totalPages()).arg(rows_.size()));
+    first_->setEnabled(page_>0);
+    prev_->setEnabled(page_>0);
+    next_->setEnabled(page_+1<totalPages());
+    last_->setEnabled(page_+1<totalPages());
+}
