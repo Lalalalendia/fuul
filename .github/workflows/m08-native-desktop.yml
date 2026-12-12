@@ -125,6 +125,7 @@ jobs:
           metrics_bridge="$PWD/rust/target/debug/desktop_read_bridge"
           if [ "$RUNNER_OS" = "Windows" ]; then metrics_bridge="$metrics_bridge.exe"; fi
           python tools/migration/desktop/check_card_metrics.py "$metrics_bridge" "$root"
+          python tools/migration/desktop/check_card_quality.py "$metrics_bridge" "$root"
           python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/card/before.txt
           if [ "$RUNNER_OS" = "Windows" ]; then
             ./desktop-build/Release/fuul-desktop.exe --backend "$PWD/rust/target/debug/desktop_read_bridge.exe" --database "$root/projects.sqlite3" --card-reference-test "$PWD/native-evidence/card"

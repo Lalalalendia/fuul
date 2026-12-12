@@ -5,6 +5,7 @@ from PyQt6.QtWidgets import QApplication, QDialog
 from full_cycle_app.projects.ui.dialogs import ProjectCardDialog
 from desktop.card_fixture import seed_card
 from desktop.metrics_fixture import seed_metrics
+from desktop.quality_fixture import seed_quality
 
 TABS = ["Проект", "Реклама", "Статистика", "Задачи", "Глоссарий",
         "Единообразие", "Перепроверка", "Логи"]
@@ -23,6 +24,7 @@ def capture_card(window, account, capture, wait_for, state):
     assert int(project["account_id"]) == account
     source_ids = seed_card(store, pid, 900001)
     seed_metrics(store, pid)
+    seed_quality(store, source_ids)
     window._refresh_project_row(pid)
     wait_for(lambda: window._projects_model.row_for_project_id(pid) >= 0, "project card row")
     row = window._projects_model.row_for_project_id(pid)
@@ -77,6 +79,8 @@ def capture_card(window, account, capture, wait_for, state):
                     assert stats.bookmark_table.item(0, 2).text() == "17"
                     capture("card_04_statistics_bookmarks", dialog)
                     click_tab(stats.details_tabs, 0, wait_for)
+                elif tab == 6:
+                    assert dialog.project_post_review.summary.text().startswith("Переведённых глав: <b>4</b>")
             state["project_card"] = {"tabs": TABS, "workspace_tabs": ["Rulate", "Источник"],
                                      "source_rows": 2, "rulate_rows": 2,
                                      "primary_source_rows": 3, "secondary_source_rows": 1}
