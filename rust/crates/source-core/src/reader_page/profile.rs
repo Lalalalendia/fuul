@@ -1,0 +1,133 @@
+//! Fixed selector policy taken from the frozen built-in profiles.
+use crate::html_dom::{Fragment, Kind};
+use crate::text_whitespace::trim;
+use std::collections::BTreeMap;
+
+// Selector syntax is deliberately limited to the fixed tag/id/class subset
+// needed here, not a general CSS parser.
+pub(super) struct Rules {
+    pub domain: &'static str,
+    pub short_warning: usize,
+    shuba: bool,
+}
+
+pub(super) fn get(layout: &str) -> Option<Rules> {
+    let (domain, short_warning, shuba) = match layout {
+        "69shuba" => ("69shuba.com", 200, true),
+        "101kanshu" => ("101kanshu.com", 200, false),
+        "101kks" => ("101kks.com", 600, false),
+        _ => return None,
+    };
+    Some(Rules {
+        domain,
+        short_warning,
+        shuba,
+    })
+}
+
+fn attr<'a>(attrs: &'a BTreeMap<String, String>, key: &str) -> &'a str {
+    attrs.get(key).map(String::as_str).unwrap_or("")
+}
+
+fn matches(kind: &Kind, selector: &str) -> bool {
+    let Kind::Tag(tag, attrs, _) = kind else {
+        return false;
+    };
+    if let Some(id) = selector.strip_prefix('#') {
+        return attr(attrs, "id") == id;
+    }
+    let (name, class) = selector.split_once('.').unwrap_or((selector, ""));
+    (name.is_empty() || tag == name)
+        && (class.is_empty() || attr(attrs, "class").split_whitespace().any(|c| c == class))
+}
+
+fn common_noise(kind: &Kind) -> bool {
+    [
+        "script",
+        "style",
+        "noscript",
+        "template",
+        ".ads",
+        ".ad",
+        ".advert",
+        ".advertisement",
+        "#ad",
+        "#ads",
+        ".banner",
+        "ins.adsbygoogle",
+        ".adsbygoogle",
+    ]
+    .iter()
+    .any(|selector| matches(kind, selector))
+}
+
+fn site_noise(kind: &Kind, rules: &Rules) -> bool {
+    let Kind::Tag(_, attrs, _) = kind else {
+        return false;
+    };
+    let classes = attr(attrs, "class");
+    if rules.shuba {
+        return ["ads", "google_ads", "ad_"]
+            .iter()
+            .any(|s| attr(attrs, "id").contains(s) || classes.contains(s));
+    }
+    let has = |name| classes.split_whitespace().any(|class| class == name);
+    (has("hide720") && has("txtinfo")) || has("chase-book-btn")
+}
+
+pub(super) fn remove_noise(dom: &mut Fragment, rules: &Rules) {
+    for node in &mut dom.nodes {
+        if common_noise(&node.kind) || site_noise(&node.kind, rules) {
+            node.removed = true;
+        }
+    }
+}
+
+pub(super) fn title(dom: &Fragment, rules: &Rules) -> String {
+    let selectors: &[&str] = if rules.shuba {
+        &["h1.hide720", "h1", ".chapter-title", ".title"]
+    } else {
+        &["h1"]
+    };
+    for selector in selectors {
+        if let Some(node) = dom
+            .order(dom.root())
+            .into_iter()
+            .find(|&id| matches(&dom.nodes[id].kind, selector))
+        {
+            let text = dom.text(node, " ");
+            if !trim(&text).is_empty() {
+                return text;
+            }
+        }
+    }
+    String::new()
+}
+
+pub(super) fn container(dom: &Fragment, rules: &Rules) -> Result<usize, bool> {
+    let selectors: &[&str] = if rules.shuba {
+        &[
+            ".txtnav",
+            "#txtcontent",
+            ".content",
+            ".page-content",
+            ".con",
+        ]
+    } else {
+        &["#txtcontent"]
+    };
+    let order = dom.order(dom.root());
+    for selector in selectors {
+        let mut found = order
+            .iter()
+            .copied()
+            .filter(|&id| matches(&dom.nodes[id].kind, selector));
+        if let Some(node) = found.next() {
+            if found.next().is_some() {
+                return Err(true);
+            }
+            return Ok(node);
+        }
+    }
+    Err(false)
+}

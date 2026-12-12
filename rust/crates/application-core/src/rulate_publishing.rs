@@ -16,3 +16,6 @@ pub use webdriver::RulateBrowser;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod playwright_fixture_tests;
