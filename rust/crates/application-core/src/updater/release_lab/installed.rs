@@ -2,7 +2,7 @@
 //! This is an explicit disposable/read-only root, not production authority.
 use super::super::archive::stage;
 use super::super::manifest::Version;
-use super::offline::read_offline_package;
+use super::super::offline_release::read_offline_package;
 use super::super::transaction::{FixtureInstall, Recovery};
 use super::super::tree::{io, is_dir, ordinary, sync_dir, verify_signed, Result};
 use super::super::trust::VerifiedPackage;

@@ -1,10 +1,10 @@
 //! Offline release verification, deliberately separate from production trust.
 //! An operator-supplied key can verify and preview an isolated release, but
 //! cannot construct a publicly transferable production update package.
-use super::super::archive::stage;
-use super::super::manifest::{Platform, Version, MAX_MANIFEST};
-use super::super::tree::{io, is_dir, ordinary, Result};
-use super::super::trust::{admit, verify_package, VerifiedPackage};
+use super::archive::stage;
+use super::manifest::{Platform, Version, MAX_MANIFEST};
+use super::tree::{io, is_dir, ordinary, Result};
+use super::trust::{admit, verify_package, VerifiedPackage};
 use serde_json::{json, Value};
 use std::fs::File;
 use std::io::Read;
@@ -26,7 +26,7 @@ fn bounded(path: &Path, maximum: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-pub(in crate::updater) fn read_offline_package(
+pub(super) fn read_offline_package(
     release: &Path,
     public_key: &Path,
     current: Version,

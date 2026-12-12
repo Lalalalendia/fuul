@@ -50,7 +50,9 @@ fn wait(child: &mut Child) -> Result<()> {
             return if status.success() {
                 Ok(())
             } else {
-                Err(format!("HOLD: GUI exit {status} did not prove reader shutdown"))
+                Err(format!(
+                    "HOLD: GUI exit {status} did not prove reader shutdown"
+                ))
             };
         }
         if start.elapsed() >= Duration::from_secs(60) {
@@ -97,12 +99,7 @@ fn create_ticket(pending: &Path, token: &str) -> Result<()> {
     sync_dir(pending)
 }
 
-fn start_gui(
-    directory: &Path,
-    database: &Path,
-    receipt: &Path,
-    token: &str,
-) -> Result<Child> {
+fn start_gui(directory: &Path, database: &Path, receipt: &Path, token: &str) -> Result<Child> {
     let platform = Platform::native().ok_or("unsupported installed platform")?;
     let gui = directory.join(platform.executable());
     let reader = executable(directory, "desktop_read_bridge")?;
