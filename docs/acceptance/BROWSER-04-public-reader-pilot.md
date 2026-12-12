@@ -25,3 +25,5 @@ Output is a JSON preview with title, text, warning and status. No database or ex
 ## Portable acceptance artifact
 
 Once the Windows CI job succeeds, use its fuul-reader-pilot-windows-x64 artifact instead of installing build tools. It contains the exact tested debug binaries, their matched Playwright driver and Node.js runtime, build provenance, licenses/inventory, SHA-256 manifest and run-reader.ps1. Read the included README. Run -VerifyOnly first, then -Url with one authorized public chapter and explicit confirmation. The package is unsigned and for internal acceptance only. It requires installed Chrome and remains subject to license/security review; it is not the final installer or a proof of real-site compatibility. Do not replace working FUUL files.
+
+The first packaging run (48976260178) failed its relocation path assertion after all functional tests passed. No portable artifact was uploaded. The revised gate compares actual file identity and hashes, records both paths, and refuses an invalid driver override. The launcher also rejects unexpected files. Await successful package evidence before internal manual acceptance.

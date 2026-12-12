@@ -171,8 +171,7 @@ jobs:
         shell: pwsh
         working-directory: tools/migration/browser-spike
         run: |
-          & .\portable-pilot\run-reader.ps1 -VerifyOnly
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\verify_package.ps1 -Package .\portable-pilot
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: runner.os == 'Windows' && success()
         with:

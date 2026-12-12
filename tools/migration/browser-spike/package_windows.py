@@ -25,10 +25,16 @@ NODE = "v26.13.1"
 
 
 def run(args, *, env=None, cwd=None, timeout=90):
-    return subprocess.run(
+    result = subprocess.run(
         [str(arg) for arg in args], env=env, cwd=cwd,
-        check=True, capture_output=True, encoding="utf-8", timeout=timeout,
-    ).stdout
+        check=False, capture_output=True, encoding="utf-8", timeout=timeout,
+    )
+    if result.returncode != 0:
+        # All commands in this packaging harness use local fixtures or tooling.
+        print(result.stdout[-12000:], flush=True)
+        print(result.stderr[-12000:], flush=True)
+        result.check_returncode()
+    return result.stdout
 
 
 def driver_environment(directory=None):
@@ -115,6 +121,10 @@ def collect_notices(out):
                  out / "licenses/LICENSE-unicode.txt")
     missing = sum(item["needs_review"] for item in inventory)
     print(f"License review inventory: {len(inventory)} resolved packages; {missing} require manual review")
+    for item in inventory:
+        if item["needs_review"]:
+            print("REVIEW", item["name"], item["version"], item["license_expression"],
+                  f"notice_files={len(item['notices'])}")
     return len(inventory), missing
 
 
@@ -155,6 +165,19 @@ def assert_rejected(args, env, cwd):
     assert not result.stdout.strip()
 
 
+def same_driver_file(actual, expected):
+    actual, expected = Path(actual), Path(expected)
+    # Windows path spelling can differ (extended-length path, drive/volume
+    # name, short path, or junction). Compare the actual filesystem identity,
+    # not just string or Path equality. A fallback to a different file fails.
+    print(f"Driver identity: resolved={str(actual)!r} expected={str(expected)!r}", flush=True)
+    assert actual.is_file() and expected.is_file(), (actual, expected)
+    assert actual.samefile(expected), (
+        "driver did not resolve to the relocated package", str(actual), str(expected)
+    )
+    assert digest(actual) == digest(expected)
+
+
 def smoke(out):
     # Move the actual packaged files under a fresh path with spaces. Require
     # the runtime resolver to return THAT copy, not a build machine cache.
@@ -165,9 +188,14 @@ def smoke(out):
         env = driver_environment(destination / "driver")
         worker = destination / WORKER.name
         reader = destination / READER.name
+        print(f"Requested driver root: {env['PLAYWRIGHT_DRIVER_PATH']!r}", flush=True)
+        # A broken explicit override must fail, even though the runner has a
+        # valid build-time driver cached. Never accept silently falling back.
+        bad_env = driver_environment(destination / "missing-driver")
+        assert_rejected([worker, "driver-info"], bad_env, destination)
         info = driver_info(worker, env)
-        assert Path(info["node"]).resolve() == (destination / "driver/node.exe").resolve()
-        assert Path(info["cli"]).resolve() == (destination / "driver/package/cli.js").resolve()
+        same_driver_file(info["node"], destination / "driver/node.exe")
+        same_driver_file(info["cli"], destination / "driver/package/cli.js")
         assert_rejected([reader, worker, "https://example.invalid/"], env, destination)
         assert_rejected([reader, worker, "https://example.invalid/", "--allow-public-read"],
                         env, destination)

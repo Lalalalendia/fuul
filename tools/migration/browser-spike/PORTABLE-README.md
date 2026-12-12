@@ -19,3 +19,5 @@ The preview does not open your saved accounts, write to SQLite or perform public
 The CI package is not Authenticode-signed. Hashes detect corruption and inconsistency, not publisher authenticity. The license inventory is deliberately over-inclusive, not a finished legal review or an exact SBOM. Do not publish, install for other users, or deploy as the default browser runtime until license/security/release gates have been reviewed.
 
 Record for each permitted test: source, whether the page opened, result status, title/text completeness, equality against a normal browser and original FUUL, and any refusal or error. Do not include passwords, cookies or protected chapter contents.
+
+Keep the extracted package directory unchanged. The verifier rejects unlisted files, altered hashes, duplicate manifest entries and reparse points. Put any personal notes or output in a different directory.
