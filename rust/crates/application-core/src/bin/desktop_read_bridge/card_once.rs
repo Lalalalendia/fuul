@@ -3,7 +3,7 @@ use fuul_source_core::chapter_numbers::card_read_model::{rulate_numbering, sourc
 use fuul_storage_core::project_store::desktop_read::card::{
     project_card_with_glossary, source_card,
 };
-use fuul_storage_core::project_store::desktop_read::{metrics, quality_view};
+use fuul_storage_core::project_store::desktop_read::{chapter_view, metrics, quality_view};
 use serde_json::Value;
 use std::{
     ffi::OsString,
@@ -19,6 +19,9 @@ fn number(arg: Option<OsString>) -> Result<i64, Box<dyn std::error::Error>> {
 }
 
 pub(super) fn run(mode: &str) -> Result<(), Box<dyn std::error::Error>> {
+    if mode == "--card-chapter" {
+        return chapter();
+    }
     let mut args = std::env::args_os().skip(2);
     let db = PathBuf::from(args.next().ok_or("missing database")?);
     if !db.is_absolute() || !db.is_file() {
@@ -70,4 +73,28 @@ fn snapshot(
         }
     };
     Ok(value)
+}
+
+fn chapter() -> Result<(), Box<dyn std::error::Error>> {
+    let mut args = std::env::args_os().skip(2);
+    let db = PathBuf::from(args.next().ok_or("missing database")?);
+    if !db.is_absolute() || !db.is_file() {
+        return Err("existing absolute database required".into());
+    }
+    let account = number(args.next())?;
+    let project = number(args.next())?;
+    let kind = args.next().ok_or("missing chapter kind")?;
+    let id = number(args.next())?;
+    let value = match kind.to_str() {
+        Some("source") => {
+            chapter_view::source_snapshot(&db, account, project, id, number(args.next())?)?
+        }
+        Some("rulate") => chapter_view::rulate_snapshot(&db, account, project, id)?,
+        _ => return Err("invalid chapter kind".into()),
+    };
+    if args.next().is_some() {
+        return Err("unexpected arguments".into());
+    }
+    println!("{}", serde_json::to_string(&value)?);
+    Ok(())
 }

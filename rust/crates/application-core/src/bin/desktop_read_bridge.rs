@@ -112,6 +112,7 @@ fn execute(
             write_candidate::pin(writer, loader, input)?;
             view(loader, input)
         }
+        "source_edit" => write_candidate::edit_source(writer, loader, input),
         "poll" if loader.poll() => view(loader, input),
         "poll" => Ok(Value::Null),
         _ => Err("unsupported desktop command".into()),
@@ -135,7 +136,7 @@ fn database() -> Result<(PathBuf, bool), String> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mode = std::env::args_os().nth(1);
-    if let Some(option @ ("--card-read" | "--card-metrics" | "--card-quick-review")) =
+    if let Some(option @ ("--card-read" | "--card-metrics" | "--card-quick-review" | "--card-chapter")) =
         mode.as_deref().and_then(std::ffi::OsStr::to_str)
     {
         return card_once::run(option);
