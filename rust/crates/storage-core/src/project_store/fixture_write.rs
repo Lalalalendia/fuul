@@ -1,12 +1,15 @@
 //! Candidate write authority for explicitly disposable, isolated profiles only.
 //! The marker lock coordinates native candidates, not the frozen Python app.
+mod translation;
+pub use translation::{ChapterIdentity, TranslationSource};
+
 use super::{desktop_read::chapter_view, ProjectStore};
 use crate::{archive, Result};
 use rusqlite::{params, TransactionBehavior};
 use std::{
     fs::{self, File, OpenOptions},
     io::Read,
-    path::Path,
+    path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -73,6 +76,7 @@ fn prepare_snapshot(root: &Path, timestamp: &str) -> Result<()> {
 /// Drop the connection before releasing the file lock (field declaration order).
 pub struct FixtureWriteSession {
     store: ProjectStore,
+    root: PathBuf,
     _lease: File,
 }
 
@@ -89,6 +93,7 @@ impl FixtureWriteSession {
         let store = ProjectStore::open_existing(&database)?;
         Ok(Self {
             store,
+            root,
             _lease: lease,
         })
     }
