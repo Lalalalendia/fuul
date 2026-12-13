@@ -84,6 +84,7 @@ def main():
         assert sha==draft["draft_sha256"]
         manifest=json.loads(raw)
         assert manifest["consent"]=="NOT_APPROVED_FOR_SEND"
+        assert manifest["reviewed_waves"]==draft["plan"]["waves"]
         assert manifest["selected_keys"]==hashes[:2] and manifest["workers"]==2
         assert manifest["request"]=={"stream":True,"temperature_override":0.2}
         assert manifest["custom_prompt"]==payload["custom_prompt"]
@@ -93,6 +94,7 @@ def main():
             assert actual["xhtml_sha256"]==expected["xhtml_sha256"]
             assert actual["glossary_sha256"]==detail["glossary"]["revision"]
             assert len(detail["database_revision"])==2 and all(len(r)==64 for r in detail["database_revision"])
+            assert actual["database_revision"]==detail["database_revision"]
         assert review(payload,command=draft_cmd)==draft
         blocked=review({**payload,"selection":{**selection,"selected_keys":hashes[:1]}},command=draft_cmd)
         assert blocked["status"]=="LOCAL_BATCH_DRAFT_BLOCKED" and "draft_json" not in blocked

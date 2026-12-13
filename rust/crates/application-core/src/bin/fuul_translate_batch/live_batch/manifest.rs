@@ -88,7 +88,9 @@ impl Manifest {
                 chapter.database_revision.as_ref().is_none_or(|rows| {
                     rows.iter().any(|hash| {
                         hash.len() != 64
-                            || !hash.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+                            || !hash
+                                .bytes()
+                                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
                     })
                 })
             })
