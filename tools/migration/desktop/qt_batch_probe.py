@@ -1,6 +1,8 @@
 """Native Qt batch acceptance with recorded transport and independent SQLite readback."""
+from contextlib import closing
 import hashlib
 import json
+import sqlite3
 import os
 from pathlib import Path
 import subprocess
@@ -29,6 +31,18 @@ def main():
             input="",encoding="utf-8",capture_output=True,timeout=60)
         assert wrong.returncode!=0 and "manifest changed" in wrong.stderr
         assert rows(root)==before and not list(root.glob(".fuul-batch-*"))
+        gemini=root/"gemini"
+        gemini.mkdir(exist_ok=True)
+        keys=["AIza"+c*35 for c in "abc"]
+        settings=gemini/"settings.json"
+        settings.write_text(json.dumps({"api_keys_with_status":[
+            {"key":key,"provider":"gemini","auth_status":{"state":"rejected" if i==2 else "verified"},
+             "status_by_model":{}} for i,key in enumerate(keys)]}),encoding="utf-8")
+        ledger=gemini/"rpd_ledger.sqlite3"
+        with closing(sqlite3.connect(ledger)) as conn, conn:
+            conn.execute("CREATE TABLE request_ledger(request_id TEXT PRIMARY KEY,key_hash TEXT NOT NULL,"
+                         "provider TEXT NOT NULL DEFAULT '',model_id TEXT NOT NULL,started_at REAL NOT NULL)")
+        provider_before=[settings.read_bytes(),ledger.read_bytes()]
         env={**os.environ,"FULL_CYCLE_DATA_DIR":str(root)}
         if os.name!="nt":
             env["QT_QPA_PLATFORM"]="offscreen"
@@ -46,6 +60,8 @@ def main():
         journal=root/f".fuul-batch-{digest}"
         assert (journal/"1-saved.json").is_file() and (journal/"2-saved.json").is_file()
         assert path.read_bytes()==original
+        assert provider_before==[settings.read_bytes(),ledger.read_bytes()]
+        assert not any(key.encode() in result.stdout+result.stderr for key in keys)
         print("PASS Qt batch queue, protected selection, partial stop and verified resume")
 
 

@@ -2,6 +2,11 @@
 #include "project_card.h"
 #include "batch_protocol.h"
 #include "batch_dialog.h"
+#include <QComboBox>
+#include <QListWidget>
+#include <QSpinBox>
+#include <QPlainTextEdit>
+#include <QApplication>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -67,6 +72,46 @@ void select(QTableWidget *toc,int last) {
     toc->setRangeSelected(QTableWidgetSelectionRange(0,0,last,toc->columnCount()-1),true);
 }
 
+bool quotaExercise(ProjectCard *card) {
+    auto *button=card->findChild<QPushButton*>("card_batch_key_review");
+    if (!button || !button->isEnabled()) return false;
+    bool passed=false;
+    QTimer::singleShot(0,card,[&]{
+        auto *dialog=qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        if (!dialog) return;
+        auto *models=dialog->findChild<QComboBox*>("batch_review_model");
+        auto *keys=dialog->findChild<QListWidget*>("batch_review_keys");
+        auto *workers=dialog->findChild<QSpinBox*>("batch_review_workers");
+        auto *calculate=dialog->findChild<QPushButton*>("batch_review_calculate");
+        auto *result=dialog->findChild<QPlainTextEdit*>("batch_review_result");
+        if (!models || !keys || !workers || !calculate || !result) { dialog->reject(); return; }
+        const auto model=models->findData(QString("gemini-2.5-flash"));
+        if (model<0) { dialog->reject(); return; }
+        models->setCurrentIndex(model);
+        int selected=0,blocked=0;
+        for (int i=0;i<keys->count();++i) {
+            auto *item=keys->item(i);
+            if (item->flags().testFlag(Qt::ItemIsUserCheckable)
+                && item->flags().testFlag(Qt::ItemIsEnabled)) {
+                item->setCheckState(Qt::Checked);
+                ++selected;
+            } else ++blocked;
+        }
+        workers->setValue(2);
+        calculate->click();
+        const bool parallel=result->property("assigned").toInt()==2
+            && result->property("peak").toInt()==2;
+        workers->setValue(1);
+        const bool invalidated=result->property("assigned").toInt()==-1;
+        calculate->click();
+        passed=selected==2 && blocked==1 && parallel && invalidated
+            && result->property("assigned").toInt()==2 && result->property("peak").toInt()==1;
+        dialog->reject();
+    });
+    button->click();
+    return passed;
+}
+
 bool exercise(Window &window,ProjectCard *card,const QString &output,bool cancel) {
     auto *button=card->findChild<QPushButton*>("card_translate_source");
     if (!button || !button->isEnabled()) return false;
@@ -122,6 +167,7 @@ int runBatchTest(Window &window,const QString &output) {
     select(toc,2);
     if (button->isEnabled()) return 166;
     select(toc,1);
+    if (!quotaExercise(card)) return 172;
     if (!exercise(window,card,output,true)) return 167;
     if (toc->item(0,5)->text().toLongLong()<=0 || toc->item(1,5)->text().toLongLong()!=0) return 168;
     select(toc,1);
