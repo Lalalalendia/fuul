@@ -1,4 +1,5 @@
-//! Explicit fixture-only GUI translation executor. No real provider network.
+//! Explicit disposable profile translation executor. Replay is offline;
+//! live mode requires separate, hash-bound operator admission.
 use fuul_application_core::{
     database_translation::DatabaseChapterJob,
     desktop_job_wire::{acknowledge, emit},
@@ -14,6 +15,8 @@ use std::{
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
+
+mod live;
 
 fn id(arg: &OsString) -> Result<i64> {
     let value = arg.to_str().ok_or("invalid chapter identity")?.parse()?;
@@ -44,7 +47,7 @@ fn proceed(stage: &str, done: usize) -> Result<bool> {
 async fn translate(
     writer: &mut FixtureWriteSession,
     key: ChapterIdentity,
-    replay: &Value,
+    mode: &Mode,
     now: f64,
     name: &str,
 ) -> Result<Value> {
@@ -54,7 +57,10 @@ async fn translate(
     if !proceed("translate", 0)? {
         return Ok(cancelled);
     }
-    let result = job.replay_fixture(replay, now).await?;
+    let result = match mode {
+        Mode::Replay(replay) => job.replay_fixture(replay, now).await?,
+        Mode::Live(plan) => plan.execute(&job, now).await?,
+    };
     if result["status"] != "COMPLETED" {
         return Ok(json!({"status":"TRANSLATION_HELD","chapter_index":key.chapter}));
     }
@@ -64,11 +70,19 @@ async fn translate(
     job.commit(writer, &result)
 }
 
+enum Mode {
+    Replay(Value),
+    Live(Box<live::Plan>),
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    if args.len() != 6 || args[0] != "--disposable-translation-events" {
-        return Err("expected disposable translation ROOT ACCOUNT PROJECT SOURCE CHAPTER".into());
+    if args.len() != 6
+        || !(args[0] == "--disposable-translation-events"
+            || args[0] == "--disposable-live-translation-events")
+    {
+        return Err("expected explicit disposable translation ROOT ACCOUNT PROJECT SOURCE CHAPTER".into());
     }
     let root = Path::new(&args[1]);
     if !root.is_absolute() {
@@ -85,11 +99,18 @@ async fn main() -> Result<()> {
     let timestamp = chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339();
     let name = format!("qt-{}-{}", std::process::id(), elapsed.as_nanos());
     let mut writer = FixtureWriteSession::open(root, &timestamp)?;
-    let replay = fixture(root)?;
-    let mut receipt = translate(&mut writer, key, &replay, elapsed.as_secs_f64(), &name).await?;
+    let mode = if args[0] == "--disposable-live-translation-events" {
+        Mode::Live(Box::new(live::Plan::load(root, key)?))
+    } else {
+        Mode::Replay(fixture(root)?)
+    };
+    let mut receipt = translate(&mut writer, key, &mode, elapsed.as_secs_f64(), &name).await?;
     drop(writer);
     receipt["event"] = json!("finished");
     receipt["job_kind"] = json!("translation");
+    if matches!(mode, Mode::Live(_)) {
+        receipt["provider_mode"] = json!("live");
+    }
     receipt["worker_closed"] = json!(true);
     receipt["production_authority"] = json!(false);
     emit(&receipt)

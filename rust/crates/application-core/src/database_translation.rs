@@ -84,6 +84,10 @@ impl DatabaseChapterJob {
         self.source.source_hash()
     }
 
+    pub fn xhtml_hash(&self) -> &str {
+        &self.xhtml_hash
+    }
+
     pub(crate) fn fixture_identity(&self) -> (&str, &str, i64) {
         (&self.job, &self.xhtml_hash, self.source.identity().chapter)
     }

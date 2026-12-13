@@ -1,0 +1,80 @@
+"""Offline negative acceptance for the real Gemini pilot (no provider call)."""
+from contextlib import closing
+import hashlib
+import json
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+import tempfile
+
+from check_translation_events import prepare, rows
+
+
+def command(binary,root,scope):
+    return [str(binary),"--disposable-live-translation-events",str(root),
+            *[str(scope[k]) for k in ("account","project","source")],"1"]
+
+
+def run(cmd, reply, ok):
+    result=subprocess.run(cmd,input=reply,encoding="utf-8",capture_output=True,timeout=60)
+    assert (result.returncode==0)==ok,(result.returncode,result.stdout,result.stderr)
+    return result
+
+
+def main():
+    binary=Path(sys.argv[1]).resolve()
+    with tempfile.TemporaryDirectory(prefix="fuul-native-live-gate-") as directory:
+        root=Path(directory).resolve()
+        scope,before=prepare(root)
+        gemini=root/"gemini"
+        gemini.mkdir(exist_ok=True)
+        # Rejected synthetic credentials ensure no provider can be admitted.
+        key="AIza"+"a"*35
+        settings=gemini/"settings.json"
+        settings.write_text(json.dumps({"api_keys_with_status":[{"key":key,"provider":"gemini",
+            "auth_status":{"state":"rejected"},"status_by_model":{}}]}),encoding="utf-8")
+        ledger=gemini/"rpd_ledger.sqlite3"
+        with closing(sqlite3.connect(ledger)) as conn, conn:
+            conn.execute("CREATE TABLE request_ledger(request_id TEXT PRIMARY KEY,key_hash TEXT NOT NULL,"
+                         "provider TEXT NOT NULL DEFAULT '',model_id TEXT NOT NULL,started_at REAL NOT NULL)")
+        config={"consent":"SEND_SELECTED_CHAPTER_TO_GEMINI_ONCE",**{k:scope[k] for k in
+            ("account","project","source")},"chapter":1,"source_hash":scope["source_hash"],
+            "xhtml_sha256":hashlib.sha256(scope["xhtml"].encode()).hexdigest(),
+            "model_id":"gemini-2.5-flash","key_sha256":hashlib.sha256(key.encode()).hexdigest(),
+            "request":{"stream":False,"temperature":0.2},"proxy":{"enabled":False},
+            "custom_prompt":"Translate the isolated fixture into Russian.","glossary_context":"","glossary":[]}
+        path=root/".fuul-translation-live.json"
+        def write(value):
+            path.write_text(json.dumps(value),encoding="utf-8")
+        cmd=command(binary,root,scope)
+        run(cmd,"",False)  # missing explicit admission
+        write({**config,"consent":"not-approved"})
+        run(cmd,"",False)
+        write({**config,"model_id":"unlisted-model"})
+        run(cmd,"",False)
+        write({**config,"account":scope["account"]+1000})
+        run(cmd,"",False)
+        write(config)
+        cancelled=run(cmd,"cancel\n",True)
+        terminal=json.loads(cancelled.stdout.splitlines()[-1])
+        assert terminal["status"]=="CANCELLED" and terminal["provider_mode"]=="live"
+        assert not list(root.glob(".fuul-live-*.json"))
+        write({**config,"source_hash":"0"*64})
+        run(cmd,"continue\n",False)
+        write(config)
+        result=run(cmd,"continue\n",False)  # rejected key, no HTTP
+        assert key not in result.stdout+result.stderr
+        assert not list(root.glob(".fuul-live-*.json"))
+        hold=root/(".fuul-live-{account}-{project}-{source}-1.json".format(**scope))
+        hold.write_text('{"status":"HOLD_BEFORE_PROVIDER"}',encoding="utf-8")
+        blocked=run(cmd,"continue\n",False)
+        assert "prior live attempt" in blocked.stderr
+        assert rows(root)==before
+        with closing(sqlite3.connect(ledger)) as conn:
+            assert conn.execute("SELECT COUNT(*) FROM request_ledger").fetchone()==(0,)
+        print("PASS live Gemini gate: explicit scoped consent, catalogue, cancellation, rejected key, durable retry fence; zero provider starts")
+
+
+if __name__=="__main__":
+    main()
