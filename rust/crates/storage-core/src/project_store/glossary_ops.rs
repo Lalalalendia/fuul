@@ -2,6 +2,8 @@
 mod card_view;
 mod files;
 mod mirror;
+mod translation_view;
+pub use translation_view::ProjectGlossary;
 
 pub(super) fn card_snapshot(db: &Path, project: i64, mirror: &[Value]) -> Value {
     card_view::snapshot(db, project, mirror)

@@ -41,6 +41,7 @@ pub(super) struct ConfigFile {
 struct Draft {
     model_id: String,
     key_sha256: Option<String>,
+    glossary_sha256: Option<String>,
     request: Value,
     custom_prompt: String,
 }
@@ -110,7 +111,11 @@ impl ConfigFile {
         Ok(config)
     }
 
-    pub(super) fn apply_draft(&mut self, key: ChapterIdentity, expected: &str) -> Result<()> {
+    pub(super) fn apply_draft(
+        &mut self,
+        key: ChapterIdentity,
+        expected: &str,
+    ) -> Result<Option<String>> {
         let draft = read_draft(expected)?;
         self.model_id = draft.model_id;
         if let Some(key) = draft.key_sha256 {
@@ -120,7 +125,14 @@ impl ConfigFile {
         self.custom_prompt = draft.custom_prompt;
         self.validate(key)?;
         self.provider()?;
-        Ok(())
+        if draft
+            .glossary_sha256
+            .as_deref()
+            .is_some_and(|value| !digest(value))
+        {
+            return Err("invalid project glossary revision".into());
+        }
+        Ok(draft.glossary_sha256)
     }
 
     fn validate(&self, key: ChapterIdentity) -> Result<()> {

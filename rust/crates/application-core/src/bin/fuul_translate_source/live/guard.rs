@@ -61,3 +61,7 @@ pub(super) fn outcome(workspace: &Path, receipt: &Value) -> Result<()> {
         }),
     )
 }
+
+pub(super) fn glossary_receipt(workspace: &Path, receipt: &Value) -> Result<()> {
+    write_once(&workspace.join("glossary_review.json"), receipt)
+}

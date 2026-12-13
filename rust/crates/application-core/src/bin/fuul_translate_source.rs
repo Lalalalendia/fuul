@@ -48,17 +48,20 @@ fn proceed(stage: &str, done: usize) -> Result<bool> {
 async fn translate(
     writer: &mut FixtureWriteSession,
     key: ChapterIdentity,
-    mode: &Mode,
+    mode: &mut Mode,
     now: f64,
     name: &str,
 ) -> Result<Value> {
     let job = DatabaseChapterJob::prepare(writer, key, name)?;
     job.save_checkpoint()?;
+    if let Mode::Live(plan) = &mut *mode {
+        plan.prepare_glossary(&job)?;
+    }
     let cancelled = json!({"status":"CANCELLED","cancelled":true,"chapter_index":key.chapter});
     if !proceed("translate", 0)? {
         return Ok(cancelled);
     }
-    let result = match mode {
+    let result = match &*mode {
         Mode::Replay(replay) => job.replay_fixture(replay, now).await?,
         Mode::Live(plan) => plan.execute(&job, now).await?,
     };
@@ -67,6 +70,9 @@ async fn translate(
     }
     if !proceed("translate", 1)? || !proceed("commit", 1)? {
         return Ok(cancelled);
+    }
+    if let Mode::Live(plan) = &*mode {
+        plan.verify_glossary()?;
     }
     job.commit(writer, &result)
 }
@@ -136,7 +142,7 @@ async fn main() -> Result<()> {
     let timestamp = chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339();
     let name = format!("qt-{}-{}", std::process::id(), elapsed.as_nanos());
     let mut writer = FixtureWriteSession::open(root, &timestamp)?;
-    let mode = if args.mode == "--disposable-translation-events" {
+    let mut mode = if args.mode == "--disposable-translation-events" {
         Mode::Replay(fixture(root)?)
     } else {
         Mode::Live(Box::new(live::Plan::load(
@@ -146,7 +152,7 @@ async fn main() -> Result<()> {
             args.draft,
         )?))
     };
-    let mut receipt = translate(&mut writer, key, &mode, elapsed.as_secs_f64(), &name).await?;
+    let mut receipt = translate(&mut writer, key, &mut mode, elapsed.as_secs_f64(), &name).await?;
     drop(writer);
     receipt["event"] = json!("finished");
     receipt["job_kind"] = json!("translation");

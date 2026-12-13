@@ -11,7 +11,7 @@
 #include <utility>
 
 namespace {
-QJsonArray keyReview(const QString &program,const QString &root,qint64 account,
+QJsonObject keyReview(const QString &program,const QString &root,qint64 account,
                      qint64 project,qint64 source,qint64 chapter,const QString &digest) {
     QProcess reader;
     reader.start(program,{"--disposable-live-key-review",root,QString::number(account),
@@ -27,7 +27,7 @@ QJsonArray keyReview(const QString &program,const QString &root,qint64 account,
     const auto result=QJsonDocument::fromJson(bytes).object();
     if (result["status"]!="LOCAL_KEY_REVIEW" || result["production_authority"]!=QJsonValue(false))
         return {};
-    return result["keys"].toArray();
+    return result;
 }
 }
 
@@ -88,26 +88,32 @@ bool Window::approveTranslation(const QJsonObject &chapter,qint64 account,qint64
     if (!translationAvailable(chapter,account,project)) return false;
     if (livePlan_.isEmpty()) return true;
     auto options=livePlan_;
-    const auto keys=keyReview(translator_,QFileInfo(backend_.arguments().front()).dir().absolutePath(),
+    const auto local=keyReview(translator_,QFileInfo(backend_.arguments().front()).dir().absolutePath(),
         account,project,livePlan_["source"].toInteger(),replayChapter_,liveReviewHash_);
-    if (keys.isEmpty()) {
-        QMessageBox::warning(parent,"Gemini","Не удалось прочитать сохранённые ключи и локальные квоты.");
+    const auto keys=local["keys"].toArray();
+    const auto glossary=local["glossary"].toObject();
+    const auto revision=glossary["revision"].toString();
+    if (keys.isEmpty() || !QRegularExpression("^[0-9a-f]{64}$").match(revision).hasMatch()) {
+        QMessageBox::warning(parent,"Gemini","Не удалось проверить сохранённые ключи, квоты или глоссарий.");
         return false;
     }
     options["key_review"]=keys;
     QJsonObject draft;
     if (!editLiveTranslationSettings(options,draft,parent)) return false;
+    draft["glossary_sha256"]=revision;
     const auto key=draft["key_sha256"].toString().right(8);
     const auto request=QString::fromUtf8(QJsonDocument(draft["request"].toObject()).toJson(QJsonDocument::Compact));
     const auto summary=QString("Будет отправлена одна выбранная глава в Gemini. Возможен расход квоты.\n"
         "Испытательная копия профиля; повтор неопределённого запроса запрещён.\n\n"
         "Аккаунт: %1; проект: %2; источник: %3; глава: %4\n"
         "Модель: %5\nКлюч (суффикс SHA-256): %6\nНастройки: %7\nПрокси: %8\n"
-        "Записей глоссария: %9\n\nПодтвердить отправку?")
+        "Глоссарий проекта: %9 записей, %10 терминов с правилами версий\n"
+        "Ревизия: %11\nТолько подходящий контекст главы.\n\nПодтвердить отправку?")
         .arg(account).arg(project).arg(livePlan_["source"].toInteger()).arg(replayChapter_)
         .arg(draft["model_id"].toString(),key,request)
         .arg(livePlan_["proxy"].toObject()["enabled"].toBool()?"включён":"выключен")
-        .arg(livePlan_["glossary"].toArray().size());
+        .arg(glossary["terms"].toInteger()).arg(glossary["versioned_terms"].toInteger())
+        .arg(revision.left(12));
     QMessageBox review(QMessageBox::Question,"Gemini — подтверждение испытания",summary,
                        QMessageBox::Yes|QMessageBox::No,parent);
     review.setTextFormat(Qt::PlainText);

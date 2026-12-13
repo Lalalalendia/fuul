@@ -9,7 +9,9 @@ use fuul_storage_core::{
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
+mod glossary;
 mod result;
+pub use glossary::ChapterGlossary;
 mod source_epub;
 
 const TASK: &str = "chapter";
@@ -90,6 +92,13 @@ impl DatabaseChapterJob {
 
     pub(crate) fn fixture_identity(&self) -> (&str, &str, i64) {
         (&self.job, &self.xhtml_hash, self.source.identity().chapter)
+    }
+
+    pub fn project_glossary(
+        &self,
+        snapshot: &fuul_storage_core::project_store::ProjectGlossary,
+    ) -> Result<ChapterGlossary> {
+        glossary::compile(snapshot, &self.xhtml, &self.chapter, &self.job)
     }
 
     pub fn save_checkpoint(&self) -> Result<()> {

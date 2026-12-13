@@ -23,6 +23,43 @@ def run(cmd, reply, ok):
     return result
 
 
+def glossary_check(root, scope, review, review_hash, send_draft, draft):
+    folder=root/"gemini"/"projects"/f"project_{scope['project']}"
+    folder.mkdir(parents=True,exist_ok=True)
+    terms=[{"original":"原文","rus":"Оригинал","note":""},
+           {"original":"无关词","rus":"Посторонний термин","note":""}]
+    path=folder/"project_glossary.json"
+    path.write_text(json.dumps(terms,ensure_ascii=False),encoding="utf-8")
+    with closing(sqlite3.connect(root/"projects.sqlite3")) as conn, conn:
+        conn.executemany("INSERT INTO project_glossary(project_id,original,rus,note) VALUES(?,?,?,?)",
+                         [(scope["project"],t["original"],t["rus"],t["note"]) for t in terms])
+    version=folder/"glossary_versions.json"
+    rules={"原文":[{"scope":["OEBPS/chapters/chapter_000001.xhtml"],"override":{"rus":"Исходник"}}]}
+    version.write_text(json.dumps(rules,ensure_ascii=False),encoding="utf-8")
+    before=[p.read_bytes() for p in (path,version,root/"projects.sqlite3")]
+    summary=json.loads(run(review+[review_hash],"",True).stdout)["glossary"]
+    assert summary["terms"]==2 and summary["versioned_terms"]==1
+    assert before==[p.read_bytes() for p in (path,version,root/"projects.sqlite3")]
+    scoped={**draft,"glossary_sha256":summary["revision"]}
+    send_draft(scoped,True)
+    receipts=list(root.glob(".fuul-translation-qt-*/glossary_review.json"))
+    assert len(receipts)==1
+    receipt=json.loads(receipts[0].read_text(encoding="utf-8"))
+    assert receipt["revision"]==summary["revision"] and receipt["matched"]==1
+    rules["原文"][0]["override"]["rus"]="Изменено"
+    version.write_text(json.dumps(rules,ensure_ascii=False),encoding="utf-8")
+    stale=send_draft(scoped,False)
+    assert "project glossary changed after review" in stale.stderr
+    with closing(sqlite3.connect(root/"projects.sqlite3")) as conn, conn:
+        conn.execute("UPDATE project_glossary SET rus='Несогласованное зеркало' WHERE project_id=? AND original=?",
+                     (scope["project"],"原文"))
+    run(review+[review_hash],"",False)
+    with closing(sqlite3.connect(root/"projects.sqlite3")) as conn, conn:
+        conn.execute("DELETE FROM project_glossary WHERE project_id=?",(scope["project"],))
+    path.unlink()
+    version.unlink()
+
+
 def main():
     binary=Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory(prefix="fuul-native-live-gate-") as directory:
@@ -108,6 +145,7 @@ def main():
         accepted=send_draft({**draft,"key_sha256":second_hash},True)
         assert json.loads(accepted.stdout.splitlines()[-1])["status"]=="CANCELLED"
         assert hashlib.sha256(path.read_bytes()).hexdigest()==approved
+        glossary_check(root,scope,review,review_hash,send_draft,{**draft,"key_sha256":second_hash})
         cancelled=run(cmd,"cancel\n",True)
         terminal=json.loads(cancelled.stdout.splitlines()[-1])
         assert terminal["status"]=="CANCELLED" and terminal["provider_mode"]=="live"
