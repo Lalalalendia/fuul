@@ -106,7 +106,10 @@ impl FixtureWriteSession {
         expected: &str,
         text: &str,
     ) -> Result<()> {
-        if expected.len() != 64 || super::super::base::clean(text).is_empty() || text.len() > 200_000 {
+        if expected.len() != 64
+            || super::super::base::clean(text).is_empty()
+            || text.len() > 200_000
+        {
             return Err("invalid source edit".into());
         }
         let tx = self

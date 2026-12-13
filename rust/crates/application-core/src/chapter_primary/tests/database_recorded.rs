@@ -9,11 +9,9 @@ use fuul_source_core::{chapter_pipeline, epub_import, translation_atoms};
 use serde_json::{json, Value};
 
 pub(super) async fn complete(job: &DatabaseChapterJob, name: &str) -> Value {
-    let source = epub_import::read_original_chapter(
-        &job.workspace().join("source.epub"),
-        job.chapter(),
-    )
-    .unwrap();
+    let source =
+        epub_import::read_original_chapter(&job.workspace().join("source.epub"), job.chapter())
+            .unwrap();
     let prepared = chapter_pipeline::prepare(&source, job.chapter(), name).unwrap();
     let atoms = translation_atoms::domain_rows(prepared["atoms"].as_array().unwrap());
     assert_eq!(atoms.len(), 3);
@@ -56,7 +54,9 @@ pub(super) async fn complete(job: &DatabaseChapterJob, name: &str) -> Value {
         now: 100.0,
     });
     let mut recorded = Recorded(Some(json!({"status":"ok","text":raw})));
-    let result = run(&lease, job.queue(), input, &mut recorded).await.unwrap();
+    let result = run(&lease, job.queue(), input, &mut recorded)
+        .await
+        .unwrap();
     assert_eq!(result["status"], "COMPLETED");
     result
 }

@@ -45,7 +45,11 @@ impl DatabaseChapterJob {
         let queue = Queue::new()?;
         queue.add(
             TASK,
-            &json!(["epub",epub.to_str().ok_or("non-Unicode EPUB path")?,chapter]),
+            &json!([
+                "epub",
+                epub.to_str().ok_or("non-Unicode EPUB path")?,
+                chapter
+            ]),
             0,
             0.0,
         )?;
@@ -80,7 +84,10 @@ impl DatabaseChapterJob {
         self.source.source_hash()
     }
 
-    pub fn primary_input<'a>(&'a self, settings: DatabasePrimarySettings<'a>) -> PrimaryChapter<'a> {
+    pub fn primary_input<'a>(
+        &'a self,
+        settings: DatabasePrimarySettings<'a>,
+    ) -> PrimaryChapter<'a> {
         PrimaryChapter {
             publication: PublishChapter {
                 local: LocalChapter {
@@ -124,8 +131,10 @@ impl DatabaseChapterJob {
         self.queue
             .save_for_epub(&self.workspace.join("queue_snapshot.db"), &self.epub)?;
         let revision = writer.commit_translation(&self.source, &item, &accepted)?;
-        Ok(json!({"status":"DATABASE_SAVED","chapter_index":item.chapter_index,
+        Ok(
+            json!({"status":"DATABASE_SAVED","chapter_index":item.chapter_index,
             "source_hash":item.source_hash,"revision_id":revision,
-            "production_authority":false}))
+            "production_authority":false}),
+        )
     }
 }

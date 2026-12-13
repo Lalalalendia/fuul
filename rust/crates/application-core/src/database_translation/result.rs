@@ -37,9 +37,11 @@ impl ResultScope<'_> {
         )
     }
 
-    pub(super) fn verified_result(&self, receipt: &Value) -> Result<(PreparedTranslation, AuditSnapshot)> {
-        if receipt["status"] != "COMPLETED"
-            || receipt["quality_status"] != "deterministic_accepted"
+    pub(super) fn verified_result(
+        &self,
+        receipt: &Value,
+    ) -> Result<(PreparedTranslation, AuditSnapshot)> {
+        if receipt["status"] != "COMPLETED" || receipt["quality_status"] != "deterministic_accepted"
         {
             return Err("translation has not completed deterministic acceptance".into());
         }
@@ -51,7 +53,8 @@ impl ResultScope<'_> {
         if receipt["relative_path"] != relative {
             return Err("translation result path differs".into());
         }
-        let map: Value = serde_json::from_str(&read_local(self.workspace, "translation_map.json")?)?;
+        let map: Value =
+            serde_json::from_str(&read_local(self.workspace, "translation_map.json")?)?;
         if map[self.chapter][SUFFIX] != relative {
             return Err("translation map differs".into());
         }
@@ -103,5 +106,4 @@ impl ResultScope<'_> {
         }
         Ok(accepted)
     }
-
 }

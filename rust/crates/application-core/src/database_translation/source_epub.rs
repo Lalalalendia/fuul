@@ -28,10 +28,7 @@ fn xhtml(title: &str, text: &str) -> String {
     format!("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\">\n<head><title>{title}</title></head>\n<body><h1>{title}</h1>\n{body}</body>\n</html>")
 }
 
-pub(super) fn create(
-    source: &TranslationSource,
-    epub: &Path,
-) -> Result<(String, String, String)> {
+pub(super) fn create(source: &TranslationSource, epub: &Path) -> Result<(String, String, String)> {
     let relative = format!("chapters/chapter_{:06}.xhtml", source.identity().chapter);
     let chapter = format!("OEBPS/{relative}");
     let content = xhtml(source.title(), source.text());
