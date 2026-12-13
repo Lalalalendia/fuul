@@ -20,16 +20,19 @@ pub(super) fn compile(
         .as_array()
         .ok_or("missing canonical source atoms")?
         .iter()
-        .map(|atom| {
-            atom["source_text"]
+        .map(|atom| -> Result<String> {
+            Ok(atom["source_text"]
                 .as_str()
-                .map(str::to_owned)
-                .ok_or("missing atom source")
+                .ok_or("missing atom source")?
+                .to_owned())
         })
         .collect::<Result<Vec<_>>>()?;
     let chapters = [chapter.to_owned()];
     let base = translation_context::from_list(snapshot.rows());
-    let authority = json!({"status":"READY","source":"project","entry_count":base.len()});
+    let authority = json!({
+        "status":if base.is_empty() && snapshot.versions().is_empty() {"EMPTY_EXPECTED"} else {"READY"},
+        "source":"project","entry_count":base.len()
+    });
     let compiled = translation_context::compile(
         &translation_context::Scope {
             glossary: &base,

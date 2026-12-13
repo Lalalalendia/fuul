@@ -27,7 +27,22 @@ fn version_map(db: &Path, project: i64) -> Result<OrderedObject> {
     if raw.len() > 2 * 1024 * 1024 {
         return Err("oversized glossary version map".into());
     }
-    fuul_source_core::glossary_discovery::parse_object(&raw)
+    let versions = fuul_source_core::glossary_discovery::parse_object(&raw)?;
+    for (term, rules) in &versions {
+        if term.trim().is_empty() {
+            return Err("invalid glossary version term".into());
+        }
+        let rules = rules.as_array().ok_or("invalid glossary version rules")?;
+        for rule in rules {
+            let scope = rule["scope"]
+                .as_array()
+                .ok_or("invalid glossary version scope")?;
+            if scope.iter().any(|path| path.as_str().is_none()) || !rule["override"].is_object() {
+                return Err("invalid glossary version rule".into());
+            }
+        }
+    }
+    Ok(versions)
 }
 
 fn canonical_rows(raw: &[Value]) -> Result<Vec<Value>> {

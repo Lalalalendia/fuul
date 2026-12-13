@@ -50,6 +50,14 @@ def glossary_check(root, scope, review, review_hash, send_draft, draft):
     version.write_text(json.dumps(rules,ensure_ascii=False),encoding="utf-8")
     stale=send_draft(scoped,False)
     assert "project glossary changed after review" in stale.stderr
+    revised=json.loads(run(review+[review_hash],"",True).stdout)["glossary"]
+    assert revised["revision"]!=summary["revision"]
+    send_draft({**draft,"glossary_sha256":revised["revision"]},True)
+    latest=[json.loads(p.read_text(encoding="utf-8"))
+            for p in root.glob(".fuul-translation-qt-*/glossary_review.json")]
+    matching=[r for r in latest if r["revision"]==revised["revision"]]
+    assert len(matching)==1 and matching[0]["matched"]==1
+    assert matching[0]["context_sha256"]!=receipt["context_sha256"]
     with closing(sqlite3.connect(root/"projects.sqlite3")) as conn, conn:
         conn.execute("UPDATE project_glossary SET rus='Несогласованное зеркало' WHERE project_id=? AND original=?",
                      (scope["project"],"原文"))
