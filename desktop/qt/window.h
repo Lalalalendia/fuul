@@ -134,4 +134,4 @@ int runPublicationTest(Window &window, const QString &output);
 
 int runTranslationTest(Window &window, const QString &output);
 
-int runBatchTest(Window &window,const QString &output);
+int runBatchTest(Window &window,const QString &output,bool recoveryTest=false);

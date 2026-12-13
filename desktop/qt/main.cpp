@@ -24,6 +24,7 @@ int main(int argc, char **argv) {
     parser.addOption({"translation-batch-executor", "Absolute disposable batch executor", "path"});
     parser.addOption({"translation-batch-live-pilot", "Explicit Gemini batch on a disposable profile only"});
     parser.addOption({"translation-batch-test", "Exercise real Qt recorded batch and resume", "output"});
+    parser.addOption({"translation-batch-recovery-test", "Exercise native credential-free retained response recovery", "output"});
     parser.addOption({"publication-reference-test", "Exercise query-only publication review", "output"});
     parser.addOption({"update-backend", "Explicit absolute local updater candidate bridge", "path"});
     parser.addOption({"update-reference-test", "Exercise integrated updater in an isolated read-only GUI", "output"});
@@ -72,6 +73,8 @@ int main(int argc, char **argv) {
     const bool liveBatch=parser.isSet("translation-batch-live-pilot");
     if (liveBatch && !batch) return 2;
     if (parser.isSet("translation-batch-test") && !batch) return 2;
+    if (parser.isSet("translation-batch-recovery-test") &&
+        (!liveBatch || parser.isSet("translation-batch-test"))) return 2;
     if (parser.isSet("publication-reference-test") && (collection || translation || parser.isSet("fixture-write")
         || parser.isSet("update-backend") || parser.isSet("update-health-probe"))) return 2;
     Window window(backend.canonicalFilePath(), db.canonicalFilePath(), parser.isSet("fixture-write"));
@@ -88,6 +91,11 @@ int main(int argc, char **argv) {
     }
     if (parser.isSet("update-health-live")) window.restrictSupervisedSession();
     window.show();
+    if (parser.isSet("translation-batch-recovery-test")) {
+        const auto output=parser.value("translation-batch-recovery-test");
+        if (!QDir::isAbsolutePath(output)) return 2;
+        return runBatchTest(window,output,true);
+    }
     if (parser.isSet("translation-batch-test")) {
         const auto output=parser.value("translation-batch-test");
         if (!QDir::isAbsolutePath(output)) return 2;

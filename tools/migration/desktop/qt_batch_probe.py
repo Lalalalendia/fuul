@@ -57,6 +57,84 @@ def live_probe(gui,bridge,batch,output):
         assert not list(root.glob(".fuul-live-*.json")) and not list(root.glob(".fuul-batch-*"))
         assert not any(key.encode() in raw+result.stdout+result.stderr for key in keys)
         print("PASS Qt live approval, default refusal, explicit first-send cancellation, immutable manifest, zero requests")
+        recovery_probe(gui,bridge,batch,output,root,scope,before,manifest,raw,settings,ledger,env)
+
+
+
+def stage_recovery(root,partial):
+    repo=Path(__file__).resolve().parents[3]
+    env={**os.environ,"FUUL_LIVE_RECOVERY_FIXTURE":str(root)}
+    env.pop("FUUL_STAGE_PARTIAL",None)
+    if partial:
+        env["FUUL_STAGE_PARTIAL"]="1"
+    subprocess.run(["cargo","+1.100.1","test","--manifest-path",str(repo/"rust/Cargo.toml"),
+                    "--locked","--offline","-p","fuul-application-core","--lib",
+                    "desktop_live_translation::tests::stage_recorded_recovery",
+                    "--","--ignored","--exact","--nocapture"],env=env,check=True,timeout=420)
+
+
+def stage_missing_response(batch,root,ids,sha,manifest):
+    cmd=[str(batch),"--disposable-live-batch-repair-review",str(root),*map(str,ids),sha]
+    result=subprocess.run(cmd,input="",encoding="utf-8",capture_output=True,timeout=60,check=True)
+    review=json.loads(result.stdout.splitlines()[-1])
+    assert review["status"]=="LOCAL_REPAIR_REVIEW" and review["done"]==1
+    strict=review["plan"]["strict_missing"]
+    assert strict["status"]=="REVIEW_READY" and review["provider_starts"]==0
+    item,=strict["pack"]["items"]
+    candidate={"debt_id":item["work_id"],"segments":[{"segment_id":"repair-one",
+                "covers":item["payload"]["atom_ids"],"translation":"За окном наступил вечер."}]}
+    record={"status":"HOLD_BEFORE_REPAIR_PROVIDER","review":sha,"chapter_index":2,
+            "model_id":manifest["model_id"],"key_sha256":manifest["selected_keys"][0],
+            "pack_sha256":strict["pack_sha256"],"coverage_sha256":strict["coverage_sha256"]}
+    workspace=root/".fuul-translation-recovery-partial"
+    (workspace/"repair_intent.json").write_text(json.dumps(record),encoding="utf-8")
+    (workspace/"repair_response.json").write_text(json.dumps({"intent":record,"complete":True,
+        "reply":{"pack_sha256":strict["pack_sha256"],"response":json.dumps(candidate,ensure_ascii=False)}}),
+        encoding="utf-8")
+
+
+def recovery_probe(gui,bridge,batch,output,root,scope,before,manifest,raw,settings,ledger,env):
+    # Stage only recorded results, never a provider start. The actual UI performs both imports.
+    settings.unlink()
+    ledger.unlink()
+    ids=[scope[k] for k in ("account","project","source")]
+    sha=hashlib.sha256(raw).hexdigest()
+    stage_recovery(root,False)
+    journal=root/f".fuul-batch-{sha}"
+    journal.mkdir()
+    (journal/"manifest.json").write_text(json.dumps({"version":1,"scope":ids,
+        "manifest_sha256":sha,"total":len(manifest["chapters"])}),encoding="utf-8")
+
+    def exercise(label):
+        dest=output/label
+        dest.mkdir(parents=True,exist_ok=True)
+        result=subprocess.run([str(gui),"--backend",str(bridge),"--database",str(root/"projects.sqlite3"),
+            "--translation-batch-executor",str(batch),"--translation-batch-live-pilot",
+            "--translation-batch-recovery-test",str(dest)],env=env,capture_output=True,timeout=240)
+        assert result.returncode==0,(result.returncode,result.stdout[-8000:],result.stderr[-8000:])
+        assert "PASS native local recovery" in (dest/"result.txt").read_text(encoding="utf-8")
+        assert not settings.exists() and not ledger.exists()
+        assert (root/".fuul-translation-live-batch.json").read_bytes()==raw
+
+    exercise("recover-completed")
+    first=rows(root)
+    assert first[0]["translation_quality_status"]=="deterministic_accepted"
+    assert first[1:]==before[1:] and (journal/"1-saved.json").is_file()
+    stage_recovery(root,True)
+    stage_missing_response(batch,root,ids,sha,manifest)
+    checkpoint=root/".fuul-translation-recovery-partial"/"primary_coverage.db"
+    retained=checkpoint.read_bytes()
+    exercise("recover-repair")
+    after=rows(root)
+    assert after[0]==first[0] and after[2]==before[2]
+    assert after[1]["translation_quality_status"]=="deterministic_accepted"
+    assert "Герой вошёл в комнату." in after[1]["translated_text"]
+    assert "За окном наступил вечер." in after[1]["translated_text"]
+    assert (journal/"2-saved.json").is_file() and checkpoint.read_bytes()==retained
+    for i in range(2):
+        for field in ("source_text","edited_source_text","normalized_source_text","publish_status"):
+            assert after[i][field]==before[i][field]
+    print("PASS native recovery: retained completed prefix, strict missing review, local repair import without credentials")
 
 
 def main():

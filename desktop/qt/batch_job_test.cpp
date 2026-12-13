@@ -17,6 +17,7 @@
 #include <functional>
 
 int runLiveBatchExercise(Window &window,ProjectCard *card,QTableWidget *toc,const QString &output);
+int runBatchRecoveryExercise(Window &window,ProjectCard *card,QTableWidget *toc,const QString &output);
 
 namespace {
 bool await(const std::function<bool()> &predicate,int budget=20000) {
@@ -161,7 +162,7 @@ bool exercise(Window &window,ProjectCard *card,const QString &output,bool cancel
 }
 }
 
-int runBatchTest(Window &window,const QString &output) {
+int runBatchTest(Window &window,const QString &output,bool recoveryTest) {
     if (!protocolTest() || !QDir().mkpath(output)) return 160;
     auto *tabs=window.findChild<QTabWidget*>("main_tabs");
     auto *projects=window.findChild<QTableView*>("projects_table");
@@ -183,6 +184,7 @@ int runBatchTest(Window &window,const QString &output) {
     auto *button=card->findChild<QPushButton*>("card_translate_source");
     if (!workspace || !toc || !button || toc->rowCount()!=3) return 164;
     workspace->setCurrentIndex(1);
+    if (recoveryTest) return runBatchRecoveryExercise(window,card,toc,output);
     if (window.liveBatchPilot()) return runLiveBatchExercise(window,card,toc,output);
     select(toc,0);
     if (button->isEnabled()) return 165;
