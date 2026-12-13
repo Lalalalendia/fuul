@@ -27,15 +27,18 @@ fn scoped(conn: &Connection, account: i64, project: i64) -> Result<()> {
 fn apply(conn: &mut Connection, root: &Path, journal: &Value) -> Result<()> {
     let account = journal["account"].as_i64().ok_or("missing account")?;
     let project = journal["project"].as_i64().ok_or("missing project")?;
-    let target = journal["target"].as_array().ok_or("missing target")?;
-    mirror::normalized(target)?;
-    let bytes = serde_json::to_vec_pretty(target)?;
+    let bytes = journal["target_json"]
+        .as_str()
+        .ok_or("missing target JSON")?
+        .as_bytes();
     if bytes.len() > MAX_BYTES {
         return Err("manual glossary exceeds file budget".into());
     }
+    let target: Vec<Value> = serde_json::from_slice(bytes)?;
+    mirror::normalized(&target)?;
     let file = card_view::read_file(root, project)?;
     let current_file = json!(file.hash);
-    let next_file = json!(card_view::digest(&bytes));
+    let next_file = json!(card_view::digest(bytes));
     if current_file != journal["before_file"] && current_file != next_file {
         return Err("manual glossary recovery file changed independently".into());
     }
@@ -43,7 +46,7 @@ fn apply(conn: &mut Connection, root: &Path, journal: &Value) -> Result<()> {
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     scoped(&tx, account, project)?;
     let current = mirror::signature(&rows(&tx, project)?);
-    let intended = mirror::signature(target);
+    let intended = mirror::signature(&target);
     if json!(current) != journal["before_sql"] && current != intended {
         return Err("manual glossary recovery SQLite changed independently".into());
     }
@@ -55,9 +58,9 @@ fn apply(conn: &mut Connection, root: &Path, journal: &Value) -> Result<()> {
     // any failure so startup recovery can retry from the committed endpoint.
     if current_file != next_file {
         let folder = card_view::folder(root, project, true)?.ok_or("missing glossary directory")?;
-        settings_io::write_bytes(&folder.join("project_glossary.json"), &bytes)?;
+        settings_io::write_bytes(&folder.join("project_glossary.json"), bytes)?;
     }
-    if card_view::read_file(root, project)?.hash != Some(card_view::digest(&bytes)) {
+    if card_view::read_file(root, project)?.hash != Some(card_view::digest(bytes)) {
         return Err("manual glossary file readback mismatch".into());
     }
     fs::remove_file(root.join(JOURNAL))?;
@@ -108,12 +111,13 @@ pub(super) fn save_manual(
         &file.rows
     };
     let target = patch::apply(base, changes)?;
-    if serde_json::to_vec_pretty(&target)?.len() > MAX_BYTES {
+    let target_json = serde_json::to_string_pretty(&target)?;
+    if target_json.len() > MAX_BYTES {
         return Err("manual glossary exceeds file budget".into());
     }
     let journal = json!({
         "version":1,"account":account,"project":project,
-        "before_sql":mirror::signature(&stored),"before_file":file.hash,"target":target
+        "before_sql":mirror::signature(&stored),"before_file":file.hash,"target_json":target_json
     });
     let bytes = serde_json::to_vec_pretty(&journal)?;
     if bytes.len() > MAX_BYTES * 3 {

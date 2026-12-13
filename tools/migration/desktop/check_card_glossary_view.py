@@ -58,6 +58,7 @@ def view():
 
 
 assert view()["origin"] == "sqlite" and view()["rows"][0]["original"] == "甲"
+assert len(view()["edit_revision"]) == 64
 assert current()["numbering"]["issue_count"] == 1
 with closing(sqlite3.connect(db)) as conn:
     source = conn.execute("SELECT id FROM project_sources WHERE project_id=? ORDER BY toc_count DESC LIMIT 1", (pid,)).fetchone()[0]
@@ -67,6 +68,7 @@ quality = json.loads(result.stdout)["quality"]
 assert quality["issue_count"] == 0 and quality["severity"] == "ok"
 glossary.write_text("{", encoding="utf-8")
 assert view()["origin"] == "sqlite" and view()["warning"]
+assert view()["edit_revision"] is None
 glossary.write_text(json.dumps({"旧": "Старый"}, ensure_ascii=False), encoding="utf-8")
 assert view()["origin"] == "json" and view()["rows"][0]["rus"] == "Старый"
 glossary.write_text("[]", encoding="utf-8")
@@ -75,6 +77,7 @@ rows = [{"original": f"词{i:03}", "rus": f"Перевод {104-i:03}", "note": 
 glossary.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
 actual = view()
 assert actual["origin"] == "json" and actual["warning"] and len(actual["rows"]) == 105
+assert actual["edit_revision"] is None
 assert actual["rows"][0]["sort_keys"] == ["词000", "перевод 104", ""]
 denied = read(foreign)
 assert denied.returncode != 0 and not denied.stdout
