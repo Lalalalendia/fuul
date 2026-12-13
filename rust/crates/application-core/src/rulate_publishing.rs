@@ -4,6 +4,7 @@ pub mod ads;
 mod browser;
 mod flow;
 mod reupload;
+mod review;
 mod runner;
 pub mod sync;
 mod upload;
@@ -11,6 +12,7 @@ mod webdriver;
 
 pub use browser::{Command, RulatePage};
 pub use reupload::{reupload, ReuploadPolicy};
+pub use review::publish_reviewed;
 pub use runner::{publish, PublishClock, PublishPolicy};
 pub use webdriver::RulateBrowser;
 
