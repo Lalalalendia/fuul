@@ -8,7 +8,7 @@ use fuul_application_core::{
 };
 use fuul_storage_core::{project_store::fixture_write::FixtureWriteSession, Result};
 use serde_json::{json, Value};
-use std::{sync::Arc, time::Duration};
+use std::{future::Future, sync::Arc, time::Duration};
 use tokio::{sync::Barrier, task::JoinSet};
 
 async fn worker(
@@ -28,21 +28,18 @@ async fn worker(
         .ok()
 }
 
-async fn wave(
-    session: &Arc<Session>,
-    jobs: &[Arc<DatabaseChapterJob>],
-    fixtures: &[Value],
-    now: f64,
-) -> (Vec<Option<Value>>, usize) {
-    let mut results = vec![None; jobs.len()];
-    let gate = Arc::new(Barrier::new(jobs.len()));
+/// Join every worker, preserving input order even when completion differs.
+pub(super) async fn join_wave<F>(
+    workers: impl Iterator<Item = F>,
+) -> (Vec<Option<Value>>, usize)
+where
+    F: Future<Output = Option<Value>> + Send + 'static,
+{
     let mut tasks = JoinSet::new();
-    for (index, (job, fixture)) in jobs.iter().zip(fixtures).enumerate() {
-        let session = session.clone();
-        let gate = gate.clone();
-        let job = job.clone();
-        let fixture = fixture.clone();
-        tasks.spawn(async move { (index, worker(session, gate, job, fixture, now).await) });
+    let mut results = Vec::new();
+    for (index, task) in workers.enumerate() {
+        results.push(None);
+        tasks.spawn(async move { (index, task.await) });
     }
     let mut joined = 0;
     while let Some(result) = tasks.join_next().await {
@@ -52,6 +49,19 @@ async fn wave(
         }
     }
     (results, joined)
+}
+
+async fn wave(
+    session: &Arc<Session>,
+    jobs: &[Arc<DatabaseChapterJob>],
+    fixtures: &[Value],
+    now: f64,
+) -> (Vec<Option<Value>>, usize) {
+    let gate = Arc::new(Barrier::new(jobs.len()));
+    let tasks = jobs.iter().zip(fixtures).map(|(job, fixture)| {
+        worker(session.clone(), gate.clone(), job.clone(), fixture.clone(), now)
+    });
+    join_wave(tasks).await
 }
 
 fn commit(
@@ -67,7 +77,7 @@ fn commit(
     Ok(receipt)
 }
 
-fn settle(
+pub(super) fn settle(
     writer: &mut FixtureWriteSession,
     jobs: &[Arc<DatabaseChapterJob>],
     fixtures: &[Value],
@@ -75,13 +85,17 @@ fn settle(
     journal: &Journal,
     saved: &mut Vec<Value>,
     total: usize,
+    mut verify: impl FnMut(usize) -> Result<()>,
 ) -> Result<&'static str> {
-    for ((job, fixture), result) in jobs.iter().zip(fixtures).zip(results) {
+    for (index, ((job, fixture), result)) in jobs.iter().zip(fixtures).zip(results).enumerate() {
         let Some(result) = result.as_ref().filter(|row| row["status"] == "COMPLETED") else {
             return Ok("BATCH_HELD");
         };
         if !acknowledge("commit", saved.len(), total)? {
             return Ok("BATCH_CANCELLED");
+        }
+        if verify(index).is_err() {
+            return Ok("BATCH_HELD");
         }
         let Ok(receipt) = commit(writer, job, fixture, result, journal) else {
             return Ok("BATCH_HELD");
@@ -118,7 +132,11 @@ pub(super) async fn execute(
             let (results, joined) = wave(&session, group, fixtures, now).await;
             let completed = results
                 .iter()
-                .filter(|result| result.as_ref().is_some_and(|row| row["status"] == "COMPLETED"))
+                .filter(|result| {
+                    result
+                        .as_ref()
+                        .is_some_and(|row| row["status"] == "COMPLETED")
+                })
                 .count();
             // A completed member passed the all-leases barrier.
             if completed > 0 {
@@ -128,7 +146,9 @@ pub(super) async fn execute(
                 &json!({"event":"wave_joined","done":saved.len(),"total":total,
                 "workers_joined":joined,"completed":completed}),
             )?;
-            status = settle(writer, group, fixtures, &results, journal, &mut saved, total)?;
+            status = settle(
+                writer, group, fixtures, &results, journal, &mut saved, total, |_| Ok(()),
+            )?;
             if status != "BATCH_COMPLETED" {
                 break;
             }

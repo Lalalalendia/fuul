@@ -14,6 +14,7 @@ on:
       - 'rust/crates/application-core/src/desktop_key_review.rs'
       - 'rust/crates/application-core/src/desktop_key_review/**'
       - 'tools/migration/desktop/check_batch_key_review.py'
+      - 'tools/migration/desktop/check_live_batch_gate.py'
       - 'tools/migration/desktop/check_translation_batch.py'
       - 'rust/crates/application-core/src/bin/fuul_translate_source/**'
       - 'tools/migration/desktop/check_live_translation_gate.py'
@@ -81,3 +82,4 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then batch="$batch.exe"; fi
           python tools/migration/desktop/check_translation_batch.py "$batch"
           python tools/migration/desktop/check_batch_key_review.py "$batch"
+          python tools/migration/desktop/check_live_batch_gate.py "$batch"

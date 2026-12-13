@@ -1,0 +1,110 @@
+//! Hash-bound live batch selection; no credentials or provider calls.
+use super::super::live::Plan;
+use fuul_application_core::desktop_key_review::{plan_batch, snapshot_disposable, BatchRequest};
+use fuul_storage_core::{project_store::fixture_write::ChapterIdentity, Result};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::{fs, path::Path};
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Chapter {
+    pub(super) chapter_index: i64,
+    source_hash: String,
+    xhtml_sha256: String,
+    glossary_sha256: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Manifest {
+    consent: String,
+    account: i64,
+    project: i64,
+    source: i64,
+    model_id: String,
+    selected_keys: Vec<String>,
+    pub(super) workers: usize,
+    request: Value,
+    proxy: Value,
+    custom_prompt: String,
+    pub(super) chapters: Vec<Chapter>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct Assignment {
+    chapter_index: i64,
+    key_sha256: String,
+}
+
+#[derive(Deserialize)]
+pub(super) struct Wave {
+    pub(super) assignments: Vec<Assignment>,
+}
+
+impl Manifest {
+    pub(super) fn load(root: &Path, scope: [i64; 3], expected: &str) -> Result<Self> {
+        let path = root.join(".fuul-translation-live-batch.json");
+        let meta = fs::symlink_metadata(&path)?;
+        if !meta.is_file()
+            || meta.file_type().is_symlink()
+            || path.canonicalize()? != path
+            || meta.len() > 1024 * 1024
+        {
+            return Err("invalid live batch manifest path".into());
+        }
+        let bytes = fs::read(&path)?;
+        if bytes.len() > 1024 * 1024 || format!("{:x}", Sha256::digest(&bytes)) != expected {
+            return Err("live batch review changed".into());
+        }
+        let manifest: Self =
+            serde_json::from_slice(&bytes).map_err(|_| "invalid live batch manifest")?;
+        if manifest.consent != "SEND_SELECTED_BATCH_TO_GEMINI_ONCE"
+            || [manifest.account, manifest.project, manifest.source] != scope
+        {
+            return Err("invalid live batch consent or scope".into());
+        }
+        Ok(manifest)
+    }
+
+    pub(super) fn schedule(&self, root: &Path) -> Result<Vec<Wave>> {
+        let request = BatchRequest {
+            model_id: self.model_id.clone(),
+            chapters: self.chapters.iter().map(|row| row.chapter_index).collect(),
+            selected_keys: self.selected_keys.clone(),
+            max_workers: self.workers,
+        };
+        let plan = plan_batch(&request, &snapshot_disposable(root)?)?;
+        if plan["assigned"].as_u64() != Some(self.chapters.len() as u64) {
+            return Err("insufficient known local quota for approved batch".into());
+        }
+        Ok(serde_json::from_value(plan["waves"].clone())?)
+    }
+
+    pub(super) fn chapter_plan(
+        &self,
+        root: &Path,
+        chapter: &Chapter,
+        assignment: &Assignment,
+    ) -> Result<(ChapterIdentity, Plan)> {
+        let key = ChapterIdentity {
+            account: self.account,
+            project: self.project,
+            source: self.source,
+            chapter: chapter.chapter_index,
+        };
+        if assignment.chapter_index != key.chapter {
+            return Err("live batch assignment order changed".into());
+        }
+        let value = json!({
+            "consent":"SEND_SELECTED_CHAPTER_TO_GEMINI_ONCE",
+            "account":key.account,"project":key.project,"source":key.source,"chapter":key.chapter,
+            "source_hash":chapter.source_hash,"xhtml_sha256":chapter.xhtml_sha256,
+            "model_id":self.model_id,"key_sha256":assignment.key_sha256,"request":self.request,
+            "proxy":self.proxy,"custom_prompt":self.custom_prompt,"glossary_context":"","glossary":[]
+        });
+        let plan = Plan::from_batch(root, key, value, chapter.glossary_sha256.clone())?;
+        Ok((key, plan))
+    }
+}

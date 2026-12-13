@@ -73,7 +73,9 @@ impl DatabaseChapterJob {
         let keys = if workers == 1 {
             vec!["synthetic-key".into()]
         } else {
-            (0..workers).map(|i| format!("synthetic-batch-{i}")).collect()
+            (0..workers)
+                .map(|i| format!("synthetic-batch-{i}"))
+                .collect()
         };
         Ok(Session::open(
             json!({"models":{"test":{"id":"m","rpd":32,"rpm":0,"max_output_tokens":8192,"min_thinking_budget":false}}}),

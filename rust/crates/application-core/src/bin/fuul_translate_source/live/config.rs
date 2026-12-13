@@ -114,6 +114,18 @@ impl ConfigFile {
         Ok(config)
     }
 
+    pub(super) fn from_value(value: Value, key: ChapterIdentity) -> Result<Self> {
+        let config: Self =
+            serde_json::from_value(value).map_err(|_| "invalid live batch chapter configuration")?;
+        config.validate(key)?;
+        config.provider()?;
+        Ok(config)
+    }
+
+    pub(super) fn key_hash(&self) -> &str {
+        &self.key_sha256
+    }
+
     pub(super) fn apply_draft(
         &mut self,
         key: ChapterIdentity,

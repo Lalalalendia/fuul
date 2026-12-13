@@ -8,7 +8,7 @@ mod guard;
 use config::ConfigFile;
 use fuul_application_core::{
     database_translation::{DatabaseChapterJob, DatabasePrimarySettings},
-    Request, Session,
+    KeyLease, Request, Session,
 };
 use fuul_provider_core::{network::Config, transport::Cancellation};
 use fuul_storage_core::{
@@ -16,7 +16,11 @@ use fuul_storage_core::{
     Result,
 };
 use serde_json::Value;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 pub(super) fn key_review(
     root: &Path,
@@ -57,6 +61,56 @@ impl Plan {
             config,
             glossary_revision,
         })
+    }
+
+    /// Same validated single-chapter contract, derived from an approved batch.
+    pub(super) fn from_batch(
+        root: &Path,
+        key: ChapterIdentity,
+        value: Value,
+        glossary_revision: String,
+    ) -> Result<Self> {
+        let config = ConfigFile::from_value(value, key)?;
+        guard::absent(root, key)?;
+        let plan = Self {
+            root: root.to_owned(),
+            key,
+            config,
+            glossary_revision: Some(glossary_revision),
+        };
+        plan.verify_glossary()?;
+        Ok(plan)
+    }
+
+    pub(super) fn key_hash(&self) -> &str {
+        self.config.key_hash()
+    }
+
+    pub(super) fn batch_session(plans: &[Arc<Self>], workers: usize) -> Result<Session> {
+        let first = plans.first().ok_or("missing live batch plans")?;
+        let (settings_path, ledger_path) = config::profile_files(&first.root)?;
+        let mut selected = Vec::new();
+        let mut seen = BTreeSet::new();
+        for plan in plans {
+            if plan.root != first.root
+                || plan.config.model_id != first.config.model_id
+                || plan.config.proxy != first.config.proxy
+            {
+                return Err("mixed live batch provider settings".into());
+            }
+            if seen.insert(plan.key_hash()) {
+                selected.push(plan.config.selected_key(&settings_path)?);
+            }
+        }
+        Ok(Session::open_from_settings(
+            first.config.provider()?,
+            &first.config.proxy,
+            &selected,
+            &settings_path,
+            &ledger_path,
+            &first.config.model_id,
+            Config::new(workers, 0.35),
+        )?)
     }
 
     fn current_glossary(&self) -> Result<Option<ProjectGlossary>> {
@@ -106,6 +160,20 @@ impl Plan {
             Config::new(1, 0.35),
         )?;
         let lease = session.lease_key()?.ok_or("no eligible Gemini key")?;
+        self.execute_with_lease(job, now, &lease).await
+    }
+
+    pub(super) async fn execute_with_lease(
+        &self,
+        job: &DatabaseChapterJob,
+        now: f64,
+        lease: &KeyLease<'_>,
+    ) -> Result<Value> {
+        self.config.verify_job(job)?;
+        self.verify_glossary()?;
+        if !lease.matches_key_hash(self.key_hash()) {
+            return Err("live worker key differs from approved assignment".into());
+        }
         let cancel = Cancellation::default();
         let drain = Cancellation::default();
         let input = job.primary_input(DatabasePrimarySettings {

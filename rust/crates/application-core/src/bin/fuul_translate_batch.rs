@@ -1,4 +1,4 @@
-//! Ordered offline database translation batch, never a live provider.
+//! Explicit disposable translation batch: recorded responses or reviewed live admission.
 use fuul_application_core::{
     database_translation::DatabaseChapterJob,
     desktop_job_wire::{acknowledge, emit},
@@ -19,6 +19,10 @@ use std::{
 
 #[path = "fuul_translate_batch/journal.rs"]
 mod journal;
+#[path = "fuul_translate_source/live.rs"]
+mod live;
+#[path = "fuul_translate_batch/live_batch.rs"]
+mod live_batch;
 #[path = "fuul_translate_batch/parallel.rs"]
 mod parallel;
 #[path = "fuul_translate_batch/review.rs"]
@@ -169,12 +173,13 @@ struct Args {
     mode: String,
     root: PathBuf,
     scope: [i64; 3],
+    review: Option<String>,
 }
 
 fn arguments() -> Result<Args> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    if args.len() != 5 {
-        return Err("expected explicit offline batch ROOT ACCOUNT PROJECT SOURCE".into());
+    if !matches!(args.len(), 5 | 6) {
+        return Err("expected explicit batch ROOT ACCOUNT PROJECT SOURCE [REVIEW_SHA256]".into());
     }
     let root = Path::new(&args[1]);
     if !root.is_absolute() {
@@ -182,16 +187,27 @@ fn arguments() -> Result<Args> {
     }
     let root = root.canonicalize()?;
     let mut scope = [0; 3];
-    for (target, raw) in scope.iter_mut().zip(&args[2..]) {
+    for (target, raw) in scope.iter_mut().zip(&args[2..5]) {
         *target = raw.to_str().ok_or("invalid batch identity")?.parse()?;
         if *target <= 0 {
             return Err("invalid batch identity".into());
         }
     }
+    let mode = args[0].to_str().ok_or("invalid batch mode")?.to_owned();
+    let review = match (mode.as_str(), args.get(5)) {
+        ("--disposable-live-batch-events", Some(value)) => {
+            Some(value.to_str().ok_or("invalid batch review digest")?.to_owned())
+        }
+        ("--disposable-live-batch-events", None) | (_, Some(_)) => {
+            return Err("explicit live batch review digest required only for live mode".into())
+        }
+        _ => None,
+    };
     Ok(Args {
-        mode: args[0].to_str().ok_or("invalid offline batch mode")?.into(),
+        mode,
         root,
         scope,
+        review,
     })
 }
 
@@ -242,6 +258,10 @@ async fn main() -> Result<()> {
         "--disposable-batch-key-review" => review::plan(&args.root, args.scope)?,
         "--disposable-batch-replay" => run_batch(&args.root, args.scope, false).await?,
         "--disposable-batch-resume" => run_batch(&args.root, args.scope, true).await?,
+        "--disposable-live-batch-events" => {
+            live_batch::run(&args.root, args.scope, args.review.as_deref().ok_or("missing review")?)
+                .await?
+        }
         _ => return Err("invalid offline batch mode".into()),
     };
     emit(&receipt)
