@@ -8,6 +8,7 @@ mod chapter_primary;
 mod chapter_publish;
 mod chapter_residual;
 pub mod context_worker;
+pub mod database_translation;
 mod debt_dispatch;
 pub mod desktop;
 mod executor;

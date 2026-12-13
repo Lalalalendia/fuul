@@ -1,5 +1,5 @@
 //! Scoped local project-card writes. No source collection or remote publication.
-use super::FixtureWriteSession;
+use super::session::FixtureWriteSession;
 use crate::Result;
 use rusqlite::{params, Connection, TransactionBehavior};
 use std::collections::BTreeSet;

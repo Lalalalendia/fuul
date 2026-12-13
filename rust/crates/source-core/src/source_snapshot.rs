@@ -4,7 +4,7 @@ use crate::{
     book_text::{py_space, trim, Result},
     chapter_context::{field, list, sha},
     chapter_numbers::parse_digits,
-    html_markers::provider_mark,
+    html_markers::{provider_mark, provider_mark_body},
     html_slots::{snapshot_dom, strip_source_slots, DomSlot},
     translation_unicode::{casefold, nfkc},
 };
@@ -379,6 +379,10 @@ pub fn prepare_target(raw: &str) -> Value {
 }
 pub fn provider_bundle(raw: &str) -> (String, Vec<Value>) {
     provider_mark(raw)
+}
+
+pub(crate) fn provider_body_bundle(raw: &str) -> (String, Vec<Value>) {
+    provider_mark_body(raw)
 }
 /// Request-local count; overlarge single groups are handled by the executor.
 pub fn estimate_requests(raw: &str, cap: usize) -> Result<usize> {

@@ -199,3 +199,10 @@ pub fn spread_publish_deadline(
     }
     Ok(deadline)
 }
+
+/// The source database bridge stores visible body text, not the document head.
+pub fn translated_body_text(html: &str) -> String {
+    let fragment = Fragment::new(html);
+    let root = fragment.root();
+    fragment.text(fragment.first(root, &["body"]).unwrap_or(root), "\n")
+}

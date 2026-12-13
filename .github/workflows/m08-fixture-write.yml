@@ -3,6 +3,12 @@ on:
   pull_request:
     paths:
       - 'rust/crates/storage-core/src/project_store/fixture_write.rs'
+      - 'rust/crates/storage-core/src/project_store/fixture_write/**'
+      - 'rust/crates/storage-core/src/project_store/chapter_ops.rs'
+      - 'rust/crates/source-core/src/publish_text.rs'
+      - 'rust/crates/application-core/src/database_translation.rs'
+      - 'rust/crates/application-core/src/chapter_primary/tests/**'
+      - 'tools/migration/desktop/check_db_translation.py'
       - 'rust/crates/storage-core/src/project_store.rs'
       - 'rust/crates/storage-core/src/project_store/publication_review.rs'
       - 'rust/crates/storage-core/src/project_store/publishing/plan.rs'
@@ -53,3 +59,4 @@ jobs:
           export FULL_CYCLE_DATA_DIR="$publication_root"
           python tools/migration/desktop/seed_gui_fixture.py "$publication_root/projects.sqlite3"
           python tools/migration/desktop/check_publication_review.py "$publication" "$publication_root"
+          python tools/migration/desktop/check_db_translation.py

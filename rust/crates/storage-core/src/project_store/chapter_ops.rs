@@ -301,17 +301,7 @@ impl ProjectStore {
             if protected.contains(&idx) {
                 continue;
             }
-            let quality = if item.quality.is_object() {
-                item.quality.clone()
-            } else {
-                json!({})
-            };
-            tx.execute(r#"UPDATE source_chapters
-                SET translated_html = ?, translated_text = ?, translated_text_len = ?,
-                    translation_status = ?, translation_error = ?, translation_source_hash = ?,
-                    translation_quality_status = ?, translation_quality_json = ?, translation_revision_id = ?,
-                    translation_qc_json = '{}', translated_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-                WHERE project_source_id = ? AND chapter_index = ? AND translation_edited_at = ''"#,params![item.html,item.text,item.text.chars().count() as i64,item.status,item.error,item.source_hash,item.quality_status,serde_json::to_string(&quality)?,item.revision_id,source,idx])?;
+            write_prepared_in(&tx, source, idx, item)?;
             count += 1;
         }
         tx.commit()?;
@@ -441,4 +431,24 @@ pub(super) fn save_edit_in(
                 translated_at = CASE WHEN translated_at <> '' THEN translated_at ELSE CURRENT_TIMESTAMP END,
                 translation_edited_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
             WHERE project_source_id = ? AND chapter_index = ?"#,params![html,text,text.chars().count() as i64,source,idx])?,"Глава источника не найдена")
+}
+
+pub(super) fn write_prepared_in(
+    conn: &rusqlite::Connection,
+    source: i64,
+    idx: i64,
+    item: &PreparedTranslation,
+) -> Result<usize> {
+    let quality = if item.quality.is_object() {
+        item.quality.clone()
+    } else {
+        json!({})
+    };
+    let changed = conn.execute(r#"UPDATE source_chapters
+        SET translated_html = ?, translated_text = ?, translated_text_len = ?,
+            translation_status = ?, translation_error = ?, translation_source_hash = ?,
+            translation_quality_status = ?, translation_quality_json = ?, translation_revision_id = ?,
+            translation_qc_json = '{}', translated_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+        WHERE project_source_id = ? AND chapter_index = ? AND translation_edited_at = ''"#,params![item.html,item.text,item.text.chars().count() as i64,item.status,item.error,item.source_hash,item.quality_status,serde_json::to_string(&quality)?,item.revision_id,source,idx])?;
+    Ok(changed)
 }

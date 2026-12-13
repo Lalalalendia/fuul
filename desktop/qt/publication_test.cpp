@@ -21,24 +21,37 @@ bool review(QDialog *dialog,const QString &output) {
     auto *paid=dialog->findChild<QCheckBox*>("publication_paid");
     auto *status=dialog->findChild<QLabel*>("publication_status");
     auto *summary=dialog->findChild<QPlainTextEdit*>("publication_summary");
-    if (!check || !gaps || !paid || !status || !summary) return false;
+    auto failure=[&](const char *stage) {
+        QFile file(QDir(output).filePath("publication-failure.txt"));
+        if (file.open(QIODevice::WriteOnly)) {
+            file.write(stage);
+            file.write("\n");
+            if (status) file.write(status->text().toUtf8());
+            file.write("\n");
+            if (summary) file.write(summary->toPlainText().toUtf8());
+        }
+        dialog->grab().save(QDir(output).filePath("publication-failure.png"));
+        return false;
+    };
+    if (!check || !gaps || !paid || !status || !summary) return failure("controls");
     QTest::mouseClick(check,Qt::LeftButton);
     if (!await([&]{return check->isEnabled() && status->text().startsWith("План заблокирован");})
-        || !summary->toPlainText().contains("Пропуск #2")) return false;
+        || !summary->toPlainText().contains("Пропуск #2")) return failure("blocked-review");
     const auto blocked=summary->toPlainText();
-    if (!dialog->grab().save(QDir(output).filePath("blocked.png"))) return false;
-    QTest::mouseClick(gaps,Qt::LeftButton);
-    if (!summary->toPlainText().isEmpty()) return false;
+    if (!dialog->grab().save(QDir(output).filePath("blocked.png"))) return failure("blocked-screenshot");
+    QTest::mouseClick(gaps,Qt::LeftButton,Qt::NoModifier,QPoint(6,gaps->height()/2));
+    if (!gaps->isChecked() || !summary->toPlainText().isEmpty()) return failure("gap-option");
     QTest::mouseClick(check,Qt::LeftButton);
     if (!await([&]{return check->isEnabled() && status->text().startsWith("План проверен");})
-        || summary->toPlainText()==blocked || !summary->toPlainText().contains("Подписка")) return false;
+        || summary->toPlainText()==blocked || !summary->toPlainText().contains("Подписка")) return failure("allowed-review");
     const auto approved=summary->toPlainText();
-    QTest::mouseClick(paid,Qt::LeftButton);
-    if (!summary->toPlainText().isEmpty()) return false;
+    QTest::mouseClick(paid,Qt::LeftButton,Qt::NoModifier,QPoint(6,paid->height()/2));
+    if (paid->isChecked() || !summary->toPlainText().isEmpty()) return failure("access-option");
     QTest::mouseClick(check,Qt::LeftButton);
-    return await([&]{return check->isEnabled() && status->text().startsWith("План проверен");})
-        && summary->toPlainText()!=approved && summary->toPlainText().contains("Бесплатно")
-        && dialog->grab().save(QDir(output).filePath("reviewed.png"));
+    if (!await([&]{return check->isEnabled() && status->text().startsWith("План проверен");})
+        || summary->toPlainText()==approved || !summary->toPlainText().contains("Бесплатно")
+        || !dialog->grab().save(QDir(output).filePath("reviewed.png"))) return failure("free-review");
+    return true;
 }
 }
 
