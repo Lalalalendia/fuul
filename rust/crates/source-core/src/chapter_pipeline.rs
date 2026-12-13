@@ -135,7 +135,15 @@ pub fn finish_planned(
     glossary: &[Value],
 ) -> Result<Value> {
     finish_planned_scope(
-        source, path, job, expected_hash, checkpoint, chapter_no, document, glossary, false,
+        source,
+        path,
+        job,
+        expected_hash,
+        checkpoint,
+        chapter_no,
+        document,
+        glossary,
+        false,
     )
 }
 
