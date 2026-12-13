@@ -24,6 +24,9 @@ public:
     Window(const QString &backend, const QString &database, bool fixtureMode = false);
     ~Window() override;
     bool configureUpdateEntry(const QString &backend);
+    bool configurePublicationLab(const QString &executor);
+    bool publicationLabMode() const { return !publicationLab_.isEmpty(); }
+    bool openPublicationLab(qint64 account,qint64 project,qint64 source,const QJsonArray &indexes,QWidget *parent);
     bool configureCollection(const QString &collector, const QString &worker, const QString &origin);
     bool collectionAvailable(const QJsonObject &source) const;
     bool configureTranslation(const QString &executor,bool live=false);
@@ -112,7 +115,7 @@ private:
     QString liveReviewHash_;
     QByteArray liveDraft_;
     bool liveApproved_ = false;
-    QString batchExecutor_, batchHash_;
+    QString batchExecutor_, batchHash_, publicationLab_;
     QJsonObject batchManifest_;
     bool liveBatchPilot_ = false;
     QPointer<QDialog> collectionJob_;

@@ -26,6 +26,7 @@ int main(int argc, char **argv) {
     parser.addOption({"translation-batch-test", "Exercise real Qt recorded batch and resume", "output"});
     parser.addOption({"translation-batch-recovery-test", "Exercise native credential-free retained response recovery", "output"});
     parser.addOption({"publication-reference-test", "Exercise query-only publication review", "output"});
+    parser.addOption({"publication-lab-executor", "Absolute recorded-only disposable publication executor", "path"});
     parser.addOption({"update-backend", "Explicit absolute local updater candidate bridge", "path"});
     parser.addOption({"update-reference-test", "Exercise integrated updater in an isolated read-only GUI", "output"});
     parser.addOption({"update-health-probe", "Disposable installed GUI startup receipt", "path"});
@@ -78,7 +79,11 @@ int main(int argc, char **argv) {
         (!liveBatch || parser.isSet("translation-batch-test"))) return 2;
     if (parser.isSet("publication-reference-test") && (collection || translation || parser.isSet("fixture-write")
         || parser.isSet("update-backend") || parser.isSet("update-health-probe"))) return 2;
+    const bool publicationLab=parser.isSet("publication-lab-executor");
+    if (publicationLab && (collection || translation || batch || parser.isSet("fixture-write")
+        || parser.isSet("update-backend") || parser.isSet("update-health-probe"))) return 2;
     Window window(backend.canonicalFilePath(), db.canonicalFilePath(), parser.isSet("fixture-write"));
+    if (publicationLab && !window.configurePublicationLab(parser.value("publication-lab-executor"))) return 2;
     if (collection && !window.configureCollection(parser.value("collection-executor"),
         parser.value("collection-worker"), parser.value("collection-origin"))) return 2;
     if (translation && !window.configureTranslation(parser.value("translation-executor"),livePilot)) return 2;

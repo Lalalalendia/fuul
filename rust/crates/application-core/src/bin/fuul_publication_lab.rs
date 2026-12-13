@@ -125,6 +125,7 @@ fn run_recorded(args: &Args, request: Request) -> Result<Value> {
         return Err("recorded publication consent required".into());
     }
     let local_now = now(&request)?;
+    FixtureWriteSession::check_recorded_publication(&args.root)?;
     let timestamp = chrono::DateTime::<chrono::Utc>::from(SystemTime::now()).to_rfc3339();
     let mut writer = FixtureWriteSession::open(&args.root, &timestamp)?;
     let store = writer.recorded_publication_store()?;

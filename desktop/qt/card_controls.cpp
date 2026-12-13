@@ -58,9 +58,12 @@ void ProjectCard::updateControls() {
         (canBatch?"Записанный пакет; возобновление по журналу":"Выберите все главы подготовленного пакета")):(canTranslate?(window->liveTranslationPilot()?
         "Gemini: испытание одной главы с явным подтверждением":"Испытание одной главы на записанном ответе, без Gemini API"):
         "Рабочий перевод пока не допущен"));
+    const bool publicationLab=window && window->publicationLabMode();
     preview_->setEnabled(loaded_ && sourceLoaded_ && !failed_ && !controlPending_
-        && selectedSource()>0 && account_>0 && selected>0 && selected<=256);
-    preview_->setToolTip("Только локальный план для явно выбранных глав; без отправки на Rulate");
+        && selectedSource()>0 && account_>0 && (publicationLab?window->collectionIdle():(selected>0 && selected<=256)));
+    preview_->setText(publicationLab?"Rulate / Boosty — испытание":"Проверить план выкладки");
+    preview_->setToolTip(publicationLab?"Только изолированное испытание на имитируемых ответах":
+        "Только локальный план для явно выбранных глав; без отправки на Rulate");
     collect_->setEnabled(canCollect);
     collect_->setToolTip(canCollect?"Изолированное испытание сборщика":"Рабочий сбор пока не допущен");
     lifecycle_->setToolTip(writable?"Локальное состояние проекта":"Только чтение");
@@ -155,6 +158,17 @@ void ProjectCard::collectText() {
 void ProjectCard::previewPublication() {
     if (!preview_->isEnabled()) return;
     const auto selected=selectedIds(toc_,chapterRows_,"chapter_index");
+    auto *window=dynamic_cast<Window*>(parentWidget());
+    if (window && window->publicationLabMode()) {
+        const auto source=selectedSource();
+        if (!window->openPublicationLab(account_,project_,source,selected,this)) return;
+        refreshSource_=source;
+        loaded_=false;
+        sourceLoaded_=false;
+        updateControls();
+        request();
+        return;
+    }
     if (selected.isEmpty() || selected.size()>256) return;
     auto *dialog=new PublicationDialog(backend_,database_,account_,project_,selectedSource(),selected,this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
