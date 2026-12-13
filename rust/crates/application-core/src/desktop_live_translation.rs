@@ -2,6 +2,11 @@
 //! No fallback to a synthetic response and no automatic second submission.
 mod config;
 mod guard;
+mod recovery;
+pub use recovery::{recover_completed, RecoveryScope};
+
+#[cfg(test)]
+mod tests;
 
 use crate::{
     database_translation::{DatabaseChapterJob, DatabasePrimarySettings},
@@ -34,6 +39,7 @@ pub struct Plan {
     key: ChapterIdentity,
     config: ConfigFile,
     glossary_revision: Option<String>,
+    batch_review: Option<String>,
 }
 
 impl Plan {
@@ -59,6 +65,7 @@ impl Plan {
             key,
             config,
             glossary_revision,
+            batch_review: None,
         })
     }
 
@@ -68,6 +75,7 @@ impl Plan {
         key: ChapterIdentity,
         value: Value,
         glossary_revision: String,
+        batch_review: String,
     ) -> Result<Self> {
         let config = ConfigFile::from_value(value, key)?;
         guard::absent(root, key)?;
@@ -76,6 +84,7 @@ impl Plan {
             key,
             config,
             glossary_revision: Some(glossary_revision),
+            batch_review: Some(batch_review),
         };
         plan.verify_glossary()?;
         Ok(plan)
@@ -190,7 +199,13 @@ impl Plan {
         });
         // Persist intent before entering any provider-start path. This guard
         // is not removed even on a local error or a completed response.
-        guard::record(&self.root, self.key, job, &self.config.model_id)?;
+        guard::record(
+            &self.root,
+            self.key,
+            job,
+            &self.config.model_id,
+            self.batch_review.as_deref(),
+        )?;
         let result = lease
             .process_primary_chapter(job.queue(), input, &mut |_| {})
             .await;

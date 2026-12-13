@@ -2,6 +2,7 @@
 from contextlib import closing
 import hashlib
 import json
+import os
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -87,6 +88,63 @@ def main():
         assert not list(root.glob(".fuul-live-*.json"))
         assert not list(root.glob(".fuul-batch-*"))
         print("PASS live batch: exact consent, scoped revisions, key capacity, shared retry fence, zero provider starts")
+        recovery_check(binary,root,ids,manifest,before,ledger)
+
+
+def recovery_check(binary,root,ids,manifest,before,ledger):
+    # A recorded transport creates the same durable local artifacts, without HTTP.
+    path=root/".fuul-translation-live-batch.json"
+    sha=digest(path.read_bytes())
+    repo=Path(__file__).resolve().parents[3]
+    env={**os.environ,"FUUL_LIVE_RECOVERY_FIXTURE":str(root)}
+    subprocess.run(["cargo","+1.100.1","test","--manifest-path",str(repo/"rust/Cargo.toml"),
+                    "--locked","-p","fuul-application-core","--lib",
+                    "desktop_live_translation::tests::stage_recorded_recovery",
+                    "--","--ignored","--exact","--nocapture"],env=env,check=True,timeout=420)
+    journal=root/f".fuul-batch-{sha}"
+    journal.mkdir()
+    (journal/"manifest.json").write_text(json.dumps({"version":1,"scope":list(ids.values()),
+        "manifest_sha256":sha,"total":len(manifest["chapters"])}),encoding="utf-8")
+    cmd=[str(binary),"--disposable-live-batch-recover",str(root),*map(str,ids.values()),sha]
+    workspace=root/".fuul-translation-recovery-recorded"
+    outcome=workspace/"live_outcome.json"
+    original=outcome.read_bytes()
+    ledger_before=ledger.read_bytes()
+    settings=root/"gemini"/"settings.json"
+    # Recovery must work with neither credentials nor the real ledger available.
+    settings.unlink()
+    ledger.unlink()
+
+    def recover(reply=""):
+        result=subprocess.run(cmd,input=reply,encoding="utf-8",capture_output=True,timeout=60)
+        assert result.returncode==0,(result.stdout,result.stderr)
+        receipt=json.loads(result.stdout.splitlines()[-1])
+        assert receipt["provider_starts"]==0 and receipt["provider_mode"]=="live_recovery"
+        assert not settings.exists() and not ledger.exists()
+        return receipt
+
+    outcome.unlink()
+    assert recover()["status"]=="BATCH_HELD"
+    assert rows(root)==before
+    outcome.write_bytes(original)
+    tampered=json.loads(original)
+    tampered["revision_id"]=999999
+    outcome.write_text(json.dumps(tampered),encoding="utf-8")
+    assert recover()["status"]=="BATCH_HELD"
+    assert rows(root)==before
+    outcome.write_bytes(original)
+    assert recover("cancel\n")["status"]=="BATCH_CANCELLED"
+    assert rows(root)==before
+    receipt=recover("continue\n")
+    assert receipt["status"]=="BATCH_RECOVERY_PENDING" and receipt["done"]==1
+    after=rows(root)
+    assert after[0]["translation_quality_status"]=="deterministic_accepted"
+    assert after[1:]==before[1:]
+    assert recover()["done"]==1 and rows(root)==after
+    ledger.write_bytes(ledger_before)
+    with closing(sqlite3.connect(ledger)) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM request_ledger").fetchone()==(0,)
+    print("PASS retained completed response: missing/tampered outcome held, cancel, ordered local import, no credentials")
 
 
 if __name__=="__main__":

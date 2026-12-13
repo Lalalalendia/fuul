@@ -193,13 +193,17 @@ fn arguments() -> Result<Args> {
     }
     let mode = args[0].to_str().ok_or("invalid batch mode")?.to_owned();
     let review = match (mode.as_str(), args.get(5)) {
-        ("--disposable-live-batch-events", Some(value)) => Some(
+        (
+            "--disposable-live-batch-events" | "--disposable-live-batch-recover",
+            Some(value),
+        ) => Some(
             value
                 .to_str()
                 .ok_or("invalid batch review digest")?
                 .to_owned(),
         ),
-        ("--disposable-live-batch-events", None) | (_, Some(_)) => {
+        ("--disposable-live-batch-events" | "--disposable-live-batch-recover", None)
+        | (_, Some(_)) => {
             return Err("explicit live batch review digest required only for live mode".into())
         }
         _ => None,
@@ -267,6 +271,11 @@ async fn main() -> Result<()> {
             )
             .await?
         }
+        "--disposable-live-batch-recover" => live_batch::recover(
+            &args.root,
+            args.scope,
+            args.review.as_deref().ok_or("missing review")?,
+        )?,
         _ => return Err("invalid offline batch mode".into()),
     };
     emit(&receipt)

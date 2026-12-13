@@ -25,7 +25,7 @@ pub(super) struct Manifest {
     account: i64,
     project: i64,
     source: i64,
-    model_id: String,
+    pub(super) model_id: String,
     selected_keys: Vec<String>,
     pub(super) workers: usize,
     request: Value,
@@ -64,6 +64,13 @@ impl Manifest {
             serde_json::from_slice(&bytes).map_err(|_| "invalid live batch manifest")?;
         if manifest.consent != "SEND_SELECTED_BATCH_TO_GEMINI_ONCE"
             || [manifest.account, manifest.project, manifest.source] != scope
+            || !(1..=32).contains(&manifest.chapters.len())
+            || !(1..=8).contains(&manifest.workers)
+            || manifest.chapters[0].chapter_index <= 0
+            || manifest
+                .chapters
+                .windows(2)
+                .any(|pair| pair[0].chapter_index >= pair[1].chapter_index)
         {
             return Err("invalid live batch consent or scope".into());
         }
@@ -89,6 +96,7 @@ impl Manifest {
         root: &Path,
         chapter: &Chapter,
         assignment: &Assignment,
+        digest: &str,
     ) -> Result<(ChapterIdentity, Plan)> {
         let key = ChapterIdentity {
             account: self.account,
@@ -106,7 +114,13 @@ impl Manifest {
             "model_id":self.model_id,"key_sha256":assignment.key_sha256,"request":self.request,
             "proxy":self.proxy,"custom_prompt":self.custom_prompt,"glossary_context":"","glossary":[]
         });
-        let plan = Plan::from_batch(root, key, value, chapter.glossary_sha256.clone())?;
+        let plan = Plan::from_batch(
+            root,
+            key,
+            value,
+            chapter.glossary_sha256.clone(),
+            digest.to_owned(),
+        )?;
         Ok((key, plan))
     }
 }

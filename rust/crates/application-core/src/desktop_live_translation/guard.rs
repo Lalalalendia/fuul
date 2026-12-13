@@ -39,6 +39,7 @@ pub(super) fn record(
     key: ChapterIdentity,
     job: &DatabaseChapterJob,
     model: &str,
+    review: Option<&str>,
 ) -> Result<()> {
     write_once(
         &path(root, key),
@@ -46,6 +47,7 @@ pub(super) fn record(
             "status":"HOLD_BEFORE_PROVIDER","model":model,
             "account":key.account,"project":key.project,"source":key.source,"chapter":key.chapter,
             "source_hash":job.source_hash(),"xhtml_sha256":job.xhtml_hash(),
+            "database_revision":job.revision_binding(),"batch_review":review,
             "workspace":job.workspace().file_name().and_then(|name|name.to_str())
         }),
     )
@@ -64,4 +66,28 @@ pub(super) fn outcome(workspace: &Path, receipt: &Value) -> Result<()> {
 
 pub(super) fn glossary_receipt(workspace: &Path, receipt: &Value) -> Result<()> {
     write_once(&workspace.join("glossary_review.json"), receipt)
+}
+
+/// Missing evidence is distinct from malformed or redirected evidence.
+pub(super) fn read_optional(file: &Path) -> Result<Option<Value>> {
+    let meta = match fs::symlink_metadata(file) {
+        Ok(meta) => meta,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    if !meta.is_file() || meta.file_type().is_symlink() || file.canonicalize()? != file {
+        return Err("invalid live recovery evidence path".into());
+    }
+    if meta.len() > 65536 {
+        return Err("oversized live recovery evidence".into());
+    }
+    let bytes = fs::read(file)?;
+    if bytes.len() > 65536 {
+        return Err("oversized live recovery evidence".into());
+    }
+    Ok(Some(serde_json::from_slice(&bytes)?))
+}
+
+pub(super) fn read_intent(root: &Path, key: ChapterIdentity) -> Result<Option<Value>> {
+    read_optional(&path(root, key))
 }

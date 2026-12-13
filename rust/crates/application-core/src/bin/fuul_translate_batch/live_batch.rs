@@ -2,6 +2,9 @@
 //! Live attempts are fenced by the same chapter-level guard as single jobs.
 #[path = "live_batch/manifest.rs"]
 mod manifest;
+#[path = "live_batch/recovery.rs"]
+mod recovery;
+pub(super) use recovery::recover;
 
 use super::{journal::Journal, parallel};
 use fuul_application_core::{
@@ -33,6 +36,7 @@ fn prepare(
     manifest: &Manifest,
     waves: &[Wave],
     name: &str,
+    digest: &str,
 ) -> Result<Prepared> {
     let mut prepared = Prepared {
         jobs: Vec::new(),
@@ -42,7 +46,7 @@ fn prepare(
     };
     let assignments = waves.iter().flat_map(|wave| &wave.assignments);
     for (index, (chapter, assignment)) in manifest.chapters.iter().zip(assignments).enumerate() {
-        let (key, mut plan) = manifest.chapter_plan(root, chapter, assignment)?;
+        let (key, mut plan) = manifest.chapter_plan(root, chapter, assignment, digest)?;
         let job = DatabaseChapterJob::prepare(writer, key, &format!("{name}-{index}"))?;
         job.save_checkpoint()?;
         plan.prepare_glossary(&job)?;
@@ -158,7 +162,7 @@ pub(super) async fn run(root: &Path, scope: [i64; 3], digest: &str) -> Result<Va
     let timestamp = chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339();
     let name = format!("live-batch-{}-{}", std::process::id(), elapsed.as_nanos());
     let mut writer = FixtureWriteSession::open(root, &timestamp)?;
-    let prepared = prepare(root, &writer, &manifest, &waves, &name)?;
+    let prepared = prepare(root, &writer, &manifest, &waves, &name, digest)?;
     let journal = Journal::new(root, scope, digest);
     execute(
         &mut writer,
