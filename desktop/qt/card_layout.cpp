@@ -98,6 +98,10 @@ void ProjectCard::build() {
     connect(toc_, &QTableWidget::cellDoubleClicked, this, &ProjectCard::openSourceChapter);
     connect(toc_, &QTableWidget::cellClicked, this, &ProjectCard::openTranslation);
     connect(rulate_, &QTableWidget::cellClicked, this, &ProjectCard::openRulateChapter);
+    connect(rulate_, &QTableWidget::itemSelectionChanged, this, &ProjectCard::updateControls);
+    connect(lifecycle_, &QComboBox::activated, this, &ProjectCard::changeLifecycle);
+    connect(link_, &QPushButton::clicked, this, [this] { changeLinks(true); });
+    connect(unlink_, &QPushButton::clicked, this, [this] { changeLinks(false); });
 }
 
 QWidget *ProjectCard::buildOverview() {
@@ -133,6 +137,7 @@ QWidget *ProjectCard::buildOverview() {
     sync_ = new QLabel("TOC: — | тексты: —");
     cover_ = new QLabel("—");
     lifecycle_ = new QComboBox;
+    lifecycle_->setObjectName("card_lifecycle");
     lifecycle_->addItems({"Активный", "Завершён", "Архив"});
     lifecycle_->setEnabled(false);
     info->addRow("ID проекта:", id_);
@@ -171,8 +176,10 @@ QWidget *ProjectCard::buildRulate() {
     for (const QString &title : QStringList{"🔄 Собрать оглавление", "📥 Собрать тексты",
                                             "📦 Экспорт книги", "⏹ Стоп Rulate"}) pending(actions, title);
     actions->addStretch();
-    pending(actions, "🔗 Связать с выбранными в «Источник»");
-    pending(actions, "Убрать связь");
+    link_ = pending(actions, "🔗 Связать с выбранными в «Источник»");
+    link_->setObjectName("card_link_chapters");
+    unlink_ = pending(actions, "Убрать связь");
+    unlink_->setObjectName("card_unlink_chapters");
     root->addLayout(actions);
     auto *file = new QHBoxLayout;
     pending(file, "♻ Перевыкладка из файла");

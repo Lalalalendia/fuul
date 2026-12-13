@@ -12,6 +12,7 @@ import time
 import zipfile
 
 from full_cycle_app.storage.store import ProjectStore
+import project_control_probe as controls
 
 bridge, root = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 mode = sys.argv[3]
@@ -63,7 +64,8 @@ def command_test(write, requests):
             time.sleep(.025)
             response = send("poll")
         for request in requests:
-            response = send("source_edit", **request)
+            payload = dict(request)
+            response = send(payload.pop("op", "source_edit"), **payload)
             assert not response["ok"] or not response["value"]["saved"], response
     finally:
         proc.stdin.close()
@@ -103,10 +105,12 @@ request = {"account":account,"id":pid,"source":source,"chapter":2,
            "revision":data["revision"],"text":"unexpected edit"}
 if mode in {"read","before"}:
     before = rows(db)
-    command_test(False,[request])
-    assert rows(db)==before
+    project_before = controls.snapshot(db)
+    command_test(False,[request] + controls.rejected(account,pid,source,foreign_account,other_source,read_only=True))
+    assert rows(db)==before and controls.snapshot(db)==project_before
     if mode=="before":
-        evidence.write_text(json.dumps({"revision":data["revision"],"rows":before},ensure_ascii=False),encoding="utf-8")
+        evidence.write_text(json.dumps({"revision":data["revision"],"rows":before,
+                                        "project_controls":project_before},ensure_ascii=False),encoding="utf-8")
 else:
     expected = json.loads(evidence.read_text(encoding="utf-8"))
     before = expected["rows"]
@@ -117,6 +121,7 @@ else:
         with zipfile.ZipFile(backups[0]) as archive:
             path.write_bytes(archive.read("files/projects.sqlite3"))
         assert rows(path)==before
+        controls.compare(db,path,expected["project_controls"],pid,source)
     after = rows(db)
     target = next(r for r in after if r["project_source_id"]==source and r["chapter_index"]==2)
     old = next(r for r in before if r["id"]==target["id"])
@@ -128,8 +133,10 @@ else:
     assert before==after, "unexpected source chapter mutations"
     stale = dict(request, revision=expected["revision"])
     assert stale["revision"]!=request["revision"]
+    project_after = controls.snapshot(db)
     command_test(True,[stale,dict(request,source=other_source,chapter=1),
-                       dict(request,account=foreign_account),dict(request,text="   ")])
-    assert rows(db)==after, "rejected requests changed data"
+                       dict(request,account=foreign_account),dict(request,text="   ")]
+                 + controls.rejected(account,pid,source,foreign_account,other_source))
+    assert rows(db)==after and controls.snapshot(db)==project_after, "rejected requests changed data"
     print("FUUL_CHAPTER_EDIT actual GUI copy + unchanged original/translation + verified backup + stale and scope rejection PASS")
 print("FUUL_CHAPTER_READ original scoped snapshots and read-only gate PASS")

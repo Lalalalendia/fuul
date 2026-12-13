@@ -109,4 +109,5 @@ void ProjectCard::fail() {
     rulate_->setRowCount(0);
     toc_->setRowCount(0);
     status_->setText("Не удалось прочитать данные карточки");
+    updateControls();
 }

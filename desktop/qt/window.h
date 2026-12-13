@@ -23,12 +23,14 @@ public:
     bool loaded() const { return ready_ && !busy_ && !failed_; }
     bool failed() const { return failed_; }
     bool fixtureWritable() const { return fixtureWritable_; }
+    bool saveProjectControl(QJsonObject request, std::function<void(bool)> done);
     bool saveSourceCopy(qint64 account, qint64 project, qint64 source, qint64 chapter,
                         const QString &revision, const QString &text, std::function<void(bool)> done);
     bool saveTranslation(qint64 account, qint64 project, qint64 source, qint64 chapter,
                          const QString &revision, const QString &html, std::function<void(bool)> done);
 
 private:
+    bool submitFixtureWrite(QJsonObject request, std::function<void(bool)> done);
     bool saveChapterEdit(const QString &operation, qint64 account, qint64 project, qint64 source,
                          qint64 chapter, const QString &revision, const QString &text, std::function<void(bool)> done);
     void build();

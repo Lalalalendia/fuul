@@ -1,9 +1,13 @@
-//! M10K2a isolated writable-profile backup preflight. No install or restore.
+//! R4a isolated writable-profile backup and offline recovery. No production install.
 use fuul_storage_core::{archive, snapshot, Result};
 use serde_json::{json, Value};
 use std::io::{self, Write};
 use std::path::Path;
 
+#[path = "fuul_update_profile_lab/metadata.rs"]
+mod metadata;
+#[path = "fuul_update_profile_lab/recovery.rs"]
+mod recovery;
 #[path = "fuul_update_profile_lab/scope.rs"]
 mod scope;
 
@@ -50,16 +54,26 @@ fn main() -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if args.len() != 3 || args[0] != "--disposable-profile-twin" {
         return Err(
-            "usage: fuul_update_profile_lab --disposable-profile-twin ROOT hold|backup".into(),
+            "usage: fuul_update_profile_lab --disposable-profile-twin ROOT OPERATION".into(),
         );
     }
     let scope = Scope::open(Path::new(&args[1]))?;
     match args[2].to_str() {
         Some("hold") => hold(),
-        Some("backup") => {
-            println!("{}", serde_json::to_string(&backup(&scope)?)?);
+        Some(op) => {
+            let receipt = match op {
+                "backup" => backup(&scope)?,
+                "checkpoint" => recovery::checkpoint(&scope, backup)?,
+                "restore-db" => recovery::restore(&scope, recovery::Fault::None)?,
+                "restore-db-fail" => recovery::restore(&scope, recovery::Fault::Error)?,
+                "restore-db-interrupt" => recovery::restore(&scope, recovery::Fault::Exit)?,
+                "recover-db" => recovery::recover(&scope)?,
+                "restore-files-preview" => metadata::restore_preview(&scope)?,
+                _ => return Err("unsupported writable twin operation".into()),
+            };
+            println!("{}", serde_json::to_string(&receipt)?);
             Ok(())
         }
-        _ => Err("unsupported writable twin operation".into()),
+        None => Err("invalid writable twin operation".into()),
     }
 }

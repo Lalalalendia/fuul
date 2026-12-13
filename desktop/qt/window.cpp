@@ -101,7 +101,9 @@ void Window::reply(const QJsonObject &message) {
     if (operation == "poll") {
         pollPending_ = false;
     }
-    if (operation == "source_edit" || operation == "translation_edit") {
+    const bool projectControl = operation == "project_lifecycle" ||
+        operation == "chapter_link" || operation == "chapter_unlink";
+    if (operation == "source_edit" || operation == "translation_edit" || projectControl) {
         if (!sourceEditDone_) return;
         auto done = std::move(sourceEditDone_);
         sourceEditDone_ = {};
@@ -109,9 +111,12 @@ void Window::reply(const QJsonObject &message) {
         const bool saved = message["epoch"].toInt(-1) == epoch_ && message["ok"].toBool() &&
             operation == sourceEditRequest_["op"].toString() &&
             result["saved"].toBool() && result["project_id"] == sourceEditRequest_["id"] &&
-            result["source"] == sourceEditRequest_["source"] && result["chapter"] == sourceEditRequest_["chapter"];
+            result["source"] == sourceEditRequest_["source"] &&
+            (projectControl || result["chapter"] == sourceEditRequest_["chapter"]);
         sourceEditRequest_ = {};
         done(saved);
+        // Keep the main table authoritative when lifecycle filters move a row.
+        if (saved && operation == "project_lifecycle") choose();
         return;
     }
     if (message["epoch"].toInt(-1) != epoch_) {
@@ -248,17 +253,27 @@ bool Window::saveTranslation(qint64 account,qint64 project,qint64 source,qint64 
 }
 bool Window::saveChapterEdit(const QString &operation,qint64 account,qint64 project,qint64 source,qint64 chapter,
                             const QString &revision,const QString &text,std::function<void(bool)> done) {
-    if (!fixtureWritable_ || !loaded() || sourceEditDone_ ||
-        backend_.state() != QProcess::Running || account < 0 ||
-        project <= 0 || source <= 0 || chapter <= 0 || revision.size() != 64 || text.trimmed().isEmpty())
-        return false;
-    const auto owners = accounts_->selectionModel()->selectedRows(0);
-    if (owners.size() != 1 || owners.front().data(Qt::UserRole).toLongLong() != account) return false;
+    if (source <= 0 || chapter <= 0 || revision.size() != 64 ||
+        text.trimmed().isEmpty() || text.toUtf8().size() > 200000) return false;
     QJsonObject request{{"op",operation},{"account",QJsonValue(account)},{"id",QJsonValue(project)},
         {"source",QJsonValue(source)},{"chapter",QJsonValue(chapter)},{"revision",revision},{"text",text}};
+    return submitFixtureWrite(request,std::move(done));
+}
+
+bool Window::saveProjectControl(QJsonObject request,std::function<void(bool)> done) {
+    const auto op=request["op"].toString();
+    if (op!="project_lifecycle" && op!="chapter_link" && op!="chapter_unlink") return false;
+    return submitFixtureWrite(request,std::move(done));
+}
+
+bool Window::submitFixtureWrite(QJsonObject request,std::function<void(bool)> done) {
+    const auto account=request["account"].toInteger(-1);
+    if (!fixtureWritable_ || !loaded() || sourceEditDone_ || !done ||
+        backend_.state()!=QProcess::Running || account<0 || request["id"].toInteger()<=0) return false;
+    const auto owners=accounts_->selectionModel()->selectedRows(0);
+    if (owners.size()!=1 || owners.front().data(Qt::UserRole).toLongLong()!=account) return false;
     // The persistent bridge bounds the JSON line at 262144 bytes.
-    if (QJsonDocument(request).toJson(QJsonDocument::Compact).size() > 260000 || text.toUtf8().size() > 200000)
-        return false;
+    if (QJsonDocument(request).toJson(QJsonDocument::Compact).size()>260000) return false;
     sourceEditRequest_ = request;
     sourceEditRequest_.remove("text");
     sourceEditDone_ = std::move(done);
