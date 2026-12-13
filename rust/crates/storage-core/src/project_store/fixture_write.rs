@@ -1,6 +1,7 @@
 //! Candidate write authority for explicitly disposable, isolated profiles only.
 mod collection;
 mod project_controls;
+mod publication_lab;
 mod quality;
 mod session;
 mod translation;

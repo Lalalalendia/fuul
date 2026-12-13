@@ -1,7 +1,7 @@
 //! Read-only publication review and same-selection admission. A review hash
 //! detects changes; it is not authentication or authority to submit.
 use super::{
-    base::{one, ProjectStore},
+    base::{one, query, ProjectStore},
     publishing::{ChapterSelection, PublicationPlan},
 };
 use crate::{open_read_only, Result};
@@ -34,7 +34,7 @@ pub struct BoostyReviewRequest {
     pub posts: Vec<i64>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(tag = "site", content = "request", rename_all = "snake_case")]
 pub enum ReviewRequest {
     Rulate(RulateReviewRequest),
@@ -194,4 +194,22 @@ pub fn preview(db: &Path, request: &ReviewRequest, now: &str) -> Result<Publicat
     };
     tx.commit()?;
     Ok(result)
+}
+
+/// Bounded headers for the selected project, never browser profile paths or bodies.
+pub fn boosty_catalog(db: &Path, owner: i64, project: i64) -> Result<Vec<Value>> {
+    let conn = open_read_only(db)?;
+    let rows = query(
+        &conn,
+        "SELECT p.id,p.account_id,a.creator_slug,p.title,p.part_number,p.scheduled_at,
+         p.access_mode,p.status,p.char_count FROM boosty_posts p
+         JOIN projects b ON b.id=p.project_id JOIN boosty_accounts a ON a.id=p.account_id
+         WHERE b.id=? AND b.account_id=? AND p.remote_url='' AND p.status='ready'
+         ORDER BY p.account_id,p.scheduled_at,p.part_number,p.id LIMIT 257",
+        rusqlite::params![project, owner],
+    )?;
+    if rows.len() > MAX_SELECTED {
+        return Err("select a smaller Boosty queue".into());
+    }
+    Ok(rows)
 }
