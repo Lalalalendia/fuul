@@ -9,6 +9,8 @@ on:
       - 'rust/crates/application-core/src/database_translation.rs'
       - 'rust/crates/application-core/src/chapter_primary/fixture_replay.rs'
       - 'rust/crates/application-core/src/bin/fuul_translate_source.rs'
+      - 'rust/crates/application-core/src/bin/fuul_translate_batch.rs'
+      - 'tools/migration/desktop/check_translation_batch.py'
       - 'rust/crates/application-core/src/bin/fuul_translate_source/**'
       - 'tools/migration/desktop/check_live_translation_gate.py'
       - 'rust/crates/application-core/src/desktop_job_wire.rs'
@@ -66,8 +68,11 @@ jobs:
           python tools/migration/desktop/seed_gui_fixture.py "$publication_root/projects.sqlite3"
           python tools/migration/desktop/check_publication_review.py "$publication" "$publication_root"
           python tools/migration/desktop/check_db_translation.py
-          cargo +1.100.1 build --manifest-path rust/Cargo.toml -p fuul-application-core --bin fuul_translate_source --locked --offline
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml -p fuul-application-core --bin fuul_translate_source --bin fuul_translate_batch --locked --offline
           translator="$PWD/rust/target/debug/fuul_translate_source"
           if [ "$RUNNER_OS" = Windows ]; then translator="$translator.exe"; fi
           python tools/migration/desktop/check_translation_events.py "$translator"
           python tools/migration/desktop/check_live_translation_gate.py "$translator"
+          batch="$PWD/rust/target/debug/fuul_translate_batch"
+          if [ "$RUNNER_OS" = Windows ]; then batch="$batch.exe"; fi
+          python tools/migration/desktop/check_translation_batch.py "$batch"
