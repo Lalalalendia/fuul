@@ -66,6 +66,6 @@ pub(super) fn snapshot(root: &Path, scope: [i64; 3]) -> Result<Value> {
 }
 
 /// Build an inert draft from a fresh read-only review, not a provider permit.
-pub(super) fn draft(root: &Path, scope: [i64; 3]) -> Result<Value> {
+pub(super) fn draft_receipt(root: &Path, scope: [i64; 3]) -> Result<Value> {
     draft_review::build(root, scope, request()?)
 }

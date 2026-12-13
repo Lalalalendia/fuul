@@ -16,6 +16,8 @@ pub(super) struct Chapter {
     source_hash: String,
     xhtml_sha256: String,
     glossary_sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) database_revision: Option<[String; 2]>,
 }
 
 #[derive(Deserialize)]
@@ -32,6 +34,8 @@ pub(super) struct Manifest {
     proxy: Value,
     custom_prompt: String,
     pub(super) chapters: Vec<Chapter>,
+    #[serde(default)]
+    reviewed_waves: Option<Vec<Value>>,
 }
 
 #[derive(Deserialize)]
@@ -78,6 +82,19 @@ impl Manifest {
     }
 
     pub(super) fn schedule(&self, root: &Path) -> Result<Vec<Wave>> {
+        // Old manifests remain readable for local recovery only, never new sends.
+        if self.reviewed_waves.is_none()
+            || self.chapters.iter().any(|chapter| {
+                chapter.database_revision.as_ref().is_none_or(|rows| {
+                    rows.iter().any(|hash| {
+                        hash.len() != 64
+                            || !hash.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+                    })
+                })
+            })
+        {
+            return Err("live batch requires reviewed database revisions and waves".into());
+        }
         let request = BatchRequest {
             model_id: self.model_id.clone(),
             chapters: self.chapters.iter().map(|row| row.chapter_index).collect(),
@@ -85,8 +102,13 @@ impl Manifest {
             max_workers: self.workers,
         };
         let plan = plan_batch(&request, &snapshot_disposable(root)?)?;
-        if plan["assigned"].as_u64() != Some(self.chapters.len() as u64) {
+        if plan["assigned"].as_u64() != Some(self.chapters.len() as u64)
+            || plan["excluded"].as_array().is_none_or(|rows| !rows.is_empty())
+        {
             return Err("insufficient known local quota for approved batch".into());
+        }
+        if plan["waves"].as_array() != self.reviewed_waves.as_ref() {
+            return Err("reviewed batch key assignment changed".into());
         }
         Ok(serde_json::from_value(plan["waves"].clone())?)
     }

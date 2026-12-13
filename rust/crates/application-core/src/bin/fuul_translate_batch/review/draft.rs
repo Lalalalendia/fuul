@@ -1,6 +1,6 @@
 //! Inert proposal only; the live manifest loader rejects its consent.
 use fuul_application_core::{
-    database_translation::review_chapter,
+    database_translation::review::review_chapter,
     desktop_key_review::{plan_batch, snapshot_disposable, BatchRequest},
 };
 use fuul_storage_core::{project_store::fixture_write::ChapterIdentity, Result};
@@ -50,7 +50,8 @@ pub(super) fn build(root: &Path, scope: [i64; 3], input: Input) -> Result<Value>
         )?;
         chapters.push(json!({
             "chapter_index":chapter,"source_hash":row["source_hash"],
-            "xhtml_sha256":row["xhtml_sha256"],"glossary_sha256":row["glossary_sha256"]
+            "xhtml_sha256":row["xhtml_sha256"],"glossary_sha256":row["glossary_sha256"],
+            "database_revision":row["database_revision"]
         }));
         details.push(row);
     }
@@ -66,7 +67,7 @@ pub(super) fn build(root: &Path, scope: [i64; 3], input: Input) -> Result<Value>
         "consent":"NOT_APPROVED_FOR_SEND","account":account,"project":project,"source":source,
         "model_id":input.selection.model_id,"selected_keys":input.selection.selected_keys,
         "workers":input.selection.max_workers,"request":request,"proxy":{"enabled":false},
-        "custom_prompt":input.custom_prompt,"chapters":chapters
+        "custom_prompt":input.custom_prompt,"chapters":chapters,"reviewed_waves":plan["waves"]
     });
     let draft_json = serde_json::to_string(&draft)?;
     let sha256 = format!("{:x}", Sha256::digest(draft_json.as_bytes()));

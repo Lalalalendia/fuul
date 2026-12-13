@@ -294,7 +294,7 @@ async fn main() -> Result<()> {
     let receipt = match args.mode.as_str() {
         "--disposable-batch-key-snapshot" => review::snapshot(&args.root, args.scope)?,
         "--disposable-batch-key-review" => review::plan(&args.root, args.scope)?,
-        "--disposable-batch-draft-review" => review::draft(&args.root, args.scope)?,
+        "--disposable-batch-draft-review" => review::draft_receipt(&args.root, args.scope)?,
         "--disposable-batch-replay" => {
             run_batch(&args.root, args.scope, false, args.review.as_deref()).await?
         }

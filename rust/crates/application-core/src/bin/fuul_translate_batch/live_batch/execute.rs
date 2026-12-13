@@ -41,6 +41,9 @@ fn prepare(
     for (index, (chapter, assignment)) in manifest.chapters.iter().zip(assignments).enumerate() {
         let (key, mut plan) = manifest.chapter_plan(root, chapter, assignment, digest)?;
         let job = DatabaseChapterJob::prepare(writer, key, &format!("{name}-{index}"))?;
+        if job.revision_binding() != json!(chapter.database_revision) {
+            return Err("reviewed source or target database revision changed".into());
+        }
         job.save_checkpoint()?;
         plan.prepare_glossary(&job)?;
         prepared.jobs.push(Arc::new(job));

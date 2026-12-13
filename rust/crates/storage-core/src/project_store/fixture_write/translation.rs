@@ -97,7 +97,11 @@ fn source_and_target(conn: &Connection, key: ChapterIdentity) -> Result<(Value, 
     Ok((source, target))
 }
 
-fn prepare_source(conn: &Connection, root: &Path, key: ChapterIdentity) -> Result<TranslationSource> {
+fn prepare_source(
+    conn: &Connection,
+    root: &Path,
+    key: ChapterIdentity,
+) -> Result<TranslationSource> {
     let (source, target) = source_and_target(conn, key)?;
     let text = working_text(&source);
     if clean(text).is_empty() || text.len() > 200_000 {

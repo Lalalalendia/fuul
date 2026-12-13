@@ -33,6 +33,8 @@ fn verify_intent(intent: &Value, scope: &RecoveryScope<'_>) -> Result<()> {
         || intent["chapter"] != key.chapter
         || intent["source_hash"] != scope.chapter["source_hash"]
         || intent["xhtml_sha256"] != scope.chapter["xhtml_sha256"]
+        || (!scope.chapter["database_revision"].is_null()
+            && intent["database_revision"] != scope.chapter["database_revision"])
     {
         return Err("live recovery intent does not match reviewed batch".into());
     }
