@@ -57,3 +57,7 @@ At 64a41197 all six workflows SUCCESS, including repository rules and independen
 ## M10J1 acceptance and M10J2a
 
 At 1b2c131d, combined candidate workflow 49043165466 completed five jobs successfully. Five other workflows SUCCESS; M08 native desktop 49043165498: Windows SUCCESS, Linux failed before next live admission. Exact underlying error was unavailable because the test did not preserve supervisor stderr. Improve bounded confirmation waiting and private spool diagnostics without weakening required health checks. Add offline all-asset review and explicit owner-operated draft-only gate; do not create or publish any GitHub release. New CI pending.
+
+## M10J2a acceptance and M10J2b
+
+At c602d588 seven workflows SUCCESS, including M08 Windows/Linux and combined all-asset review. No release exists in the repository at inspection. Add read-only remote draft/public verification, immutable-release policy and identity-bound review digest with mocked remote acceptance. No protected environment or real publication is enabled. M10K must separately inventory production blockers and accept the final runtime, not infer readiness from disposable installation tests. New CI pending.

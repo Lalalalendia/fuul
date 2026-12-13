@@ -5,6 +5,7 @@ import sys
 
 from draft_release import release_check, tag_check, check_download, create_draft
 from prepare_release import ROOT
+from promotion_probe import exercise as exercise_promotion
 
 
 def refused(action):
@@ -43,6 +44,7 @@ def exercise(root, output, raw, commit, run):
     assert len(report["assets"]) == 6 and report["published"] is False
     assert report["pinned_publisher_checked"] is False
     policy_checks(report, output)
+    exercise_promotion(root, output, report)
     for name in sorted(report["assets"]):
         path = output / name
         data = path.read_bytes()
