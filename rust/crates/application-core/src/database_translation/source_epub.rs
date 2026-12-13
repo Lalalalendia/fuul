@@ -29,7 +29,10 @@ fn xhtml(title: &str, text: &str) -> String {
 }
 
 pub(super) fn describe(source: &TranslationSource) -> (String, String, String) {
-    let chapter = format!("OEBPS/chapters/chapter_{:06}.xhtml", source.identity().chapter);
+    let chapter = format!(
+        "OEBPS/chapters/chapter_{:06}.xhtml",
+        source.identity().chapter
+    );
     let content = xhtml(source.title(), source.text());
     let hash = sha(&content);
     (chapter, content, hash)

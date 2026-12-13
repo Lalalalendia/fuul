@@ -73,7 +73,7 @@ fn recover_prefix(
     Ok(terminal("BATCH_COMPLETED", &saved, total))
 }
 
-pub(super) fn recover(root: &Path, scope: [i64; 3], digest: &str) -> Result<Value> {
+pub(crate) fn recover(root: &Path, scope: [i64; 3], digest: &str) -> Result<Value> {
     let manifest = Manifest::load(root, scope, digest)?;
     let time = SystemTime::now();
     let elapsed = time.duration_since(UNIX_EPOCH)?;
@@ -93,7 +93,7 @@ pub(super) fn recover(root: &Path, scope: [i64; 3], digest: &str) -> Result<Valu
 
 /// Report the first unfinished chapter's retained coverage and required repair
 /// work; never automatically send or commit that chapter.
-pub(super) fn repair_review(root: &Path, scope: [i64; 3], digest: &str) -> Result<Value> {
+pub(crate) fn repair_review(root: &Path, scope: [i64; 3], digest: &str) -> Result<Value> {
     let manifest = Manifest::load(root, scope, digest)?;
     let time = SystemTime::now();
     let elapsed = time.duration_since(UNIX_EPOCH)?;

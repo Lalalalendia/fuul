@@ -52,7 +52,10 @@ async fn stage_recorded_recovery() {
         fixture["segments"].as_array_mut().unwrap().pop().unwrap();
     }
     let receipt = job.replay_fixture(&fixture, 100.0).await.unwrap();
-    assert_eq!(receipt["status"], if partial { "DEFERRED" } else { "COMPLETED" });
+    assert_eq!(
+        receipt["status"],
+        if partial { "DEFERRED" } else { "COMPLETED" }
+    );
     job.save_checkpoint().unwrap();
     guard::outcome(job.workspace(), &receipt).unwrap();
 }

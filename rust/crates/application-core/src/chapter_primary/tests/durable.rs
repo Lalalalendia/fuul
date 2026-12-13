@@ -1,6 +1,6 @@
 //! Exercise the exact pre-render durability barrier with a recorded provider.
-use super::{fixture::Fixture, Recorded};
 use super::super::{review_primary_coverage, run_checkpointed};
+use super::{fixture::Fixture, Recorded};
 use fuul_storage_core::queue::Queue;
 use serde_json::json;
 use std::fs;
@@ -8,7 +8,13 @@ use std::fs;
 #[tokio::test]
 async fn retained_partial_response_can_be_planned_without_a_provider() {
     let fixture = Fixture::new();
-    let lease = fixture.session.as_ref().unwrap().lease_key().unwrap().unwrap();
+    let lease = fixture
+        .session
+        .as_ref()
+        .unwrap()
+        .lease_key()
+        .unwrap()
+        .unwrap();
     let path = fixture.root.join("primary_coverage.db");
     let epub = fixture.root.join("book.epub");
     let mut sender = Recorded(Some(json!({"status":"error","kind":"PARTIAL_GENERATION",
@@ -44,7 +50,13 @@ async fn retained_partial_response_can_be_planned_without_a_provider() {
 #[tokio::test]
 async fn coverage_is_durable_before_failed_local_render() {
     let fixture = Fixture::new();
-    let lease = fixture.session.as_ref().unwrap().lease_key().unwrap().unwrap();
+    let lease = fixture
+        .session
+        .as_ref()
+        .unwrap()
+        .lease_key()
+        .unwrap()
+        .unwrap();
     let path = fixture.root.join("primary_coverage.db");
     let epub = fixture.root.join("book.epub");
     let mut sender = Recorded(Some(json!({"status":"ok","text":fixture.response(false)})));

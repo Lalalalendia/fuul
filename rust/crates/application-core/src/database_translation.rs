@@ -135,7 +135,8 @@ impl DatabaseChapterJob {
         }
         let workspace = root.join(name);
         let meta = fs::symlink_metadata(&workspace)?;
-        if !meta.is_dir() || meta.file_type().is_symlink() || workspace.canonicalize()? != workspace {
+        if !meta.is_dir() || meta.file_type().is_symlink() || workspace.canonicalize()? != workspace
+        {
             return Err("invalid retained translation workspace".into());
         }
         let source = writer.translation_source(key)?;
