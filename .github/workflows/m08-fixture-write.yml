@@ -3,6 +3,12 @@ on:
   pull_request:
     paths:
       - 'rust/crates/storage-core/src/project_store/fixture_write.rs'
+      - 'rust/crates/storage-core/src/project_store/fixture_write/**'
+      - 'rust/crates/storage-core/src/project_store/chapter_ops.rs'
+      - 'rust/crates/source-core/src/publish_text.rs'
+      - 'rust/crates/application-core/src/database_translation.rs'
+      - 'rust/crates/application-core/src/chapter_primary/tests/**'
+      - 'tools/migration/desktop/check_db_translation.py'
       - 'rust/crates/storage-core/src/project_store.rs'
       - 'rust/crates/storage-core/src/bin/desktop_write_probe.rs'
       - 'tools/migration/desktop/check_fixture_write.py'
@@ -43,3 +49,4 @@ jobs:
           probe="$PWD/rust/target/debug/desktop_write_probe"
           if [ "$RUNNER_OS" = Windows ]; then probe="$probe.exe"; fi
           python tools/migration/desktop/check_fixture_write.py "$probe" "$root"
+          python tools/migration/desktop/check_db_translation.py

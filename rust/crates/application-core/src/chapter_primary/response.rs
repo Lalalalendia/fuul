@@ -20,7 +20,8 @@ pub(super) fn save(
         return Ok(json!({"status":"PROVIDER_STOP","attempt":attempt}));
     };
     let checkpoint = json!({"mode":"coverage_v2","coverage":coverage,
-        "source_hash":owned.hash,"root_request_id":Value::Null});
+        "source_hash":owned.hash,"source_scope":prepared["source_scope"],
+        "root_request_id":Value::Null});
     let saved = queue
         .save_primary_response(&owned.view, &checkpoint)
         .map_err(|_| Error::Storage)?;
@@ -38,7 +39,9 @@ pub(super) fn resume(queue: &Queue, input: PublishChapter<'_>, owned: Owned) -> 
     let job = checkpoint["coverage"]["job_id"]
         .as_str()
         .ok_or(Error::InvalidConfiguration)?;
-    let result = chapter_pipeline::finish_planned(
+    let body_only =
+        chapter_pipeline::owned_body_scope(checkpoint).map_err(|_| Error::InvalidConfiguration)?;
+    let result = chapter_pipeline::finish_planned_scope(
         &owned.source,
         &owned.chapter,
         job,
@@ -47,6 +50,7 @@ pub(super) fn resume(queue: &Queue, input: PublishChapter<'_>, owned: Owned) -> 
         input.local.chapter_no,
         &owned.document,
         input.local.glossary,
+        body_only,
     )
     .map_err(|_| Error::InvalidConfiguration)?;
     let jobs = match result["status"].as_str() {
