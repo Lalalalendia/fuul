@@ -28,7 +28,9 @@ fn verify_prefix(root: &Path, scope: [i64; 3], digest: &str, chapters: &[Value])
     let [account, project, source] = scope;
     for chapter in chapters.iter().skip(count) {
         let index = chapter["chapter_index"].as_i64().ok_or("invalid chapter")?;
-        let fence = root.join(format!(".fuul-live-{account}-{project}-{source}-{index}.json"));
+        let fence = root.join(format!(
+            ".fuul-live-{account}-{project}-{source}-{index}.json"
+        ));
         if exists(&fence)? {
             return Err("HOLD: retained or uncertain provider attempt must be reconciled".into());
         }

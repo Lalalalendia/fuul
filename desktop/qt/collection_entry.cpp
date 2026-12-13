@@ -97,11 +97,10 @@ void Window::continueManagedDrain() {
 
 void Window::closeEvent(QCloseEvent *event) {
     if (managedProfile_) {
-        const bool first=!draining_;
         draining_=true;
         fixtureWritable_=false;
         if (collectionActive_ || sourceEditDone_ || pinPending_) {
-            if (first && collectionJob_) collectionJob_->reject();
+            if (collectionJob_) collectionJob_->reject();
             event->ignore();
             continueManagedDrain();
             return;

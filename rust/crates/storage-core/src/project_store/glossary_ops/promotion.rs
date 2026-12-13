@@ -112,4 +112,3 @@ fn indexes(paths: &[String]) -> BTreeSet<i64> {
         })
         .collect()
 }
-

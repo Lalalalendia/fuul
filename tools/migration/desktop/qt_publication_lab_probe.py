@@ -32,6 +32,77 @@ def invoke(lab,root,owner,project,mode,body=None,ok=True):
     return json.loads(result.stdout.splitlines()[-1]) if ok else result.stderr
 
 
+def check_managed_owner(bridge,root,owner,project):
+    """Actual bridge protocol: exclusive owner, no held idle writer, orderly EOF."""
+    db=root/"projects.sqlite3"
+    marker=root/".fuul-managed-profile"
+    base=[str(bridge),str(db)]
+    command=base+["--managed-disposable-profile"]
+
+    def reject():
+        result=subprocess.run(command,input="",text=True,capture_output=True,timeout=60)
+        assert result.returncode!=0 and not result.stdout,(result.stdout,result.stderr)
+
+    def start(args):
+        return subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                                text=True,encoding="utf-8")
+
+    def exchange(proc,op,**kwargs):
+        proc.stdin.write(json.dumps({"op":op,"epoch":1,"today":"2027-01-01",**kwargs})+"\n")
+        proc.stdin.flush()
+        line=proc.stdout.readline()
+        assert line,"bridge did not return a JSONL reply"
+        result=json.loads(line)
+        assert result["op"]==op
+        return result
+
+    def close(proc):
+        proc.stdin.close()
+        proc.wait(timeout=60)
+        assert proc.returncode==0,proc.stderr.read()
+
+    reject()  # managed authority requires a separate existing marker
+    marker.write_bytes(b"managed-disposable\n")
+    busy=start(base+["--fixture-write"])
+    try:
+        assert exchange(busy,"accounts")["value"]["fixture_writable"]
+        reject()  # cannot admit a managed profile while its writer is held
+    finally:
+        close(busy)
+    managed=start(command)
+    try:
+        assert exchange(managed,"accounts")["value"]["fixture_writable"]
+        backups=set((root/"db_backups").glob("*.zip"))
+        reject()  # second managed instance must fail before another backup
+        assert set((root/"db_backups").glob("*.zip"))==backups
+        reply=exchange(managed,"choose",account=owner)
+        for _ in range(300):
+            if not reply["busy"]:
+                break
+            import time
+            time.sleep(0.02)
+            reply=exchange(managed,"poll")
+        assert not reply["busy"] and reply["ok"]
+        state={"account":owner,"id":project,"source":0,"expected":"active","state":"completed"}
+        # The managed reader holds its owner lease, not the writer lease.
+        # A separate cooperative worker can acquire the common writer.
+        worker=start(base+["--fixture-write"])
+        try:
+            assert exchange(worker,"accounts")["value"]["fixture_writable"]
+            assert not exchange(managed,"project_lifecycle",**state)["ok"]
+        finally:
+            close(worker)
+        assert exchange(managed,"project_lifecycle",**state)["value"]["saved"]
+        with closing(sqlite3.connect(db)) as conn:
+            assert conn.execute("SELECT lifecycle_status FROM projects WHERE id=?",(project,)).fetchone()==("completed",)
+        assert exchange(managed,"project_lifecycle",**{**state,"expected":"completed","state":"active"})["value"]["saved"]
+    finally:
+        close(managed)
+    reopened=subprocess.run(command,input="",text=True,capture_output=True,timeout=60)
+    assert reopened.returncode==0,reopened.stderr
+    print("PASS managed profile owner: duplicate and busy rejection, released writer, scoped local commits, reopen")
+
+
 def main():
     gui,bridge,lab,output=(Path(arg).resolve() for arg in sys.argv[1:])
     output.mkdir(parents=True,exist_ok=True)
@@ -65,11 +136,18 @@ def main():
         (root/".fuul-publication-lab").write_bytes(b"recorded-publication-only\n")
         invoke(lab,root,owner,project,"--events",{**approved,"expected":"0"*64},False)
         assert snapshot(db,source,project)==before
+        check_managed_owner(bridge,root,owner,project)
+        assert snapshot(db,source,project)==before
         result=subprocess.run([str(gui),"--backend",str(bridge),"--database",str(db),
-            "--publication-lab-executor",str(lab),"--publication-reference-test",str(output)],
+            "--managed-disposable-profile","--publication-lab-executor",str(lab),"--publication-reference-test",str(output)],
             env=env,capture_output=True,timeout=300)
         assert result.returncode==0,(result.returncode,result.stdout[-8000:],result.stderr[-8000:])
-        assert "PASS native recorded Rulate and Boosty publication" in (output/"result.txt").read_text(encoding="utf-8")
+        evidence=(output/"result.txt").read_text(encoding="utf-8")
+        assert "PASS native recorded Rulate and Boosty publication" in evidence
+        assert "PASS managed owner, manual lifecycle between jobs, drained close" in evidence
+        reopened=subprocess.run([str(bridge),str(db),"--managed-disposable-profile"],
+            input="",text=True,capture_output=True,timeout=60)
+        assert reopened.returncode==0,reopened.stderr
         chapters,boosty=snapshot(db,source,project)
         assert [row["publish_status"] for row in chapters]==["published","","published"]
         assert [chapters[i]["rulate_chapter_id"] for i in (0,2)]==[8000000001,8000000003]

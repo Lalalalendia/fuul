@@ -2,6 +2,7 @@
 #include "window.h"
 #include "project_card.h"
 #include <QApplication>
+#include <QAbstractItemView>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
@@ -72,6 +73,21 @@ bool review(QDialog *dialog,bool boosty) {
     return consent(dialog,approve);
 }
 
+bool manualLifecycle(Window &window,ProjectCard *card,int index) {
+    auto *life=card->findChild<QComboBox*>("card_lifecycle");
+    if (!life || !life->isEnabled() || !window.fixtureWritable()) return false;
+    life->showPopup();
+    auto *view=life->view();
+    const auto target=view->model()->index(index,0);
+    QTest::mouseClick(view->viewport(),Qt::LeftButton,Qt::NoModifier,view->visualRect(target).center());
+    QElapsedTimer clock;
+    clock.start();
+    while ((!card->loaded() || !card->sourceLoaded() || !window.loaded()
+            || !life->isEnabled() || life->currentIndex()!=index) && clock.elapsed()<20000) QTest::qWait(25);
+    return card->loaded() && card->sourceLoaded() && window.loaded()
+        && life->isEnabled() && life->currentIndex()==index && window.fixtureWritable();
+}
+
 bool exercise(Window &window,ProjectCard *card,QPushButton *button,const QString &output,bool boosty,bool cancel) {
     if (!button->isEnabled()) return false;
     bool opened=false,approved=false,admitted=false,done=false;
@@ -92,7 +108,7 @@ bool exercise(Window &window,ProjectCard *card,QPushButton *button,const QString
             return;
         }
         if (!admitted && begin->isEnabled()) {
-            admitted=!window.collectionIdle() && !close->isEnabled();
+            admitted=!window.collectionIdle() && !close->isEnabled() && !window.fixtureWritable();
             if (cancel) stop->click();
             else begin->click();
         }
@@ -117,11 +133,20 @@ int runPublicationLabExercise(Window &window,ProjectCard *card,QTableWidget *toc
     if (!exercise(window,card,button,output,false,true)) return 200;
     selectRulate(toc);
     if (!exercise(window,card,button,output,false,false)) return 201;
+    if (window.managedProfile() && (!manualLifecycle(window,card,1) || !manualLifecycle(window,card,0))) return 204;
     toc->clearSelection();
     if (!exercise(window,card,button,output,true,false)) return 202;
     card->reject();
+    if (window.managedProfile()) {
+        window.close();
+        QElapsedTimer clock;
+        clock.start();
+        while (window.isVisible() && clock.elapsed()<20000) QTest::qWait(25);
+        if (window.isVisible() || window.fixtureWritable() || window.collectionIdle()) return 205;
+    }
     QFile result(QDir(output).filePath("result.txt"));
     if (!result.open(QIODevice::WriteOnly)) return 203;
     result.write("PASS native recorded Rulate and Boosty publication, cancellation and scoped settlement\n");
+    if (window.managedProfile()) result.write("PASS managed owner, manual lifecycle between jobs, drained close\n");
     return 0;
 }
