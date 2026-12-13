@@ -35,8 +35,8 @@ fn acknowledge(stage: &str, done: usize, total: usize) -> std::result::Result<bo
         .read_until(b'\n', &mut bytes)
         .map_err(|error| error.to_string())?;
     match bytes.as_slice() {
-        b"continue\n" => Ok(true),
-        b"cancel\n" | b"" => Ok(false),
+        b"continue\n" | b"continue\r\n" => Ok(true),
+        b"cancel\n" | b"cancel\r\n" | b"" => Ok(false),
         _ => Err("invalid collection owner acknowledgement".into()),
     }
 }
