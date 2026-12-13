@@ -184,3 +184,7 @@ Stacked draft candidate, based on #140 235fa925 (six workflows queued, no accept
 ## R2E4b prerequisite — reconcile the integrated architecture gate
 
 The #141 integrated Repository rules run identified two function complexity regressions, one fan-out violation and seven rustfmt drifts inherited from the queued batch candidate. Apply the exact formatter hunks to #140, split live mode dispatch from CLI startup, and isolate the one-shot provider transport from approval and local response preview. Preserve the existing consent, fence, quota and local import behavior; no policy relaxation. Fresh CI is required.
+
+## R2E4b — read-only native Gemini batch settings and capacity preview
+
+Synchronize the #140 architecture fix into #141 without changing the recorded manifest digest gate. Add a scoped read-only key snapshot for selected untranslated chapters; expose only SHA-256 identifiers and the original packaged model budgets. The project card's separate Gemini quota button opens a native dialog for model, explicit multiple saved keys, 1–8 workers and preview. Rust remains the sole capacity planner. Unknown/exhausted/unavailable keys cannot be selected; settings changes invalidate the old preview. No request dispatch, quota reservation, credentials in arguments or display, profile write, or production authority. Native recorded queue remains separate. Live batch manifest approval and execution controls are still outstanding. Fresh CI pending.

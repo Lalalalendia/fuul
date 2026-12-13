@@ -7,7 +7,7 @@ use std::{
     path::Path,
 };
 
-fn request() -> Result<BatchRequest> {
+fn request<T: serde::de::DeserializeOwned>() -> Result<T> {
     let mut bytes = Vec::new();
     io::stdin().lock().take(65537).read_to_end(&mut bytes)?;
     if bytes.len() > 65536 {
@@ -41,9 +41,23 @@ fn check_chapters(root: &Path, scope: [i64; 3], chapters: &[i64]) -> Result<()> 
 }
 
 pub(super) fn plan(root: &Path, scope: [i64; 3]) -> Result<Value> {
-    let request = request()?;
+    let request: BatchRequest = request()?;
     let review = snapshot_disposable(root)?;
     let plan = plan_batch(&request, &review)?;
     check_chapters(root, scope, &request.chapters)?;
     Ok(plan)
+}
+
+/// Secret-free key snapshot scoped to eligible selected chapters. Query only.
+pub(super) fn snapshot(root: &Path, scope: [i64; 3]) -> Result<Value> {
+    let chapters: Vec<i64> = request()?;
+    if !(1..=32).contains(&chapters.len())
+        || chapters[0] <= 0
+        || chapters.windows(2).any(|pair| pair[0] >= pair[1])
+    {
+        return Err("invalid key snapshot chapter selection".into());
+    }
+    let review = snapshot_disposable(root)?;
+    check_chapters(root, scope, &chapters)?;
+    Ok(review)
 }

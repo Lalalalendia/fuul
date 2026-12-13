@@ -29,6 +29,8 @@ public:
     bool configureTranslation(const QString &executor,bool live=false);
     bool configureBatch(const QString &executor);
     bool batchMode() const { return !batchExecutor_.isEmpty(); }
+    bool batchReviewAvailable(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source) const;
+    void reviewBatchKeys(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source,QWidget *parent);
     bool batchAvailable(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source) const;
     bool startBatch(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source,
                     std::function<void(bool,bool)> done);

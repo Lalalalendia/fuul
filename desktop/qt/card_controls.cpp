@@ -47,6 +47,8 @@ void ProjectCard::updateControls() {
     const bool canBatch=batch && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
         && window->batchAvailable(selectedBatchRows(),account_,project_,selectedSource());
     translate_->setEnabled(batch?canBatch:canTranslate);
+    batchReview_->setEnabled(batch && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
+        && window->batchReviewAvailable(selectedBatchRows(),account_,project_,selectedSource()));
     translate_->setToolTip(batch?(canBatch?"Записанный пакет; возобновление по журналу":
         "Выберите все главы подготовленного пакета"):(canTranslate?(window->liveTranslationPilot()?
         "Gemini: испытание одной главы с явным подтверждением":"Испытание одной главы на записанном ответе, без Gemini API"):

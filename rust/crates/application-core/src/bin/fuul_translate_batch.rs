@@ -292,6 +292,7 @@ async fn live_receipt(args: &Args) -> Result<Value> {
 async fn main() -> Result<()> {
     let args = arguments()?;
     let receipt = match args.mode.as_str() {
+        "--disposable-batch-key-snapshot" => review::snapshot(&args.root, args.scope)?,
         "--disposable-batch-key-review" => review::plan(&args.root, args.scope)?,
         "--disposable-batch-replay" => {
             run_batch(&args.root, args.scope, false, args.review.as_deref()).await?
