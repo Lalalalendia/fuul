@@ -3,11 +3,11 @@ use fuul_application_core::browser_runtime::{
     collect_guarded_fixture_source, collect_guarded_fixture_source_controlled,
     FixtureCollectionRequest, SourceLayout,
 };
+use fuul_application_core::desktop_job_wire::{acknowledge, emit};
 use fuul_storage_core::project_store::fixture_write::FixtureWriteSession;
 use std::{
     env,
     ffi::OsString,
-    io::{self, BufRead, Read, Write},
     path::Path,
     time::SystemTime,
 };
@@ -16,29 +16,6 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 fn string(arg: &OsString) -> Result<&str> {
     arg.to_str().ok_or("invalid collection argument".into())
-}
-
-fn emit(value: &serde_json::Value) -> Result<()> {
-    let mut output = io::stdout().lock();
-    writeln!(output, "{}", serde_json::to_string(value)?)?;
-    output.flush()?;
-    Ok(())
-}
-
-fn acknowledge(stage: &str, done: usize, total: usize) -> std::result::Result<bool, String> {
-    emit(&serde_json::json!({"event":stage,"done":done,"total":total}))
-        .map_err(|error| error.to_string())?;
-    let mut bytes = Vec::new();
-    io::stdin()
-        .lock()
-        .take(32)
-        .read_until(b'\n', &mut bytes)
-        .map_err(|error| error.to_string())?;
-    match bytes.as_slice() {
-        b"continue\n" | b"continue\r\n" => Ok(true),
-        b"cancel\n" | b"cancel\r\n" | b"" => Ok(false),
-        _ => Err("invalid collection owner acknowledgement".into()),
-    }
 }
 
 fn validate_args(args: &[OsString]) -> Result<()> {

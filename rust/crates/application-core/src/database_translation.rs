@@ -84,6 +84,15 @@ impl DatabaseChapterJob {
         self.source.source_hash()
     }
 
+    pub(crate) fn fixture_identity(&self) -> (&str, &str, i64) {
+        (&self.job, &self.xhtml_hash, self.source.identity().chapter)
+    }
+
+    pub fn save_checkpoint(&self) -> Result<()> {
+        self.queue
+            .save_for_epub(&self.workspace.join("queue_snapshot.db"), &self.epub)
+    }
+
     pub fn primary_input<'a>(
         &'a self,
         settings: DatabasePrimarySettings<'a>,
@@ -128,8 +137,7 @@ impl DatabaseChapterJob {
             xhtml_hash: &self.xhtml_hash,
         };
         let (item, accepted) = scope.verified_result(receipt)?;
-        self.queue
-            .save_for_epub(&self.workspace.join("queue_snapshot.db"), &self.epub)?;
+        self.save_checkpoint()?;
         let revision = writer.commit_translation(&self.source, &item, &accepted)?;
         Ok(
             json!({"status":"DATABASE_SAVED","chapter_index":item.chapter_index,

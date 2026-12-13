@@ -11,6 +11,7 @@ pub mod context_worker;
 pub mod database_translation;
 mod debt_dispatch;
 pub mod desktop;
+pub mod desktop_job_wire;
 mod executor;
 pub mod glossary_worker;
 mod key_admission;

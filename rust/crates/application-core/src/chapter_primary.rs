@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 mod attempt;
 pub(crate) mod batch;
 pub(crate) mod emergency;
+mod fixture_replay;
 mod response;
 mod scope;
 pub(crate) mod split;
