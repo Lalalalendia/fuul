@@ -5,16 +5,38 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QTableWidget>
+#include <functional>
+
+class Window;
 
 class GlossaryPage final : public QWidget {
 public:
-    explicit GlossaryPage(QWidget *parent = nullptr);
+    GlossaryPage(Window *host,qint64 account,qint64 project,std::function<void()> reload);
     void setSnapshot(const QJsonObject &value);
+    void unavailable();
+    bool canClose();
 private:
     void render();
     int totalPages() const;
     void changePage(int page);
-    QJsonArray rows_;
+    void updateEditing();
+    void onCellChanged(QTableWidgetItem *item);
+    void addRow();
+    void removeRows();
+    void save();
+    void reload();
+    QJsonArray changes() const;
+    bool writable() const;
+    bool discard();
+    void finishSave(bool saved);
+
+    Window *const host_;
+    const qint64 account_,project_;
+    const std::function<void()> reload_;
+    QJsonArray baseline_, rows_;
+    QString revision_, snapshotWarning_;
+    bool dirty_ = false, saving_ = false, awaiting_ = false, conflict_ = false, ready_ = false;
+    QPushButton *add_ = nullptr, *remove_ = nullptr, *save_ = nullptr, *reloadButton_ = nullptr;
     QList<int> order_;
     int column_ = 0, page_ = 0;
     Qt::SortOrder direction_ = Qt::AscendingOrder;

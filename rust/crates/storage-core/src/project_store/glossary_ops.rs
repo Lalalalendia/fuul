@@ -9,7 +9,7 @@ pub(super) fn card_snapshot(db: &Path, project: i64, mirror: &[Value]) -> Value 
 }
 
 pub(super) fn manual_pending(root: &Path) -> Result<bool> {
-    manual::pending(root)
+    card_view::pending(root)
 }
 
 pub(super) fn recover_manual(conn: &mut Connection, root: &Path) -> Result<()> {
@@ -128,7 +128,7 @@ fn verify_source(conn: &Connection, target: &GlossaryProject) -> Result<()> {
 
 fn rows(conn: &Connection, project: i64) -> Result<Vec<Value>> {
     query(conn,
-        "SELECT original,rus,note FROM project_glossary WHERE project_id=? ORDER BY original COLLATE NOCASE ASC",
+        "SELECT original,rus,note FROM project_glossary WHERE project_id=? ORDER BY original COLLATE NOCASE ASC,original ASC",
         [project],
     )
 }

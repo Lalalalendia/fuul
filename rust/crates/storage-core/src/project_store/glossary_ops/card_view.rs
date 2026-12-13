@@ -1,5 +1,5 @@
 //! Read-only glossary display. Never repairs either original mirror.
-use super::{files, manual, mirror};
+use super::{files, mirror};
 use crate::Result;
 use fuul_source_core::chapter_numbers::card_read_model::sort_key;
 use serde_json::{json, Value};
@@ -11,6 +11,16 @@ use std::{
 };
 
 const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
+pub(super) const JOURNAL: &str = ".fuul_glossary_txn.json";
+
+pub(super) fn pending(root: &Path) -> Result<bool> {
+    match fs::symlink_metadata(root.join(JOURNAL)) {
+        Ok(meta) if meta.is_file() && !meta.file_type().is_symlink() => Ok(true),
+        Ok(_) => Err("invalid manual glossary journal path".into()),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error.into()),
+    }
+}
 
 fn directory_present(folder: &Path) -> Result<bool> {
     match fs::symlink_metadata(folder) {
@@ -95,10 +105,9 @@ pub(super) fn read_file(root: &Path, project: i64) -> Result<FileState> {
 
 pub(super) fn revision(project: i64, stored: &[Value], file: &FileState) -> Result<String> {
     let normalized = mirror::normalized(stored)?;
-    let signature = mirror::signature(&normalized);
     mirror::normalized(&file.rows)?;
     Ok(digest(&serde_json::to_vec(&json!([
-        project, signature, file.hash
+        project, normalized, file.hash
     ]))?))
 }
 
@@ -171,7 +180,7 @@ pub(super) fn snapshot(db: &Path, project: i64, mirror: &[Value]) -> Value {
     };
     let token = state.as_ref().and_then(|state| {
         let root = file.as_ref().ok()?;
-        if manual::pending(root).ok()? || !compatible(mirror, state) {
+        if pending(root).ok()? || !compatible(mirror, state) {
             return None;
         }
         revision(project, mirror, state).ok()

@@ -25,6 +25,8 @@ public:
     bool loaded() const { return loaded_; }
     bool sourceLoaded() const { return sourceLoaded_; }
     bool failed() const { return failed_; }
+    void accept() override;
+    void reject() override;
 
 protected:
     void showEvent(QShowEvent *event) override;

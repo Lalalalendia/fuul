@@ -2,23 +2,15 @@
 //! cannot be committed atomically together. All callers hold the fixture lease.
 mod patch;
 
-use super::{card_view, mirror, rows};
+use super::{
+    card_view::{self, pending, JOURNAL},
+    mirror, rows,
+};
 use crate::{settings_io, Result};
 use rusqlite::{params, Connection, TransactionBehavior};
 use serde_json::{json, Value};
-use std::{fs, io::ErrorKind, path::Path};
-
-const JOURNAL: &str = ".fuul_glossary_txn.json";
+use std::{fs, path::Path};
 const MAX_BYTES: usize = 16 * 1024 * 1024;
-
-pub(super) fn pending(root: &Path) -> Result<bool> {
-    match fs::symlink_metadata(root.join(JOURNAL)) {
-        Ok(meta) if meta.is_file() && !meta.file_type().is_symlink() => Ok(true),
-        Ok(_) => Err("invalid manual glossary journal path".into()),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
-        Err(error) => Err(error.into()),
-    }
-}
 
 fn scoped(conn: &Connection, account: i64, project: i64) -> Result<()> {
     let valid: bool = conn.query_row(

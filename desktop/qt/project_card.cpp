@@ -2,6 +2,7 @@
 #include "owned_read_process.h"
 #include "card_quality.h"
 #include "card_log.h"
+#include "card_glossary.h"
 #include <QJsonDocument>
 #include <QScreen>
 #include <QShowEvent>
@@ -97,6 +98,7 @@ void ProjectCard::receive(QProcess *proc, quint64 generation, qint64 source) {
 }
 
 void ProjectCard::fail() {
+    glossary_->unavailable();
     failed_ = true;
     qualityPages_->invalidate();
     cardLog_->record("error","Источник","Ошибка чтения карточки","Данные не удалось загрузить");
@@ -110,4 +112,11 @@ void ProjectCard::fail() {
     toc_->setRowCount(0);
     status_->setText("Не удалось прочитать данные карточки");
     updateControls();
+}
+
+void ProjectCard::reject() {
+    if (!controlPending_ && glossary_->canClose()) QDialog::reject();
+}
+void ProjectCard::accept() {
+    if (!controlPending_ && glossary_->canClose()) QDialog::accept();
 }
