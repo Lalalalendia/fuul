@@ -13,21 +13,51 @@ pub(super) async fn complete(job: &DatabaseChapterJob, name: &str) -> Value {
         epub_import::read_original_chapter(&job.workspace().join("source.epub"), job.chapter())
             .unwrap();
     let prepared = chapter_pipeline::prepare(&source, job.chapter(), name).unwrap();
-    let atoms = translation_atoms::domain_rows(prepared["atoms"].as_array().unwrap());
-    assert_eq!(atoms.len(), 3);
-    let raw = atoms
+    // The full legacy XHTML contains both head/title and body/h1.
+    // Bind each recorded answer to its original domain text instead of
+    // assuming the simplified body-only fixture has the same atom count.
+    let atoms = prepared["atoms"].as_array().unwrap();
+    let rows = translation_atoms::domain_rows(atoms);
+    assert_eq!(rows.len(), 4);
+    let mut titles = 0;
+    let mut paragraphs = [0; 2];
+    let raw = rows
         .iter()
-        .enumerate()
-        .map(|(i, row)| {
-            let translated = [
-                "Глава первая",
-                "Герой вошёл в комнату.",
-                "За окном наступил вечер.",
-            ][i];
+        .map(|row| {
+            let text = row[1]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|id| {
+                    atoms
+                        .iter()
+                        .find(|atom| atom["atom_id"] == *id)
+                        .unwrap()["source_text"]
+                        .as_str()
+                        .unwrap()
+                })
+                .collect::<Vec<_>>()
+                .join("");
+            let translated = match text.trim() {
+                "第一章" => {
+                    titles += 1;
+                    "Глава первая"
+                }
+                "原文第一段。" => {
+                    paragraphs[0] += 1;
+                    "Герой вошёл в комнату."
+                }
+                "原文第二段。" => {
+                    paragraphs[1] += 1;
+                    "За окном наступил вечер."
+                }
+                other => panic!("unexpected source domain: {other:?}"),
+            };
             json!({"job_id":name,"covers":row[1],"translation":translated}).to_string()
         })
         .collect::<Vec<_>>()
         .join("\n");
+    assert_eq!((titles, paragraphs), (2, [1, 1]));
     let session = Session::open(
         json!({"models":{"test":{"id":"m","rpd":4,"rpm":0,"max_output_tokens":8192,"min_thinking_budget":false}}}),
         &json!({}),
