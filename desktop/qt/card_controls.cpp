@@ -43,10 +43,14 @@ void ProjectCard::updateControls() {
     const bool canTranslate=window && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
         && chapterRow>=0 && chapterRow<chapterRows_.size()
         && window->translationAvailable(chapterRows_[chapterRow].toObject(),account_,project_);
-    translate_->setEnabled(canTranslate);
-    translate_->setToolTip(canTranslate?(window->liveTranslationPilot()?
+    const bool batch=window && window->batchMode();
+    const bool canBatch=batch && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
+        && window->batchAvailable(selectedBatchRows(),account_,project_,selectedSource());
+    translate_->setEnabled(batch?canBatch:canTranslate);
+    translate_->setToolTip(batch?(canBatch?"Записанный пакет; возобновление по журналу":
+        "Выберите все главы подготовленного пакета"):(canTranslate?(window->liveTranslationPilot()?
         "Gemini: испытание одной главы с явным подтверждением":"Испытание одной главы на записанном ответе, без Gemini API"):
-        "Рабочий перевод пока не допущен");
+        "Рабочий перевод пока не допущен"));
     preview_->setEnabled(loaded_ && sourceLoaded_ && !failed_ && !controlPending_
         && selectedSource()>0 && account_>0 && selected>0 && selected<=256);
     preview_->setToolTip("Только локальный план для явно выбранных глав; без отправки на Rulate");

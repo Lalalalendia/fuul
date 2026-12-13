@@ -1,0 +1,109 @@
+#include "batch_protocol.h"
+#include <algorithm>
+
+BatchProtocol::BatchProtocol(const QJsonArray &chapters,int workers,bool resume)
+    : chapters_(chapters),workers_(workers),done_(resume?-1:0),resume_(resume) {}
+
+BatchProtocol::Reply BatchProtocol::fail() {
+    phase_=Broken;
+    confirmed_=false;
+    cancelled_=false;
+    return Fault;
+}
+
+BatchProtocol::Reply BatchProtocol::acknowledge(bool stop,Phase next) {
+    phase_=stop?Stopped:next;
+    return stop?Cancel:Continue;
+}
+
+BatchProtocol::Reply BatchProtocol::translate(int done,bool stop) {
+    if (phase_!=Ready || done<0 || done>=total() || (done_>=0 && done!=done_)) return fail();
+    done_=done;
+    width_=std::min(workers_,total()-done_);
+    completed_=workers_==1?1:0;
+    return acknowledge(stop,Translating);
+}
+
+BatchProtocol::Reply BatchProtocol::joined(const QJsonObject &message,int done) {
+    const auto joined=message["workers_joined"].toInteger(-1);
+    const auto completed=message["completed"].toInteger(-1);
+    if (workers_<=1 || phase_!=Translating || done!=done_ || joined!=width_
+        || completed<0 || completed>joined) return fail();
+    completed_=static_cast<int>(completed);
+    phase_=Joined;
+    return NoReply;
+}
+
+BatchProtocol::Reply BatchProtocol::commit(int done,bool stop) {
+    const bool serial=workers_==1 && phase_==Translating;
+    if ((!serial && phase_!=Joined) || done_!=done || done_<0
+        || done_>=total() || completed_<=0) return fail();
+    return acknowledge(stop,Committing);
+}
+
+BatchProtocol::Reply BatchProtocol::savedChapter(const QJsonObject &message,int done) {
+    if (phase_!=Committing || done_ < 0 || done!=done_+1 || done>total()) return fail();
+    const auto chapter=chapters_[done_].toObject()["chapter_index"].toInteger();
+    const auto revision=message["revision_id"].toInteger();
+    if (message["chapter_index"].toInteger()!=chapter || revision<=0
+        || revisions_.contains(chapter)) return fail();
+    revisions_.insert(chapter,revision);
+    done_=done;
+    --width_;
+    --completed_;
+    phase_=width_==0?Ready:Joined;
+    return NoReply;
+}
+
+bool BatchProtocol::receipts(const QJsonObject &message,int done) const {
+    if (!message["saved"].isArray()) return false;
+    const auto rows=message["saved"].toArray();
+    if (done<0 || done>total() || rows.size()!=done) return false;
+    for (int i=0;i<done;++i) {
+        const auto row=rows[i].toObject();
+        const auto expected=chapters_[i].toObject();
+        const auto id=expected["chapter_index"].toInteger();
+        const auto revision=row["revision_id"].toInteger();
+        if (row["status"]!="DATABASE_SAVED" || row["chapter_index"].toInteger()!=id
+            || row["source_hash"]!=expected["source_hash"] || revision<=0
+            || row["production_authority"]!=QJsonValue(false)
+            || (revisions_.contains(id) && revisions_.value(id)!=revision)) return false;
+    }
+    return true;
+}
+
+BatchProtocol::Reply BatchProtocol::terminal(const QJsonObject &message) {
+    const auto done=message["done"].toInteger(-1);
+    const auto status=message["status"].toString();
+    if (message["job_kind"]!="translation_batch" || message["provider_mode"]!="replay"
+        || message["worker_closed"]!=QJsonValue(true)
+        || message["production_authority"]!=QJsonValue(false) || !receipts(message,static_cast<int>(done))) return fail();
+    if (done_>=0 && done!=done_) return fail();
+    if (done_<0 && (!resume_ || phase_!=Ready || done!=total())) return fail();
+    const bool complete=status=="BATCH_COMPLETED" && done==total() && phase_==Ready;
+    const bool cancel=status=="BATCH_CANCELLED" && phase_==Stopped && done<total();
+    const bool held=status=="BATCH_HELD" && phase_!=Stopped && done<total();
+    if (!complete && !cancel && !held) return fail();
+    done_=static_cast<int>(done);
+    phase_=Finished;
+    confirmed_=complete || cancel;
+    cancelled_=cancel;
+    return NoReply;
+}
+
+BatchProtocol::Reply BatchProtocol::accept(const QJsonObject &message,bool stop) {
+    const auto stage=message["event"].toString();
+    const auto done=message["done"].toInteger(-1);
+    if (phase_==Broken || phase_==Finished || message["total"].toInteger(-1)!=total()
+        || done<0 || done>total()) return fail();
+    if (stage=="finished") return terminal(message);
+    if (phase_==Stopped) return fail();
+    if (stage=="translate") return translate(static_cast<int>(done),stop);
+    if (stage=="wave_joined") return joined(message,static_cast<int>(done));
+    if (stage=="commit") return commit(static_cast<int>(done),stop);
+    if (stage=="chapter_saved") return savedChapter(message,static_cast<int>(done));
+    return fail();
+}
+
+bool BatchProtocol::confirmed() const { return phase_==Finished && confirmed_; }
+bool BatchProtocol::cancelled() const { return confirmed() && cancelled_; }

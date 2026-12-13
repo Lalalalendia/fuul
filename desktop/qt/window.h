@@ -1,5 +1,7 @@
 #pragma once
 #include <QCheckBox>
+#include <QDialog>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QLabel>
 #include <QMainWindow>
@@ -25,6 +27,11 @@ public:
     bool configureCollection(const QString &collector, const QString &worker, const QString &origin);
     bool collectionAvailable(const QJsonObject &source) const;
     bool configureTranslation(const QString &executor,bool live=false);
+    bool configureBatch(const QString &executor);
+    bool batchMode() const { return !batchExecutor_.isEmpty(); }
+    bool batchAvailable(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source) const;
+    bool startBatch(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source,
+                    std::function<void(bool,bool)> done);
     bool translationAvailable(const QJsonObject &chapter,qint64 account,qint64 project) const;
     bool approveTranslation(const QJsonObject &chapter,qint64 account,qint64 project,QWidget *parent);
     bool liveTranslationPilot() const { return !livePlan_.isEmpty(); }
@@ -99,7 +106,9 @@ private:
     QString liveReviewHash_;
     QByteArray liveDraft_;
     bool liveApproved_ = false;
-    QPointer<CollectionDialog> collectionJob_;
+    QString batchExecutor_, batchHash_;
+    QJsonObject batchManifest_;
+    QPointer<QDialog> collectionJob_;
     bool collectionActive_ = false, collectionUncertain_ = false;
     std::function<void(bool)> sourceEditDone_;
     QJsonObject sourceEditRequest_;
@@ -117,3 +126,5 @@ int runCollectionTest(Window &window, const QString &output);
 int runPublicationTest(Window &window, const QString &output);
 
 int runTranslationTest(Window &window, const QString &output);
+
+int runBatchTest(Window &window,const QString &output);

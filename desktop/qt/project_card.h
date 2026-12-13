@@ -48,6 +48,8 @@ private:
     void changeLinks(bool add);
     void collectText();
     void translateSelected();
+    void translateBatchSelected(Window &window);
+    QJsonArray selectedBatchRows() const;
     void previewPublication();
     void submitControl(QJsonObject request, qint64 source);
     qint64 selectedSource() const;
