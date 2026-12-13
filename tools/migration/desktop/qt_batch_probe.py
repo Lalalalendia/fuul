@@ -57,8 +57,67 @@ def live_probe(gui,bridge,batch,output):
         assert not list(root.glob(".fuul-live-*.json")) and not list(root.glob(".fuul-batch-*"))
         assert not any(key.encode() in raw+result.stdout+result.stderr for key in keys)
         print("PASS Qt live approval, default refusal, explicit first-send cancellation, immutable manifest, zero requests")
+        manifest,raw=retire_and_prepare_next(batch,root,scope,manifest,raw,before)
         recovery_probe(gui,bridge,batch,output,root,scope,before,manifest,raw,settings,ledger,env)
 
+
+
+def retire_and_prepare_next(batch,root,scope,manifest,raw,before):
+    ids=[scope[k] for k in ("account","project","source")]
+    sha=hashlib.sha256(raw).hexdigest()
+    active=root/".fuul-translation-live-batch.json"
+    archived=root/f".fuul-closed-batch-{sha}.json"
+    command=[str(batch),"--disposable-live-batch-retire",str(root),*map(str,ids),sha]
+
+    def retire(ok):
+        result=subprocess.run(command,input="",encoding="utf-8",capture_output=True,timeout=60)
+        assert (result.returncode==0)==ok,(result.stdout,result.stderr)
+        assert rows(root)==before
+        if ok:
+            receipt=json.loads(result.stdout.splitlines()[-1])
+            assert receipt["status"]=="BATCH_RETIRED" and receipt["provider_starts"]==0
+            assert receipt["done"]==0 and receipt["unstarted"]==len(manifest["chapters"])
+            assert receipt["archived_sha256"]==sha and archived.read_bytes()==raw
+            assert not active.exists()
+        else:
+            assert active.read_bytes()==raw
+
+    # Synthetic unknown attempt: even a malformed fence must hold the active slot.
+    fence=root/f".fuul-live-{ids[0]}-{ids[1]}-{ids[2]}-1.json"
+    fence.write_text("{}",encoding="utf-8")
+    retire(False)
+    assert not archived.exists() and fence.is_file()
+    fence.unlink()
+    archived.write_bytes(b"foreign evidence")
+    retire(False)
+    assert archived.read_bytes()==b"foreign evidence"
+    archived.unlink()
+    retire(True)
+    # Review a different prompt as a genuinely distinct next batch. It too
+    # stops at the first acknowledgement, never at the network layer.
+    proposed={"selection":{"model_id":manifest["model_id"],"chapters":[1,2],
+              "selected_keys":manifest["selected_keys"],"max_workers":2},
+              "stream":False,"temperature_override":0.2,
+              "custom_prompt":"Translate the next approved batch into Russian."}
+    draft_command=[str(batch),"--disposable-batch-draft-review",str(root),*map(str,ids)]
+    result=subprocess.run(draft_command,input=json.dumps(proposed),encoding="utf-8",
+                          capture_output=True,timeout=60,check=True)
+    draft=json.loads(result.stdout)
+    assert draft["status"]=="LOCAL_BATCH_DRAFT_REVIEW"
+    new=json.loads(draft["draft_json"])
+    new["consent"]="SEND_SELECTED_BATCH_TO_GEMINI_ONCE"
+    new_raw=json.dumps(new,ensure_ascii=False,separators=(",",":")).encode()
+    new_sha=hashlib.sha256(new_raw).hexdigest()
+    assert new_sha!=sha
+    active.write_bytes(new_raw)
+    start=[str(batch),"--disposable-live-batch-events",str(root),*map(str,ids),new_sha]
+    cancelled=subprocess.run(start,input="cancel\n",encoding="utf-8",capture_output=True,timeout=60,check=True)
+    receipt=json.loads(cancelled.stdout.splitlines()[-1])
+    assert receipt["status"]=="BATCH_CANCELLED" and receipt["done"]==0
+    assert archived.read_bytes()==raw and rows(root)==before
+    assert not list(root.glob(".fuul-live-*.json")) and not list(root.glob(".fuul-batch-*"))
+    print("PASS retirement: unknown fence and archive collision held, distinct next approved batch cancelled before send")
+    return new,new_raw
 
 
 def stage_recovery(root,partial):
@@ -121,6 +180,17 @@ def recovery_probe(gui,bridge,batch,output,root,scope,before,manifest,raw,settin
     assert first[0]["translation_quality_status"]=="deterministic_accepted"
     assert first[1:]==before[1:] and (journal/"1-saved.json").is_file()
     stage_recovery(root,True)
+    dest=output/"cancel-repair"
+    dest.mkdir(parents=True,exist_ok=True)
+    repair_env={**env,"FUUL_TEST_REPAIR_CANCEL":"1"}
+    cancelled=subprocess.run([str(gui),"--backend",str(bridge),"--database",str(root/"projects.sqlite3"),
+        "--translation-batch-executor",str(batch),"--translation-batch-live-pilot",
+        "--translation-batch-recovery-test",str(dest)],env=repair_env,capture_output=True,timeout=240)
+    assert cancelled.returncode==0,(cancelled.returncode,cancelled.stdout[-8000:],cancelled.stderr[-8000:])
+    assert "PASS native repair approval and cancellation before send" in (dest/"result.txt").read_text(encoding="utf-8")
+    workspace=root/".fuul-translation-recovery-partial"
+    assert not (workspace/"repair_intent.json").exists() and not (workspace/"repair_response.json").exists()
+    assert rows(root)==first and not settings.exists() and not ledger.exists()
     stage_missing_response(batch,root,ids,sha,manifest)
     checkpoint=root/".fuul-translation-recovery-partial"/"primary_coverage.db"
     retained=checkpoint.read_bytes()
@@ -134,7 +204,18 @@ def recovery_probe(gui,bridge,batch,output,root,scope,before,manifest,raw,settin
     for i in range(2):
         for field in ("source_text","edited_source_text","normalized_source_text","publish_status"):
             assert after[i][field]==before[i][field]
-    print("PASS native recovery: retained completed prefix, strict missing review, local repair import without credentials")
+    active=root/".fuul-translation-live-batch.json"
+    archived=root/f".fuul-closed-batch-{sha}.json"
+    evidence={p:p.read_bytes() for p in journal.iterdir() if p.is_file()}
+    evidence.update({p:p.read_bytes() for p in root.glob(".fuul-live-*.json")})
+    receipt=subprocess.run([str(batch),"--disposable-live-batch-retire",str(root),*map(str,ids),sha],
+        input="",encoding="utf-8",capture_output=True,timeout=60,check=True)
+    retired=json.loads(receipt.stdout)
+    assert retired["status"]=="BATCH_RETIRED" and retired["done"]==2 and retired["unstarted"]==0
+    assert retired["provider_starts"]==0 and archived.read_bytes()==raw and not active.exists()
+    assert all(p.read_bytes()==data for p,data in evidence.items())
+    assert rows(root)==after and checkpoint.read_bytes()==retained
+    print("PASS native recovery: completed prefix, strict missing review, credential-free repair import and retirement")
 
 
 def main():

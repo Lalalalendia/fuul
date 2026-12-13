@@ -4,6 +4,7 @@
 #include "batch_dialog.h"
 #include "batch_protocol.h"
 #include <QApplication>
+#include <QComboBox>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -74,6 +75,64 @@ void choose(ProjectCard *card,const QString &name) {
     });
 }
 
+bool cancelRepair(Window &window,ProjectCard *card,QPushButton *button,const QString &output) {
+    bool approved=false,waiting=false,cancelled=false,opened=false;
+    QTimer monitor;
+    monitor.setInterval(25);
+    QObject::connect(&monitor,&QTimer::timeout,&monitor,[&]{
+        auto *job=dynamic_cast<BatchDialog*>(QApplication::activeModalWidget());
+        if (job) {
+            auto *begin=job->findChild<QPushButton*>("batch_begin_send");
+            auto *stop=job->findChild<QPushButton*>("batch_stop");
+            auto *close=job->findChild<QPushButton*>("batch_close");
+            auto *progress=job->findChild<QProgressBar*>("batch_progress");
+            if (!begin || !stop || !close || !progress) return;
+            if (!waiting && begin->isEnabled()) {
+                waiting=progress->value()==1 && !window.collectionIdle();
+                stop->click();
+            }
+            if (close->isEnabled()) {
+                cancelled=waiting && job->confirmed() && job->cancelled()
+                    && job->terminalStatus()=="BATCH_CANCELLED" && progress->value()==1;
+                if (cancelled) cancelled=job->grab().save(QDir(output).filePath("repair-cancelled.png"));
+                close->click();
+            }
+            return;
+        }
+        auto *dialog=qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        if (!dialog || dialog->objectName()!="batch_repair_review" || opened) return;
+        opened=true;
+        auto *approve=dialog->findChild<QPushButton*>("batch_repair_approve");
+        auto *key=dialog->findChild<QComboBox*>("batch_repair_key");
+        if (!approve || !approve->isEnabled() || !key || key->count()<1) { dialog->reject(); return; }
+        bool defaultNo=false;
+        QTimer::singleShot(0,dialog,[&]{
+            auto *consent=qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            if (!consent || consent->objectName()!="batch_repair_consent") return;
+            defaultNo=consent->defaultButton()==consent->button(QMessageBox::No);
+            consent->button(QMessageBox::No)->click();
+        });
+        approve->click();
+        if (!defaultNo || !dialog->isVisible()) { dialog->reject(); return; }
+        QTimer::singleShot(0,dialog,[&]{
+            auto *consent=qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            if (!consent || consent->objectName()!="batch_repair_consent") return;
+            approved=true;
+            consent->button(QMessageBox::Yes)->click();
+        });
+        approve->click();
+        if (!approved) dialog->reject();
+    });
+    choose(card,"batch_recover_inspect");
+    monitor.start();
+    button->click();
+    monitor.stop();
+    QElapsedTimer clock;
+    clock.start();
+    while ((!card->loaded() || !card->sourceLoaded()) && clock.elapsed()<20000) QTest::qWait(25);
+    return approved && waiting && cancelled && window.collectionIdle() && card->loaded() && card->sourceLoaded();
+}
+
 bool inspect(ProjectCard *card,QPushButton *button,const QString &output) {
     bool verified=false;
     QTimer monitor;
@@ -83,6 +142,7 @@ bool inspect(ProjectCard *card,QPushButton *button,const QString &output) {
         if (!dialog || dialog->objectName()!="batch_repair_review") return;
         auto *text=dialog->findChild<QPlainTextEdit*>("batch_repair_plan");
         verified=text && text->property("strict_status").toString()=="REVIEW_READY"
+            && !dialog->findChild<QPushButton*>("batch_repair_approve")
             && dialog->grab().save(QDir(output).filePath("missing-review.png"));
         dialog->accept();
     });
@@ -127,6 +187,15 @@ int runBatchRecoveryExercise(Window &window,ProjectCard *card,QTableWidget *toc,
     if (!button || !button->isEnabled() || toc->rowCount()!=3) return 191;
     const bool repair=toc->item(0,5)->text().toLongLong()>0;
     if (toc->item(1,5)->text().toLongLong()!=0) return 192;
+    if (qEnvironmentVariableIsSet("FUUL_TEST_REPAIR_CANCEL")) {
+        if (!repair || !cancelRepair(window,card,button,output)
+            || toc->item(1,5)->text().toLongLong()!=0) return 197;
+        card->reject();
+        QFile result(QDir(output).filePath("result.txt"));
+        if (!result.open(QIODevice::WriteOnly)) return 198;
+        result.write("PASS native repair approval and cancellation before send\n");
+        return 0;
+    }
     if (repair && !inspect(card,button,output)) return 193;
     if (!recover(window,card,button,output,repair)) return 194;
     if (toc->item(0,5)->text().toLongLong()<=0
