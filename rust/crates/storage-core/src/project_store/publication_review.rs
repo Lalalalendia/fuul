@@ -74,7 +74,9 @@ fn count(size: usize) -> Result<()> {
 }
 
 fn add_bytes(total: &mut usize, bytes: usize) -> Result<()> {
-    *total = total.checked_add(bytes).ok_or("publication size overflow")?;
+    *total = total
+        .checked_add(bytes)
+        .ok_or("publication size overflow")?;
     if bytes > MAX_BODY_BYTES || *total > MAX_TOTAL_BYTES {
         return Err("publication body exceeds review budget".into());
     }
