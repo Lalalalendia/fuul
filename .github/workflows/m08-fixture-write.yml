@@ -17,6 +17,8 @@ on:
       - 'tools/migration/desktop/check_live_batch_gate.py'
       - 'tools/migration/desktop/check_translation_batch.py'
       - 'rust/crates/application-core/src/bin/fuul_translate_source/**'
+      - 'rust/crates/application-core/src/desktop_live_translation.rs'
+      - 'rust/crates/application-core/src/desktop_live_translation/**'
       - 'tools/migration/desktop/check_live_translation_gate.py'
       - 'rust/crates/application-core/src/desktop_job_wire.rs'
       - 'tools/migration/desktop/check_translation_events.py'

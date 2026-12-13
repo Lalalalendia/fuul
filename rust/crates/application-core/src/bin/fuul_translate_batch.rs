@@ -19,8 +19,6 @@ use std::{
 
 #[path = "fuul_translate_batch/journal.rs"]
 mod journal;
-#[path = "fuul_translate_source/live.rs"]
-mod live;
 #[path = "fuul_translate_batch/live_batch.rs"]
 mod live_batch;
 #[path = "fuul_translate_batch/parallel.rs"]
@@ -195,9 +193,12 @@ fn arguments() -> Result<Args> {
     }
     let mode = args[0].to_str().ok_or("invalid batch mode")?.to_owned();
     let review = match (mode.as_str(), args.get(5)) {
-        ("--disposable-live-batch-events", Some(value)) => {
-            Some(value.to_str().ok_or("invalid batch review digest")?.to_owned())
-        }
+        ("--disposable-live-batch-events", Some(value)) => Some(
+            value
+                .to_str()
+                .ok_or("invalid batch review digest")?
+                .to_owned(),
+        ),
         ("--disposable-live-batch-events", None) | (_, Some(_)) => {
             return Err("explicit live batch review digest required only for live mode".into())
         }
@@ -259,8 +260,12 @@ async fn main() -> Result<()> {
         "--disposable-batch-replay" => run_batch(&args.root, args.scope, false).await?,
         "--disposable-batch-resume" => run_batch(&args.root, args.scope, true).await?,
         "--disposable-live-batch-events" => {
-            live_batch::run(&args.root, args.scope, args.review.as_deref().ok_or("missing review")?)
-                .await?
+            live_batch::run(
+                &args.root,
+                args.scope,
+                args.review.as_deref().ok_or("missing review")?,
+            )
+            .await?
         }
         _ => return Err("invalid offline batch mode".into()),
     };

@@ -1,5 +1,5 @@
 //! Persistent no-repeat fence for the explicitly admitted live attempt.
-use fuul_application_core::database_translation::DatabaseChapterJob;
+use crate::database_translation::DatabaseChapterJob;
 use fuul_storage_core::{project_store::fixture_write::ChapterIdentity, Result};
 use serde_json::{json, Value};
 use std::{

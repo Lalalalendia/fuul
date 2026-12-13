@@ -1,15 +1,14 @@
 //! Explicit live Gemini pilot, confined to a disposable profile copy.
 //! No fallback to a synthetic response and no automatic second submission.
-#[path = "live/config.rs"]
 mod config;
-#[path = "live/guard.rs"]
 mod guard;
 
-use config::ConfigFile;
-use fuul_application_core::{
+use crate::{
     database_translation::{DatabaseChapterJob, DatabasePrimarySettings},
-    KeyLease, Request, Session,
+    session::{KeyLease, Session},
+    types::Request,
 };
+use config::ConfigFile;
 use fuul_provider_core::{network::Config, transport::Cancellation};
 use fuul_storage_core::{
     project_store::{fixture_write::ChapterIdentity, ProjectGlossary},
@@ -22,7 +21,7 @@ use std::{
     sync::Arc,
 };
 
-pub(super) fn key_review(
+pub fn key_review(
     root: &Path,
     key: ChapterIdentity,
     expected: Option<&str>,
@@ -30,7 +29,7 @@ pub(super) fn key_review(
     config::key_review(root, key, expected)
 }
 
-pub(super) struct Plan {
+pub struct Plan {
     root: PathBuf,
     key: ChapterIdentity,
     config: ConfigFile,
@@ -38,7 +37,7 @@ pub(super) struct Plan {
 }
 
 impl Plan {
-    pub(super) fn load(
+    pub fn load(
         root: &Path,
         key: ChapterIdentity,
         expected: Option<&str>,
@@ -64,7 +63,7 @@ impl Plan {
     }
 
     /// Same validated single-chapter contract, derived from an approved batch.
-    pub(super) fn from_batch(
+    pub fn from_batch(
         root: &Path,
         key: ChapterIdentity,
         value: Value,
@@ -82,11 +81,11 @@ impl Plan {
         Ok(plan)
     }
 
-    pub(super) fn key_hash(&self) -> &str {
+    pub fn key_hash(&self) -> &str {
         self.config.key_hash()
     }
 
-    pub(super) fn batch_session(plans: &[Arc<Self>], workers: usize) -> Result<Session> {
+    pub fn batch_session(plans: &[Arc<Self>], workers: usize) -> Result<Session> {
         let first = plans.first().ok_or("missing live batch plans")?;
         let (settings_path, ledger_path) = config::profile_files(&first.root)?;
         let mut selected = Vec::new();
@@ -128,12 +127,12 @@ impl Plan {
         Ok(Some(snapshot))
     }
 
-    pub(super) fn verify_glossary(&self) -> Result<()> {
+    pub fn verify_glossary(&self) -> Result<()> {
         self.current_glossary()?;
         Ok(())
     }
 
-    pub(super) fn prepare_glossary(&mut self, job: &DatabaseChapterJob) -> Result<()> {
+    pub fn prepare_glossary(&mut self, job: &DatabaseChapterJob) -> Result<()> {
         if let Some(snapshot) = self.current_glossary()? {
             self.config.verify_job(job)?;
             let compiled = job.project_glossary(&snapshot)?;
@@ -144,7 +143,7 @@ impl Plan {
         Ok(())
     }
 
-    pub(super) async fn execute(&self, job: &DatabaseChapterJob, now: f64) -> Result<Value> {
+    pub async fn execute(&self, job: &DatabaseChapterJob, now: f64) -> Result<Value> {
         self.config.verify_job(job)?;
         self.verify_glossary()?;
         let provider = self.config.provider()?;
@@ -163,7 +162,7 @@ impl Plan {
         self.execute_with_lease(job, now, &lease).await
     }
 
-    pub(super) async fn execute_with_lease(
+    pub async fn execute_with_lease(
         &self,
         job: &DatabaseChapterJob,
         now: f64,

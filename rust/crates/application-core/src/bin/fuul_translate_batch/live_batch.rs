@@ -3,9 +3,10 @@
 #[path = "live_batch/manifest.rs"]
 mod manifest;
 
-use super::{journal::Journal, live::Plan, parallel};
+use super::{journal::Journal, parallel};
 use fuul_application_core::{
     database_translation::DatabaseChapterJob,
+    desktop_live_translation::Plan,
     desktop_job_wire::{acknowledge, emit},
     Session,
 };
@@ -51,7 +52,10 @@ fn prepare(
     }
     if prepared.jobs.len() != manifest.chapters.len()
         || prepared.widths.iter().sum::<usize>() != prepared.jobs.len()
-        || prepared.widths.iter().any(|width| *width == 0 || *width > manifest.workers)
+        || prepared
+            .widths
+            .iter()
+            .any(|width| *width == 0 || *width > manifest.workers)
     {
         return Err("incomplete reviewed batch schedule".into());
     }
@@ -87,7 +91,13 @@ async fn wave(
 ) -> (Vec<Option<Value>>, usize) {
     let gate = Arc::new(Barrier::new(jobs.len()));
     parallel::join_wave(jobs.iter().zip(plans).map(|(job, plan)| {
-        worker(session.clone(), gate.clone(), job.clone(), plan.clone(), now)
+        worker(
+            session.clone(),
+            gate.clone(),
+            job.clone(),
+            plan.clone(),
+            now,
+        )
     }))
     .await
 }
@@ -119,9 +129,17 @@ async fn execute(
             plan.verify_glossary()?;
         }
         let (results, joined) = wave(&session, jobs, plans, now).await;
-        emit(&json!({"event":"wave_joined","done":saved.len(),"total":total,"workers_joined":joined}))?;
+        emit(
+            &json!({"event":"wave_joined","done":saved.len(),"total":total,"workers_joined":joined}),
+        )?;
         let status = parallel::settle(
-            writer, jobs, fixtures, &results, journal, &mut saved, total,
+            writer,
+            jobs,
+            fixtures,
+            &results,
+            journal,
+            &mut saved,
+            total,
             |index| plans[index].verify_glossary(),
         )?;
         if status != "BATCH_COMPLETED" {
@@ -142,5 +160,12 @@ pub(super) async fn run(root: &Path, scope: [i64; 3], digest: &str) -> Result<Va
     let mut writer = FixtureWriteSession::open(root, &timestamp)?;
     let prepared = prepare(root, &writer, &manifest, &waves, &name)?;
     let journal = Journal::new(root, scope, digest);
-    execute(&mut writer, &prepared, &journal, manifest.workers, elapsed.as_secs_f64()).await
+    execute(
+        &mut writer,
+        &prepared,
+        &journal,
+        manifest.workers,
+        elapsed.as_secs_f64(),
+    )
+    .await
 }

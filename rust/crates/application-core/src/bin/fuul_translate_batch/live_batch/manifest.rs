@@ -1,6 +1,8 @@
 //! Hash-bound live batch selection; no credentials or provider calls.
-use super::super::live::Plan;
-use fuul_application_core::desktop_key_review::{plan_batch, snapshot_disposable, BatchRequest};
+use fuul_application_core::{
+    desktop_key_review::{plan_batch, snapshot_disposable, BatchRequest},
+    desktop_live_translation::Plan,
+};
 use fuul_storage_core::{project_store::fixture_write::ChapterIdentity, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};

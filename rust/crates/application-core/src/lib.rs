@@ -13,6 +13,7 @@ mod debt_dispatch;
 pub mod desktop;
 pub mod desktop_job_wire;
 pub mod desktop_key_review;
+pub mod desktop_live_translation;
 mod executor;
 pub mod glossary_worker;
 mod key_admission;

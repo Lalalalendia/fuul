@@ -1,7 +1,7 @@
 //! Read only the original provider catalogue and explicitly selected copied
 //! settings. Credentials stay in the original settings file, not CLI or JSONL.
-pub(super) use fuul_application_core::desktop_key_review::{profile_files, verify_review_root};
-use fuul_application_core::{database_translation::DatabaseChapterJob, desktop_key_review};
+pub(super) use crate::desktop_key_review::{profile_files, verify_review_root};
+use crate::{database_translation::DatabaseChapterJob, desktop_key_review};
 use fuul_storage_core::{
     project_store::{fixture_write::ChapterIdentity, ProjectGlossary},
     rpd_ledger::key_hash,
@@ -17,7 +17,7 @@ use std::{
 };
 
 const PROVIDERS: &str = include_str!(
-    "../../../../../../../src/full_cycle_app/resources/translation/api_providers.json"
+    "../../../../../src/full_cycle_app/resources/translation/api_providers.json"
 );
 
 #[derive(Deserialize)]
@@ -115,8 +115,8 @@ impl ConfigFile {
     }
 
     pub(super) fn from_value(value: Value, key: ChapterIdentity) -> Result<Self> {
-        let config: Self =
-            serde_json::from_value(value).map_err(|_| "invalid live batch chapter configuration")?;
+        let config: Self = serde_json::from_value(value)
+            .map_err(|_| "invalid live batch chapter configuration")?;
         config.validate(key)?;
         config.provider()?;
         Ok(config)

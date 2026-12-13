@@ -29,9 +29,7 @@ async fn worker(
 }
 
 /// Join every worker, preserving input order even when completion differs.
-pub(super) async fn join_wave<F>(
-    workers: impl Iterator<Item = F>,
-) -> (Vec<Option<Value>>, usize)
+pub(super) async fn join_wave<F>(workers: impl Iterator<Item = F>) -> (Vec<Option<Value>>, usize)
 where
     F: Future<Output = Option<Value>> + Send + 'static,
 {
@@ -59,7 +57,13 @@ async fn wave(
 ) -> (Vec<Option<Value>>, usize) {
     let gate = Arc::new(Barrier::new(jobs.len()));
     let tasks = jobs.iter().zip(fixtures).map(|(job, fixture)| {
-        worker(session.clone(), gate.clone(), job.clone(), fixture.clone(), now)
+        worker(
+            session.clone(),
+            gate.clone(),
+            job.clone(),
+            fixture.clone(),
+            now,
+        )
     });
     join_wave(tasks).await
 }
@@ -147,7 +151,14 @@ pub(super) async fn execute(
                 "workers_joined":joined,"completed":completed}),
             )?;
             status = settle(
-                writer, group, fixtures, &results, journal, &mut saved, total, |_| Ok(()),
+                writer,
+                group,
+                fixtures,
+                &results,
+                journal,
+                &mut saved,
+                total,
+                |_| Ok(()),
             )?;
             if status != "BATCH_COMPLETED" {
                 break;
