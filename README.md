@@ -4,6 +4,7 @@
 
 ## Управление проектом
 - [Дорожная карта](docs/ROADMAP.md)
+- [Интеграционный пакет и оставшиеся блоки до релиза](docs/acceptance/RELEASE-integration.md)
 - [Текущий статус](docs/STATUS.md)
 - [Правила миграции и приёмки](docs/MIGRATION_POLICY.md)
 - [Реестры функций, контрактов, решений и доказательств](docs/registry/README.md)

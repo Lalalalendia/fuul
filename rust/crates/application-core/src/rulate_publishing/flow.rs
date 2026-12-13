@@ -135,7 +135,7 @@ pub(super) fn create(
     Ok(id)
 }
 
-const SETTINGS: &str = r#"() => {
+pub(super) const SETTINGS: &str = r#"() => {
     const title=document.querySelector('#Chapter_title');
     const status=document.querySelector('#Chapter_status');
     if (!title || !status) return null;

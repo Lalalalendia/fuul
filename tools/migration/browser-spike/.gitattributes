@@ -1,0 +1,2 @@
+# The reviewed lockfile hash is over canonical LF bytes on every OS.
+Cargo.lock text eol=lf
