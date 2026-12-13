@@ -16,6 +16,8 @@
 #include <QTest>
 #include <functional>
 
+int runLiveBatchExercise(Window &window,ProjectCard *card,QTableWidget *toc,const QString &output);
+
 namespace {
 bool await(const std::function<bool()> &predicate,int budget=20000) {
     QElapsedTimer clock;
@@ -181,6 +183,7 @@ int runBatchTest(Window &window,const QString &output) {
     auto *button=card->findChild<QPushButton*>("card_translate_source");
     if (!workspace || !toc || !button || toc->rowCount()!=3) return 164;
     workspace->setCurrentIndex(1);
+    if (window.liveBatchPilot()) return runLiveBatchExercise(window,card,toc,output);
     select(toc,0);
     if (button->isEnabled()) return 165;
     select(toc,2);

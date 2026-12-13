@@ -7,7 +7,11 @@ use fuul_storage_core::{project_store::fixture_write::ChapterIdentity, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::{fs, path::Path};
+use std::{
+    fs,
+    io::Read,
+    path::Path,
+};
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -79,6 +83,25 @@ impl Manifest {
             return Err("invalid live batch consent or scope".into());
         }
         Ok(manifest)
+    }
+
+    /// Make the exact approved file durable before the first provider boundary.
+    pub(super) fn sync_review(root: &Path, expected: &str) -> Result<()> {
+        let path = root.join(".fuul-translation-live-batch.json");
+        let meta = fs::symlink_metadata(&path)?;
+        if !meta.is_file() || meta.file_type().is_symlink() || path.canonicalize()? != path {
+            return Err("invalid approved manifest path".into());
+        }
+        let mut file = fs::OpenOptions::new().read(true).write(true).open(&path)?;
+        let mut bytes = Vec::new();
+        (&mut file).take(1024 * 1024 + 1).read_to_end(&mut bytes)?;
+        if bytes.len() > 1024 * 1024 || format!("{:x}", Sha256::digest(&bytes)) != expected {
+            return Err("approved manifest changed before provider boundary".into());
+        }
+        file.sync_all()?;
+        #[cfg(unix)]
+        fs::File::open(root)?.sync_all()?;
+        Ok(())
     }
 
     pub(super) fn schedule(&self, root: &Path) -> Result<Vec<Wave>> {

@@ -36,6 +36,8 @@ BatchDialog::BatchDialog(const QString &program,const QStringList &arguments,con
     if (live_) {
         begin_=new QPushButton("Разрешить первую отправку Gemini");
         begin_->setObjectName("batch_begin_send");
+        begin_->setAutoDefault(false);
+        begin_->setDefault(false);
         begin_->setEnabled(false);
         layout->addWidget(begin_);
         connect(begin_,&QPushButton::clicked,this,&BatchDialog::permitFirstSend);

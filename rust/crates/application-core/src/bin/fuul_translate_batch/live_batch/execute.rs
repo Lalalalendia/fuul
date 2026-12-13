@@ -168,6 +168,7 @@ pub(crate) async fn run(root: &Path, scope: [i64; 3], digest: &str) -> Result<Va
     let name = format!("live-batch-{}-{}", std::process::id(), elapsed.as_nanos());
     let mut writer = FixtureWriteSession::open(root, &timestamp)?;
     let prepared = prepare(root, &writer, &manifest, &waves, &name, digest)?;
+    Manifest::sync_review(root, digest)?;
     let journal = Journal::new(root, scope, digest);
     execute(
         &mut writer,

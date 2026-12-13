@@ -126,7 +126,7 @@ bool showDraft(QPlainTextEdit &result,const QJsonObject &review,const QJsonArray
 }
 
 QByteArray showReview(const QString &program,const QStringList &scope,const QJsonArray &chapters,
-                      const QJsonArray &keys,QWidget *parent,bool permitLive) {
+                      const QJsonArray &keys,QWidget *parent,bool permitLive,bool liveMode) {
     QByteArray approved;
     QDialog dialog(parent);
     dialog.setObjectName("batch_key_review");
@@ -137,6 +137,11 @@ QByteArray showReview(const QString &program,const QStringList &scope,const QJso
         "доперевод, серверные и общие лимиты Google не учтены. Запросы Gemini не выполняются.");
     note->setWordWrap(true);
     layout->addRow(note);
+    if (liveMode && !permitLive) {
+        auto *retained=new QLabel("Сохранённое задание уже существует. Новая отправка заблокирована; доступен только просмотр квот.");
+        retained->setWordWrap(true);
+        layout->addRow(retained);
+    }
     auto *models=new QComboBox;
     models->setObjectName("batch_review_model");
     QStringList ids;
@@ -313,7 +318,7 @@ bool Window::reviewBatchKeys(const QJsonArray &chapters,qint64 account,qint64 pr
     }
     const QFileInfo existing(QDir(scope.front()).filePath(".fuul-translation-live-batch.json"));
     const bool permitLive=liveBatchPilot_ && !existing.exists() && !existing.isSymLink();
-    const auto approved=showReview(batchExecutor_,scope,ids,review["keys"].toArray(),parent,permitLive);
+    const auto approved=showReview(batchExecutor_,scope,ids,review["keys"].toArray(),parent,permitLive,liveBatchPilot_);
     if (approved.isEmpty()) return false;
     if (!batchReviewAvailable(chapters,account,project,source)) return false;
     return startApprovedBatch(approved,account,project,source);
