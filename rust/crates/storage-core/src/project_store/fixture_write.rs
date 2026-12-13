@@ -1,5 +1,7 @@
 //! Candidate write authority for explicitly disposable, isolated profiles only.
 //! The marker lock coordinates native candidates, not the frozen Python app.
+mod project_controls;
+
 use super::{desktop_read::chapter_view, ProjectStore};
 use crate::{archive, Result};
 use rusqlite::{params, TransactionBehavior};

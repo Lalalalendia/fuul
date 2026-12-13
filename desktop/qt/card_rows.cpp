@@ -1,4 +1,5 @@
 #include "project_card.h"
+#include "window.h"
 #include "card_glossary.h"
 #include "card_quality.h"
 #include "card_log.h"
@@ -84,8 +85,9 @@ void ProjectCard::loadProject(const QJsonObject &value) {
     const bool cover = !field(summary, "cover_url").trimmed().isEmpty();
     cover_->setText(cover ? "✅ Собрана" : "⚠ НЕ СОБРАНА — книга не участвует в рекламе");
     cover_->setStyleSheet(cover ? "" : "color:#b45309; font-weight:600;");
-    const auto state = field(summary, "lifecycle_status");
-    lifecycle_->setCurrentIndex(state == "completed" ? 1 : state == "archive" ? 2 : 0);
+    lifecycleState_ = field(summary, "lifecycle_status");
+    const QStringList states{"active","completed","archive"};
+    lifecycle_->setCurrentIndex(states.indexOf(lifecycleState_));
     sourceRows_ = value["sources"].toArray();
     rulateRows_ = value["rulate"].toArray();
     rulate_->setRowCount(0);
@@ -125,7 +127,10 @@ void ProjectCard::loadProject(const QJsonObject &value) {
     if (numbering["issue_count"].toInteger() > 0)
         cardLog_->record("warning","Rulate","Нумерация Rulate",
             numbering["label"].toString());
-    status_->setText("Режим чтения — действия не подключены");
+    status_->setText(dynamic_cast<Window*>(parentWidget()) &&
+        dynamic_cast<Window*>(parentWidget())->fixtureWritable()
+        ? "Изолированный профиль — локальные действия доступны"
+        : "Режим чтения — действия не подключены");
     renderRulate({});
     chooseSource();
 }
@@ -133,6 +138,7 @@ void ProjectCard::loadProject(const QJsonObject &value) {
 void ProjectCard::chooseSource() {
     if (!loaded_ || failed_) return;
     sourceLoaded_ = false;
+    updateControls();
     chapterRows_ = {};
     toc_->setRowCount(0);
     renderRulate({});
@@ -289,4 +295,5 @@ void ProjectCard::updateSelection() {
     const auto count = toc_->selectionModel()->selectedRows().size();
     selection_->setText(count ? QString("Выбрано глав: %1").arg(count) :
                         QString("Без выбора: сбор и перевод всех %1 глав").arg(toc_->rowCount()));
+    updateControls();
 }
