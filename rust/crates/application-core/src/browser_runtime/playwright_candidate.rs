@@ -11,7 +11,7 @@ pub use source::{ChapterRead, SourceLayout};
 
 use self::process::PipeProcess;
 use super::profile::Profile;
-use fuul_storage_core::project_store::ProjectStore;
+use fuul_storage_core::project_store::{fixture_write::FixtureWriteSession, ProjectStore};
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -149,10 +149,89 @@ impl CandidateWorker {
     }
 }
 
+/// Explicit, finite selection for the controlled local collection executor.
+pub struct FixtureCollectionRequest<'a> {
+    pub account: i64,
+    pub project: i64,
+    pub source: i64,
+    pub layout: SourceLayout,
+    pub chapters: &'a [u32],
+}
+
+fn fixture_indexes(chapters: &[u32]) -> Result<u32> {
+    let indexes = chapters
+        .iter()
+        .copied()
+        .collect::<std::collections::BTreeSet<_>>();
+    if indexes.len() != chapters.len() || indexes.iter().any(|n| !(1..=9).contains(n)) {
+        return Err("invalid or duplicate source fixture indexes".into());
+    }
+    indexes
+        .last()
+        .copied()
+        .ok_or("empty source fixture selection".into())
+}
+
+fn source_identity(origin: &str, layout: SourceLayout) -> (String, String) {
+    (
+        format!("{origin}/source/{}", layout.name()),
+        format!("{}.com", layout.name()),
+    )
+}
+
+struct CapturedBatch {
+    items: Vec<Value>,
+    ready: Vec<i64>,
+    unavailable: Vec<u32>,
+}
+
+impl CapturedBatch {
+    fn receipt(self, inserted: Vec<i64>) -> Value {
+        let preserved = self
+            .ready
+            .iter()
+            .filter(|index| !inserted.contains(index))
+            .copied()
+            .collect::<Vec<_>>();
+        json!({
+            "ready":self.ready,"inserted":inserted,"preserved":preserved,
+            "unavailable":self.unavailable
+        })
+    }
+}
+
 impl CandidateWorker {
-    /// Fixture-only collection into an exclusively owned local database.
-    /// The binding and every chapter identity derive from the same fixture
-    /// origin. Existing rows are preserved by the storage transaction.
+    fn capture_fixture(
+        &mut self,
+        layout: SourceLayout,
+        chapters: &[u32],
+        url: &str,
+    ) -> Result<CapturedBatch> {
+        fixture_indexes(chapters)?;
+        let mut batch = CapturedBatch {
+            items: Vec::new(),
+            ready: Vec::new(),
+            unavailable: Vec::new(),
+        };
+        for chapter in chapters {
+            match self.read_fixture_chapter(layout, *chapter)? {
+                ChapterRead::Ready(page) => {
+                    batch.ready.push(i64::from(*chapter));
+                    batch.items.push(json!({
+                        "chapter_index":chapter,
+                        "chapter_title":format!("Fixture chapter {chapter}"),
+                        "chapter_url":format!("{url}/{chapter}"),
+                        "source_text":page.text
+                    }));
+                }
+                ChapterRead::Unavailable { .. } => batch.unavailable.push(*chapter),
+            }
+        }
+        Ok(batch)
+    }
+
+    /// Retained low-level fixture adapter for the existing compatibility probe.
+    /// New application callers use the exclusive guarded executor below.
     pub fn collect_fixture_source(
         &mut self,
         store: &mut ProjectStore,
@@ -160,15 +239,7 @@ impl CandidateWorker {
         layout: SourceLayout,
         chapters: &[u32],
     ) -> Result<Value> {
-        let indexes = chapters
-            .iter()
-            .copied()
-            .collect::<std::collections::BTreeSet<_>>();
-        if indexes.len() != chapters.len() || indexes.iter().any(|n| !(1..=9).contains(n)) {
-            return Err("invalid or duplicate source fixture indexes".into());
-        }
-        let url = format!("{}/source/{}", self.origin, layout.name());
-        let domain = format!("{}.com", layout.name());
+        let (url, domain) = source_identity(&self.origin, layout);
         let binding = store.get_source(source).map_err(|e| e.to_string())?;
         if binding["source_url"] != url
             || binding["domain"] != domain
@@ -176,34 +247,35 @@ impl CandidateWorker {
         {
             return Err("source fixture binding changed".into());
         }
-        let mut items = Vec::new();
-        let mut ready = Vec::new();
-        let mut unavailable = Vec::new();
-        for chapter in chapters {
-            match self.read_fixture_chapter(layout, *chapter)? {
-                ChapterRead::Ready(page) => {
-                    ready.push(i64::from(*chapter));
-                    items.push(json!({
-                        "chapter_index":chapter,
-                        "chapter_title":format!("Fixture chapter {chapter}"),
-                        "chapter_url":format!("{url}/{chapter}"),
-                        "source_text":page.text
-                    }));
-                }
-                ChapterRead::Unavailable { .. } => unavailable.push(*chapter),
-            }
-        }
+        let batch = self.capture_fixture(layout, chapters, &url)?;
         let inserted = store
-            .append_missing_source_chapters(source, &url, &domain, &items)
+            .append_missing_source_chapters(source, &url, &domain, &batch.items)
             .map_err(|e| e.to_string())?;
-        let preserved = ready
-            .iter()
-            .filter(|index| !inserted.contains(index))
-            .copied()
-            .collect::<Vec<_>>();
-        Ok(json!({
-            "ready":ready,"inserted":inserted,"preserved":preserved,
-            "unavailable":unavailable
-        }))
+        Ok(batch.receipt(inserted))
     }
+}
+
+/// Run on a dedicated synchronous executor with an admitted writable twin.
+/// Neither real external pages nor authenticated browser profiles are allowed.
+/// No append takes place if any protocol exchange or confirmed close fails.
+pub fn collect_guarded_fixture_source(
+    writer: &mut FixtureWriteSession,
+    binary: &Path,
+    origin: &str,
+    request: FixtureCollectionRequest<'_>,
+) -> Result<Value> {
+    wire::validate_origin(origin)?;
+    let last = fixture_indexes(request.chapters)?;
+    let scope = (request.account, request.project);
+    let (url, domain) = source_identity(origin, request.layout);
+    writer
+        .collection_binding(scope, request.source, &url, &domain, i64::from(last))
+        .map_err(|e| e.to_string())?;
+    let mut client = CandidateWorker::launch(binary, origin)?;
+    let batch = client.capture_fixture(request.layout, request.chapters, &url)?;
+    client.close()?;
+    let inserted = writer
+        .append_collected_source(scope, request.source, &url, &domain, &batch.items)
+        .map_err(|e| e.to_string())?;
+    Ok(batch.receipt(inserted))
 }
