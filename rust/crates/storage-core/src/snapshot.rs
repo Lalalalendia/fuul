@@ -227,3 +227,22 @@ mod tests {
             .all(|rel| !rel.contains("queue_snapshot") && !rel.contains("browser")));
     }
 }
+
+/// Validate a standalone, explicitly selected offline SQLite file. The
+/// caller must own the profile and close every writer first. This rejects
+/// even an empty sidecar; it is not an acquisition of a writer lease.
+pub fn verify_closed_database(path: &Path) -> Result<()> {
+    for suffix in ["-wal", "-shm", "-journal"] {
+        let mut name = path.as_os_str().to_os_string();
+        name.push(suffix);
+        match fs::symlink_metadata(PathBuf::from(name)) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+            Ok(_) => return Err("HOLD: SQLite sidecar present; close/checkpoint profile".into()),
+        }
+    }
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    quick_check(&conn)?;
+    conn.close().map_err(|(_, error)| error)?;
+    Ok(())
+}

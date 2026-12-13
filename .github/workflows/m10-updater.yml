@@ -72,6 +72,8 @@ jobs:
           grep -F 'PASS production entry points refuse unadmitted roots and profiles' update-evidence/production-hold.txt
           python tools/migration/update/profile_twin_probe.py 2>&1 | tee update-evidence/profile-twin.txt
           grep -F 'PASS writable twin sibling roots, leases, three WAL database snapshots and non-DB preservation' update-evidence/profile-twin.txt
+          python tools/migration/update/profile_recovery_probe.py 2>&1 | tee update-evidence/profile-recovery.txt
+          grep -F 'PASS closed profile checkpoint, multi-DB restore, error/crash rollback, metadata preview and tamper' update-evidence/profile-recovery.txt
           grep -F 'PASS stable channel independently closed even with a publisher pin' update-evidence/unit.txt
           python tools/migration/update/bridge_probe.py 2>&1 | tee update-evidence/bridge.txt
           openssl version
