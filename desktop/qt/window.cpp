@@ -111,7 +111,8 @@ void Window::reply(const QJsonObject &message) {
         const bool saved = message["epoch"].toInt(-1) == epoch_ && message["ok"].toBool() &&
             operation == sourceEditRequest_["op"].toString() &&
             result["saved"].toBool() && result["project_id"] == sourceEditRequest_["id"] &&
-            result["source"] == sourceEditRequest_["source"] && result["chapter"] == sourceEditRequest_["chapter"];
+            result["source"] == sourceEditRequest_["source"] &&
+            (projectControl || result["chapter"] == sourceEditRequest_["chapter"]);
         sourceEditRequest_ = {};
         done(saved);
         // Keep the main table authoritative when lifecycle filters move a row.
