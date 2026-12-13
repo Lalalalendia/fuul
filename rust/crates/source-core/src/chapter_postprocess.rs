@@ -12,9 +12,14 @@ pub(crate) fn finalize_target(
     prepared: &Value,
     chapter_no: i64,
     glossary: &[Value],
+    body_only: bool,
 ) -> Result<Value> {
     let restored = translation_render::restore_media(html, prepared);
-    let restored = crate::html_slots::mirror_duplicate_title(source, &restored);
+    let restored = if body_only {
+        crate::html_slots::mirror_duplicate_title(source, &restored)
+    } else {
+        restored
+    };
     let final_html = publication_gate::finalize(source, &restored, path)?;
     let target = source_snapshot::prepare_target(&final_html);
     let body = field(&target, "combined_text");

@@ -11,18 +11,42 @@ use serde_json::{json, Value};
 /// Mirrors preparation order: source-policy cleanup, TSEG/TSRC, placeholders,
 /// atoms, render domains, groups. Caller retains the original HTML.
 pub fn prepare(source: &str, path: &str, job: &str) -> Result<Value> {
+    prepare_scope(source, path, job, false)
+}
+
+/// Native owned primary execution has a canonical body-only source ledger.
+/// The legacy offline API above retains its original full-document scope.
+pub fn prepare_owned(source: &str, path: &str, job: &str) -> Result<Value> {
+    prepare_scope(source, path, job, true)
+}
+
+pub fn owned_body_scope(checkpoint: &Value) -> Result<bool> {
+    match checkpoint.get("source_scope") {
+        None => Ok(false),
+        Some(value) if value == "canonical_body_v1" => Ok(true),
+        _ => Err("unknown chapter checkpoint source scope".into()),
+    }
+}
+
+fn prepare_scope(source: &str, path: &str, job: &str, body_only: bool) -> Result<Value> {
     if job.is_empty() {
         return Err("job identity required".into());
     }
     let (cleaned, _) = source_snapshot::strip_noise(source, path, "", "");
-    let (marked, units) = source_snapshot::provider_body_bundle(&cleaned);
+    let (marked, units) = if body_only {
+        source_snapshot::provider_body_bundle(&cleaned)
+    } else {
+        source_snapshot::provider_bundle(&cleaned)
+    };
     let prepared = translation_render::prepare_media(&marked, false);
     let atoms = translation_atoms::atoms(&units, job, path, None)?;
     let groups = translation_atoms::groups(&atoms, 8, 1400);
     let payload = translation_atoms::serialize(&atoms, &groups, false)?;
-    Ok(
-        json!({"source_hash":sha(source),"chapter_path":path,"job_id":job,"cleaned_source":cleaned,"marked_source_html":marked,"provider_units":units,"prepared":prepared,"atoms":atoms,"groups":groups,"source_atoms_json":payload}),
-    )
+    let mut result = json!({"source_hash":sha(source),"chapter_path":path,"job_id":job,"cleaned_source":cleaned,"marked_source_html":marked,"provider_units":units,"prepared":prepared,"atoms":atoms,"groups":groups,"source_atoms_json":payload});
+    if body_only {
+        result["source_scope"] = json!("canonical_body_v1");
+    }
+    Ok(result)
 }
 /// Rebuild immutable scope from original on resume. A pending debt can never
 /// return final HTML. A finished chapter returns QC, not remote publication.
@@ -86,7 +110,7 @@ pub fn resume_deferred(
     if checkpoint.get("source_hash").is_some() && checkpoint["source_hash"] != expected_hash {
         return Err("INTERNAL_SCOPE_MISMATCH: checkpoint source hash".into());
     }
-    let prepared = prepare(source, path, &job)?;
+    let prepared = prepare_scope(source, path, &job, owned_body_scope(checkpoint)?)?;
     let atoms = list(&prepared["atoms"]);
     if atoms.is_empty() {
         return Err("empty source atoms".into());
@@ -110,10 +134,28 @@ pub fn finish_planned(
     document: &str,
     glossary: &[Value],
 ) -> Result<Value> {
+    finish_planned_scope(
+        source, path, job, expected_hash, checkpoint, chapter_no, document, glossary, false,
+    )
+}
+
+/// Use only with a persisted, explicitly versioned native primary scope.
+/// Legacy callers of finish_planned remain full-document compatible.
+pub fn finish_planned_scope(
+    source: &str,
+    path: &str,
+    job: &str,
+    expected_hash: &str,
+    checkpoint: &Value,
+    chapter_no: i64,
+    document: &str,
+    glossary: &[Value],
+    body_only: bool,
+) -> Result<Value> {
     if expected_hash != sha(source) {
         return Err("INTERNAL_SCOPE_MISMATCH: original changed after prepare".into());
     }
-    let prepared = prepare(source, path, job)?;
+    let prepared = prepare_scope(source, path, job, body_only)?;
     let atoms = list(&prepared["atoms"]);
     if atoms.is_empty() {
         return Err("empty source atoms".into());
@@ -160,6 +202,7 @@ fn finish_coverage(
         &prepared["prepared"],
         chapter_no,
         glossary,
+        owned_body_scope(prepared)?,
     )?;
     let provenance = translation_coverage::provenance(&coverage, document, None)?;
     target["status"] = json!("READY_FOR_REVIEW");
@@ -218,7 +261,7 @@ pub fn canonical_source_ids(
 
 #[cfg(test)]
 mod tests {
-    use super::{canonical_source_ids, prepare};
+    use super::{canonical_source_ids, owned_body_scope, prepare, prepare_owned};
     use crate::source_snapshot;
 
     #[test]
@@ -226,7 +269,12 @@ mod tests {
         let html = "<html><head><title>第一章</title></head><body><h1>第一章</h1><p>原文第一段。</p><p>原文第二段。</p></body></html>";
         let path = "OEBPS/chapters/chapter_000001.xhtml";
         let document = "canonical-document";
-        let prepared = prepare(html, path, "fixture").unwrap();
+        let legacy = prepare(html, path, "fixture").unwrap();
+        assert_eq!(legacy["atoms"].as_array().unwrap().len(), 4);
+        assert!(!owned_body_scope(&legacy).unwrap());
+        let prepared = prepare_owned(html, path, "fixture").unwrap();
+        assert!(owned_body_scope(&prepared).unwrap());
+        assert!(owned_body_scope(&serde_json::json!({"source_scope":"unknown"})).is_err());
         let atoms = prepared["atoms"].as_array().unwrap();
         let snapshot = source_snapshot::snapshot(document, html, path, "");
         // QualityStore::register_source persists the enclosing document_id

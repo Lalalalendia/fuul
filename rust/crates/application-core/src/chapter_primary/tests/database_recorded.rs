@@ -12,7 +12,7 @@ pub(super) async fn complete(job: &DatabaseChapterJob, name: &str) -> Value {
     let source =
         epub_import::read_original_chapter(&job.workspace().join("source.epub"), job.chapter())
             .unwrap();
-    let prepared = chapter_pipeline::prepare(&source, job.chapter(), name).unwrap();
+    let prepared = chapter_pipeline::prepare_owned(&source, job.chapter(), name).unwrap();
     // The canonical body has one heading and two paragraphs. The duplicate
     // metadata title is mirrored from the accepted heading, not billed or
     // registered as a fourth source unit.
