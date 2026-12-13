@@ -1,8 +1,10 @@
 //! Read only the original provider catalogue and explicitly selected copied
 //! settings. Credentials stay in the original settings file, not CLI or JSONL.
-use fuul_application_core::database_translation::DatabaseChapterJob;
+use fuul_application_core::{database_translation::DatabaseChapterJob, desktop_key_review};
 use fuul_storage_core::{
-    project_store::fixture_write::ChapterIdentity, rpd_ledger::key_hash, Result,
+    project_store::{fixture_write::ChapterIdentity, ProjectGlossary},
+    rpd_ledger::key_hash,
+    Result,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -249,4 +251,23 @@ pub(super) fn profile_files(root: &Path) -> Result<(PathBuf, PathBuf)> {
         }
     }
     Ok((settings, ledger))
+}
+
+pub(super) fn key_review(
+    root: &Path,
+    key: ChapterIdentity,
+    expected: Option<&str>,
+) -> Result<Value> {
+    let root = root.canonicalize()?;
+    verify_review_root(&root)?;
+    ConfigFile::load(&root, key, expected)?;
+    let (settings, ledger) = profile_files(&root)?;
+    let rows = read(&settings, 8 * 1024 * 1024)?;
+    let mut review = desktop_key_review::snapshot(&rows, &ledger)?;
+    review["glossary"] = ProjectGlossary::load(
+        &root.join("projects.sqlite3"),
+        [key.account, key.project, key.source, key.chapter],
+    )?
+    .summary();
+    Ok(review)
 }

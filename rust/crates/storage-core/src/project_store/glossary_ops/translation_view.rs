@@ -1,9 +1,6 @@
 //! Strict project glossary input, not the forgiving card display or a writer.
-use super::{card_view, mirror, rows};
-use crate::{
-    project_store::{desktop_read::chapter_view, fixture_write::ChapterIdentity},
-    Result,
-};
+use super::{card_view, mirror};
+use crate::Result;
 use fuul_source_core::{chapter_context::sha, glossary_discovery::OrderedObject};
 use serde_json::{json, Value};
 use std::{collections::BTreeSet, fs, path::Path};
@@ -63,23 +60,31 @@ fn canonical_rows(raw: &[Value]) -> Result<Vec<Value>> {
 }
 
 impl ProjectGlossary {
-    pub fn load(db: &Path, key: ChapterIdentity) -> Result<Self> {
+    pub fn load(db: &Path, scope: [i64; 4]) -> Result<Self> {
+        let [account, project, source, chapter] = scope;
         let conn = crate::open_read_only(db)?;
         let tx = conn.unchecked_transaction()?;
-        chapter_view::source_row(&tx, key.account, key.project, key.source, key.chapter)?;
-        let sql = rows(&tx, key.project)?;
-        let file = card_view::checked_rows(db, key.project)?;
-        let versions = version_map(db, key.project)?;
-        if !file.is_empty() && !sql.is_empty() && mirror::signature(&file) != mirror::signature(&sql)
-        {
+        let valid: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM source_chapters sc
+             JOIN project_sources ps ON ps.id=sc.project_source_id
+             JOIN projects p ON p.id=ps.project_id
+             WHERE p.account_id=?1 AND p.id=?2 AND ps.id=?3
+             AND sc.chapter_index=?4 AND sc.parse_status='saved')",
+            [account, project, source, chapter],
+            |row| row.get(0),
+        )?;
+        if !valid {
+            return Err("saved chapter outside glossary scope".into());
+        }
+        let sql = mirror::rows(&tx, project)?;
+        let file = card_view::checked_rows(db, project)?;
+        let versions = version_map(db, project)?;
+        if !file.is_empty() && !sql.is_empty() && mirror::signature(&file) != mirror::signature(&sql) {
             return Err("project glossary JSON and SQLite disagree".into());
         }
         let origin = if file.is_empty() { "sqlite" } else { "json" };
         let rows = canonical_rows(if file.is_empty() { &sql } else { &file })?;
-        let payload = json!([
-            key.account, key.project, key.source, key.chapter, sql, file, versions
-        ])
-        .to_string();
+        let payload = json!([scope, sql, file, versions]).to_string();
         if rows.len() > 4096 || versions.len() > 4096 || payload.len() > 4 * 1024 * 1024 {
             return Err("oversized project glossary review".into());
         }

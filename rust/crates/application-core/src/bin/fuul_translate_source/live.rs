@@ -8,7 +8,7 @@ mod guard;
 use config::ConfigFile;
 use fuul_application_core::{
     database_translation::{DatabaseChapterJob, DatabasePrimarySettings},
-    desktop_key_review, Request, Session,
+    Request, Session,
 };
 use fuul_provider_core::{network::Config, transport::Cancellation};
 use fuul_storage_core::{
@@ -23,14 +23,7 @@ pub(super) fn key_review(
     key: ChapterIdentity,
     expected: Option<&str>,
 ) -> Result<Value> {
-    let root = root.canonicalize()?;
-    config::verify_review_root(&root)?;
-    ConfigFile::load(&root, key, expected)?;
-    let (settings, ledger) = config::profile_files(&root)?;
-    let rows = config::read(&settings, 8 * 1024 * 1024)?;
-    let mut review = desktop_key_review::snapshot(&rows, &ledger)?;
-    review["glossary"] = ProjectGlossary::load(&root.join("projects.sqlite3"), key)?.summary();
-    Ok(review)
+    config::key_review(root, key, expected)
 }
 
 pub(super) struct Plan {
@@ -70,7 +63,11 @@ impl Plan {
         let Some(expected) = &self.glossary_revision else {
             return Ok(None);
         };
-        let snapshot = ProjectGlossary::load(&self.root.join("projects.sqlite3"), self.key)?;
+        let key = self.key;
+        let snapshot = ProjectGlossary::load(
+            &self.root.join("projects.sqlite3"),
+            [key.account, key.project, key.source, key.chapter],
+        )?;
         if snapshot.revision() != expected.as_str() {
             return Err("project glossary changed after review".into());
         }
