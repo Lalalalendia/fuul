@@ -20,10 +20,10 @@
 #include <cstdio>
 
 namespace {
-bool await(const std::function<bool()> &condition) {
+bool await(const std::function<bool()> &condition, qint64 budgetMs = 15000) {
     QElapsedTimer elapsed;
     elapsed.start();
-    while (!condition() && elapsed.elapsed() < 15000) QTest::qWait(20);
+    while (!condition() && elapsed.elapsed() < budgetMs) QTest::qWait(20);
     return condition();
 }
 
@@ -63,8 +63,9 @@ bool Window::shutdownReaderForHealth() {
     disconnect(&backend_, nullptr, this, nullptr);
     if (backend_.state() != QProcess::Running) return false;
     backend_.closeWriteChannel();
-    return backend_.waitForFinished(8000) && backend_.exitStatus() == QProcess::NormalExit
-        && backend_.exitCode() == 0;
+    if (backend_.state() != QProcess::NotRunning && !backend_.waitForFinished(8000)
+        && backend_.state() != QProcess::NotRunning) return false;
+    return backend_.exitStatus() == QProcess::NormalExit && backend_.exitCode() == 0;
 }
 
 namespace {
@@ -170,13 +171,28 @@ bool liveSession(Window &window, const QString &receipt, const QString &nonce, Q
                  const QString &offer) {
     const QDir pending = QFileInfo(receipt).dir();
     window.setEnabled(false);
-    if (!publishReceipt(pending.filePath("ready.json"), result)
-        || !await([&] {
+    if (!publishReceipt(pending.filePath("ready.json"), result)) {
+        std::fputs("HOLD: failed to publish live readiness\n", stderr);
+        return false;
+    }
+    // Readiness and signed-tree confirmation are different operations.
+    // The supervisor hashes both generations and syncs the journal while
+    // this window is disabled; do not apply the 15 s UI-loading budget.
+    if (!await([&] {
             return ticketMatches(pending.filePath("continue"), nonce)
                 || ticketMatches(pending.filePath("reject"), nonce);
-        })
-        || ticketMatches(pending.filePath("reject"), nonce)
-        || !window.isVisible()) return false;
+        }, 180000)) {
+        std::fputs("HOLD: timed out waiting for supervisor decision\n", stderr);
+        return false;
+    }
+    if (ticketMatches(pending.filePath("reject"), nonce)) {
+        std::fputs("Live generation rejected by supervisor\n", stderr);
+        return false;
+    }
+    if (!window.isVisible()) {
+        std::fputs("HOLD: live window closed before supervisor admission\n", stderr);
+        return false;
+    }
     QAction *action = offer.isEmpty() ? nullptr : preparedAction(window, pending, nonce, offer);
     if (!offer.isEmpty() && !action) return false;
     window.setEnabled(true);

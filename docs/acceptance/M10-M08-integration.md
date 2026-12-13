@@ -53,3 +53,7 @@ At 766f5889, M08 native Qt desktop run 49033321101 SUCCESS on Windows and Linux 
 ## M10I1 acceptance and M10J1 candidate builds
 
 At 64a41197 all six workflows SUCCESS, including repository rules and independent publisher proof/gate. The source publisher key remains unset. Add an offline two-platform packager and native build/combine/verify Actions workflow. The exact same manifest is verified on each OS using an ephemeral key; no production authority or GitHub Release is created. The test candidate is not the final product and the stable launcher remains separate. New CI pending.
+
+## M10J1 acceptance and M10J2a
+
+At 1b2c131d, combined candidate workflow 49043165466 completed five jobs successfully. Five other workflows SUCCESS; M08 native desktop 49043165498: Windows SUCCESS, Linux failed before next live admission. Exact underlying error was unavailable because the test did not preserve supervisor stderr. Improve bounded confirmation waiting and private spool diagnostics without weakening required health checks. Add offline all-asset review and explicit owner-operated draft-only gate; do not create or publish any GitHub release. New CI pending.

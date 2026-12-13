@@ -83,6 +83,16 @@ def installed_command(launcher, root, env, op, version=None, ok=True):
     return json.loads(output) if ok else None
 
 
+def describe_failure(process, pending, stdout_file, stderr_file):
+    print(f"Supervisor exit: {process.poll()}; pending: {pending.exists()}", file=sys.stderr)
+    if pending.is_dir():
+        print("Pending files:", sorted(p.name for p in pending.iterdir()), file=sys.stderr)
+    for label, stream in (("stdout", stdout_file), ("stderr", stderr_file)):
+        stream.seek(0, os.SEEK_END)
+        stream.seek(max(0, stream.tell() - 16000))
+        print(f"Supervisor {label}:\n{stream.read().decode('utf-8', 'replace')}", file=sys.stderr)
+
+
 def await_session(process, pending, expected, previous=None):
     deadline = time.monotonic() + 240
     while time.monotonic() < deadline:
@@ -119,10 +129,20 @@ def exercise_card(process, pending, token):
 def installed_live_update(launcher, root, env, version, expected, current=None, apply=True):
     pending = root / ".fuul-boot-pending"
     operation = "run-update" if current is not None else "update-run"
-    process = subprocess.Popen(
-        [launcher, "--disposable-installation", root, operation, version],
-        env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-    )
+    # Spool to private temporary files: a full Qt stderr pipe cannot block
+    # the supervisor, and failure diagnostics survive early process exit.
+    with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
+        process = subprocess.Popen(
+            [launcher, "--disposable-installation", root, operation, version],
+            env=env, stdout=stdout_file, stderr=stderr_file,
+        )
+        return drive_live_update(process, launcher, root, env, version, expected,
+                                 current, apply, stdout_file, stderr_file)
+
+
+def drive_live_update(process, launcher, root, env, version, expected, current, apply,
+                      stdout_file, stderr_file):
+    pending = root / ".fuul-boot-pending"
     try:
         token = await_session(process, pending, current or expected)
         time.sleep(0.5)
@@ -146,25 +166,29 @@ def installed_live_update(launcher, root, env, version, expected, current=None, 
             time.sleep(0.5)
             assert process.poll() is None and not (pending / "receipt.json").exists()
         (pending / "test-close").write_bytes(token)
-        stdout, stderr = process.communicate(timeout=30)
-        assert process.returncode == 0, (stdout, stderr)
+        process.wait(timeout=30)
+        assert process.returncode == 0, "supervisor failed after closing"
         assert not pending.exists()
-        result = json.loads(stdout)
+        stdout_file.seek(0)
+        result = json.loads(stdout_file.read())
         assert result["version"] == expected
         if apply:
             assert result["session_closed"] is True
         else:
             assert result["outcome"] == "unchanged"
         return result
+    except Exception:
+        describe_failure(process, pending, stdout_file, stderr_file)
+        raise
     finally:
         if process.poll() is None:
             if (pending / "admission").is_file():
                 (pending / "test-close").write_bytes((pending / "admission").read_bytes())
             try:
-                process.communicate(timeout=30)
+                process.wait(timeout=30)
             except subprocess.TimeoutExpired:
                 process.kill()
-                process.communicate()
+                process.wait()
 
 
 def main():

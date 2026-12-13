@@ -111,7 +111,7 @@ jobs:
           openssl pkey -pubin -in "$keydir/public.pem" -outform DER -out "$keydir/public.der"
           python -c "from pathlib import Path; import sys; p=Path(sys.argv[1]).read_bytes(); assert len(p)==44 and p[:12]==bytes.fromhex('302a300506032b6570032100'); Path(sys.argv[2]).write_bytes(p[12:])" "$keydir/public.der" candidate-signed/publisher.raw
           python tools/migration/update/prepare_release.py --windows-bundle candidate-bundles/windows-x64 --linux-bundle candidate-bundles/linux-x64 --out candidate-signed/release --private-key "$keydir/fixture.pem" --public-key "$keydir/public.pem" --version "$FUUL_DESKTOP_BUILD_VERSION" --previous 0.1.0 --commit "$commit" | tee candidate-signed/receipt.json
-          python -c "from pathlib import Path; p=Path('candidate-signed/release'); assert len(list(p.iterdir()))==6"
+          python tools/migration/update/review_release.py --release candidate-signed/release --version "$FUUL_DESKTOP_BUILD_VERSION" --previous 0.1.0 --commit "$commit" --fixture-public-key candidate-signed/publisher.raw | tee candidate-signed/review.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: m10j1-signed-disposable

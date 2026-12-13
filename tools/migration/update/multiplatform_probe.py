@@ -8,6 +8,7 @@ import json
 import sys
 
 from prepare_release import ROOT
+from release_review_probe import exercise as exercise_review
 
 
 def exercise(root, native_bundle, platform, key, public, raw, commit, verifier, run):
@@ -42,6 +43,7 @@ def exercise(root, native_bundle, platform, key, public, raw, commit, verifier, 
     assert receipt["archive"] == f"FUUL-0.2.0-{platform}.zip"
     assert receipt["sha256"] == manifest["artifacts"][platform]["sha256"]
     assert receipt["production_authority"] is False
+    exercise_review(root, output, raw, commit, run)
     run(command, ok=False)
     # Missing, conflicting or invalid foreign input must fail before output.
     rejected = root / "combined-rejected"
