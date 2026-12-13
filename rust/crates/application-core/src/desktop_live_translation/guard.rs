@@ -23,7 +23,7 @@ pub(super) fn absent(root: &Path, key: ChapterIdentity) -> Result<()> {
     }
 }
 
-fn write_once(path: &Path, value: &Value) -> Result<()> {
+pub(super) fn write_once(path: &Path, value: &Value) -> Result<()> {
     let mut file = OpenOptions::new().create_new(true).write(true).open(path)?;
     file.write_all(&serde_json::to_vec(value)?)?;
     file.sync_all()?;
@@ -70,6 +70,10 @@ pub(super) fn glossary_receipt(workspace: &Path, receipt: &Value) -> Result<()> 
 
 /// Missing evidence is distinct from malformed or redirected evidence.
 pub(super) fn read_optional(file: &Path) -> Result<Option<Value>> {
+    read_bounded(file, 65536)
+}
+
+pub(super) fn read_bounded(file: &Path, max: u64) -> Result<Option<Value>> {
     let meta = match fs::symlink_metadata(file) {
         Ok(meta) => meta,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -78,11 +82,11 @@ pub(super) fn read_optional(file: &Path) -> Result<Option<Value>> {
     if !meta.is_file() || meta.file_type().is_symlink() || file.canonicalize()? != file {
         return Err("invalid live recovery evidence path".into());
     }
-    if meta.len() > 65536 {
+    if meta.len() > max {
         return Err("oversized live recovery evidence".into());
     }
     let bytes = fs::read(file)?;
-    if bytes.len() > 65536 {
+    if bytes.len() as u64 > max {
         return Err("oversized live recovery evidence".into());
     }
     Ok(Some(serde_json::from_slice(&bytes)?))

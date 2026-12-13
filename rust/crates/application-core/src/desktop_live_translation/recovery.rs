@@ -2,7 +2,7 @@
 use super::{guard, missing};
 use crate::{
     chapter_primary::review_primary_coverage,
-    database_translation::DatabaseChapterJob,
+    database_translation::{ChapterGlossary, DatabaseChapterJob},
 };
 use fuul_storage_core::{
     project_store::{
@@ -14,6 +14,7 @@ use fuul_storage_core::{
 use serde_json::Value;
 use std::path::Path;
 
+#[derive(Clone, Copy)]
 pub struct RecoveryScope<'a> {
     pub key: ChapterIdentity,
     pub review: &'a str,
@@ -42,7 +43,7 @@ fn verify_glossary(
     root: &Path,
     job: &DatabaseChapterJob,
     scope: &RecoveryScope<'_>,
-) -> Result<Vec<Value>> {
+) -> Result<ChapterGlossary> {
     let key = scope.key;
     let snapshot = ProjectGlossary::load(
         &root.join("projects.sqlite3"),
@@ -57,7 +58,7 @@ fn verify_glossary(
     if saved != compiled.receipt {
         return Err("retained glossary context differs".into());
     }
-    Ok(compiled.rows)
+    Ok(compiled)
 }
 
 fn verify_binding(job: &DatabaseChapterJob, intent: &Value) -> Result<()> {
@@ -115,6 +116,67 @@ pub fn replay_retained_missing(
     missing_review(root, writer, scope, now, Some(reply))
 }
 
+pub(super) struct PreparedMissing {
+    pub(super) job: DatabaseChapterJob,
+    pub(super) glossary: ChapterGlossary,
+    pub(super) plan: Value,
+    pub(super) pack: Option<Value>,
+    pub(super) coverage_sha256: String,
+}
+
+impl PreparedMissing {
+    pub(super) fn description(&self) -> Value {
+        if let Some(pack) = &self.pack {
+            let mut description = missing::description(pack);
+            description["coverage_sha256"] = serde_json::json!(self.coverage_sha256);
+            description
+        } else {
+            serde_json::json!({"status":"HOLD"})
+        }
+    }
+
+    pub(super) fn require_pack(&self) -> Result<&Value> {
+        self.pack
+            .as_ref()
+            .ok_or_else(|| "repair requires a separately reviewed expanded scope".into())
+    }
+}
+
+pub(super) fn prepare_missing(
+    root: &Path,
+    writer: &FixtureWriteSession,
+    scope: &RecoveryScope<'_>,
+    now: f64,
+) -> Result<PreparedMissing> {
+    let intent = guard::read_intent(root, scope.key)?.ok_or("no retained live intent")?;
+    verify_intent(&intent, scope)?;
+    let workspace = intent["workspace"]
+        .as_str()
+        .ok_or("missing retained workspace")?;
+    let job = DatabaseChapterJob::reopen_coverage(writer, scope.key, root, workspace, now)?;
+    verify_binding(&job, &intent)?;
+    let glossary = verify_glossary(root, &job, scope)?;
+    let (job_id, _, _) = job.fixture_identity();
+    let input = job.publication_input(&glossary.rows, now);
+    let parent = input.local.parent;
+    let plan = review_primary_coverage(
+        job.queue(),
+        input,
+        &job.workspace().join("source.epub"),
+        job.chapter(),
+        job_id,
+    )?;
+    let pack = missing::prepare(job.queue(), &plan, parent, now)?;
+    let coverage_sha256 = missing::checkpoint_hash(job.workspace())?;
+    Ok(PreparedMissing {
+        job,
+        glossary,
+        plan,
+        pack,
+        coverage_sha256,
+    })
+}
+
 fn missing_review(
     root: &Path,
     writer: &FixtureWriteSession,
@@ -122,35 +184,13 @@ fn missing_review(
     now: f64,
     reply: Option<&Value>,
 ) -> Result<Value> {
-    let intent = guard::read_intent(root, scope.key)?.ok_or("no retained live intent")?;
-    verify_intent(&intent, &scope)?;
-    let workspace = intent["workspace"]
-        .as_str()
-        .ok_or("missing retained workspace")?;
-    let job = DatabaseChapterJob::reopen_coverage(writer, scope.key, root, workspace, now)?;
-    verify_binding(&job, &intent)?;
-    let glossary = verify_glossary(root, &job, &scope)?;
-    let (job_id, _, _) = job.fixture_identity();
-    let input = job.publication_input(&glossary, now);
-    let local = input.local;
-    let mut plan = review_primary_coverage(
-        job.queue(),
-        input,
-        &job.workspace().join("source.epub"),
-        job.chapter(),
-        job_id,
-    )?;
-    let pack = missing::prepare(job.queue(), &plan, local.parent, now)?;
-    match (pack, reply) {
-        (Some(pack), Some(reply)) => missing::preview(job.queue(), local, &pack, reply, now),
-        (Some(pack), None) => {
-            plan["strict_missing"] = missing::description(&pack);
-            Ok(plan)
-        }
-        (None, Some(_)) => Err("repair requires a separately reviewed expanded scope".into()),
-        (None, None) => {
-            plan["strict_missing"] = serde_json::json!({"status":"HOLD"});
-            Ok(plan)
-        }
+    let mut prepared = prepare_missing(root, writer, &scope, now)?;
+    if let Some(reply) = reply {
+        let local = prepared.job.publication_input(&prepared.glossary.rows, now).local;
+        missing::preview(prepared.job.queue(), local, prepared.require_pack()?, reply, now)
+    } else {
+        let description = prepared.description();
+        prepared.plan["strict_missing"] = description;
+        Ok(prepared.plan)
     }
 }

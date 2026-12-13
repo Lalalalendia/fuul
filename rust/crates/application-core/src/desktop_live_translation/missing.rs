@@ -4,7 +4,7 @@ use fuul_source_core::{debt_response, epub_import, request_budget};
 use fuul_storage_core::{quality_store::document_id, queue::Queue, Result};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
-use std::{collections::BTreeSet, path::Path};
+use std::{collections::BTreeSet, fs, path::Path};
 
 const WORKER: &str = "strict-missing-repair";
 const MAX_JOBS: usize = 24;
@@ -73,8 +73,25 @@ pub(super) fn prepare(queue: &Queue, review: &Value, parent: &str, now: f64) -> 
     Ok(packs.pop())
 }
 
-fn digest(value: &Value) -> String {
+pub(super) fn digest(value: &Value) -> String {
     format!("{:x}", Sha256::digest(value.to_string().as_bytes()))
+}
+
+pub(super) fn checkpoint_hash(workspace: &Path) -> Result<String> {
+    let path = workspace.join("primary_coverage.db");
+    let meta = fs::symlink_metadata(&path)?;
+    if !meta.is_file()
+        || meta.file_type().is_symlink()
+        || path.canonicalize()? != path
+        || meta.len() > 64 * 1024 * 1024
+    {
+        return Err("invalid primary coverage checkpoint".into());
+    }
+    let bytes = fs::read(path)?;
+    if bytes.len() as u64 > 64 * 1024 * 1024 {
+        return Err("oversized primary coverage checkpoint".into());
+    }
+    Ok(format!("{:x}", Sha256::digest(&bytes)))
 }
 
 pub(super) fn description(pack: &Value) -> Value {
@@ -136,6 +153,7 @@ fn local_preview(queue: &Queue, input: LocalChapter<'_>) -> Result<Value> {
     let html = review["html"].as_str().ok_or("missing local review HTML")?;
     Ok(json!({"status":"READY_FOR_REVIEW","preserved_segments":before.len(),
         "total_segments":after.len(),"missing_atom_count":0,"provider_starts":0,
+        "document_id":document,
         "html_sha256":format!("{:x}", Sha256::digest(html.as_bytes()))}))
 }
 
