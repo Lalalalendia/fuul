@@ -1,7 +1,8 @@
 //! Import a verified job revision into the original project-wide quality store.
 //! The caller holds the project DB transaction and disposable profile lease.
-use super::{regular, PreparedTranslation};
+use super::session::regular;
 use crate::{
+    project_store::chapter_ops::PreparedTranslation,
     quality_store::{AuditSnapshot, QualityStore, Revision},
     Result,
 };
@@ -60,12 +61,11 @@ pub(super) fn register(
 ) -> Result<i64> {
     let row = accepted.row();
     let translated = required(row, "translated_content")?;
-    let (cleaned, _, _) = publish_text::remove_duplicate(translated);
     if item.revision_id != accepted.revision_id()
         || row["quality_status"] != "deterministic_accepted"
         || accepted.provenance().is_empty()
-        || item.html != cleaned
-        || item.text != publish_text::translated_body_text(&cleaned)
+        || item.html != translated
+        || item.text != publish_text::translated_body_text(translated)
     {
         return Err("invalid accepted quality revision".into());
     }

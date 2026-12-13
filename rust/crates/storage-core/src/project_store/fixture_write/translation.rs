@@ -1,9 +1,10 @@
 //! Scoped database-to-translator boundary; only an admitted fixture owner.
-use super::{regular, FixtureWriteSession};
-mod quality;
+use super::{quality, session::FixtureWriteSession};
 use crate::{
     project_store::{
-        base::clean, chapter_ops::write_prepared_in, desktop_read::chapter_view, PreparedTranslation,
+        base::clean,
+        chapter_ops::{write_prepared_in, PreparedTranslation},
+        desktop_read::chapter_view,
     },
     quality_store::AuditSnapshot,
     Result,
@@ -82,12 +83,9 @@ fn blank_target(row: &Value) -> Result<()> {
 }
 
 fn source_and_target(conn: &Connection, key: ChapterIdentity) -> Result<(Value, Value)> {
-    let source = chapter_view::source_row(
-        conn, key.account, key.project, key.source, key.chapter,
-    )?;
-    let target = chapter_view::translation_row(
-        conn, key.account, key.project, key.source, key.chapter,
-    )?;
+    let source = chapter_view::source_row(conn, key.account, key.project, key.source, key.chapter)?;
+    let target =
+        chapter_view::translation_row(conn, key.account, key.project, key.source, key.chapter)?;
     blank_target(&target)?;
     Ok((source, target))
 }
