@@ -40,6 +40,7 @@ pub(super) struct ConfigFile {
 #[serde(deny_unknown_fields)]
 struct Draft {
     model_id: String,
+    key_sha256: Option<String>,
     request: Value,
     custom_prompt: String,
 }
@@ -86,7 +87,7 @@ fn read_bytes(path: &Path, max: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn read(path: &Path, max: u64) -> Result<Value> {
+pub(super) fn read(path: &Path, max: u64) -> Result<Value> {
     serde_json::from_slice(&read_bytes(path, max)?).map_err(|_| "invalid live pilot JSON".into())
 }
 
@@ -112,6 +113,9 @@ impl ConfigFile {
     pub(super) fn apply_draft(&mut self, key: ChapterIdentity, expected: &str) -> Result<()> {
         let draft = read_draft(expected)?;
         self.model_id = draft.model_id;
+        if let Some(key) = draft.key_sha256 {
+            self.key_sha256 = key;
+        }
         self.request = draft.request;
         self.custom_prompt = draft.custom_prompt;
         self.validate(key)?;
@@ -191,6 +195,19 @@ impl ConfigFile {
         }
         Ok(key.to_owned())
     }
+}
+
+pub(super) fn verify_review_root(root: &Path) -> Result<()> {
+    if !root
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.starts_with("fuul-native-"))
+        || read_bytes(&root.join(".fuul-test-profile"), 32)? != b"disposable\n"
+    {
+        return Err("disposable review profile required".into());
+    }
+    ordinary(&root.join("projects.sqlite3"))?;
+    Ok(())
 }
 
 pub(super) fn profile_files(root: &Path) -> Result<(PathBuf, PathBuf)> {

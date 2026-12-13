@@ -10,6 +10,27 @@
 #include <QRegularExpression>
 #include <utility>
 
+namespace {
+QJsonArray keyReview(const QString &program,const QString &root,qint64 account,
+                     qint64 project,qint64 source,qint64 chapter,const QString &digest) {
+    QProcess reader;
+    reader.start(program,{"--disposable-live-key-review",root,QString::number(account),
+        QString::number(project),QString::number(source),QString::number(chapter),digest});
+    if (!reader.waitForStarted(2000) || !reader.waitForFinished(8000)) {
+        reader.kill();
+        reader.waitForFinished(2000);
+        return {};
+    }
+    if (reader.exitStatus()!=QProcess::NormalExit || reader.exitCode()!=0) return {};
+    const auto bytes=reader.readAllStandardOutput();
+    if (bytes.size()>512*1024) return {};
+    const auto result=QJsonDocument::fromJson(bytes).object();
+    if (result["status"]!="LOCAL_KEY_REVIEW" || result["production_authority"]!=QJsonValue(false))
+        return {};
+    return result["keys"].toArray();
+}
+}
+
 bool Window::configureTranslation(const QString &executor,bool live) {
     if (fixtureMode_ || !collectionIdle() || !translator_.isEmpty()) return false;
     const QFileInfo program(executor),database(backend_.arguments().front());
@@ -66,9 +87,17 @@ bool Window::approveTranslation(const QJsonObject &chapter,qint64 account,qint64
     liveDraft_.clear();
     if (!translationAvailable(chapter,account,project)) return false;
     if (livePlan_.isEmpty()) return true;
+    auto options=livePlan_;
+    const auto keys=keyReview(translator_,QFileInfo(backend_.arguments().front()).dir().absolutePath(),
+        account,project,livePlan_["source"].toInteger(),replayChapter_,liveReviewHash_);
+    if (keys.isEmpty()) {
+        QMessageBox::warning(parent,"Gemini","Не удалось прочитать сохранённые ключи и локальные квоты.");
+        return false;
+    }
+    options["key_review"]=keys;
     QJsonObject draft;
-    if (!editLiveTranslationSettings(livePlan_,draft,parent)) return false;
-    const auto key=livePlan_["key_sha256"].toString().right(8);
+    if (!editLiveTranslationSettings(options,draft,parent)) return false;
+    const auto key=draft["key_sha256"].toString().right(8);
     const auto request=QString::fromUtf8(QJsonDocument(draft["request"].toObject()).toJson(QJsonDocument::Compact));
     const auto summary=QString("Будет отправлена одна выбранная глава в Gemini. Возможен расход квоты.\n"
         "Испытательная копия профиля; повтор неопределённого запроса запрещён.\n\n"

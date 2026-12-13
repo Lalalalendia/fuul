@@ -93,7 +93,7 @@ fn parse_args(args: &[OsString]) -> Result<Arguments<'_>> {
         ("--disposable-translation-events" | "--disposable-live-translation-events", 6) => {
             (None, None)
         }
-        ("--disposable-live-reviewed-translation-events", 7) => (
+        ("--disposable-live-reviewed-translation-events" | "--disposable-live-key-review", 7) => (
             Some(args[6].to_str().ok_or("invalid live review digest")?),
             None,
         ),
@@ -128,6 +128,9 @@ async fn main() -> Result<()> {
     let args = parse_args(&args)?;
     let root = args.root;
     let key = args.key;
+    if args.mode == "--disposable-live-key-review" {
+        return emit(&live::key_review(root, key, args.review)?);
+    }
     let time = SystemTime::now();
     let elapsed = time.duration_since(UNIX_EPOCH)?;
     let timestamp = chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339();

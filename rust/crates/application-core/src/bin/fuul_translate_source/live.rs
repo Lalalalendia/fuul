@@ -8,12 +8,25 @@ mod guard;
 use config::ConfigFile;
 use fuul_application_core::{
     database_translation::{DatabaseChapterJob, DatabasePrimarySettings},
-    Request, Session,
+    desktop_key_review, Request, Session,
 };
 use fuul_provider_core::{network::Config, transport::Cancellation};
 use fuul_storage_core::{project_store::fixture_write::ChapterIdentity, Result};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+
+pub(super) fn key_review(
+    root: &Path,
+    key: ChapterIdentity,
+    expected: Option<&str>,
+) -> Result<Value> {
+    let root = root.canonicalize()?;
+    config::verify_review_root(&root)?;
+    ConfigFile::load(&root, key, expected)?;
+    let (settings, ledger) = config::profile_files(&root)?;
+    let rows = config::read(&settings, 8 * 1024 * 1024)?;
+    desktop_key_review::snapshot(&rows, &ledger)
+}
 
 pub(super) struct Plan {
     root: PathBuf,
@@ -33,6 +46,8 @@ impl Plan {
         guard::absent(&root, key)?;
         if let Some(digest) = draft {
             config.apply_draft(key, digest)?;
+            let (settings, _) = config::profile_files(&root)?;
+            config.selected_key(&settings)?;
         }
         Ok(Self { root, key, config })
     }

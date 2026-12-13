@@ -45,6 +45,24 @@ pub struct Scope<'a> {
 
 pub type Admission = (bool, Option<i64>, Option<i64>, i64);
 
+/// Inspection only: no schema creation, legacy migration or provider starts.
+pub struct RpdReadView {
+    conn: Connection,
+}
+
+impl RpdReadView {
+    pub fn open(path: &Path) -> Result<Self> {
+        Ok(Self {
+            conn: crate::open_read_only(path)?,
+        })
+    }
+
+    pub fn count_requests(&self, scope: &Scope<'_>) -> Result<i64> {
+        validate_time(scope.since)?;
+        count(&self.conn, &key_hash(scope.key), scope)
+    }
+}
+
 pub fn key_hash(key: &str) -> String {
     format!("{:x}", Sha256::digest(key.as_bytes()))
 }

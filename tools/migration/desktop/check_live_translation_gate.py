@@ -7,6 +7,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 
 from check_translation_events import prepare, rows
 
@@ -56,6 +57,29 @@ def main():
         write({**config,"account":scope["account"]+1000})
         run(cmd,"",False)
         write(config)
+        review=cmd.copy()
+        review[1]="--disposable-live-key-review"
+        review_hash=hashlib.sha256(path.read_bytes()).hexdigest()
+        second="AIza"+"b"*35
+        second_hash=hashlib.sha256(second.encode()).hexdigest()
+        rejected=json.loads(settings.read_text(encoding="utf-8"))
+        extra={"key":second,"provider":"gemini","auth_status":{"state":"verified"},"status_by_model":{}}
+        settings.write_text(json.dumps({"api_keys_with_status":[*rejected["api_keys_with_status"],extra]}),
+                            encoding="utf-8")
+        with closing(sqlite3.connect(ledger)) as conn, conn:
+            conn.execute("INSERT INTO request_ledger VALUES(?,?,?,?,?)",
+                         ("review-fixture",second_hash,"gemini","gemini-2.5-flash",time.time()))
+        snapshots=[p.read_bytes() for p in (settings,ledger,root/"projects.sqlite3")]
+        result=run(review+[review_hash],"",True)
+        data=json.loads(result.stdout)
+        assert data["status"]=="LOCAL_KEY_REVIEW" and data["production_authority"] is False
+        assert key not in result.stdout+result.stderr and second not in result.stdout+result.stderr
+        by_hash={row["key_sha256"]:row for row in data["keys"]}
+        assert not by_hash[config["key_sha256"]]["models"]["gemini-2.5-flash"]["eligible"]
+        assert by_hash[second_hash]["models"]["gemini-2.5-flash"]["remaining"]==19
+        assert by_hash[second_hash]["models"]["gemini-2.5-flash"]["eligible"]
+        assert snapshots==[p.read_bytes() for p in (settings,ledger,root/"projects.sqlite3")]
+        run(review+["0"*64],"",False)
         reviewed=cmd.copy()
         reviewed[1]="--disposable-live-reviewed-translation-events"
         approved=hashlib.sha256(path.read_bytes()).hexdigest()
@@ -80,13 +104,17 @@ def main():
         send_draft({**draft,"account":scope["account"]},False)
         send_draft({**draft,"model_id":"unlisted-model"},False)
         send_draft({**draft,"custom_prompt":""},False)
-        accepted=send_draft(draft,True)
+        send_draft({**draft,"key_sha256":"0"*64},False)
+        accepted=send_draft({**draft,"key_sha256":second_hash},True)
         assert json.loads(accepted.stdout.splitlines()[-1])["status"]=="CANCELLED"
         assert hashlib.sha256(path.read_bytes()).hexdigest()==approved
         cancelled=run(cmd,"cancel\n",True)
         terminal=json.loads(cancelled.stdout.splitlines()[-1])
         assert terminal["status"]=="CANCELLED" and terminal["provider_mode"]=="live"
         assert not list(root.glob(".fuul-live-*.json"))
+        settings.write_text(json.dumps(rejected),encoding="utf-8")
+        with closing(sqlite3.connect(ledger)) as conn, conn:
+            conn.execute("DELETE FROM request_ledger WHERE request_id='review-fixture'")
         write({**config,"source_hash":"0"*64})
         run(cmd,"continue\n",False)
         write(config)
