@@ -66,6 +66,16 @@ def verify(root, source, before, described):
     assert after[1]["translated_text"] == before[1]["translated_text"]
     assert after[1]["edited_source_text"] == "changed source"
     assert after[2] == before[2]
+    project = json.loads((root / "expected.json").read_text(encoding="utf-8"))["project"]
+    canonical = root / f"gemini/projects/project_{project}/translation_quality.sqlite"
+    assert canonical.is_file()
+    with closing(sqlite3.connect(canonical)) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM translation_revisions").fetchone()[0] == 1
+        revision = after[0]["translation_revision_id"]
+        assert conn.execute("SELECT quality_status FROM translation_revisions WHERE revision_id=?",
+                            (revision,)).fetchone() == ("deterministic_accepted",)
+        assert conn.execute("SELECT COUNT(*) FROM translation_alignment_edges WHERE revision_id=?",
+                            (revision,)).fetchone()[0] > 0
     assert (root / ".fuul-translation-db-one/queue_snapshot.db").is_file()
     assert len(list((root / "db_backups").glob("db_m08_*.zip"))) == 1
     print("PASS original SQLite schema, accepted translation, unchanged protected target and retained queue")

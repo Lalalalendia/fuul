@@ -1,9 +1,11 @@
 //! Scoped database-to-translator boundary; only an admitted fixture owner.
-use super::FixtureWriteSession;
+use super::{regular, FixtureWriteSession};
+mod quality;
 use crate::{
     project_store::{
         base::clean, chapter_ops::write_prepared_in, desktop_read::chapter_view, PreparedTranslation,
     },
+    quality_store::AuditSnapshot,
     Result,
 };
 use fuul_source_core::chapter_context::sha;
@@ -140,7 +142,8 @@ impl FixtureWriteSession {
         &mut self,
         source: &TranslationSource,
         item: &PreparedTranslation,
-    ) -> Result<()> {
+        accepted: &AuditSnapshot,
+    ) -> Result<i64> {
         let key = source.identity;
         if source.root != self.root
             || item.chapter_index != key.chapter
@@ -164,10 +167,16 @@ impl FixtureWriteSession {
         {
             return Err("source or target changed after translation preparation".into());
         }
-        if write_prepared_in(&tx, key.source, key.chapter, item)? != 1 {
+        // Quality IDs are local to the original project-wide quality DB,
+        // never the temporary job's independently numbered database.
+        let mut item = item.clone();
+        let revision = quality::register(&source.root, key.project, &item, accepted)?;
+        item.revision_id = revision;
+        item.quality["revision_id"] = serde_json::json!(revision);
+        if write_prepared_in(&tx, key.source, key.chapter, &item)? != 1 {
             return Err("translation commit lost target ownership".into());
         }
         tx.commit()?;
-        Ok(())
+        Ok(revision)
     }
 }

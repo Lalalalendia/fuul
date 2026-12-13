@@ -7,7 +7,7 @@ use fuul_storage_core::{
         fixture_write::{ChapterIdentity, FixtureWriteSession, TranslationSource},
         PreparedTranslation,
     },
-    quality_store::QualityStore,
+    quality_store::{AuditSnapshot, QualityStore},
     queue::Queue,
     Result,
 };
@@ -174,7 +174,7 @@ impl DatabaseChapterJob {
         )
     }
 
-    fn verified_result(&self, receipt: &Value) -> Result<PreparedTranslation> {
+    fn verified_result(&self, receipt: &Value) -> Result<(PreparedTranslation, AuditSnapshot)> {
         if receipt["status"] != "COMPLETED"
             || receipt["quality_status"] != "deterministic_accepted"
             || self.queue.session_work()?["tasks"]["completed"] != 1
@@ -194,13 +194,18 @@ impl DatabaseChapterJob {
             return Err("translation map differs".into());
         }
         let html = read_local(&self.workspace, &relative)?;
-        let quality = self.quality_receipt(revision, &html)?;
+        let accepted = self.quality_receipt(revision, &html)?;
+        let quality = json!({
+            "quality_status":"deterministic_accepted","revision_id":revision,
+            "document_id":accepted.row()["document_id"],
+            "alignment_edges":accepted.provenance().len()
+        });
         let (html, _, _) = publish_text::remove_duplicate(&html);
         let text = publish_text::translated_body_text(&html);
         if text.trim().is_empty() {
             return Err("empty accepted body".into());
         }
-        Ok(PreparedTranslation {
+        let item = PreparedTranslation {
             chapter_index: self.source.identity().chapter,
             html,
             text,
@@ -210,10 +215,11 @@ impl DatabaseChapterJob {
             quality_status: "deterministic_accepted".into(),
             quality,
             revision_id: revision,
-        })
+        };
+        Ok((item, accepted))
     }
 
-    fn quality_receipt(&self, revision: i64, html: &str) -> Result<Value> {
+    fn quality_receipt(&self, revision: i64, html: &str) -> Result<AuditSnapshot> {
         if !self.workspace.join("translation_quality.sqlite").is_file() {
             return Err("missing quality store".into());
         }
@@ -234,19 +240,18 @@ impl DatabaseChapterJob {
         {
             return Err("accepted translation provenance differs".into());
         }
-        Ok(json!({"quality_status":"deterministic_accepted","revision_id":revision,
-            "document_id":row["document_id"],"alignment_edges":accepted.provenance().len()}))
+        Ok(accepted)
     }
 
     /// Invoke the same primary worker via primary_input/queue; import only a
     /// completed, durable revision. Retain the workspace and queue snapshot.
     pub fn commit(&self, writer: &mut FixtureWriteSession, receipt: &Value) -> Result<Value> {
-        let item = self.verified_result(receipt)?;
+        let (item, accepted) = self.verified_result(receipt)?;
         self.queue
             .save_for_epub(&self.workspace.join("queue_snapshot.db"), &self.epub)?;
-        writer.commit_translation(&self.source, &item)?;
+        let revision = writer.commit_translation(&self.source, &item, &accepted)?;
         Ok(json!({"status":"DATABASE_SAVED","chapter_index":item.chapter_index,
-            "source_hash":item.source_hash,"revision_id":item.revision_id,
+            "source_hash":item.source_hash,"revision_id":revision,
             "production_authority":false}))
     }
 }
