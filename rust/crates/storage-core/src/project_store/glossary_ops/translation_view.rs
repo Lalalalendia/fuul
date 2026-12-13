@@ -79,7 +79,10 @@ impl ProjectGlossary {
         let sql = mirror::rows(&tx, project)?;
         let file = card_view::checked_rows(db, project)?;
         let versions = version_map(db, project)?;
-        if !file.is_empty() && !sql.is_empty() && mirror::signature(&file) != mirror::signature(&sql) {
+        if !file.is_empty()
+            && !sql.is_empty()
+            && mirror::signature(&file) != mirror::signature(&sql)
+        {
             return Err("project glossary JSON and SQLite disagree".into());
         }
         let origin = if file.is_empty() { "sqlite" } else { "json" };

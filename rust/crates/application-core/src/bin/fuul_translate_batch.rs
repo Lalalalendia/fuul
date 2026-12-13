@@ -1,4 +1,4 @@
-//! R2E3a: ordered offline database translation batch, never a live provider.
+//! Ordered offline database translation batch, never a live provider.
 use fuul_application_core::{
     database_translation::DatabaseChapterJob,
     desktop_job_wire::{acknowledge, emit},
@@ -9,11 +9,15 @@ use fuul_storage_core::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::{
     fs,
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
+
+#[path = "fuul_translate_batch/journal.rs"]
+mod journal;
 
 const MAX_MANIFEST: u64 = 4 * 1024 * 1024;
 
@@ -26,7 +30,7 @@ struct Manifest {
     chapters: Vec<Value>,
 }
 
-fn read_manifest(root: &Path, scope: [i64; 3]) -> Result<Manifest> {
+fn read_manifest(root: &Path, scope: [i64; 3]) -> Result<(Manifest, String)> {
     let path = root.join(".fuul-translation-batch.json");
     let meta = fs::symlink_metadata(&path)?;
     if !meta.is_file()
@@ -49,22 +53,25 @@ fn read_manifest(root: &Path, scope: [i64; 3]) -> Result<Manifest> {
     }
     let mut previous = 0;
     for row in &manifest.chapters {
-        let chapter = row["chapter_index"].as_i64().ok_or("missing chapter index")?;
+        let chapter = row["chapter_index"]
+            .as_i64()
+            .ok_or("missing chapter index")?;
         if chapter <= previous {
             return Err("batch chapters must be unique and ascending".into());
         }
         previous = chapter;
     }
-    Ok(manifest)
+    Ok((manifest, format!("{:x}", Sha256::digest(&bytes))))
 }
 
 fn prepare_jobs(
     writer: &FixtureWriteSession,
     manifest: &Manifest,
     name: &str,
+    skip: usize,
 ) -> Result<Vec<DatabaseChapterJob>> {
-    let mut jobs = Vec::with_capacity(manifest.chapters.len());
-    for (index, row) in manifest.chapters.iter().enumerate() {
+    let mut jobs = Vec::with_capacity(manifest.chapters.len() - skip);
+    for (index, row) in manifest.chapters.iter().enumerate().skip(skip) {
         let key = ChapterIdentity {
             account: manifest.account,
             project: manifest.project,
@@ -88,6 +95,7 @@ async fn process_one(
     now: f64,
     done: usize,
     total: usize,
+    journal: &journal::Journal,
 ) -> Result<Value> {
     let cancelled = json!({"status":"CANCELLED"});
     if !acknowledge("translate", done, total)? {
@@ -100,7 +108,10 @@ async fn process_one(
     if !acknowledge("commit", done, total)? {
         return Ok(cancelled);
     }
-    job.commit(writer, &result)
+    journal.begin(fixture)?;
+    let receipt = job.commit(writer, &result)?;
+    journal.saved(fixture, &receipt)?;
+    Ok(receipt)
 }
 
 async fn execute(
@@ -108,16 +119,20 @@ async fn execute(
     manifest: &Manifest,
     jobs: &[DatabaseChapterJob],
     now: f64,
+    journal: &journal::Journal,
+    mut saved: Vec<Value>,
 ) -> Result<Value> {
-    let total = jobs.len();
-    let mut saved = Vec::new();
+    let total = manifest.chapters.len();
+    let skip = saved.len();
     let mut status = "BATCH_COMPLETED";
-    for (job, fixture) in jobs.iter().zip(&manifest.chapters) {
-        let result = process_one(writer, job, fixture, now, saved.len(), total).await;
+    for (job, fixture) in jobs.iter().zip(manifest.chapters.iter().skip(skip)) {
+        let result = process_one(writer, job, fixture, now, saved.len(), total, journal).await;
         match result {
             Ok(receipt) if receipt["status"] == "DATABASE_SAVED" => {
-                emit(&json!({"event":"chapter_saved","done":saved.len()+1,"total":total,
-                    "chapter_index":receipt["chapter_index"],"revision_id":receipt["revision_id"]}))?;
+                emit(
+                    &json!({"event":"chapter_saved","done":saved.len()+1,"total":total,
+                    "chapter_index":receipt["chapter_index"],"revision_id":receipt["revision_id"]}),
+                )?;
                 saved.push(receipt);
             }
             Ok(receipt) if receipt["status"] == "CANCELLED" => {
@@ -125,24 +140,30 @@ async fn execute(
                 break;
             }
             _ => {
-                // A failed import may have durable local work. Never retry
-                // automatically or claim that a failed chapter was saved.
+                // Incomplete commit intent remains on disk; never retry it.
                 status = "BATCH_HELD";
                 break;
             }
         }
     }
-    Ok(json!({"event":"finished","job_kind":"translation_batch","status":status,
+    Ok(
+        json!({"event":"finished","job_kind":"translation_batch","status":status,
         "saved":saved,"done":saved.len(),"total":total,"provider_mode":"replay",
-        "worker_closed":true,"production_authority":false}))
+        "worker_closed":true,"production_authority":false}),
+    )
 }
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    if args.len() != 5 || args[0] != "--disposable-batch-replay" {
+    if args.len() != 5 {
         return Err("expected explicit offline batch ROOT ACCOUNT PROJECT SOURCE".into());
     }
+    let resume = match args[0].to_str() {
+        Some("--disposable-batch-replay") => false,
+        Some("--disposable-batch-resume") => true,
+        _ => return Err("invalid offline batch mode".into()),
+    };
     let root = Path::new(&args[1]);
     if !root.is_absolute() {
         return Err("absolute disposable profile required".into());
@@ -155,14 +176,31 @@ async fn main() -> Result<()> {
             return Err("invalid batch identity".into());
         }
     }
-    let manifest = read_manifest(&root, scope)?;
+    let (manifest, digest) = read_manifest(&root, scope)?;
     let time = SystemTime::now();
     let elapsed = time.duration_since(UNIX_EPOCH)?;
     let timestamp = chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339();
     let name = format!("batch-{}-{}", std::process::id(), elapsed.as_nanos());
     let mut writer = FixtureWriteSession::open(&root, &timestamp)?;
-    let jobs = prepare_jobs(&writer, &manifest, &name)?;
-    let receipt = execute(&mut writer, &manifest, &jobs, elapsed.as_secs_f64()).await?;
+    let journal = journal::Journal::new(&root, scope, &digest);
+    let saved = if resume {
+        journal.resume(&manifest.chapters)?
+    } else {
+        Vec::new()
+    };
+    let jobs = prepare_jobs(&writer, &manifest, &name, saved.len())?;
+    if !resume {
+        journal.start(manifest.chapters.len())?;
+    }
+    let receipt = execute(
+        &mut writer,
+        &manifest,
+        &jobs,
+        elapsed.as_secs_f64(),
+        &journal,
+        saved,
+    )
+    .await?;
     drop(jobs);
     drop(writer);
     emit(&receipt)

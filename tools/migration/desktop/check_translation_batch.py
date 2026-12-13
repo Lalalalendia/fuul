@@ -24,11 +24,12 @@ def fixtures(before):
     return result
 
 
-def invoke(binary,root,scope,chapters,replies,ok=True):
+def invoke(binary,root,scope,chapters,replies,ok=True,resume=False):
     ids={k:scope[k] for k in ("account","project","source")}
     path=root/".fuul-translation-batch.json"
     path.write_text(json.dumps({**ids,"chapters":chapters},ensure_ascii=False),encoding="utf-8")
-    cmd=[str(binary),"--disposable-batch-replay",str(root),*map(str,ids.values())]
+    mode="--disposable-batch-resume" if resume else "--disposable-batch-replay"
+    cmd=[str(binary),mode,str(root),*map(str,ids.values())]
     result=subprocess.run(cmd,input=replies,encoding="utf-8",capture_output=True,timeout=120)
     assert (result.returncode==0)==ok,(result.returncode,result.stdout,result.stderr)
     events=[json.loads(line) for line in result.stdout.splitlines()]
@@ -63,18 +64,39 @@ def main():
         invoke(binary,root,scope,chapters[:2],"",False)  # never overwrite completed chapter
         assert rows(root)==after
 
-        cancelled=invoke(binary,root,scope,chapters[1:2],"continue\ncancel\n")
+        # Same immutable manifest resumes the verified committed prefix.
+        evidence=list(root.glob(".fuul-batch-*/1-saved.json"))
+        assert len(evidence)==1
+        saved=evidence[0].read_bytes()
+        evidence[0].unlink()
+        invoke(binary,root,scope,chapters[:2],"",False,resume=True)
+        assert rows(root)==after  # committed SQL without a receipt is held, never retried
+        evidence[0].write_bytes(saved)
+        record=json.loads(saved)
+        record["database_revision"]="0"*64
+        evidence[0].write_text(json.dumps(record),encoding="utf-8")
+        invoke(binary,root,scope,chapters[:2],"",False,resume=True)
+        assert rows(root)==after
+        evidence[0].write_bytes(saved)
+        invoke(binary,root,scope,[chapters[0],{**chapters[1],"source_hash":"0"*64}],
+               "",False,resume=True)
+        cancelled=invoke(binary,root,scope,chapters[:2],"continue\ncancel\n",resume=True)
         assert cancelled[-1]["status"]=="BATCH_CANCELLED" and rows(root)==after
-        resumed=invoke(binary,root,scope,chapters[1:2],"continue\ncontinue\n")
+        assert cancelled[-1]["done"]==1
+        resumed=invoke(binary,root,scope,chapters[:2],"continue\ncontinue\n",resume=True)
         assert resumed[-1]["status"]=="BATCH_COMPLETED"
-        assert [e["chapter_index"] for e in resumed[-1]["saved"]]==[2]
+        assert [e["chapter_index"] for e in resumed[-1]["saved"]]==[1,2]
+        assert [e["chapter_index"] for e in resumed if e["event"]=="chapter_saved"]==[2]
         final=rows(root)
         assert final[0]==after[0] and final[2]==before[2]
         assert final[1]["translation_quality_status"]=="deterministic_accepted"
         assert final[1]["translation_revision_id"]!=final[0]["translation_revision_id"]
         assert final[1]["source_text"]==before[1]["source_text"]
         assert final[1]["publish_status"]==before[1]["publish_status"]
-        print("PASS offline batch: scoped preflight, sequential saves, cancellation, explicit remainder, no overwrite")
+        completed=invoke(binary,root,scope,chapters[:2],"",resume=True)
+        assert completed[-1]["done"]==2 and rows(root)==final
+        assert not any(e["event"]=="chapter_saved" for e in completed)
+        print("PASS offline batch: verified prefix recovery, held missing receipt, immutable manifest, no overwrite")
 
 
 if __name__=="__main__":
