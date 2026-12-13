@@ -94,7 +94,7 @@ bool writeApply(const QDir &pending, const QString &nonce) {
 bool auxiliaryReady(Window &window) {
     for (auto *dialog : window.findChildren<QDialog *>())
         if (dialog->isVisible()) return false;
-    return OwnedReadProcess::allStopped();
+    return window.collectionIdle() && OwnedReadProcess::allStopped();
 }
 
 bool exerciseReadOnlyCard(Window &window, const QDir &pending, const QString &nonce) {

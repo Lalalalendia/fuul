@@ -15,21 +15,20 @@ use std::{
 pub(crate) struct Quota {
     ledger: Arc<RpdLedger>,
     key: String,
-    model: String,
-    reset: Value,
-    shared: Option<Vec<String>>,
-    limit: i64,
+    budget: Budget,
     required: i64,
 }
 
-impl Quota {
-    pub(crate) fn new(
-        ledger: Arc<RpdLedger>,
-        provider: &Value,
-        key: &str,
-        model: &Value,
-        role: &str,
-    ) -> Self {
+#[derive(Clone)]
+pub(crate) struct Budget {
+    model: String,
+    reset: Value,
+    shared: Option<Vec<String>>,
+    pub(crate) limit: i64,
+}
+
+impl Budget {
+    pub(crate) fn new(provider: &Value, model: &Value) -> Self {
         let providers = json!({"gemini":provider});
         let id = model["id"].as_str().unwrap_or("");
         let spec = quota_window::budget_spec(&providers, &json!({"provider":"gemini"}), id);
@@ -42,12 +41,36 @@ impl Quota {
                 .collect()
         });
         Self {
-            ledger,
-            key: key.to_owned(),
             model: id.to_owned(),
             reset: spec["policy"].clone(),
             shared,
             limit: policy::integer(&model["rpd"]).max(0),
+        }
+    }
+
+    pub(crate) fn scope<'a>(&'a self, key: &'a str, now: f64) -> Scope<'a> {
+        Scope {
+            key,
+            provider: "gemini",
+            model: &self.model,
+            since: quota_window::window_start(&self.reset, now, true),
+            shared_models: self.shared.as_deref(),
+        }
+    }
+}
+
+impl Quota {
+    pub(crate) fn new(
+        ledger: Arc<RpdLedger>,
+        provider: &Value,
+        key: &str,
+        model: &Value,
+        role: &str,
+    ) -> Self {
+        Self {
+            ledger,
+            key: key.to_owned(),
+            budget: Budget::new(provider, model),
             required: match role {
                 "semantic_audit" => 3,
                 "targeted_repair" => 2,
@@ -56,18 +79,8 @@ impl Quota {
         }
     }
 
-    fn scope(&self, now: f64) -> Scope<'_> {
-        Scope {
-            key: &self.key,
-            provider: "gemini",
-            model: &self.model,
-            since: quota_window::window_start(&self.reset, now, true),
-            shared_models: self.shared.as_deref(),
-        }
-    }
-
     pub(crate) async fn preflight(&self) -> Result<()> {
-        if self.limit == 0 {
+        if self.budget.limit == 0 {
             return Ok(());
         }
         let quota = self.clone();
@@ -77,14 +90,14 @@ impl Quota {
     }
 
     pub(crate) fn check(&self) -> Result<()> {
-        if self.limit == 0 {
+        if self.budget.limit == 0 {
             return Ok(());
         }
         let used = self
             .ledger
-            .count_requests(&self.scope(wall_time()?))
+            .count_requests(&self.budget.scope(&self.key, wall_time()?))
             .map_err(|_| Error::Storage)?;
-        let remaining = (self.limit - used).max(0);
+        let remaining = (self.budget.limit - used).max(0);
         if remaining < self.required {
             return Err(Error::Budget {
                 remaining,
@@ -98,7 +111,12 @@ impl Quota {
         let now = wall_time()?;
         let (allowed, before, after, _) = self
             .ledger
-            .try_consume(&self.scope(now), self.limit, self.required, now)
+            .try_consume(
+                &self.budget.scope(&self.key, now),
+                self.budget.limit,
+                self.required,
+                now,
+            )
             .map_err(|_| Error::Storage)?;
         if !allowed {
             return Err(Error::Budget {

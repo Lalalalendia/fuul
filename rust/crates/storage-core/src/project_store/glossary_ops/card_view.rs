@@ -21,7 +21,7 @@ fn directory_present(folder: &Path) -> Result<bool> {
     }
 }
 
-fn file_present(file: &Path) -> Result<bool> {
+pub(super) fn file_present(file: &Path) -> Result<bool> {
     match fs::symlink_metadata(file) {
         Ok(meta)
             if meta.is_file() && !meta.file_type().is_symlink() && meta.len() <= MAX_FILE_BYTES =>
@@ -37,7 +37,7 @@ fn file_present(file: &Path) -> Result<bool> {
     }
 }
 
-fn checked_rows(db: &Path, project: i64) -> Result<Vec<Value>> {
+pub(super) fn checked_folder(db: &Path, project: i64) -> Result<Option<std::path::PathBuf>> {
     let db = db.canonicalize()?;
     let root = db.parent().ok_or("missing profile root")?;
     let mut folder = root.to_path_buf();
@@ -48,9 +48,16 @@ fn checked_rows(db: &Path, project: i64) -> Result<Vec<Value>> {
     ] {
         folder.push(part);
         if !directory_present(&folder)? {
-            return Ok(Vec::new());
+            return Ok(None);
         }
     }
+    Ok(Some(folder))
+}
+
+pub(super) fn checked_rows(db: &Path, project: i64) -> Result<Vec<Value>> {
+    let Some(folder) = checked_folder(db, project)? else {
+        return Ok(Vec::new());
+    };
     if file_present(&folder.join("project_glossary.json"))? {
         files::glossary(&folder)
     } else {

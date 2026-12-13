@@ -38,6 +38,37 @@ bool shot(QWidget *card, const QString &out, const QString &name) {
     return card->grab().save(QDir(out).filePath(name + ".png"));
 }
 
+int projectControls(Window &window,ProjectCard *card,QTabWidget *workspace,
+                    QTableWidget *rulate,QTableWidget *toc,const QString &out,bool write) {
+    auto *life=card->findChild<QComboBox*>("card_lifecycle");
+    auto *link=card->findChild<QPushButton*>("card_link_chapters");
+    auto *unlink=card->findChild<QPushButton*>("card_unlink_chapters");
+    if (!life || !link || !unlink || life->isEnabled()!=write || life->currentIndex()!=0) return 101;
+    if (!write) return !link->isEnabled() && !unlink->isEnabled()?0:102;
+    life->showPopup();
+    auto *view=life->view();
+    const auto target=view->model()->index(1,0);
+    QTest::mouseClick(view->viewport(),Qt::LeftButton,Qt::NoModifier,view->visualRect(target).center());
+    if (!waitFor([&]{return card->loaded() && card->sourceLoaded() && window.loaded() &&
+        life->isEnabled() && life->currentIndex()==1;})) return 103;
+    workspace->setCurrentIndex(1);
+    if (!click(toc,0,1)) return 104;
+    toc->selectionModel()->select(toc->model()->index(1,0),QItemSelectionModel::Select|QItemSelectionModel::Rows);
+    workspace->setCurrentIndex(0);
+    if (!click(rulate,0,1)) return 105;
+    rulate->selectionModel()->select(rulate->model()->index(1,0),QItemSelectionModel::Select|QItemSelectionModel::Rows);
+    if (!link->isEnabled()) return 106;
+    QTest::mouseClick(link,Qt::LeftButton);
+    if (!waitFor([&]{return card->loaded() && card->sourceLoaded() && rulate->item(1,4) &&
+        rulate->item(1,4)->text()=="#2, #4";})) return 107;
+    if (!click(rulate,0,1) || !unlink->isEnabled()) return 108;
+    QTest::mouseClick(unlink,Qt::LeftButton);
+    if (!waitFor([&]{return card->loaded() && card->sourceLoaded() && rulate->item(0,4) &&
+        rulate->item(0,4)->text()=="—" && rulate->item(1,4)->text()=="#2, #4";}) ||
+        !shot(card,out,"card_local_controls_saved")) return 109;
+    return 0;
+}
+
 int chapterViews(ProjectCard *card,QTabWidget *workspace,QTableWidget *rulate,QTableWidget *toc,
                  const QString &out,bool write) {
     if (workspace->currentIndex()!=0 || !click(rulate,0,3)) return 70;
@@ -220,6 +251,9 @@ int runCardTest(Window &window, const QString &output, bool write, bool translat
     }
     if (!write) {
         if (const auto code=translationViews(card,workspace,toc,output,translationWrite);code!=0) return code;
+    }
+    if (!translationWrite) {
+        if (const auto code=projectControls(window,card,workspace,rulate,toc,output,write);code!=0) return code;
     }
     if (write||translationWrite) {
         card->reject();

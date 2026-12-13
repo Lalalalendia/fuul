@@ -98,6 +98,13 @@ void ProjectCard::build() {
     connect(toc_, &QTableWidget::cellDoubleClicked, this, &ProjectCard::openSourceChapter);
     connect(toc_, &QTableWidget::cellClicked, this, &ProjectCard::openTranslation);
     connect(rulate_, &QTableWidget::cellClicked, this, &ProjectCard::openRulateChapter);
+    connect(rulate_, &QTableWidget::itemSelectionChanged, this, &ProjectCard::updateControls);
+    connect(lifecycle_, &QComboBox::activated, this, &ProjectCard::changeLifecycle);
+    connect(link_, &QPushButton::clicked, this, [this] { changeLinks(true); });
+    connect(unlink_, &QPushButton::clicked, this, [this] { changeLinks(false); });
+    connect(collect_, &QPushButton::clicked, this, &ProjectCard::collectText);
+    connect(translate_, &QPushButton::clicked, this, &ProjectCard::translateSelected);
+    connect(preview_, &QPushButton::clicked, this, &ProjectCard::previewPublication);
 }
 
 QWidget *ProjectCard::buildOverview() {
@@ -133,6 +140,7 @@ QWidget *ProjectCard::buildOverview() {
     sync_ = new QLabel("TOC: — | тексты: —");
     cover_ = new QLabel("—");
     lifecycle_ = new QComboBox;
+    lifecycle_->setObjectName("card_lifecycle");
     lifecycle_->addItems({"Активный", "Завершён", "Архив"});
     lifecycle_->setEnabled(false);
     info->addRow("ID проекта:", id_);
@@ -171,8 +179,10 @@ QWidget *ProjectCard::buildRulate() {
     for (const QString &title : QStringList{"🔄 Собрать оглавление", "📥 Собрать тексты",
                                             "📦 Экспорт книги", "⏹ Стоп Rulate"}) pending(actions, title);
     actions->addStretch();
-    pending(actions, "🔗 Связать с выбранными в «Источник»");
-    pending(actions, "Убрать связь");
+    link_ = pending(actions, "🔗 Связать с выбранными в «Источник»");
+    link_->setObjectName("card_link_chapters");
+    unlink_ = pending(actions, "Убрать связь");
+    unlink_->setObjectName("card_unlink_chapters");
     root->addLayout(actions);
     auto *file = new QHBoxLayout;
     pending(file, "♻ Перевыкладка из файла");
@@ -219,13 +229,19 @@ QWidget *ProjectCard::buildSource() {
         toc_->clearSelection();
         toc_->setRangeSelected(QTableWidgetSelectionRange(row, 0, toc_->rowCount()-1, toc_->columnCount()-1), true);
     });
-    for (const QString &title : QStringList{"Собрать текст", "Ручной текст", "Стоп (текст)"}) pending(parse, title);
+    collect_ = pending(parse, "Собрать текст");
+    collect_->setObjectName("card_collect_source");
+    pending(parse, "Ручной текст");
+    pending(parse, "Стоп (текст)");
     layout->addLayout(parse);
     auto *translate = new QHBoxLayout;
     translate->addWidget(new QLabel("Перевод:"));
     combo(translate, {"Gemini API", "AI Studio Web"});
     translate->addStretch();
-    for (const QString &title : QStringList{"▶ Перевести выбранные", "＋ API ключи", "Стоп перевод"}) pending(translate, title);
+    translate_ = pending(translate, "▶ Перевести выбранные");
+    translate_->setObjectName("card_translate_source");
+    pending(translate, "＋ API ключи");
+    pending(translate, "Стоп перевод");
     layout->addLayout(translate);
     auto *publish = new QHBoxLayout;
     publish->addWidget(new QLabel("Выкладка:"));
@@ -251,6 +267,8 @@ QWidget *ProjectCard::buildSource() {
     delay->setEnabled(false);
     timing->addWidget(delay);
     timing->addStretch();
+    preview_ = pending(timing, "Проверить план выкладки");
+    preview_->setObjectName("card_publication_preview");
     layout->addLayout(timing);
     root->addWidget(group, 1);
     return page;

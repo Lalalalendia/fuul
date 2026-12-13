@@ -2,14 +2,17 @@
 mod card_view;
 mod files;
 mod mirror;
+mod translation_view;
+pub use translation_view::ProjectGlossary;
 
 pub(super) fn card_snapshot(db: &Path, project: i64, mirror: &[Value]) -> Value {
     card_view::snapshot(db, project, mirror)
 }
 
-use super::base::{query, ProjectStore};
+use super::base::ProjectStore;
 use crate::{queue::glossary::GlossaryExport, Result};
 use fuul_source_core::chapter_context::sha;
+use mirror::rows;
 use rusqlite::{params, Connection, TransactionBehavior};
 use serde_json::{json, Value};
 use std::{
@@ -104,13 +107,6 @@ fn verify_source(conn: &Connection, target: &GlossaryProject) -> Result<()> {
         return Err("project source binding not found".into());
     }
     Ok(())
-}
-
-fn rows(conn: &Connection, project: i64) -> Result<Vec<Value>> {
-    query(conn,
-        "SELECT original,rus,note FROM project_glossary WHERE project_id=? ORDER BY original COLLATE NOCASE ASC",
-        [project],
-    )
 }
 
 fn indexes(paths: &[String]) -> BTreeSet<i64> {

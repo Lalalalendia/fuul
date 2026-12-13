@@ -4,6 +4,7 @@
 #include <QLabel>
 #include <QMainWindow>
 #include <QProcess>
+#include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QStandardItemModel>
@@ -13,22 +14,43 @@
 #include <QHash>
 #include <functional>
 
+class CollectionDialog;
+class QCloseEvent;
+
 class Window final : public QMainWindow {
 public:
     Window(const QString &backend, const QString &database, bool fixtureMode = false);
     ~Window() override;
     bool configureUpdateEntry(const QString &backend);
+    bool configureCollection(const QString &collector, const QString &worker, const QString &origin);
+    bool collectionAvailable(const QJsonObject &source) const;
+    bool configureTranslation(const QString &executor,bool live=false);
+    bool translationAvailable(const QJsonObject &chapter,qint64 account,qint64 project) const;
+    bool approveTranslation(const QJsonObject &chapter,qint64 account,qint64 project,QWidget *parent);
+    bool liveTranslationPilot() const { return !livePlan_.isEmpty(); }
+    bool startTranslation(const QJsonObject &chapter,qint64 account,qint64 project,
+                          std::function<void(bool,bool)> done);
+    bool collectionIdle() const { return !collectionActive_ && !collectionUncertain_; }
+    bool startCollection(const QJsonObject &source, qint64 account, qint64 project,
+                         const QList<qint64> &indexes, std::function<void(bool,bool)> done);
     bool shutdownReaderForHealth();
     void restrictSupervisedSession();
     bool loaded() const { return ready_ && !busy_ && !failed_; }
     bool failed() const { return failed_; }
     bool fixtureWritable() const { return fixtureWritable_; }
+    bool saveProjectControl(QJsonObject request, std::function<void(bool)> done);
     bool saveSourceCopy(qint64 account, qint64 project, qint64 source, qint64 chapter,
                         const QString &revision, const QString &text, std::function<void(bool)> done);
     bool saveTranslation(qint64 account, qint64 project, qint64 source, qint64 chapter,
                          const QString &revision, const QString &html, std::function<void(bool)> done);
 
+protected:
+    void closeEvent(QCloseEvent *event) override;
+
 private:
+    bool startOwnedJob(const QString &program,const QStringList &args,int total,qint64 chapter,
+                       std::function<void(bool,bool)> done,const QByteArray &initialInput={});
+    bool submitFixtureWrite(QJsonObject request, std::function<void(bool)> done);
     bool saveChapterEdit(const QString &operation, qint64 account, qint64 project, qint64 source,
                          qint64 chapter, const QString &revision, const QString &text, std::function<void(bool)> done);
     void build();
@@ -71,6 +93,14 @@ private:
     bool failed_ = false;
     bool fixtureMode_ = false;
     bool fixtureWritable_ = false;
+    QString collector_, collectionWorker_, collectionOrigin_, translator_;
+    qint64 replayChapter_ = 0;
+    QJsonObject livePlan_;
+    QString liveReviewHash_;
+    QByteArray liveDraft_;
+    bool liveApproved_ = false;
+    QPointer<CollectionDialog> collectionJob_;
+    bool collectionActive_ = false, collectionUncertain_ = false;
     std::function<void(bool)> sourceEditDone_;
     QJsonObject sourceEditRequest_;
 };
@@ -81,3 +111,9 @@ int runIntegratedUpdateTest(Window &window, const QString &output);
 
 bool validateUpdateBootProbe(const QString &database, const QString &receipt, const QString &nonce);
 int runUpdateBootProbe(Window &window, const QString &database, const QString &receipt, const QString &nonce, bool live = false, const QString &offer = {});
+
+int runCollectionTest(Window &window, const QString &output);
+
+int runPublicationTest(Window &window, const QString &output);
+
+int runTranslationTest(Window &window, const QString &output);

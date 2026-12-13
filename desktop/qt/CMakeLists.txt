@@ -8,8 +8,12 @@ if(NOT FUUL_DESKTOP_BUILD_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
     message(FATAL_ERROR "Invalid FUUL_DESKTOP_BUILD_VERSION")
 endif()
 configure_file(build_version.h.in generated/build_version.h @ONLY)
-add_executable(fuul-desktop main.cpp window.cpp layout.cpp rows.cpp reference_test.cpp project_card.cpp card_layout.cpp card_rows.cpp card_test.cpp card_glossary.cpp card_metrics.cpp card_metrics_layout.cpp card_metrics_chart.cpp card_quality.cpp card_quality_layout.cpp card_log.cpp chapter_dialog.cpp chapter_dialog_layout.cpp card_chapters.cpp translation_dialog.cpp translation_dialog_layout.cpp translation_dialog_views.cpp update_entry.cpp update_integration_test.cpp
+add_executable(fuul-desktop main.cpp window.cpp layout.cpp rows.cpp reference_test.cpp project_card.cpp card_layout.cpp card_rows.cpp card_controls.cpp collection_entry.cpp collection_dialog.cpp collection_test.cpp translation_entry.cpp live_translation_settings.cpp card_translate.cpp translation_job_test.cpp publication_dialog.cpp publication_test.cpp card_test.cpp card_glossary.cpp card_metrics.cpp card_metrics_layout.cpp card_metrics_chart.cpp card_quality.cpp card_quality_layout.cpp card_log.cpp chapter_dialog.cpp chapter_dialog_layout.cpp card_chapters.cpp translation_dialog.cpp translation_dialog_layout.cpp translation_dialog_views.cpp update_entry.cpp update_integration_test.cpp
     ../updater-qt/update_dialog.cpp ../updater-qt/update_view.cpp ../updater-qt/reference_test.cpp update_boot_probe.cpp)
+qt_add_resources(fuul-desktop "fuul_provider_catalogue"
+    PREFIX "/fuul"
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}/../../src/full_cycle_app/resources/translation"
+    FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../src/full_cycle_app/resources/translation/api_providers.json")
 target_include_directories(fuul-desktop PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(fuul-desktop PRIVATE Qt6::Widgets Qt6::Test)
 if(MSVC)

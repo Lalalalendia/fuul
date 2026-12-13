@@ -21,7 +21,8 @@ pub struct PublicationTarget {
     pub book_url: String,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct ChapterSelection {
     pub index: i64,
     pub paid: bool,
@@ -242,5 +243,22 @@ impl ProjectStore {
             skipped,
             gaps,
         })
+    }
+}
+
+/// The review includes the exact captured source/target revision, not only
+/// the chapter number or the visible title. Never return chapter bodies.
+impl PublicationPlan {
+    pub fn review_items(&self) -> Vec<Value> {
+        self.items
+            .iter()
+            .map(|item| {
+                json!({
+                    "index":item.index,"title":item.title,"remote_id":item.remote_id,
+                    "paid":item.paid,"delayed":item.delayed,"revision":item.revision,
+                    "html_sha256":sha(&item.html),"body_chars":item.html.chars().count()
+                })
+            })
+            .collect()
     }
 }

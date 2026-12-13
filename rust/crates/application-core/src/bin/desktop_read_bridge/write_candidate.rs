@@ -70,3 +70,70 @@ pub fn edit_chapter(
     .is_ok();
     Ok(json!({"saved":saved,"project_id":id,"source":source,"chapter":chapter}))
 }
+
+fn chapter_ids(input: &Value, key: &str) -> Result<Vec<i64>, String> {
+    let values = input[key].as_array().ok_or("missing chapter selection")?;
+    if values.is_empty() || values.len() > 512 {
+        return Err("invalid chapter selection size".into());
+    }
+    values
+        .iter()
+        .map(|value| {
+            value
+                .as_i64()
+                .filter(|id| *id > 0)
+                .ok_or("invalid chapter ID".into())
+        })
+        .collect()
+}
+
+fn link_control(
+    writer: &mut FixtureWriteSession,
+    input: &Value,
+    account: i64,
+    project: i64,
+    source: i64,
+    add: bool,
+) -> Result<bool, String> {
+    let remote = chapter_ids(input, "rulate_ids")?;
+    let local = if add {
+        Some(chapter_ids(input, "source_indexes")?)
+    } else {
+        None
+    };
+    Ok(writer
+        .edit_chapter_links(account, project, source, local.as_deref(), &remote)
+        .is_ok())
+}
+
+pub fn project_control(
+    writer: Option<&mut FixtureWriteSession>,
+    loader: &AccountProjectLoader,
+    input: &Value,
+) -> Result<Value, String> {
+    let writer = writer.ok_or("fixture write mode not enabled")?;
+    let account = input["account"].as_i64().ok_or("invalid account")?;
+    let id = input["id"].as_i64().ok_or("invalid project")?;
+    let source = input["source"].as_i64().ok_or("invalid source")?;
+    // A modal project can remain open after its lifecycle hides it under
+    // the current filter. SQL still checks the exact project/account scope.
+    if loader.busy() || loader.view().account() != Some(account) {
+        return Err("project account is no longer current".into());
+    }
+    let saved = match input["op"].as_str() {
+        Some("project_lifecycle") if source == 0 => writer
+            .set_project_lifecycle(
+                account,
+                id,
+                input["expected"]
+                    .as_str()
+                    .ok_or("missing lifecycle snapshot")?,
+                input["state"].as_str().ok_or("missing lifecycle state")?,
+            )
+            .is_ok(),
+        Some("chapter_link") => link_control(writer, input, account, id, source, true)?,
+        Some("chapter_unlink") => link_control(writer, input, account, id, source, false)?,
+        _ => return Err("unsupported project control".into()),
+    };
+    Ok(json!({"saved":saved,"project_id":id,"source":source}))
+}

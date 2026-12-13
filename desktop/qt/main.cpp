@@ -14,6 +14,14 @@ int main(int argc, char **argv) {
     parser.addOption({{"b", "backend"}, "Absolute Rust reader executable", "path"});
     parser.addOption({{"d", "database"}, "Existing absolute projects.sqlite3", "path"});
     parser.addOption({"fixture-write", "Enable the disposable fixture-only write gate"});
+    parser.addOption({"collection-executor", "Absolute disposable source collection executor", "path"});
+    parser.addOption({"collection-worker", "Absolute disposable browser worker", "path"});
+    parser.addOption({"collection-origin", "Exact loopback fixture origin", "origin"});
+    parser.addOption({"collection-test", "Exercise real disposable Qt collection", "output"});
+    parser.addOption({"translation-executor", "Absolute disposable recorded translation executor", "path"});
+    parser.addOption({"translation-live-pilot", "Explicit Gemini pilot on a disposable copy with reviewed admission"});
+    parser.addOption({"translation-job-test", "Exercise real Qt recorded translation", "output"});
+    parser.addOption({"publication-reference-test", "Exercise query-only publication review", "output"});
     parser.addOption({"update-backend", "Explicit absolute local updater candidate bridge", "path"});
     parser.addOption({"update-reference-test", "Exercise integrated updater in an isolated read-only GUI", "output"});
     parser.addOption({"update-health-probe", "Disposable installed GUI startup receipt", "path"});
@@ -42,7 +50,24 @@ int main(int argc, char **argv) {
         std::fputs("HOLD: invalid installed GUI startup admission\n", stderr);
         return 32;
     }
+    const bool collection = parser.isSet("collection-executor") ||
+        parser.isSet("collection-worker") || parser.isSet("collection-origin");
+    if (collection && (parser.isSet("fixture-write") || parser.isSet("update-backend") ||
+        parser.isSet("update-health-probe") || !parser.isSet("collection-executor") ||
+        !parser.isSet("collection-worker") || !parser.isSet("collection-origin"))) return 2;
+    if (parser.isSet("collection-test") && !collection) return 2;
+    const bool translation=parser.isSet("translation-executor");
+    if (translation && (parser.isSet("fixture-write") || parser.isSet("update-backend") ||
+        parser.isSet("update-health-probe"))) return 2;
+    const bool livePilot=parser.isSet("translation-live-pilot");
+    if (livePilot && (!translation || collection || parser.isSet("translation-job-test"))) return 2;
+    if (parser.isSet("translation-job-test") && (!translation || collection)) return 2;
+    if (parser.isSet("publication-reference-test") && (collection || translation || parser.isSet("fixture-write")
+        || parser.isSet("update-backend") || parser.isSet("update-health-probe"))) return 2;
     Window window(backend.canonicalFilePath(), db.canonicalFilePath(), parser.isSet("fixture-write"));
+    if (collection && !window.configureCollection(parser.value("collection-executor"),
+        parser.value("collection-worker"), parser.value("collection-origin"))) return 2;
+    if (translation && !window.configureTranslation(parser.value("translation-executor"),livePilot)) return 2;
     if (parser.isSet("update-backend")) {
         const QFileInfo updater(parser.value("update-backend"));
         if (parser.isSet("fixture-write") || !updater.isAbsolute() || !updater.isFile()
@@ -52,6 +77,21 @@ int main(int argc, char **argv) {
     }
     if (parser.isSet("update-health-live")) window.restrictSupervisedSession();
     window.show();
+    if (parser.isSet("translation-job-test")) {
+        const auto output=parser.value("translation-job-test");
+        if (!QDir::isAbsolutePath(output)) return 2;
+        return runTranslationTest(window,output);
+    }
+    if (parser.isSet("publication-reference-test")) {
+        const auto output=parser.value("publication-reference-test");
+        if (!QDir::isAbsolutePath(output)) return 2;
+        return runPublicationTest(window,output);
+    }
+    if (parser.isSet("collection-test")) {
+        const auto output=parser.value("collection-test");
+        if (!QDir::isAbsolutePath(output)) return 2;
+        return runCollectionTest(window,output);
+    }
     if (parser.isSet("update-health-probe")) {
         if (!parser.isSet("update-backend") || parser.isSet("fixture-write")) return 2;
         return runUpdateBootProbe(window, db.canonicalFilePath(), parser.value("update-health-probe"),

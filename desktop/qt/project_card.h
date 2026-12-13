@@ -15,6 +15,7 @@ class GlossaryPage;
 class CardQuality;
 class CardLog;
 class QShowEvent;
+class QPushButton;
 
 class ProjectCard final : public QDialog {
 public:
@@ -42,6 +43,14 @@ private:
     void loadSource(const QJsonObject &value);
     void renderRulate(const QJsonArray &links);
     void updateSelection();
+    void updateControls();
+    void changeLifecycle(int index);
+    void changeLinks(bool add);
+    void collectText();
+    void translateSelected();
+    void previewPublication();
+    void submitControl(QJsonObject request, qint64 source);
+    qint64 selectedSource() const;
     void openRulateChapter(int row, int column);
     void openSourceChapter(int row, int column);
     void openTranslation(int row, int column);
@@ -58,6 +67,10 @@ private:
     QLabel *sync_ = nullptr, *cover_ = nullptr, *status_ = nullptr, *quality_ = nullptr;
     QLabel *numbering_ = nullptr, *selection_ = nullptr;
     QComboBox *lifecycle_ = nullptr;
+    QString lifecycleState_;
+    bool controlPending_ = false;
+    QPushButton *link_ = nullptr, *unlink_ = nullptr, *collect_ = nullptr, *preview_ = nullptr;
+    QPushButton *translate_ = nullptr;
     QTableWidget *sources_ = nullptr, *rulate_ = nullptr, *toc_ = nullptr;
     QTabWidget *tabs_ = nullptr, *workspace_ = nullptr;
     GlossaryPage *glossary_ = nullptr;

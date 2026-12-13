@@ -248,8 +248,9 @@ pub mod desktop_read;
 mod exchange_ops;
 mod glossary_ops;
 mod prepared_import;
+pub mod publication_review;
 pub mod publishing;
-pub use glossary_ops::GlossaryProject;
+pub use glossary_ops::{GlossaryProject, ProjectGlossary};
 
 mod catalog_export;
 mod catalog_funnel;

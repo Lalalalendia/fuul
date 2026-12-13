@@ -1,0 +1,151 @@
+#include "project_card.h"
+#include "window.h"
+#include "publication_dialog.h"
+#include <QPushButton>
+#include <QSignalBlocker>
+
+namespace {
+const QStringList states{"active","completed","archive"};
+
+QJsonArray selectedIds(QTableWidget *table,const QJsonArray &rows,const QString &key) {
+    QJsonArray ids;
+    for (const auto &index:table->selectionModel()->selectedRows(0)) {
+        const auto row=index.row();
+        if (row<0 || row>=rows.size()) return {};
+        const auto value=rows[row].toObject()[key];
+        if (value.toInteger()<=0) return {};
+        ids.append(value);
+    }
+    return ids;
+}
+}
+
+qint64 ProjectCard::selectedSource() const {
+    const auto row=sources_->currentRow();
+    return row<0 || row>=sourceRows_.size()?0:sourceRows_[row].toObject()["id"].toInteger();
+}
+
+void ProjectCard::updateControls() {
+    auto *window=dynamic_cast<Window*>(parentWidget());
+    const bool writable=window && window->fixtureWritable() && loaded_ && !failed_ && !controlPending_;
+    lifecycle_->setEnabled(writable && states.contains(lifecycleState_));
+    const bool source=writable && sourceLoaded_ && selectedSource()>0;
+    const bool remote=source && !rulate_->selectionModel()->selectedRows(0).isEmpty();
+    link_->setEnabled(remote && !toc_->selectionModel()->selectedRows(0).isEmpty());
+    unlink_->setEnabled(remote);
+    const auto row=sources_->currentRow();
+    const bool canCollect=window && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
+        && row>=0 && row<sourceRows_.size()
+        && window->collectionAvailable(sourceRows_[row].toObject());
+    const auto selected=toc_->selectionModel()->selectedRows(0).size();
+    const auto selectedRows=toc_->selectionModel()->selectedRows(0);
+    const int chapterRow=selectedRows.size()==1?selectedRows.front().row():-1;
+    const bool canTranslate=window && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
+        && chapterRow>=0 && chapterRow<chapterRows_.size()
+        && window->translationAvailable(chapterRows_[chapterRow].toObject(),account_,project_);
+    translate_->setEnabled(canTranslate);
+    translate_->setToolTip(canTranslate?(window->liveTranslationPilot()?
+        "Gemini: испытание одной главы с явным подтверждением":"Испытание одной главы на записанном ответе, без Gemini API"):
+        "Рабочий перевод пока не допущен");
+    preview_->setEnabled(loaded_ && sourceLoaded_ && !failed_ && !controlPending_
+        && selectedSource()>0 && account_>0 && selected>0 && selected<=256);
+    preview_->setToolTip("Только локальный план для явно выбранных глав; без отправки на Rulate");
+    collect_->setEnabled(canCollect);
+    collect_->setToolTip(canCollect?"Изолированное испытание сборщика":"Рабочий сбор пока не допущен");
+    lifecycle_->setToolTip(writable?"Локальное состояние проекта":"Только чтение");
+    for (auto *button:{link_,unlink_})
+        button->setToolTip(writable?"Ручная связь сохранённых глав; без действий на сайте":"Только чтение");
+}
+
+void ProjectCard::changeLifecycle(int index) {
+    if (index<0 || index>=states.size() || states[index]==lifecycleState_) return;
+    submitControl({{"op","project_lifecycle"},{"source",0},{"expected",lifecycleState_},
+                   {"state",states[index]}},selectedSource());
+}
+
+void ProjectCard::changeLinks(bool add) {
+    const auto source=selectedSource();
+    if (!sourceLoaded_ || source<=0 || !(add?link_:unlink_)->isEnabled()) return;
+    const auto remote=selectedIds(rulate_,rulateRows_,"rulate_chapter_id");
+    const auto local=selectedIds(toc_,chapterRows_,"chapter_index");
+    if (remote.isEmpty() || (add && local.isEmpty())) return;
+    QJsonObject request{{"op",add?"chapter_link":"chapter_unlink"},{"source",source},
+                        {"rulate_ids",remote}};
+    if (add) request["source_indexes"]=local;
+    submitControl(request,source);
+}
+
+void ProjectCard::submitControl(QJsonObject request,qint64 source) {
+    auto *window=dynamic_cast<Window*>(parentWidget());
+    if (!window || !loaded_ || failed_ || controlPending_) return;
+    request["account"]=account_;
+    request["id"]=project_;
+    const auto finish=[self=QPointer<ProjectCard>(this),source](bool saved) {
+        if (!self) return;
+        self->controlPending_=false;
+        self->setEnabled(true);
+        if (!saved) {
+            const QSignalBlocker block(self->lifecycle_);
+            self->lifecycle_->setCurrentIndex(states.indexOf(self->lifecycleState_));
+            self->status_->setText("Изменение не сохранено — проверьте состояние проекта");
+            self->updateControls();
+            return;
+        }
+        self->refreshSource_=source;
+        self->loaded_=false;
+        self->sourceLoaded_=false;
+        self->updateControls();
+        self->request();
+    };
+    controlPending_=true;
+    updateControls();
+    setEnabled(false);
+    status_->setText("Сохранение…");
+    if (!window->saveProjectControl(request,finish)) finish(false);
+}
+
+void ProjectCard::collectText() {
+    auto *window=dynamic_cast<Window*>(parentWidget());
+    const auto row=sources_->currentRow();
+    if (!window || !collect_->isEnabled() || row<0 || row>=sourceRows_.size()) return;
+    const auto source=sourceRows_[row].toObject();
+    QList<qint64> indexes;
+    for (const auto &value:selectedIds(toc_,chapterRows_,"chapter_index"))
+        indexes.append(value.toInteger());
+    if (indexes.isEmpty() && !toc_->selectionModel()->selectedRows(0).isEmpty()) return;
+    if (indexes.isEmpty()) {
+        const auto count=source["toc_count"].toInteger();
+        if (count<1 || count>9) return;
+        for (qint64 index=1;index<=count;++index) indexes.append(index);
+    }
+    const auto id=source["id"].toInteger();
+    const auto finish=[self=QPointer<ProjectCard>(this),id](bool confirmed,bool cancelled) {
+        if (!self) return;
+        self->controlPending_=false;
+        self->setEnabled(true);
+        if (!confirmed || cancelled) {
+            self->status_->setText(confirmed?"Сбор отменён, главы не записаны":
+                                   "HOLD: результат сборщика не подтверждён");
+            self->updateControls();
+            return;
+        }
+        self->refreshSource_=id;
+        self->loaded_=false;
+        self->sourceLoaded_=false;
+        self->updateControls();
+        self->request();
+    };
+    controlPending_=true;
+    updateControls();
+    setEnabled(false);
+    if (!window->startCollection(source,account_,project_,indexes,finish)) finish(false,false);
+}
+
+void ProjectCard::previewPublication() {
+    if (!preview_->isEnabled()) return;
+    const auto selected=selectedIds(toc_,chapterRows_,"chapter_index");
+    if (selected.isEmpty() || selected.size()>256) return;
+    auto *dialog=new PublicationDialog(backend_,database_,account_,project_,selectedSource(),selected,this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->open();
+}

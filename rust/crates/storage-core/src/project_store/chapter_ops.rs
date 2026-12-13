@@ -165,14 +165,35 @@ impl ProjectStore {
         expected_domain: &str,
         chapters: &[Value],
     ) -> Result<Vec<i64>> {
+        self.append_scoped_missing_source_chapters(
+            source,
+            None,
+            expected_url,
+            expected_domain,
+            chapters,
+        )
+    }
+
+    pub(super) fn append_scoped_missing_source_chapters(
+        &mut self,
+        source: i64,
+        scope: Option<(i64, i64)>,
+        expected_url: &str,
+        expected_domain: &str,
+        chapters: &[Value],
+    ) -> Result<Vec<i64>> {
         require_id(source)?;
+        let (account, project) = scope.map_or((None, None), |(a, p)| (Some(a), Some(p)));
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let (url, domain, toc): (String, String, i64) = tx
             .query_row(
-                "SELECT source_url,domain,toc_count FROM project_sources ps WHERE id=? AND NOT EXISTS (SELECT 1 FROM project_source_catalog_links WHERE project_source_id=ps.id)",
-                [source],
+                "SELECT source_url,domain,toc_count FROM project_sources ps WHERE id=?1
+                 AND NOT EXISTS (SELECT 1 FROM project_source_catalog_links WHERE project_source_id=ps.id)
+                 AND (?2 IS NULL OR EXISTS (SELECT 1 FROM projects p
+                      WHERE p.id=ps.project_id AND p.account_id=?2 AND p.id=?3))",
+                params![source, account, project],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .optional()?
@@ -280,17 +301,7 @@ impl ProjectStore {
             if protected.contains(&idx) {
                 continue;
             }
-            let quality = if item.quality.is_object() {
-                item.quality.clone()
-            } else {
-                json!({})
-            };
-            tx.execute(r#"UPDATE source_chapters
-                SET translated_html = ?, translated_text = ?, translated_text_len = ?,
-                    translation_status = ?, translation_error = ?, translation_source_hash = ?,
-                    translation_quality_status = ?, translation_quality_json = ?, translation_revision_id = ?,
-                    translation_qc_json = '{}', translated_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-                WHERE project_source_id = ? AND chapter_index = ? AND translation_edited_at = ''"#,params![item.html,item.text,item.text.chars().count() as i64,item.status,item.error,item.source_hash,item.quality_status,serde_json::to_string(&quality)?,item.revision_id,source,idx])?;
+            write_prepared_in(&tx, source, idx, item)?;
             count += 1;
         }
         tx.commit()?;
@@ -420,4 +431,24 @@ pub(super) fn save_edit_in(
                 translated_at = CASE WHEN translated_at <> '' THEN translated_at ELSE CURRENT_TIMESTAMP END,
                 translation_edited_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
             WHERE project_source_id = ? AND chapter_index = ?"#,params![html,text,text.chars().count() as i64,source,idx])?,"Глава источника не найдена")
+}
+
+pub(super) fn write_prepared_in(
+    conn: &rusqlite::Connection,
+    source: i64,
+    idx: i64,
+    item: &PreparedTranslation,
+) -> Result<usize> {
+    let quality = if item.quality.is_object() {
+        item.quality.clone()
+    } else {
+        json!({})
+    };
+    let changed = conn.execute(r#"UPDATE source_chapters
+        SET translated_html = ?, translated_text = ?, translated_text_len = ?,
+            translation_status = ?, translation_error = ?, translation_source_hash = ?,
+            translation_quality_status = ?, translation_quality_json = ?, translation_revision_id = ?,
+            translation_qc_json = '{}', translated_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+        WHERE project_source_id = ? AND chapter_index = ? AND translation_edited_at = ''"#,params![item.html,item.text,item.text.chars().count() as i64,item.status,item.error,item.source_hash,item.quality_status,serde_json::to_string(&quality)?,item.revision_id,source,idx])?;
+    Ok(changed)
 }

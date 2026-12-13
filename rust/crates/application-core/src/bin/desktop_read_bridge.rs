@@ -3,6 +3,8 @@
 mod card_once;
 #[path = "desktop_read_bridge/display.rs"]
 mod display;
+#[path = "desktop_read_bridge/publication_once.rs"]
+mod publication_once;
 #[path = "desktop_read_bridge/write_candidate.rs"]
 mod write_candidate;
 
@@ -73,6 +75,18 @@ fn selected(input: &Value) -> Result<Vec<i64>, String> {
         .collect()
 }
 
+fn sort_view(loader: &mut AccountProjectLoader, input: &Value) -> Answer {
+    let column = input["column"]
+        .as_i64()
+        .and_then(|v| i32::try_from(v).ok())
+        .ok_or("invalid sort column")?;
+    let descending = input["descending"].as_bool().ok_or("invalid sort order")?;
+    loader
+        .view_mut()
+        .set_sort(column, descending, local_date(input)?)?;
+    view(loader, input)
+}
+
 fn execute(
     db: &Path,
     loader: &mut AccountProjectLoader,
@@ -93,17 +107,7 @@ fn execute(
             loader.view_mut().set_filters(filters(input)?);
             view(loader, input)
         }
-        "sort" => {
-            let column = input["column"]
-                .as_i64()
-                .and_then(|v| i32::try_from(v).ok())
-                .ok_or("invalid sort column")?;
-            let descending = input["descending"].as_bool().ok_or("invalid sort order")?;
-            loader
-                .view_mut()
-                .set_sort(column, descending, local_date(input)?)?;
-            view(loader, input)
-        }
+        "sort" => sort_view(loader, input),
         "select_ids" => {
             loader.view_mut().select(&selected(input)?);
             Ok(Value::Null)
@@ -113,6 +117,9 @@ fn execute(
             view(loader, input)
         }
         "source_edit" | "translation_edit" => write_candidate::edit_chapter(writer, loader, input),
+        "project_lifecycle" | "chapter_link" | "chapter_unlink" => {
+            write_candidate::project_control(writer, loader, input)
+        }
         "poll" if loader.poll() => view(loader, input),
         "poll" => Ok(Value::Null),
         _ => Err("unsupported desktop command".into()),
@@ -136,6 +143,9 @@ fn database() -> Result<(PathBuf, bool), String> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mode = std::env::args_os().nth(1);
+    if mode.as_deref().and_then(std::ffi::OsStr::to_str) == Some("--card-publication") {
+        return publication_once::run();
+    }
     if let Some(
         option @ ("--card-read" | "--card-metrics" | "--card-quick-review" | "--card-chapter"),
     ) = mode.as_deref().and_then(std::ffi::OsStr::to_str)

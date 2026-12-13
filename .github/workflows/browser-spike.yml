@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'tools/migration/browser-spike/**'
+      - 'desktop/qt/**'
       - 'rust/crates/application-core/src/browser_runtime/**'
       - 'rust/crates/application-core/src/browser_runtime.rs'
       - 'rust/crates/application-core/src/rulate_publishing/**'
@@ -13,6 +14,8 @@ on:
       - 'rust/crates/application-core/src/bin/playwright_profile_probe.rs'
       - 'rust/crates/application-core/src/bin/playwright_read_chapter.rs'
       - 'rust/crates/application-core/src/bin/playwright_source_store_probe.rs'
+      - 'rust/crates/application-core/src/bin/fuul_collect_source.rs'
+      - 'rust/crates/storage-core/src/project_store/fixture_write.rs'
       - 'rust/crates/storage-core/src/project_store/chapter_ops.rs'
       - 'rust/crates/source-core/src/reader_page/**'
       - 'rust/crates/source-core/src/reader_page.rs'
@@ -31,7 +34,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-2022]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -107,7 +110,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo +1.100.1 test --manifest-path rust/Cargo.toml --locked -p fuul-application-core browser_runtime::playwright_candidate 2>&1 | tee tools/migration/browser-spike/evidence/core-client-tests.txt
-          cargo +1.100.1 build --manifest-path rust/Cargo.toml --locked -p fuul-application-core --bin playwright_bridge_probe --bin playwright_source_store_probe --bin playwright_profile_probe --bin playwright_read_chapter
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml --locked -p fuul-application-core --bin playwright_bridge_probe --bin playwright_source_store_probe --bin playwright_profile_probe --bin playwright_read_chapter --bin fuul_collect_source --bin desktop_read_bridge
           cargo +1.100.1 build --manifest-path rust/Cargo.toml --locked -p fuul-source-core --bin reader_toc_probe
       - name: Exercise application-core to browser-worker protocol
         shell: bash
@@ -126,6 +129,50 @@ jobs:
           suffix=""
           if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
           python storage_probe.py --binary "../../../rust/target/debug/playwright_source_store_probe$suffix" --worker "target/debug/fuul-browser-spike$suffix" 2>&1 | tee evidence/source-storage.txt
+          python guarded_storage_probe.py --collector "../../../rust/target/debug/fuul_collect_source$suffix" --desktop-bridge "../../../rust/target/debug/desktop_read_bridge$suffix" --worker "target/debug/fuul-browser-spike$suffix" 2>&1 | tee evidence/guarded-source-storage.txt
+          grep -F 'PASS guarded source executor: three layouts, verified backup, scope, lock, close, idempotency' evidence/guarded-source-storage.txt
+      - name: Install Qt Widgets development SDK (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m pip install aqtinstall==3.3.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m aqt list-qt windows desktop --arch 6.8.3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O "$env:RUNNER_TEMP/Qt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $qt = Join-Path $env:RUNNER_TEMP 'Qt/6.8.3/msvc2022_64'
+          "QT_SDK=$qt" | Out-File -Encoding utf8 -Append $env:GITHUB_ENV
+          "$qt/bin" | Out-File -Encoding utf8 -Append $env:GITHUB_PATH
+      - name: Install system Qt Widgets development SDK (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qt6-base-dev qt6-base-dev-tools
+      - name: Build native Qt Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cmake -S desktop/qt -B desktop-build -G "Visual Studio 17 2022" -A x64 "-DCMAKE_PREFIX_PATH=$env:QT_SDK"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build desktop-build --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build native Qt Linux
+        if: runner.os == 'Linux'
+        run: |
+          cmake -S desktop/qt -B desktop-build -DCMAKE_BUILD_TYPE=Release
+          cmake --build desktop-build --parallel 2
+      - name: Real native Qt collection lifecycle and independent database readback
+        shell: bash
+        working-directory: tools/migration/browser-spike
+        run: |
+          set -euo pipefail
+          suffix=""
+          gui="../../../desktop-build/fuul-desktop"
+          if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; gui="../../../desktop-build/Release/fuul-desktop.exe"; fi
+          python qt_collection_probe.py --gui "$gui" --collector "../../../rust/target/debug/fuul_collect_source$suffix" --desktop-bridge "../../../rust/target/debug/desktop_read_bridge$suffix" --worker "target/debug/fuul-browser-spike$suffix" --output evidence/collection-gui 2>&1 | tee evidence/collection-gui.txt
+          grep -F 'PASS real Qt collection and SQLite readback' evidence/collection-gui.txt
       - name: Compare reader cleanup against the frozen Python parser
         if: always() && steps.core_build.outcome == 'success'
         shell: bash

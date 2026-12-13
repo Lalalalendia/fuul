@@ -7,6 +7,8 @@ use std::fs;
 
 mod batch;
 mod book;
+mod database_bridge;
+mod database_recorded;
 mod emergency;
 mod fixture;
 mod split;

@@ -40,7 +40,7 @@ jobs:
           rustup toolchain install 1.100.1 --profile minimal
           cargo +1.100.1 fetch --manifest-path rust/Cargo.toml --locked
           cargo +1.100.1 test --manifest-path rust/Cargo.toml -p fuul-application-core --bin desktop_read_bridge --locked --offline
-          cargo +1.100.1 build --manifest-path rust/Cargo.toml -p fuul-application-core --bin desktop_read_bridge --bin fuul_update_bridge --bin fuul_update_install --locked --offline
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml -p fuul-application-core --bin desktop_read_bridge --bin fuul_update_bridge --bin fuul_update_install --bin fuul_translate_source --locked --offline
       - name: Install Qt Widgets development SDK (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -118,6 +118,38 @@ jobs:
           fi
           python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/after.txt
           diff native-evidence/before.txt native-evidence/after.txt
+      - name: Real Qt publication preview and unchanged database
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-evidence/publication
+          root="$(mktemp -d "$RUNNER_TEMP/fuul-native-publication-gui-XXXXXXXX")"
+          export PYTHONPATH="$PWD/src"
+          export FULL_CYCLE_DATA_DIR="$root"
+          export HOME="$root/home" USERPROFILE="$root/home"
+          mkdir -p "$HOME"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python tools/migration/desktop/seed_gui_fixture.py "$root/projects.sqlite3"
+          python -c "import sys; from pathlib import Path; sys.path.insert(0,'tools/migration/desktop'); from check_publication_review import seed; seed(Path(sys.argv[1]))" "$root/projects.sqlite3"
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/publication/before.txt
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./desktop-build/Release/fuul-desktop.exe --backend "$PWD/rust/target/debug/desktop_read_bridge.exe" --database "$root/projects.sqlite3" --publication-reference-test "$PWD/native-evidence/publication"
+          else
+            QT_QPA_PLATFORM=offscreen ./desktop-build/fuul-desktop --backend "$PWD/rust/target/debug/desktop_read_bridge" --database "$root/projects.sqlite3" --publication-reference-test "$PWD/native-evidence/publication"
+          fi
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/publication/after.txt
+          diff native-evidence/publication/before.txt native-evidence/publication/after.txt
+          grep -F 'PASS Qt publication preview: gaps, access changes, unchanged database' native-evidence/publication/result.txt
+      - name: Real Qt controlled translation and SQLite readback
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/src"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          suffix=""
+          gui="$PWD/desktop-build/fuul-desktop"
+          if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; gui="$PWD/desktop-build/Release/fuul-desktop.exe"; fi
+          python tools/migration/desktop/qt_translation_probe.py "$gui" "$PWD/rust/target/debug/desktop_read_bridge$suffix" "$PWD/rust/target/debug/fuul_translate_source$suffix" "$PWD/native-evidence/translation-job"
       - name: Real isolated GUI pin and persisted scoped change
         shell: bash
         run: |

@@ -39,7 +39,7 @@ pub(crate) fn eligible(
     Ok(keys)
 }
 
-fn valid_key(key: &str) -> bool {
+pub(crate) fn valid_key(key: &str) -> bool {
     let body = if let Some(body) = key.strip_prefix("AIza") {
         (body.len() == 35).then_some(body)
     } else {

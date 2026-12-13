@@ -65,7 +65,7 @@ impl Owned {
         {
             return Err(Error::InvalidConfiguration);
         }
-        let prepared = chapter_pipeline::prepare(&self.source, &self.chapter, job)
+        let prepared = chapter_pipeline::prepare_owned(&self.source, &self.chapter, job)
             .map_err(|_| Error::InvalidConfiguration)?;
         let atoms = prepared["atoms"]
             .as_array()
