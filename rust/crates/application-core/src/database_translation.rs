@@ -7,7 +7,10 @@ use fuul_storage_core::{
     Result,
 };
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 mod glossary;
 mod result;
@@ -36,6 +39,19 @@ pub struct DatabaseChapterJob {
     xhtml: String,
     xhtml_hash: String,
     queue: Queue,
+}
+
+fn recovery_file(root: &Path, name: &str, limit: u64) -> Result<PathBuf> {
+    let path = root.join(name);
+    let meta = fs::symlink_metadata(&path)?;
+    if !meta.is_file()
+        || meta.file_type().is_symlink()
+        || path.canonicalize()? != path
+        || meta.len() > limit
+    {
+        return Err("invalid retained translation file".into());
+    }
+    Ok(path)
 }
 
 impl DatabaseChapterJob {
@@ -68,6 +84,81 @@ impl DatabaseChapterJob {
             xhtml_hash: hash,
             queue,
         })
+    }
+
+    /// Reopen existing local artifacts only. Never creates a provider session.
+    pub(crate) fn reopen(
+        writer: &FixtureWriteSession,
+        key: ChapterIdentity,
+        root: &Path,
+        name: &str,
+        now: f64,
+    ) -> Result<Self> {
+        let job = Self::reopen_snapshot(writer, key, root, name, now, "queue_snapshot.db")?;
+        recovery_file(&job.workspace, "translation_map.json", 2 * 1024 * 1024)?;
+        job.require_completed()?;
+        Ok(job)
+    }
+
+    pub(crate) fn reopen_coverage(
+        writer: &FixtureWriteSession,
+        key: ChapterIdentity,
+        root: &Path,
+        name: &str,
+        now: f64,
+    ) -> Result<Self> {
+        let job = Self::reopen_snapshot(writer, key, root, name, now, "primary_coverage.db")?;
+        let claim = job.queue.claim(WORKER)?.ok_or("no retained primary task")?;
+        if claim.task_id != TASK {
+            return Err("retained primary task differs".into());
+        }
+        Ok(job)
+    }
+
+    fn reopen_snapshot(
+        writer: &FixtureWriteSession,
+        key: ChapterIdentity,
+        root: &Path,
+        name: &str,
+        now: f64,
+        snapshot_name: &str,
+    ) -> Result<Self> {
+        let job = name
+            .strip_prefix(".fuul-translation-")
+            .filter(|value| !value.is_empty() && value.len() <= 64)
+            .ok_or("invalid retained workspace identity")?;
+        if !job
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        {
+            return Err("invalid retained workspace identity".into());
+        }
+        let workspace = root.join(name);
+        let meta = fs::symlink_metadata(&workspace)?;
+        if !meta.is_dir() || meta.file_type().is_symlink() || workspace.canonicalize()? != workspace
+        {
+            return Err("invalid retained translation workspace".into());
+        }
+        let source = writer.translation_source(key)?;
+        let epub = recovery_file(&workspace, "source.epub", 4 * 1024 * 1024)?;
+        let snapshot = recovery_file(&workspace, snapshot_name, 64 * 1024 * 1024)?;
+        recovery_file(&workspace, "translation_quality.sqlite", 64 * 1024 * 1024)?;
+        let (chapter, xhtml, xhtml_hash) = source_epub::describe(&source);
+        let queue = Queue::restore_for_epub(&snapshot, &epub, now)?;
+        Ok(Self {
+            source,
+            workspace,
+            epub,
+            chapter,
+            job: job.to_owned(),
+            xhtml,
+            xhtml_hash,
+            queue,
+        })
+    }
+
+    pub fn revision_binding(&self) -> Value {
+        json!(self.source.revisions())
     }
 
     pub fn queue(&self) -> &Queue {
@@ -106,28 +197,36 @@ impl DatabaseChapterJob {
             .save_for_epub(&self.workspace.join("queue_snapshot.db"), &self.epub)
     }
 
+    pub(crate) fn publication_input<'a>(
+        &'a self,
+        glossary: &'a [Value],
+        now: f64,
+    ) -> PublishChapter<'a> {
+        PublishChapter {
+            local: LocalChapter {
+                parent: TASK,
+                worker: WORKER,
+                source_hash: &self.xhtml_hash,
+                chapter_no: self.source.identity().chapter,
+                document: "",
+                glossary,
+                review_directory: &self.workspace,
+            },
+            project: &self.workspace,
+            output_directory: Path::new("translated"),
+            suffix: SUFFIX,
+            provider: Some(PROVIDER),
+            overwrite: false,
+            now,
+        }
+    }
+
     pub fn primary_input<'a>(
         &'a self,
         settings: DatabasePrimarySettings<'a>,
     ) -> PrimaryChapter<'a> {
         PrimaryChapter {
-            publication: PublishChapter {
-                local: LocalChapter {
-                    parent: TASK,
-                    worker: WORKER,
-                    source_hash: &self.xhtml_hash,
-                    chapter_no: self.source.identity().chapter,
-                    document: "",
-                    glossary: settings.glossary,
-                    review_directory: &self.workspace,
-                },
-                project: &self.workspace,
-                output_directory: Path::new("translated"),
-                suffix: SUFFIX,
-                provider: Some(PROVIDER),
-                overwrite: false,
-                now: settings.now,
-            },
+            publication: self.publication_input(settings.glossary, settings.now),
             request: settings.request,
             job: &self.job,
             custom_prompt: settings.custom_prompt,
@@ -135,21 +234,34 @@ impl DatabaseChapterJob {
         }
     }
 
-    /// Invoke the same primary worker via primary_input/queue; import only a
-    /// completed, durable revision. Retain the workspace and queue snapshot.
-    pub fn commit(&self, writer: &mut FixtureWriteSession, receipt: &Value) -> Result<Value> {
+    fn require_completed(&self) -> Result<()> {
         if self.queue.session_work()?["tasks"]["completed"] != 1 {
             return Err("translation queue has not completed".into());
         }
-        let scope = result::ResultScope {
+        Ok(())
+    }
+
+    fn result_scope(&self) -> result::ResultScope<'_> {
+        result::ResultScope {
             source: &self.source,
             workspace: &self.workspace,
             epub: &self.epub,
             chapter: &self.chapter,
             xhtml: &self.xhtml,
             xhtml_hash: &self.xhtml_hash,
-        };
-        let (item, accepted) = scope.verified_result(receipt)?;
+        }
+    }
+
+    pub(crate) fn verify_completed(&self, receipt: &Value) -> Result<()> {
+        self.require_completed()?;
+        self.result_scope().verified_result(receipt)?;
+        Ok(())
+    }
+
+    /// Import only a completed, durable revision. Retain the workspace and queue snapshot.
+    pub fn commit(&self, writer: &mut FixtureWriteSession, receipt: &Value) -> Result<Value> {
+        self.require_completed()?;
+        let (item, accepted) = self.result_scope().verified_result(receipt)?;
         self.save_checkpoint()?;
         let revision = writer.commit_translation(&self.source, &item, &accepted)?;
         Ok(

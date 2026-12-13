@@ -3,6 +3,7 @@
 use fuul_application_core::{
     database_translation::DatabaseChapterJob,
     desktop_job_wire::{acknowledge, emit},
+    desktop_live_translation as live,
 };
 use fuul_storage_core::{
     project_store::fixture_write::{ChapterIdentity, FixtureWriteSession},
@@ -15,9 +16,6 @@ use std::{
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
-
-#[path = "fuul_translate_source/live.rs"]
-mod live;
 
 fn id(arg: &OsString) -> Result<i64> {
     let value = arg.to_str().ok_or("invalid chapter identity")?.parse()?;

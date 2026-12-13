@@ -12,6 +12,17 @@ use fuul_storage_core::{
 use serde_json::{json, Map, Value};
 use std::{collections::HashSet, path::Path};
 
+mod batch;
+mod profile;
+pub use batch::{plan_batch, BatchRequest};
+pub use profile::{profile_files, verify_review_root};
+
+/// Query only. Never migrate settings, reserve quota or instantiate a client.
+pub fn snapshot_disposable(root: &Path) -> Result<Value> {
+    let (rows, ledger) = profile::review_inputs(root)?;
+    snapshot(&rows, &ledger)
+}
+
 fn history_pending(row: &Value) -> bool {
     if row.get("requests").is_some() || row.get("exhausted_at").is_some() {
         return true;

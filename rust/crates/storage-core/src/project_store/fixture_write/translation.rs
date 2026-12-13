@@ -48,6 +48,10 @@ impl TranslationSource {
     pub fn source_hash(&self) -> &str {
         &self.hash
     }
+
+    pub fn revisions(&self) -> [&str; 2] {
+        [&self.source_revision, &self.target_revision]
+    }
 }
 
 fn field<'a>(row: &'a Value, key: &str) -> &'a str {

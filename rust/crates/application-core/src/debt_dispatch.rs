@@ -13,6 +13,7 @@ use std::collections::VecDeque;
 mod claimed;
 mod outcome;
 mod shape;
+pub(crate) use shape::settings as repair_settings;
 
 use claimed::Claimed;
 
