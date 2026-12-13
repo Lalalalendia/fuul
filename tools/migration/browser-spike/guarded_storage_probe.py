@@ -66,6 +66,54 @@ def command(args, root, origin, source, layout, chapters):
             account, project, source, layout, *chapters]
 
 
+def drive_events(command, cancel_stage, boundary):
+    proc = subprocess.Popen(list(map(str, command)), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, text=True, encoding="utf-8")
+    # Use a reader thread and bounded queue so a broken protocol cannot
+    # leave the CI runner blocked on readline indefinitely.
+    from queue import Queue
+    received = Queue(maxsize=32)
+
+    def read():
+        for line in proc.stdout:
+            received.put(line)
+        received.put(None)
+
+    thread = threading.Thread(target=read, daemon=True)
+    thread.start()
+    cancelled = False
+    try:
+        for _ in range(12):
+            line = received.get(timeout=60)
+            assert line is not None, "collector exited without terminal receipt"
+            event = json.loads(line)
+            if event["event"] == "finished":
+                assert event == {"event":"finished","cancelled":True,"inserted":[],
+                                 "worker_closed":True,"production_authority":False}
+                assert cancelled
+                break
+            assert not cancelled
+            cancelled = event["event"] == cancel_stage and event["done"] == boundary
+            proc.stdin.write("cancel\n" if cancelled else "continue\n")
+            proc.stdin.flush()
+        else:
+            raise AssertionError("collector did not produce bounded terminal receipt")
+        assert proc.wait(timeout=30) == 0
+    finally:
+        if proc.poll() is None:
+            proc.stdin.close()  # EOF requests cooperative cancellation.
+            try:
+                proc.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=10)
+        proc.stdout.close()
+        proc.stderr.close()
+        if not proc.stdin.closed:
+            proc.stdin.close()
+        thread.join(timeout=3)
+
+
 def exercise(args, root, origin):
     db = root / "projects.sqlite3"
     ids = make_database(root, db, origin)
@@ -85,6 +133,11 @@ def exercise(args, root, origin):
         run(wrong, ok=False)
     run(first[:-1] + [1], ok=False)
     assert full_rows(db) == before
+    for stage, boundary in (("capture", 1), ("commit", 9)):
+        controlled = first.copy()
+        controlled[1] = "--disposable-collection-events"
+        drive_events(controlled, stage, boundary)
+        assert full_rows(db) == before
     for name, source in zip(SITES, ids):
         cmd = command(args, root, origin, source, name, range(1, 10))
         result = run(cmd)

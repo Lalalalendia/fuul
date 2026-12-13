@@ -98,6 +98,7 @@ void ProjectCard::collectText() {
     QList<qint64> indexes;
     for (const auto &value:selectedIds(toc_,chapterRows_,"chapter_index"))
         indexes.append(value.toInteger());
+    if (indexes.isEmpty() && !toc_->selectionModel()->selectedRows(0).isEmpty()) return;
     if (indexes.isEmpty()) {
         const auto count=source["toc_count"].toInteger();
         if (count<1 || count>9) return;

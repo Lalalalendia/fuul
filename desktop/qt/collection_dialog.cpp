@@ -132,7 +132,7 @@ void CollectionDialog::complete(int code,QProcess::ExitStatus exit) {
         && terminal_["worker_closed"]==QJsonValue(true) && terminal_["production_authority"]==QJsonValue(false);
     cancelled_=receipt && stopSent_ && !commitAdmitted_ && terminal_["cancelled"]==QJsonValue(true)
         && inserted.isArray() && inserted.toArray().isEmpty();
-    const bool saved=receipt && commitAdmitted_ && !stopSent_ && terminal_["cancelled"].isUndefined()
+    const bool saved=receipt && commitAdmitted_ && !stopSent_ && terminal_.value("cancelled").isUndefined()
         && inserted.isArray() && preserved.isArray() && unavailable.isArray()
         && inserted.toArray().size()+preserved.toArray().size()+unavailable.toArray().size()==total_;
     confirmed_=cancelled_ || saved;
