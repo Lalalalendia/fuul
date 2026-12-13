@@ -16,9 +16,8 @@ use std::{
     path::Path,
 };
 
-const PROVIDERS: &str = include_str!(
-    "../../../../../src/full_cycle_app/resources/translation/api_providers.json"
-);
+const PROVIDERS: &str =
+    include_str!("../../../../../src/full_cycle_app/resources/translation/api_providers.json");
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -224,11 +223,7 @@ impl ConfigFile {
     }
 }
 
-pub(super) fn key_review(
-    root: &Path,
-    key: ChapterIdentity,
-    expected: Option<&str>,
-) -> Result<Value> {
+pub fn key_review(root: &Path, key: ChapterIdentity, expected: Option<&str>) -> Result<Value> {
     let root = root.canonicalize()?;
     verify_review_root(&root)?;
     ConfigFile::load(&root, key, expected)?;
