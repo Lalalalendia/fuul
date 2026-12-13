@@ -1,5 +1,7 @@
 #pragma once
 #include <QCheckBox>
+#include <QDialog>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QLabel>
 #include <QMainWindow>
@@ -25,6 +27,16 @@ public:
     bool configureCollection(const QString &collector, const QString &worker, const QString &origin);
     bool collectionAvailable(const QJsonObject &source) const;
     bool configureTranslation(const QString &executor,bool live=false);
+    bool configureBatch(const QString &executor,bool live=false);
+    bool liveBatchPilot() const { return liveBatchPilot_; }
+    bool batchRecoveryAvailable(qint64 account,qint64 project,qint64 source) const;
+    bool recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *parent);
+    bool batchMode() const { return !batchExecutor_.isEmpty(); }
+    bool batchReviewAvailable(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source) const;
+    bool reviewBatchKeys(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source,QWidget *parent);
+    bool batchAvailable(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source) const;
+    bool startBatch(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source,
+                    std::function<void(bool,bool)> done);
     bool translationAvailable(const QJsonObject &chapter,qint64 account,qint64 project) const;
     bool approveTranslation(const QJsonObject &chapter,qint64 account,qint64 project,QWidget *parent);
     bool liveTranslationPilot() const { return !livePlan_.isEmpty(); }
@@ -48,6 +60,7 @@ protected:
     void closeEvent(QCloseEvent *event) override;
 
 private:
+    bool startApprovedBatch(const QByteArray &approved,qint64 account,qint64 project,qint64 source);
     bool startOwnedJob(const QString &program,const QStringList &args,int total,qint64 chapter,
                        std::function<void(bool,bool)> done,const QByteArray &initialInput={});
     bool submitFixtureWrite(QJsonObject request, std::function<void(bool)> done);
@@ -99,7 +112,10 @@ private:
     QString liveReviewHash_;
     QByteArray liveDraft_;
     bool liveApproved_ = false;
-    QPointer<CollectionDialog> collectionJob_;
+    QString batchExecutor_, batchHash_;
+    QJsonObject batchManifest_;
+    bool liveBatchPilot_ = false;
+    QPointer<QDialog> collectionJob_;
     bool collectionActive_ = false, collectionUncertain_ = false;
     std::function<void(bool)> sourceEditDone_;
     QJsonObject sourceEditRequest_;
@@ -117,3 +133,5 @@ int runCollectionTest(Window &window, const QString &output);
 int runPublicationTest(Window &window, const QString &output);
 
 int runTranslationTest(Window &window, const QString &output);
+
+int runBatchTest(Window &window,const QString &output,bool recoveryTest=false);

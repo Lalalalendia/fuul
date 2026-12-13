@@ -14,6 +14,7 @@ use std::{
 
 mod glossary;
 mod result;
+pub mod review;
 pub use glossary::ChapterGlossary;
 mod source_epub;
 

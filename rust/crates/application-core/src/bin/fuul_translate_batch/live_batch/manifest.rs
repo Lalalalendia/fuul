@@ -7,7 +7,7 @@ use fuul_storage_core::{project_store::fixture_write::ChapterIdentity, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::{fs, path::Path};
+use std::{fs, io::Read, path::Path};
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -16,6 +16,8 @@ pub(super) struct Chapter {
     source_hash: String,
     xhtml_sha256: String,
     glossary_sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) database_revision: Option<[String; 2]>,
 }
 
 #[derive(Deserialize)]
@@ -32,6 +34,8 @@ pub(super) struct Manifest {
     proxy: Value,
     custom_prompt: String,
     pub(super) chapters: Vec<Chapter>,
+    #[serde(default)]
+    reviewed_waves: Option<Vec<Value>>,
 }
 
 #[derive(Deserialize)]
@@ -77,7 +81,41 @@ impl Manifest {
         Ok(manifest)
     }
 
+    /// Make the exact approved file durable before the first provider boundary.
+    pub(super) fn sync_review(root: &Path, expected: &str) -> Result<()> {
+        let path = root.join(".fuul-translation-live-batch.json");
+        let meta = fs::symlink_metadata(&path)?;
+        if !meta.is_file() || meta.file_type().is_symlink() || path.canonicalize()? != path {
+            return Err("invalid approved manifest path".into());
+        }
+        let mut file = fs::OpenOptions::new().read(true).write(true).open(&path)?;
+        let mut bytes = Vec::new();
+        (&mut file).take(1024 * 1024 + 1).read_to_end(&mut bytes)?;
+        if bytes.len() > 1024 * 1024 || format!("{:x}", Sha256::digest(&bytes)) != expected {
+            return Err("approved manifest changed before provider boundary".into());
+        }
+        file.sync_all()?;
+        #[cfg(unix)]
+        fs::File::open(root)?.sync_all()?;
+        Ok(())
+    }
+
     pub(super) fn schedule(&self, root: &Path) -> Result<Vec<Wave>> {
+        // Old manifests remain readable for local recovery only, never new sends.
+        if self.reviewed_waves.is_none()
+            || self.chapters.iter().any(|chapter| {
+                chapter.database_revision.as_ref().is_none_or(|rows| {
+                    rows.iter().any(|hash| {
+                        hash.len() != 64
+                            || !hash
+                                .bytes()
+                                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+                    })
+                })
+            })
+        {
+            return Err("live batch requires reviewed database revisions and waves".into());
+        }
         let request = BatchRequest {
             model_id: self.model_id.clone(),
             chapters: self.chapters.iter().map(|row| row.chapter_index).collect(),
@@ -85,8 +123,15 @@ impl Manifest {
             max_workers: self.workers,
         };
         let plan = plan_batch(&request, &snapshot_disposable(root)?)?;
-        if plan["assigned"].as_u64() != Some(self.chapters.len() as u64) {
+        if plan["assigned"].as_u64() != Some(self.chapters.len() as u64)
+            || plan["excluded"]
+                .as_array()
+                .is_none_or(|rows| !rows.is_empty())
+        {
             return Err("insufficient known local quota for approved batch".into());
+        }
+        if plan["waves"].as_array() != self.reviewed_waves.as_ref() {
+            return Err("reviewed batch key assignment changed".into());
         }
         Ok(serde_json::from_value(plan["waves"].clone())?)
     }

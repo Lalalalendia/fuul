@@ -201,15 +201,19 @@ fn arguments() -> Result<Args> {
             | "--disposable-live-batch-repair-events"
             | "--disposable-live-batch-repair-import"
     );
-    let review = match (requires_review, args.get(5)) {
+    let offline_review = matches!(
+        mode.as_str(),
+        "--disposable-batch-replay" | "--disposable-batch-resume"
+    );
+    let review = match (requires_review || offline_review, args.get(5)) {
         (true, Some(value)) => Some(
             value
                 .to_str()
                 .ok_or("invalid batch review digest")?
                 .to_owned(),
         ),
-        (false, None) => None,
-        _ => return Err("explicit review digest required only for live modes".into()),
+        (_, None) if !requires_review => None,
+        _ => return Err("invalid batch review digest argument".into()),
     };
     Ok(Args {
         mode,
@@ -219,8 +223,16 @@ fn arguments() -> Result<Args> {
     })
 }
 
-async fn run_batch(root: &Path, scope: [i64; 3], resume: bool) -> Result<Value> {
+async fn run_batch(
+    root: &Path,
+    scope: [i64; 3],
+    resume: bool,
+    expected: Option<&str>,
+) -> Result<Value> {
     let (manifest, digest) = read_manifest(root, scope)?;
+    if expected.is_some_and(|value| value != digest) {
+        return Err("reviewed recorded batch manifest changed".into());
+    }
     let time = SystemTime::now();
     let elapsed = time.duration_since(UNIX_EPOCH)?;
     let timestamp = chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339();
@@ -280,9 +292,15 @@ async fn live_receipt(args: &Args) -> Result<Value> {
 async fn main() -> Result<()> {
     let args = arguments()?;
     let receipt = match args.mode.as_str() {
+        "--disposable-batch-key-snapshot" => review::snapshot(&args.root, args.scope)?,
         "--disposable-batch-key-review" => review::plan(&args.root, args.scope)?,
-        "--disposable-batch-replay" => run_batch(&args.root, args.scope, false).await?,
-        "--disposable-batch-resume" => run_batch(&args.root, args.scope, true).await?,
+        "--disposable-batch-draft-review" => review::draft_receipt(&args.root, args.scope)?,
+        "--disposable-batch-replay" => {
+            run_batch(&args.root, args.scope, false, args.review.as_deref()).await?
+        }
+        "--disposable-batch-resume" => {
+            run_batch(&args.root, args.scope, true, args.review.as_deref()).await?
+        }
         _ => live_receipt(&args).await?,
     };
     emit(&receipt)

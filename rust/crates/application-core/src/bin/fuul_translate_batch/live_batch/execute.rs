@@ -41,6 +41,9 @@ fn prepare(
     for (index, (chapter, assignment)) in manifest.chapters.iter().zip(assignments).enumerate() {
         let (key, mut plan) = manifest.chapter_plan(root, chapter, assignment, digest)?;
         let job = DatabaseChapterJob::prepare(writer, key, &format!("{name}-{index}"))?;
+        if job.revision_binding() != json!(chapter.database_revision) {
+            return Err("reviewed source or target database revision changed".into());
+        }
         job.save_checkpoint()?;
         plan.prepare_glossary(&job)?;
         prepared.jobs.push(Arc::new(job));
@@ -126,8 +129,17 @@ async fn execute(
             plan.verify_glossary()?;
         }
         let (results, joined) = wave(&session, jobs, plans, now).await;
+        let completed = results
+            .iter()
+            .filter(|result| {
+                result
+                    .as_ref()
+                    .is_some_and(|row| row["status"] == "COMPLETED")
+            })
+            .count();
         emit(
-            &json!({"event":"wave_joined","done":saved.len(),"total":total,"workers_joined":joined}),
+            &json!({"event":"wave_joined","done":saved.len(),"total":total,
+            "workers_joined":joined,"completed":completed}),
         )?;
         let status = parallel::settle(
             writer,
@@ -156,6 +168,7 @@ pub(crate) async fn run(root: &Path, scope: [i64; 3], digest: &str) -> Result<Va
     let name = format!("live-batch-{}-{}", std::process::id(), elapsed.as_nanos());
     let mut writer = FixtureWriteSession::open(root, &timestamp)?;
     let prepared = prepare(root, &writer, &manifest, &waves, &name, digest)?;
+    Manifest::sync_review(root, digest)?;
     let journal = Journal::new(root, scope, digest);
     execute(
         &mut writer,

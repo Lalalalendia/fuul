@@ -35,27 +35,37 @@ def main():
             conn.execute("CREATE TABLE request_ledger(request_id TEXT PRIMARY KEY,key_hash TEXT NOT NULL,"
                          "provider TEXT NOT NULL DEFAULT '',model_id TEXT NOT NULL,started_at REAL NOT NULL)")
         ids={k:scope[k] for k in ("account","project","source")}
-        chapters=[]
-        for row in fixtures(before):
-            chapter=row["chapter_index"]
-            payload=json.dumps([[*ids.values(),chapter],[],[],[]],separators=(",",":")).encode()
-            chapters.append({k:row[k] for k in ("chapter_index","source_hash","xhtml_sha256")}
-                            |{"glossary_sha256":digest(payload)})
-        manifest={"consent":"SEND_SELECTED_BATCH_TO_GEMINI_ONCE",**ids,
-                  "model_id":"gemini-2.5-flash","selected_keys":hashes,"workers":2,
-                  "request":{"stream":False,"temperature":0.2},"proxy":{"enabled":False},
-                  "custom_prompt":"Translate the isolated fixture into Russian.","chapters":chapters[:2]}
-        path=root/".fuul-translation-live-batch.json"
         cmd=[str(binary),"--disposable-live-batch-events",str(root),*map(str,ids.values())]
+        draft_cmd=cmd.copy()
+        draft_cmd[1]="--disposable-batch-draft-review"
+        proposed={"selection":{"model_id":"gemini-2.5-flash","chapters":[1,2],
+                    "selected_keys":hashes,"max_workers":2},"stream":False,
+                    "temperature_override":0.2,"custom_prompt":"Translate the isolated fixture into Russian."}
+        draft=subprocess.run(draft_cmd,input=json.dumps(proposed),encoding="utf-8",
+                             capture_output=True,timeout=60,check=True)
+        reviewed=json.loads(draft.stdout)
+        assert reviewed["status"]=="LOCAL_BATCH_DRAFT_REVIEW"
+        assert not any(key in draft.stdout+draft.stderr for key in keys)
+        inert=json.loads(reviewed["draft_json"])
+        assert inert["consent"]=="NOT_APPROVED_FOR_SEND"
+        assert inert["reviewed_waves"]==reviewed["plan"]["waves"]
+        assert rows(root)==before
+        manifest={**inert,"consent":"SEND_SELECTED_BATCH_TO_GEMINI_ONCE"}
+        chapters=manifest["chapters"]
+        third=fixtures(before)[2]
+        payload=json.dumps([[*ids.values(),3],[],[],[]],separators=(",",":")).encode()
+        protected={k:third[k] for k in ("chapter_index","source_hash","xhtml_sha256")}
+        protected.update(glossary_sha256=digest(payload),database_revision=["0"*64,"0"*64])
+        path=root/".fuul-translation-live-batch.json"
 
-        def run(value,ok=False,reply="",wrong_hash=False):
+        def run(value,ok=False,reply="",wrong_hash=False,expected_rows=None):
             path.write_text(json.dumps(value),encoding="utf-8")
             sha="0"*64 if wrong_hash else digest(path.read_bytes())
             result=subprocess.run(cmd+[sha],input=reply,encoding="utf-8",
                                   capture_output=True,timeout=60)
             assert (result.returncode==0)==ok,(result.returncode,result.stdout,result.stderr)
             assert not any(key in result.stdout+result.stderr for key in keys)
-            assert rows(root)==before
+            assert rows(root)==(before if expected_rows is None else expected_rows)
             with closing(sqlite3.connect(ledger)) as conn:
                 assert conn.execute("SELECT COUNT(*) FROM request_ledger").fetchone()==(0,)
             return result
@@ -64,7 +74,36 @@ def main():
         run({**manifest,"consent":"not-approved"})
         run({**manifest,"account":ids["account"]+100})
         run({**manifest,"model_id":"unknown"})
-        run({**manifest,"chapters":chapters})
+        old={k:v for k,v in manifest.items() if k!="reviewed_waves"}
+        old["chapters"]=[{k:v for k,v in chapter.items() if k!="database_revision"} for chapter in chapters]
+        result=run(old)
+        assert "requires reviewed database revisions and waves" in result.stderr
+        for index in (0,1):
+            changed=[*chapters]
+            tokens=[*changed[index]["database_revision"]]
+            tokens[index]="0"*64
+            changed[index]={**changed[index],"database_revision":tokens}
+            result=run({**manifest,"chapters":changed})
+            assert "reviewed source or target database revision changed" in result.stderr
+        waves=json.loads(json.dumps(manifest["reviewed_waves"]))
+        first,second=waves[0]["assignments"]
+        first["key_sha256"],second["key_sha256"]=second["key_sha256"],first["key_sha256"]
+        result=run({**manifest,"reviewed_waves":waves})
+        assert "reviewed batch key assignment changed" in result.stderr
+        with closing(sqlite3.connect(root/"projects.sqlite3")) as conn, conn:
+            conn.execute("UPDATE source_chapters SET chapter_url=? WHERE project_source_id=? AND chapter_index=2",
+                         ("file:///reference/changed-metadata.txt",ids["source"]))
+        changed_rows=rows(root)
+        assert changed_rows[1]["source_text"]==before[1]["source_text"]
+        result=run(manifest,expected_rows=changed_rows)
+        assert "reviewed source or target database revision changed" in result.stderr
+        with closing(sqlite3.connect(root/"projects.sqlite3")) as conn, conn:
+            conn.execute("UPDATE source_chapters SET chapter_url=? WHERE project_source_id=? AND chapter_index=2",
+                         (before[1]["chapter_url"],ids["source"]))
+        assert rows(root)==before
+        waves=[*manifest["reviewed_waves"],{"wave":2,"assignments":[
+            {"chapter_index":3,"key_sha256":min(hashes),"estimated_primary_requests":1}]}]
+        run({**manifest,"chapters":[*chapters,protected],"reviewed_waves":waves})
         run({**manifest,"chapters":[{**chapters[0],"source_hash":"0"*64},chapters[1]]})
         run({**manifest,"chapters":[chapters[0],{**chapters[1],"glossary_sha256":"0"*64}]})
         held=root/(".fuul-live-{account}-{project}-{source}-2.json".format(**ids))

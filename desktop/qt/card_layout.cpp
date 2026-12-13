@@ -1,3 +1,4 @@
+#include "window.h"
 #include "project_card.h"
 #include "card_glossary.h"
 #include "card_metrics.h"
@@ -104,6 +105,8 @@ void ProjectCard::build() {
     connect(unlink_, &QPushButton::clicked, this, [this] { changeLinks(false); });
     connect(collect_, &QPushButton::clicked, this, &ProjectCard::collectText);
     connect(translate_, &QPushButton::clicked, this, &ProjectCard::translateSelected);
+    connect(batchReview_, &QPushButton::clicked, this, &ProjectCard::reviewBatchSelected);
+    connect(batchRecovery_, &QPushButton::clicked, this, &ProjectCard::recoverBatchSelected);
     connect(preview_, &QPushButton::clicked, this, &ProjectCard::previewPublication);
 }
 
@@ -241,6 +244,17 @@ QWidget *ProjectCard::buildSource() {
     translate_ = pending(translate, "▶ Перевести выбранные");
     translate_->setObjectName("card_translate_source");
     pending(translate, "＋ API ключи");
+    batchReview_ = pending(translate, "Квоты Gemini");
+    batchReview_->setObjectName("card_batch_key_review");
+    batchRecovery_ = pending(translate, "Восстановление Gemini");
+    batchRecovery_->setObjectName("card_batch_recovery");
+    if (const auto *window=dynamic_cast<Window*>(parentWidget())) {
+        batchReview_->setVisible(window->batchMode());
+        batchRecovery_->setVisible(window->liveBatchPilot());
+    } else {
+        batchReview_->hide();
+        batchRecovery_->hide();
+    }
     pending(translate, "Стоп перевод");
     layout->addLayout(translate);
     auto *publish = new QHBoxLayout;

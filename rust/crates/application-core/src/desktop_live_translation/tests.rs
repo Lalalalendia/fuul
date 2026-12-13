@@ -30,6 +30,8 @@ async fn stage_recorded_recovery() {
         "recovery-recorded"
     };
     let job = DatabaseChapterJob::prepare(&writer, key, name).unwrap();
+    let reviewed = &manifest["chapters"][if partial { 1 } else { 0 }];
+    assert_eq!(job.revision_binding(), reviewed["database_revision"]);
     let snapshot = ProjectGlossary::load(
         &root.join("projects.sqlite3"),
         [key.account, key.project, key.source, key.chapter],
