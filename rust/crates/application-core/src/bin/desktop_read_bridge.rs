@@ -113,6 +113,9 @@ fn execute(
             view(loader, input)
         }
         "source_edit" | "translation_edit" => write_candidate::edit_chapter(writer, loader, input),
+        "project_lifecycle" | "chapter_link" | "chapter_unlink" => {
+            write_candidate::project_control(writer, loader, input)
+        }
         "poll" if loader.poll() => view(loader, input),
         "poll" => Ok(Value::Null),
         _ => Err("unsupported desktop command".into()),
