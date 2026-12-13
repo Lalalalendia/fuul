@@ -192,30 +192,24 @@ fn arguments() -> Result<Args> {
         }
     }
     let mode = args[0].to_str().ok_or("invalid batch mode")?.to_owned();
-    let review = match (mode.as_str(), args.get(5)) {
-        (
-            "--disposable-live-batch-events"
-                | "--disposable-live-batch-recover"
-                | "--disposable-live-batch-repair-review"
-                | "--disposable-live-batch-repair-replay",
-            Some(value),
-        ) => Some(
+    let requires_review = matches!(
+        mode.as_str(),
+        "--disposable-live-batch-events"
+            | "--disposable-live-batch-recover"
+            | "--disposable-live-batch-repair-review"
+            | "--disposable-live-batch-repair-replay"
+            | "--disposable-live-batch-repair-events"
+            | "--disposable-live-batch-repair-import"
+    );
+    let review = match (requires_review, args.get(5)) {
+        (true, Some(value)) => Some(
             value
                 .to_str()
                 .ok_or("invalid batch review digest")?
                 .to_owned(),
         ),
-        (
-            "--disposable-live-batch-events"
-                | "--disposable-live-batch-recover"
-                | "--disposable-live-batch-repair-review"
-                | "--disposable-live-batch-repair-replay",
-            None,
-        )
-        | (_, Some(_)) => {
-            return Err("explicit live batch review digest required only for live mode".into())
-        }
-        _ => None,
+        (false, None) => None,
+        _ => return Err("explicit review digest required only for live modes".into()),
     };
     Ok(Args {
         mode,
@@ -291,6 +285,19 @@ async fn main() -> Result<()> {
             args.review.as_deref().ok_or("missing review")?,
         )?,
         "--disposable-live-batch-repair-replay" => live_batch::repair_replay(
+            &args.root,
+            args.scope,
+            args.review.as_deref().ok_or("missing review")?,
+        )?,
+        "--disposable-live-batch-repair-events" => {
+            live_batch::repair_events(
+                &args.root,
+                args.scope,
+                args.review.as_deref().ok_or("missing review")?,
+            )
+            .await?
+        }
+        "--disposable-live-batch-repair-import" => live_batch::repair_import(
             &args.root,
             args.scope,
             args.review.as_deref().ok_or("missing review")?,

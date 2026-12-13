@@ -88,8 +88,11 @@ pub fn recover_completed(
     let job = DatabaseChapterJob::reopen(writer, scope.key, root, workspace, now)?;
     verify_binding(&job, &intent)?;
     verify_glossary(root, &job, &scope)?;
-    let receipt = guard::read_optional(&job.workspace().join("live_outcome.json"))?
-        .ok_or("HOLD: no complete retained live response")?;
+    let receipt = match guard::read_optional(&job.workspace().join("repair_outcome.json"))? {
+        Some(receipt) => receipt,
+        None => guard::read_optional(&job.workspace().join("live_outcome.json"))?
+            .ok_or("HOLD: no complete retained live response")?,
+    };
     job.verify_completed(&receipt)?;
     Ok(Some((job, receipt)))
 }

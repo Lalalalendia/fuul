@@ -26,7 +26,7 @@ pub(super) struct Manifest {
     project: i64,
     source: i64,
     pub(super) model_id: String,
-    selected_keys: Vec<String>,
+    pub(super) selected_keys: Vec<String>,
     pub(super) workers: usize,
     request: Value,
     proxy: Value,
@@ -107,13 +107,7 @@ impl Manifest {
         if assignment.chapter_index != key.chapter {
             return Err("live batch assignment order changed".into());
         }
-        let value = json!({
-            "consent":"SEND_SELECTED_CHAPTER_TO_GEMINI_ONCE",
-            "account":key.account,"project":key.project,"source":key.source,"chapter":key.chapter,
-            "source_hash":chapter.source_hash,"xhtml_sha256":chapter.xhtml_sha256,
-            "model_id":self.model_id,"key_sha256":assignment.key_sha256,"request":self.request,
-            "proxy":self.proxy,"custom_prompt":self.custom_prompt,"glossary_context":"","glossary":[]
-        });
+        let value = self.repair_config(chapter, &assignment.key_sha256)?;
         let plan = Plan::from_batch(
             root,
             key,
@@ -122,5 +116,25 @@ impl Manifest {
             digest.to_owned(),
         )?;
         Ok((key, plan))
+    }
+
+    pub(super) fn repair_config(&self, chapter: &Chapter, selected: &str) -> Result<Value> {
+        if !self.selected_keys.iter().any(|key| key == selected) {
+            return Err("repair key was not in the original reviewed batch".into());
+        }
+        let key = ChapterIdentity {
+            account: self.account,
+            project: self.project,
+            source: self.source,
+            chapter: chapter.chapter_index,
+        };
+        let value = json!({
+            "consent":"SEND_SELECTED_CHAPTER_TO_GEMINI_ONCE",
+            "account":key.account,"project":key.project,"source":key.source,"chapter":key.chapter,
+            "source_hash":chapter.source_hash,"xhtml_sha256":chapter.xhtml_sha256,
+            "model_id":self.model_id,"key_sha256":selected,"request":self.request,
+            "proxy":self.proxy,"custom_prompt":self.custom_prompt,"glossary_context":"","glossary":[]
+        });
+        Ok(value)
     }
 }

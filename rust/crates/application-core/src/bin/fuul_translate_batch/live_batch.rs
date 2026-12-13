@@ -5,6 +5,9 @@ mod execute;
 mod manifest;
 #[path = "live_batch/recovery.rs"]
 mod recovery;
+#[path = "live_batch/repair.rs"]
+mod repair;
 
 pub(super) use execute::run;
 pub(super) use recovery::{recover, repair_replay, repair_review};
+pub(super) use repair::{repair_events, repair_import};
