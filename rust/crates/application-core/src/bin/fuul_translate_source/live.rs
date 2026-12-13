@@ -1,6 +1,8 @@
 //! Explicit live Gemini pilot, confined to a disposable profile copy.
 //! No fallback to a synthetic response and no automatic second submission.
+#[path = "live/config.rs"]
 mod config;
+#[path = "live/guard.rs"]
 mod guard;
 
 use config::ConfigFile;

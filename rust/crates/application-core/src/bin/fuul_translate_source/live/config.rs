@@ -2,9 +2,7 @@
 //! settings. Credentials stay in the original settings file, not CLI or JSONL.
 use fuul_application_core::database_translation::DatabaseChapterJob;
 use fuul_storage_core::{
-    project_store::fixture_write::ChapterIdentity,
-    rpd_ledger::key_hash,
-    Result,
+    project_store::fixture_write::ChapterIdentity, rpd_ledger::key_hash, Result,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -13,8 +11,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const PROVIDERS: &str =
-    include_str!("../../../../../../../src/full_cycle_app/resources/translation/api_providers.json");
+const PROVIDERS: &str = include_str!(
+    "../../../../../../../src/full_cycle_app/resources/translation/api_providers.json"
+);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

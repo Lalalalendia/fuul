@@ -16,6 +16,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+#[path = "fuul_translate_source/live.rs"]
 mod live;
 
 fn id(arg: &OsString) -> Result<i64> {
@@ -82,7 +83,9 @@ async fn main() -> Result<()> {
         || !(args[0] == "--disposable-translation-events"
             || args[0] == "--disposable-live-translation-events")
     {
-        return Err("expected explicit disposable translation ROOT ACCOUNT PROJECT SOURCE CHAPTER".into());
+        return Err(
+            "expected explicit disposable translation ROOT ACCOUNT PROJECT SOURCE CHAPTER".into(),
+        );
     }
     let root = Path::new(&args[1]);
     if !root.is_absolute() {
