@@ -1,10 +1,30 @@
 //! Explicit promotion of a terminal, project-bound glossary session.
 mod card_view;
 mod files;
+mod manual;
 mod mirror;
 
 pub(super) fn card_snapshot(db: &Path, project: i64, mirror: &[Value]) -> Value {
     card_view::snapshot(db, project, mirror)
+}
+
+pub(super) fn manual_pending(root: &Path) -> Result<bool> {
+    manual::pending(root)
+}
+
+pub(super) fn recover_manual(conn: &mut Connection, root: &Path) -> Result<()> {
+    manual::recover(conn, root)
+}
+
+pub(super) fn save_manual(
+    conn: &mut Connection,
+    root: &Path,
+    account: i64,
+    project: i64,
+    expected: &str,
+    changes: &[Value],
+) -> Result<()> {
+    manual::save_manual(conn, root, account, project, expected, changes)
 }
 
 use super::base::{query, ProjectStore};

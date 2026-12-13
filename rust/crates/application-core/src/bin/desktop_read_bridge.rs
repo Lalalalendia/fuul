@@ -115,7 +115,7 @@ fn execute(
             view(loader, input)
         }
         "source_edit" | "translation_edit" => write_candidate::edit_chapter(writer, loader, input),
-        "project_lifecycle" | "chapter_link" | "chapter_unlink" => {
+        "project_lifecycle" | "chapter_link" | "chapter_unlink" | "glossary_edit" => {
             write_candidate::project_control(writer, loader, input)
         }
         "poll" if loader.poll() => view(loader, input),

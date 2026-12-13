@@ -2,13 +2,13 @@
 //! The marker lock coordinates native candidates, not the frozen Python app.
 mod project_controls;
 
-use super::{desktop_read::chapter_view, ProjectStore};
+use super::{desktop_read::chapter_view, glossary_ops, ProjectStore};
 use crate::{archive, Result};
 use rusqlite::{params, TransactionBehavior};
 use std::{
     fs::{self, File, OpenOptions},
     io::Read,
-    path::Path,
+    path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -75,6 +75,7 @@ fn prepare_snapshot(root: &Path, timestamp: &str) -> Result<()> {
 /// Drop the connection before releasing the file lock (field declaration order).
 pub struct FixtureWriteSession {
     store: ProjectStore,
+    root: PathBuf,
     _lease: File,
 }
 
@@ -88,11 +89,34 @@ impl FixtureWriteSession {
         regular(&database)?;
         prepare_snapshot(&root, timestamp)?;
         // Never open a writable connection until startup checks and backup pass.
-        let store = ProjectStore::open_existing(&database)?;
+        let mut store = ProjectStore::open_existing(&database)?;
+        glossary_ops::recover_manual(&mut store.conn, &root)?;
         Ok(Self {
             store,
+            root,
             _lease: lease,
         })
+    }
+
+    pub fn edit_glossary(
+        &mut self,
+        account: i64,
+        project: i64,
+        expected: &str,
+        changes: &[serde_json::Value],
+    ) -> Result<()> {
+        glossary_ops::save_manual(
+            &mut self.store.conn,
+            &self.root,
+            account,
+            project,
+            expected,
+            changes,
+        )
+    }
+
+    pub fn writes_available(&self) -> bool {
+        matches!(glossary_ops::manual_pending(&self.root), Ok(false))
     }
 
     /// Compare the loaded revision inside the same immediate transaction.
