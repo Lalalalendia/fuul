@@ -65,3 +65,7 @@ At c602d588 seven workflows SUCCESS, including M08 Windows/Linux and combined al
 ## M10K1 readiness audit
 
 At 42d0ef5d the repository rules, signed updater transaction (including mocked promotion review), native updater, backup policy and Rust core workflows passed; native desktop and combined release were still running at audit. Previous c602d588 had all seven SUCCESS. See M10K-production-readiness.md for explicit blocking gates. Introduce a separate disabled stable-channel activation switch and negative process-level installation scope checks. No production installation or release activation.
+
+## M10K2a candidate
+
+At 8b74f072 six workflows passed; Windows M10 negative probe failed in temporary directory cleanup because Python's sqlite3 transaction context did not close its connection. Correct both explicit closes. Add a separate disposable writable profile twin preflight with fixed sibling install/data roots, cooperative marker leases, M06 verified multi-DB snapshots, WAL row acceptance and non-DB fixture preservation. No production installer or migration is introduced. See M10K-production-readiness.md; new CI pending.

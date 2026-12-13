@@ -1,0 +1,123 @@
+//! Fixed sibling roots and cooperative ownership for a disposable writable twin.
+use fuul_storage_core::Result;
+use std::fs::{self, File, Metadata, OpenOptions};
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+const INSTALL_MARKER: &[u8] = b"FUUL writable twin install v1\n";
+const DATA_MARKER: &[u8] = b"FUUL writable twin data v1\n";
+
+#[cfg(windows)]
+fn linked(meta: &Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    meta.file_attributes() & 0x400 != 0
+}
+
+#[cfg(not(windows))]
+fn linked(meta: &Metadata) -> bool {
+    meta.file_type().is_symlink()
+}
+
+fn ordinary(path: &Path) -> Result<Metadata> {
+    let meta = fs::symlink_metadata(path)?;
+    if linked(&meta) || !(meta.is_dir() || meta.is_file()) {
+        return Err("HOLD: linked or special profile path".into());
+    }
+    Ok(meta)
+}
+
+fn directory(path: &Path) -> Result<PathBuf> {
+    if !ordinary(path)?.is_dir() {
+        return Err("HOLD: expected ordinary twin directory".into());
+    }
+    Ok(path.canonicalize()?)
+}
+
+fn acquire(root: &Path, marker: &str, expected: &[u8]) -> Result<File> {
+    let path = root.join(marker);
+    let meta = ordinary(&path)?;
+    if !meta.is_file() || meta.len() != expected.len() as u64 {
+        return Err("HOLD: invalid writable twin marker".into());
+    }
+    let mut lease = OpenOptions::new().read(true).write(true).open(path)?;
+    lease
+        .try_lock()
+        .map_err(|error| format!("HOLD: writable twin lease unavailable: {error}"))?;
+    let mut bytes = Vec::new();
+    (&mut lease).take(128).read_to_end(&mut bytes)?;
+    if bytes != expected {
+        return Err("HOLD: invalid locked writable twin marker".into());
+    }
+    Ok(lease)
+}
+
+pub struct Scope {
+    pub install: PathBuf,
+    pub data: PathBuf,
+    _install: File,
+    _data: File,
+}
+
+impl Scope {
+    pub fn open(root: &Path) -> Result<Self> {
+        if !root.is_absolute() {
+            return Err("absolute disposable twin root required".into());
+        }
+        let root = directory(root)?;
+        let install = directory(&root.join("install"))?;
+        let data = directory(&root.join("data"))?;
+        if install.parent() != Some(root.as_path())
+            || data.parent() != Some(root.as_path())
+            || install == data
+        {
+            return Err("HOLD: install and data must be distinct sibling roots".into());
+        }
+        let install_lease = acquire(&install, ".fuul-writable-install", INSTALL_MARKER)?;
+        let data_lease = acquire(&data, ".fuul-writable-data", DATA_MARKER)?;
+        Ok(Self {
+            install,
+            data,
+            _install: install_lease,
+            _data: data_lease,
+        })
+    }
+
+    pub fn validate_backup_paths(&self) -> Result<()> {
+        let backups = directory(&self.data.join("db_backups"))?;
+        if backups.parent() != Some(self.data.as_path()) {
+            return Err("HOLD: redirected backups directory".into());
+        }
+        for path in [
+            self.data.join(".fuul_restore_txn"),
+            backups.join("restore_pending.json"),
+            self.data.join(".legacy_import_pending.json"),
+        ] {
+            match fs::symlink_metadata(path) {
+                Ok(_) => return Err("HOLD: pending profile recovery".into()),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+        let mut count = 0usize;
+        inspect_tree(&self.data, 0, &mut count)
+    }
+}
+
+// Bound fixture traversal and reject links before the M06 allowlist resolves
+// paths. A private cooperative twin is still the precondition.
+fn inspect_tree(root: &Path, depth: usize, count: &mut usize) -> Result<()> {
+    if depth >= 24 {
+        return Err("HOLD: profile nesting exceeds twin limit".into());
+    }
+    for entry in fs::read_dir(root)? {
+        let path = entry?.path();
+        *count += 1;
+        if *count > 4096 {
+            return Err("HOLD: profile exceeds twin entry limit".into());
+        }
+        if ordinary(&path)?.is_dir() {
+            inspect_tree(&path, depth + 1, count)?;
+        }
+    }
+    Ok(())
+}

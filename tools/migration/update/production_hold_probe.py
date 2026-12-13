@@ -2,6 +2,7 @@
 
 No real user profile, production publisher key, network or release involved.
 """
+from contextlib import closing
 import hashlib
 import os
 from pathlib import Path
@@ -30,7 +31,7 @@ def snapshot(root):
 def seed(root):
     profile = root / "fuul-native-profile"
     profile.mkdir()
-    with sqlite3.connect(profile / "projects.sqlite3") as db:
+    with closing(sqlite3.connect(profile / "projects.sqlite3")) as db, db:
         db.execute("create table retained(id integer primary key, title text)")
         db.execute("insert into retained values(1, 'preserve this record')")
     current = root / "current"
@@ -66,7 +67,7 @@ def main():
         assert snapshot(root) == before
         assert not (root / ".fuul-update").exists()
         assert not (root / ".fuul-boot-pending").exists()
-        with sqlite3.connect(root / "fuul-native-profile/projects.sqlite3") as db:
+        with closing(sqlite3.connect(root / "fuul-native-profile/projects.sqlite3")) as db:
             assert db.execute("select title from retained").fetchone()[0] == "preserve this record"
     print("PASS production entry points refuse unadmitted roots and profiles")
 
