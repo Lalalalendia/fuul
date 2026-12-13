@@ -228,10 +228,7 @@ mod tests {
     }
 }
 
-/// Validate a standalone, explicitly selected offline SQLite file. The
-/// caller must own the profile and close every writer first. This rejects
-/// even an empty sidecar; it is not an acquisition of a writer lease.
-pub fn verify_closed_database(path: &Path) -> Result<()> {
+fn no_sidecars(path: &Path) -> Result<()> {
     for suffix in ["-wal", "-shm", "-journal"] {
         let mut name = path.as_os_str().to_os_string();
         name.push(suffix);
@@ -241,8 +238,26 @@ pub fn verify_closed_database(path: &Path) -> Result<()> {
             Ok(_) => return Err("HOLD: SQLite sidecar present; close/checkpoint profile".into()),
         }
     }
-    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    Ok(())
+}
+
+/// Validate a standalone, explicitly selected offline SQLite file. The
+/// caller must own the profile and close every writer first. This rejects
+/// even an empty sidecar; it is not an acquisition of a writer lease.
+pub fn verify_closed_database(path: &Path) -> Result<()> {
+    no_sidecars(path)?;
+    // A read-only connection to a closed WAL-mode DB can leave new empty
+    // WAL/SHM sidecars. Under the exclusive offline ownership contract,
+    // a read-write handle with query_only closes and cleans them normally.
+    // No schema or row update is permitted.
+    let before = sha256_file(path)?;
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    conn.pragma_update(None, "query_only", true)?;
     quick_check(&conn)?;
     conn.close().map_err(|(_, error)| error)?;
+    no_sidecars(path)?;
+    if sha256_file(path)? != before {
+        return Err("HOLD: offline verification changed database bytes".into());
+    }
     Ok(())
 }
