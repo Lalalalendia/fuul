@@ -1,5 +1,8 @@
 //! Immutable reviewed plan and its scoped glossary checks.
-use super::{config::{self, ConfigFile}, guard};
+use super::{
+    config::{self, ConfigFile},
+    guard,
+};
 use crate::database_translation::DatabaseChapterJob;
 use fuul_storage_core::{
     project_store::{fixture_write::ChapterIdentity, ProjectGlossary},

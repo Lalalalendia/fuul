@@ -54,7 +54,12 @@ impl Plan {
             self.batch_review.as_deref(),
         )?;
         let result = lease
-            .process_primary_chapter(job.queue(), input, &mut |_| {})
+            .process_primary_chapter_checkpointed(
+                job.queue(),
+                input,
+                &job.workspace().join("primary_coverage.db"),
+                &mut |_| {},
+            )
             .await;
         job.save_checkpoint()?;
         let result = result?;

@@ -94,6 +94,35 @@ impl DatabaseChapterJob {
         name: &str,
         now: f64,
     ) -> Result<Self> {
+        let job = Self::reopen_snapshot(writer, key, root, name, now, "queue_snapshot.db")?;
+        recovery_file(&job.workspace, "translation_map.json", 2 * 1024 * 1024)?;
+        job.require_completed()?;
+        Ok(job)
+    }
+
+    pub(crate) fn reopen_coverage(
+        writer: &FixtureWriteSession,
+        key: ChapterIdentity,
+        root: &Path,
+        name: &str,
+        now: f64,
+    ) -> Result<Self> {
+        let job = Self::reopen_snapshot(writer, key, root, name, now, "primary_coverage.db")?;
+        let claim = job.queue.claim(WORKER)?.ok_or("no retained primary task")?;
+        if claim.task_id != TASK {
+            return Err("retained primary task differs".into());
+        }
+        Ok(job)
+    }
+
+    fn reopen_snapshot(
+        writer: &FixtureWriteSession,
+        key: ChapterIdentity,
+        root: &Path,
+        name: &str,
+        now: f64,
+        snapshot_name: &str,
+    ) -> Result<Self> {
         let job = name
             .strip_prefix(".fuul-translation-")
             .filter(|value| !value.is_empty() && value.len() <= 64)
@@ -111,12 +140,11 @@ impl DatabaseChapterJob {
         }
         let source = writer.translation_source(key)?;
         let epub = recovery_file(&workspace, "source.epub", 4 * 1024 * 1024)?;
-        let snapshot = recovery_file(&workspace, "queue_snapshot.db", 64 * 1024 * 1024)?;
+        let snapshot = recovery_file(&workspace, snapshot_name, 64 * 1024 * 1024)?;
         recovery_file(&workspace, "translation_quality.sqlite", 64 * 1024 * 1024)?;
-        recovery_file(&workspace, "translation_map.json", 2 * 1024 * 1024)?;
         let (chapter, xhtml, xhtml_hash) = source_epub::describe(&source);
         let queue = Queue::restore_for_epub(&snapshot, &epub, now)?;
-        let job = Self {
+        Ok(Self {
             source,
             workspace,
             epub,
@@ -125,9 +153,7 @@ impl DatabaseChapterJob {
             xhtml,
             xhtml_hash,
             queue,
-        };
-        job.require_completed()?;
-        Ok(job)
+        })
     }
 
     pub fn revision_binding(&self) -> Value {
@@ -170,28 +196,36 @@ impl DatabaseChapterJob {
             .save_for_epub(&self.workspace.join("queue_snapshot.db"), &self.epub)
     }
 
+    pub(crate) fn publication_input<'a>(
+        &'a self,
+        glossary: &'a [Value],
+        now: f64,
+    ) -> PublishChapter<'a> {
+        PublishChapter {
+            local: LocalChapter {
+                parent: TASK,
+                worker: WORKER,
+                source_hash: &self.xhtml_hash,
+                chapter_no: self.source.identity().chapter,
+                document: "",
+                glossary,
+                review_directory: &self.workspace,
+            },
+            project: &self.workspace,
+            output_directory: Path::new("translated"),
+            suffix: SUFFIX,
+            provider: Some(PROVIDER),
+            overwrite: false,
+            now,
+        }
+    }
+
     pub fn primary_input<'a>(
         &'a self,
         settings: DatabasePrimarySettings<'a>,
     ) -> PrimaryChapter<'a> {
         PrimaryChapter {
-            publication: PublishChapter {
-                local: LocalChapter {
-                    parent: TASK,
-                    worker: WORKER,
-                    source_hash: &self.xhtml_hash,
-                    chapter_no: self.source.identity().chapter,
-                    document: "",
-                    glossary: settings.glossary,
-                    review_directory: &self.workspace,
-                },
-                project: &self.workspace,
-                output_directory: Path::new("translated"),
-                suffix: SUFFIX,
-                provider: Some(PROVIDER),
-                overwrite: false,
-                now: settings.now,
-            },
+            publication: self.publication_input(settings.glossary, settings.now),
             request: settings.request,
             job: &self.job,
             custom_prompt: settings.custom_prompt,

@@ -194,7 +194,9 @@ fn arguments() -> Result<Args> {
     let mode = args[0].to_str().ok_or("invalid batch mode")?.to_owned();
     let review = match (mode.as_str(), args.get(5)) {
         (
-            "--disposable-live-batch-events" | "--disposable-live-batch-recover",
+            "--disposable-live-batch-events"
+                | "--disposable-live-batch-recover"
+                | "--disposable-live-batch-repair-review",
             Some(value),
         ) => Some(
             value
@@ -202,7 +204,12 @@ fn arguments() -> Result<Args> {
                 .ok_or("invalid batch review digest")?
                 .to_owned(),
         ),
-        ("--disposable-live-batch-events" | "--disposable-live-batch-recover", None)
+        (
+            "--disposable-live-batch-events"
+                | "--disposable-live-batch-recover"
+                | "--disposable-live-batch-repair-review",
+            None,
+        )
         | (_, Some(_)) => {
             return Err("explicit live batch review digest required only for live mode".into())
         }
@@ -272,6 +279,11 @@ async fn main() -> Result<()> {
             .await?
         }
         "--disposable-live-batch-recover" => live_batch::recover(
+            &args.root,
+            args.scope,
+            args.review.as_deref().ok_or("missing review")?,
+        )?,
+        "--disposable-live-batch-repair-review" => live_batch::repair_review(
             &args.root,
             args.scope,
             args.review.as_deref().ok_or("missing review")?,

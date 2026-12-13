@@ -1,6 +1,6 @@
 //! Recorded transport is deliberately confined to a DatabaseChapterJob,
 //! which can only be constructed by a disposable fixture writer.
-use super::{run, Sender};
+use super::{run_checkpointed, Sender};
 use crate::{
     database_translation::{DatabaseChapterJob, DatabasePrimarySettings},
     session::{KeyLease, Session},
@@ -118,7 +118,14 @@ impl DatabaseChapterJob {
             glossary: &[],
             now,
         });
-        let result = run(lease, self.queue(), input, &mut Recorded(Some(text))).await;
+        let result = run_checkpointed(
+            lease,
+            self.queue(),
+            input,
+            &mut Recorded(Some(text)),
+            Some(&self.workspace().join("primary_coverage.db")),
+        )
+        .await;
         // A non-complete result may still contain paid recovery coverage.
         self.save_checkpoint()?;
         Ok(result?)

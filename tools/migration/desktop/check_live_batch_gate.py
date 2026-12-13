@@ -145,6 +145,43 @@ def recovery_check(binary,root,ids,manifest,before,ledger):
     with closing(sqlite3.connect(ledger)) as conn:
         assert conn.execute("SELECT COUNT(*) FROM request_ledger").fetchone()==(0,)
     print("PASS retained completed response: missing/tampered outcome held, cancel, ordered local import, no credentials")
+    partial_review(binary,root,ids,sha,env,repo,after,ledger,settings)
+
+
+def partial_review(binary,root,ids,sha,env,repo,before,ledger,settings):
+    # The second, incomplete response is retained via the real primary checkpoint.
+    env={**env,"FUUL_STAGE_PARTIAL":"1"}
+    subprocess.run(["cargo","+1.100.1","test","--manifest-path",str(repo/"rust/Cargo.toml"),
+                    "--locked","-p","fuul-application-core","--lib",
+                    "desktop_live_translation::tests::stage_recorded_recovery",
+                    "--","--ignored","--exact","--nocapture"],env=env,check=True,timeout=420)
+    ledger_before=ledger.read_bytes()
+    ledger.unlink()
+    workspace=root/".fuul-translation-recovery-partial"
+    checkpoint=workspace/"primary_coverage.db"
+    original=checkpoint.read_bytes()
+    cmd=[str(binary),"--disposable-live-batch-repair-review",str(root),*map(str,ids.values()),sha]
+
+    def review(ok=True):
+        result=subprocess.run(cmd,input="",encoding="utf-8",capture_output=True,timeout=60)
+        assert (result.returncode==0)==ok,(result.stdout,result.stderr)
+        assert rows(root)==before and not ledger.exists() and not settings.exists()
+        if ok:
+            return json.loads(result.stdout.splitlines()[-1])
+        return None
+
+    result=review()
+    assert result["status"]=="LOCAL_REPAIR_REVIEW" and result["chapter_index"]==2
+    assert result["provider_starts"]==0 and result["done"]==1
+    assert result["plan"]["status"]=="DEFERRED" and result["plan"]["debt_count"]>0
+    assert result["plan"]["retained_segments"]>0 and result["plan"]["missing_atom_count"]>0
+    assert review()==result and checkpoint.read_bytes()==original
+    checkpoint.write_bytes(b"corrupt")
+    review(False)
+    checkpoint.write_bytes(original)
+    assert review()==result
+    ledger.write_bytes(ledger_before)
+    print("PASS partial retained coverage: deterministic local debt planning, corrupt snapshot held, no provider starts")
 
 
 if __name__=="__main__":

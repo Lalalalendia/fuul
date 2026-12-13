@@ -9,7 +9,7 @@ mod session_setup;
 
 pub use config::key_review;
 pub use plan::Plan;
-pub use recovery::{recover_completed, RecoveryScope};
+pub use recovery::{recover_completed, review_retained_coverage, RecoveryScope};
 
 #[cfg(test)]
 mod tests;

@@ -4,7 +4,7 @@
 mod manifest;
 #[path = "live_batch/recovery.rs"]
 mod recovery;
-pub(super) use recovery::recover;
+pub(super) use recovery::{recover, repair_review};
 
 use super::{journal::Journal, parallel};
 use fuul_application_core::{

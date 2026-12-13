@@ -1,6 +1,9 @@
 //! Import only a fully completed retained result; no Session, key or network access.
 use super::guard;
-use crate::database_translation::DatabaseChapterJob;
+use crate::{
+    chapter_primary::review_primary_coverage,
+    database_translation::DatabaseChapterJob,
+};
 use fuul_storage_core::{
     project_store::{
         fixture_write::{ChapterIdentity, FixtureWriteSession},
@@ -35,7 +38,11 @@ fn verify_intent(intent: &Value, scope: &RecoveryScope<'_>) -> Result<()> {
     Ok(())
 }
 
-fn verify_glossary(root: &Path, job: &DatabaseChapterJob, scope: &RecoveryScope<'_>) -> Result<()> {
+fn verify_glossary(
+    root: &Path,
+    job: &DatabaseChapterJob,
+    scope: &RecoveryScope<'_>,
+) -> Result<Vec<Value>> {
     let key = scope.key;
     let snapshot = ProjectGlossary::load(
         &root.join("projects.sqlite3"),
@@ -49,6 +56,16 @@ fn verify_glossary(root: &Path, job: &DatabaseChapterJob, scope: &RecoveryScope<
         .ok_or("missing retained glossary evidence")?;
     if saved != compiled.receipt {
         return Err("retained glossary context differs".into());
+    }
+    Ok(compiled.rows)
+}
+
+fn verify_binding(job: &DatabaseChapterJob, intent: &Value) -> Result<()> {
+    if intent["source_hash"] != job.source_hash()
+        || intent["xhtml_sha256"] != job.xhtml_hash()
+        || intent["database_revision"] != job.revision_binding()
+    {
+        return Err("source or target changed after original live preparation".into());
     }
     Ok(())
 }
@@ -68,15 +85,37 @@ pub fn recover_completed(
         .as_str()
         .ok_or("missing retained workspace")?;
     let job = DatabaseChapterJob::reopen(writer, scope.key, root, workspace, now)?;
-    if intent["source_hash"] != job.source_hash()
-        || intent["xhtml_sha256"] != job.xhtml_hash()
-        || intent["database_revision"] != job.revision_binding()
-    {
-        return Err("source or target changed after original live preparation".into());
-    }
+    verify_binding(&job, &intent)?;
     verify_glossary(root, &job, &scope)?;
     let receipt = guard::read_optional(&job.workspace().join("live_outcome.json"))?
         .ok_or("HOLD: no complete retained live response")?;
     job.verify_completed(&receipt)?;
     Ok(Some((job, receipt)))
+}
+
+/// Rebuild only the repair plan from retained paid coverage. No key settings,
+/// ledger reservation, quality writes or project import.
+pub fn review_retained_coverage(
+    root: &Path,
+    writer: &FixtureWriteSession,
+    scope: RecoveryScope<'_>,
+    now: f64,
+) -> Result<Value> {
+    let intent = guard::read_intent(root, scope.key)?.ok_or("no retained live intent")?;
+    verify_intent(&intent, &scope)?;
+    let workspace = intent["workspace"]
+        .as_str()
+        .ok_or("missing retained workspace")?;
+    let job = DatabaseChapterJob::reopen_coverage(writer, scope.key, root, workspace, now)?;
+    verify_binding(&job, &intent)?;
+    let glossary = verify_glossary(root, &job, &scope)?;
+    let (job_id, _, _) = job.fixture_identity();
+    review_primary_coverage(
+        job.queue(),
+        job.publication_input(&glossary, now),
+        &job.workspace().join("source.epub"),
+        job.chapter(),
+        job_id,
+    )
+    .map_err(Into::into)
 }
