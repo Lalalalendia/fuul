@@ -12,12 +12,15 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
     fs,
-    path::Path,
+    path::{Path, PathBuf},
+    sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
 
 #[path = "fuul_translate_batch/journal.rs"]
 mod journal;
+#[path = "fuul_translate_batch/parallel.rs"]
+mod parallel;
 #[path = "fuul_translate_batch/review.rs"]
 mod review;
 
@@ -30,6 +33,12 @@ struct Manifest {
     project: i64,
     source: i64,
     chapters: Vec<Value>,
+    #[serde(default = "one_worker")]
+    workers: usize,
+}
+
+fn one_worker() -> usize {
+    1
 }
 
 fn read_manifest(root: &Path, scope: [i64; 3]) -> Result<(Manifest, String)> {
@@ -50,6 +59,7 @@ fn read_manifest(root: &Path, scope: [i64; 3]) -> Result<(Manifest, String)> {
     if [manifest.account, manifest.project, manifest.source] != scope
         || manifest.chapters.is_empty()
         || manifest.chapters.len() > 32
+        || !(1..=8).contains(&manifest.workers)
     {
         return Err("invalid batch scope or chapter count".into());
     }
@@ -71,7 +81,7 @@ fn prepare_jobs(
     manifest: &Manifest,
     name: &str,
     skip: usize,
-) -> Result<Vec<DatabaseChapterJob>> {
+) -> Result<Vec<Arc<DatabaseChapterJob>>> {
     let mut jobs = Vec::with_capacity(manifest.chapters.len() - skip);
     for (index, row) in manifest.chapters.iter().enumerate().skip(skip) {
         let key = ChapterIdentity {
@@ -85,7 +95,7 @@ fn prepare_jobs(
             return Err("batch recorded response revision mismatch".into());
         }
         job.save_checkpoint()?;
-        jobs.push(job);
+        jobs.push(Arc::new(job));
     }
     Ok(jobs)
 }
@@ -119,7 +129,7 @@ async fn process_one(
 async fn execute(
     writer: &mut FixtureWriteSession,
     manifest: &Manifest,
-    jobs: &[DatabaseChapterJob],
+    jobs: &[Arc<DatabaseChapterJob>],
     now: f64,
     journal: &journal::Journal,
     mut saved: Vec<Value>,
@@ -155,8 +165,13 @@ async fn execute(
     )
 }
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<()> {
+struct Args {
+    mode: String,
+    root: PathBuf,
+    scope: [i64; 3],
+}
+
+fn arguments() -> Result<Args> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if args.len() != 5 {
         return Err("expected explicit offline batch ROOT ACCOUNT PROJECT SOURCE".into());
@@ -173,19 +188,21 @@ async fn main() -> Result<()> {
             return Err("invalid batch identity".into());
         }
     }
-    let resume = match args[0].to_str() {
-        Some("--disposable-batch-key-review") => return emit(&review::plan(&root, scope)?),
-        Some("--disposable-batch-replay") => false,
-        Some("--disposable-batch-resume") => true,
-        _ => return Err("invalid offline batch mode".into()),
-    };
-    let (manifest, digest) = read_manifest(&root, scope)?;
+    Ok(Args {
+        mode: args[0].to_str().ok_or("invalid offline batch mode")?.into(),
+        root,
+        scope,
+    })
+}
+
+async fn run_batch(root: &Path, scope: [i64; 3], resume: bool) -> Result<Value> {
+    let (manifest, digest) = read_manifest(root, scope)?;
     let time = SystemTime::now();
     let elapsed = time.duration_since(UNIX_EPOCH)?;
     let timestamp = chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339();
     let name = format!("batch-{}-{}", std::process::id(), elapsed.as_nanos());
-    let mut writer = FixtureWriteSession::open(&root, &timestamp)?;
-    let journal = journal::Journal::new(&root, scope, &digest);
+    let mut writer = FixtureWriteSession::open(root, &timestamp)?;
+    let journal = journal::Journal::new(root, scope, &digest);
     let saved = if resume {
         journal.resume(&manifest.chapters)?
     } else {
@@ -195,7 +212,19 @@ async fn main() -> Result<()> {
     if !resume {
         journal.start(manifest.chapters.len())?;
     }
-    let receipt = execute(
+    if manifest.workers > 1 {
+        return parallel::execute(
+            &mut writer,
+            &jobs,
+            &manifest.chapters,
+            manifest.workers,
+            elapsed.as_secs_f64(),
+            &journal,
+            saved,
+        )
+        .await;
+    }
+    execute(
         &mut writer,
         &manifest,
         &jobs,
@@ -203,8 +232,17 @@ async fn main() -> Result<()> {
         &journal,
         saved,
     )
-    .await?;
-    drop(jobs);
-    drop(writer);
+    .await
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<()> {
+    let args = arguments()?;
+    let receipt = match args.mode.as_str() {
+        "--disposable-batch-key-review" => review::plan(&args.root, args.scope)?,
+        "--disposable-batch-replay" => run_batch(&args.root, args.scope, false).await?,
+        "--disposable-batch-resume" => run_batch(&args.root, args.scope, true).await?,
+        _ => return Err("invalid offline batch mode".into()),
+    };
     emit(&receipt)
 }

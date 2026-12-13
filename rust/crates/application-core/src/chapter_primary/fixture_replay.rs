@@ -65,18 +65,41 @@ fn response(job: &DatabaseChapterJob, fixture: &Value) -> Result<String> {
 }
 
 impl DatabaseChapterJob {
+    /// Shared synthetic session for an isolated wave/batch. No saved keys.
+    pub fn recorded_session(&self, workers: usize) -> Result<Session> {
+        if !(1..=8).contains(&workers) {
+            return Err("invalid recorded worker count".into());
+        }
+        let keys = if workers == 1 {
+            vec!["synthetic-key".into()]
+        } else {
+            (0..workers).map(|i| format!("synthetic-batch-{i}")).collect()
+        };
+        Ok(Session::open(
+            json!({"models":{"test":{"id":"m","rpd":32,"rpm":0,"max_output_tokens":8192,"min_thinking_budget":false}}}),
+            &json!({}),
+            keys,
+            &self.workspace().join("rpd.sqlite3"),
+            Config::new(workers, 0.0),
+        )?)
+    }
+
     /// Real primary admission, recorded provider transport, durable local
     /// queue checkpoint. This is not permission to use a real Gemini key.
     pub async fn replay_fixture(&self, fixture: &Value, now: f64) -> Result<Value> {
-        let text = response(self, fixture)?;
-        let session = Session::open(
-            json!({"models":{"test":{"id":"m","rpd":4,"rpm":0,"max_output_tokens":8192,"min_thinking_budget":false}}}),
-            &json!({}),
-            vec!["synthetic-key".into()],
-            &self.workspace().join("rpd.sqlite3"),
-            Config::new(2, 0.0),
-        )?;
+        let session = self.recorded_session(1)?;
         let lease = session.lease_key()?.ok_or("no fixture key lease")?;
+        self.replay_fixture_with_lease(fixture, now, &lease).await
+    }
+
+    /// Same primary path, but the supervisor owns the exclusive key lease.
+    pub async fn replay_fixture_with_lease(
+        &self,
+        fixture: &Value,
+        now: f64,
+        lease: &KeyLease<'_>,
+    ) -> Result<Value> {
+        let text = response(self, fixture)?;
         let cancel = Cancellation::default();
         let drain = Cancellation::default();
         let settings = json!({"stream":false});
@@ -93,7 +116,7 @@ impl DatabaseChapterJob {
             glossary: &[],
             now,
         });
-        let result = run(&lease, self.queue(), input, &mut Recorded(Some(text))).await;
+        let result = run(lease, self.queue(), input, &mut Recorded(Some(text))).await;
         // A non-complete result may still contain paid recovery coverage.
         self.save_checkpoint()?;
         Ok(result?)

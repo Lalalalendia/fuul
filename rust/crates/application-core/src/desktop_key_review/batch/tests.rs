@@ -1,10 +1,17 @@
-use super::*;
+use super::{plan_batch, BatchRequest};
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet};
 
 fn request() -> BatchRequest {
     BatchRequest {
         model_id: "m".into(),
         chapters: (1..=6).collect(),
-        selected_keys: vec!["a".repeat(64), "b".repeat(64), "c".repeat(64), "d".repeat(64)],
+        selected_keys: vec![
+            "a".repeat(64),
+            "b".repeat(64),
+            "c".repeat(64),
+            "d".repeat(64),
+        ],
         max_workers: 2,
     }
 }

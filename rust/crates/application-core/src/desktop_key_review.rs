@@ -14,7 +14,7 @@ use std::{collections::HashSet, path::Path};
 
 mod batch;
 mod profile;
-pub use batch::{BatchRequest, plan_batch};
+pub use batch::{plan_batch, BatchRequest};
 pub use profile::{profile_files, verify_review_root};
 
 /// Query only. Never migrate settings, reserve quota or instantiate a client.

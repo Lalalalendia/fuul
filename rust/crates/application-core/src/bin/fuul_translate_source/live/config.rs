@@ -1,7 +1,7 @@
 //! Read only the original provider catalogue and explicitly selected copied
 //! settings. Credentials stay in the original settings file, not CLI or JSONL.
-use fuul_application_core::{database_translation::DatabaseChapterJob, desktop_key_review};
 pub(super) use fuul_application_core::desktop_key_review::{profile_files, verify_review_root};
+use fuul_application_core::{database_translation::DatabaseChapterJob, desktop_key_review};
 use fuul_storage_core::{
     project_store::{fixture_write::ChapterIdentity, ProjectGlossary},
     rpd_ledger::key_hash,
