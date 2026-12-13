@@ -17,6 +17,7 @@ public:
     void start();
     bool confirmed() const { return confirmed_; }
     bool cancelled() const { return cancelled_; }
+    QByteArray fixtureDiagnostic() const;
     void reject() override;
 
 protected:
@@ -30,7 +31,9 @@ private:
     void complete(int code,QProcess::ExitStatus exit);
     void renderTerminal();
     QProcess process_;
-    QByteArray buffer_;
+    QByteArray buffer_, errors_;
+    int exitCode_ = -1;
+    QProcess::ExitStatus exitStatus_ = QProcess::CrashExit;
     QJsonObject terminal_;
     QLabel *status_ = nullptr;
     QProgressBar *progress_ = nullptr;

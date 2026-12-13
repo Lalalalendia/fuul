@@ -37,7 +37,11 @@ CollectionDialog::CollectionDialog(const QString &program,const QStringList &arg
     process_.setProgram(program);
     process_.setArguments(arguments);
     connect(&process_,&QProcess::readyReadStandardOutput,this,&CollectionDialog::consume);
-    connect(&process_,&QProcess::readyReadStandardError,this,[this]{process_.readAllStandardError();});
+    connect(&process_,&QProcess::readyReadStandardError,this,[this]{
+        // This dialog only admits disposable, local fixture executors.
+        // Keep bounded diagnostics in memory, never display their raw text.
+        errors_=(errors_+process_.readAllStandardError()).right(8192);
+    });
     connect(&process_,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),
             this,&CollectionDialog::complete);
     connect(&process_,&QProcess::errorOccurred,this,[this](QProcess::ProcessError error){
@@ -125,6 +129,9 @@ void CollectionDialog::complete(int code,QProcess::ExitStatus exit) {
     if (finished_) return;
     consume();
     finished_=true;
+    exitCode_=code;
+    exitStatus_=exit;
+    errors_=(errors_+process_.readAllStandardError()).right(8192);
     const auto inserted=terminal_["inserted"];
     const auto preserved=terminal_["preserved"];
     const auto unavailable=terminal_["unavailable"];
@@ -147,4 +154,16 @@ void CollectionDialog::renderTerminal() {
         .arg(terminal_["inserted"].toArray().size()).arg(terminal_["preserved"].toArray().size())
         .arg(terminal_["unavailable"].toArray().size()));
     else status_->setText("HOLD: завершение не подтверждено; повторный запуск заблокирован");
+}
+
+QByteArray CollectionDialog::fixtureDiagnostic() const {
+    // Only the explicit disposable test driver exports this evidence.
+    const QJsonObject state{{"state",static_cast<int>(process_.state())},
+        {"exit_code",exitCode_},{"exit_status",static_cast<int>(exitStatus_)},
+        {"last",last_},{"total",total_},{"stop_requested",stopRequested_},
+        {"stop_sent",stopSent_},{"commit_admitted",commitAdmitted_},
+        {"finished",finished_},{"faulted",faulted_},{"confirmed",confirmed_},
+        {"status",status_->text()},{"terminal",terminal_}};
+    return QJsonDocument(state).toJson(QJsonDocument::Indented)+
+        "\ncollector stderr (bounded):\n"+errors_;
 }

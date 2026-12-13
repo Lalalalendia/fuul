@@ -28,15 +28,20 @@ def exercise(args, root, origin):
     ids = make_database(root, db, origin)
     (root / ".fuul-test-profile").write_bytes(b"disposable\n")
     before = old_rows(db)
-    env = {**os.environ, "FULL_CYCLE_DATA_DIR": str(root),
-           "HOME": str(root / "home"), "USERPROFILE": str(root / "home")}
+    # The application reads only the explicit disposable database and the
+    # browser worker owns a fresh tempdir profile. Preserve the runner's
+    # installed browser/Playwright cache environment, especially on Windows.
+    env = {**os.environ, "FULL_CYCLE_DATA_DIR": str(root)}
     if os.name != "nt":
         env["QT_QPA_PLATFORM"] = "offscreen"
     command = [str(args.gui), "--backend", str(args.desktop_bridge), "--database", str(db),
                "--collection-executor", str(args.collector), "--collection-worker", str(args.worker),
                "--collection-origin", origin, "--collection-test", str(args.output)]
     result = subprocess.run(command, env=env, capture_output=True, timeout=300)
-    assert result.returncode == 0, (result.returncode, result.stdout[-8000:], result.stderr[-8000:])
+    diagnostic = args.output / "collection-failure.txt"
+    assert result.returncode == 0, (result.returncode, result.stdout[-8000:], result.stderr[-8000:],
+                                    diagnostic.read_text(encoding="utf-8", errors="replace")
+                                    if diagnostic.is_file() else "no GUI diagnostic")
     assert "PASS real Qt collection start, cooperative cancel, confirmed commit and refreshed TOC" in (
         args.output / "result.txt").read_text(encoding="utf-8")
     assert old_rows(db) == before

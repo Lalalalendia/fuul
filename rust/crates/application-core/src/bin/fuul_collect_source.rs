@@ -41,8 +41,7 @@ fn acknowledge(stage: &str, done: usize, total: usize) -> std::result::Result<bo
     }
 }
 
-fn main() -> Result<()> {
-    let args: Vec<_> = env::args_os().skip(1).collect();
+fn validate_args(args: &[OsString]) -> Result<()> {
     if args.len() < 9
         || args.len() > 17
         || !(args[0] == "--disposable-collection" || args[0] == "--disposable-collection-events")
@@ -54,6 +53,14 @@ fn main() -> Result<()> {
     if !root.is_absolute() || !binary.is_absolute() {
         return Err("absolute fixture root and browser worker required".into());
     }
+    Ok(())
+}
+
+fn main() -> Result<()> {
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    validate_args(&args)?;
+    let root = Path::new(&args[1]);
+    let binary = Path::new(&args[2]);
     let layout = SourceLayout::from_name(string(&args[7])?).ok_or("unknown fixture layout")?;
     let chapters = args[8..]
         .iter()
@@ -71,7 +78,13 @@ fn main() -> Result<()> {
     let events = args[0] == "--disposable-collection-events";
     let origin = string(&args[3])?;
     let mut receipt = if events {
-        collect_guarded_fixture_source_controlled(&mut writer, binary, origin, request, acknowledge)?
+        collect_guarded_fixture_source_controlled(
+            &mut writer,
+            binary,
+            origin,
+            request,
+            acknowledge,
+        )?
     } else {
         collect_guarded_fixture_source(&mut writer, binary, origin, request)?
     };

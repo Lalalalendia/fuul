@@ -1,5 +1,6 @@
 #include "window.h"
 #include "project_card.h"
+#include "collection_dialog.h"
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -18,23 +19,34 @@ bool exercise(Window &window,ProjectCard *card,const QString &output,bool cancel
     auto *button=card->findChild<QPushButton*>("card_collect_source");
     if (!button || !button->isEnabled()) return false;
     QTest::mouseClick(button,Qt::LeftButton);
-    auto *job=window.findChild<QDialog*>("collection_job");
-    if (!job || !job->isVisible() || window.collectionIdle()) return false;
+    auto *job=static_cast<CollectionDialog*>(window.findChild<QDialog*>("collection_job"));
+    auto failure=[&](const char *stage) {
+        QFile file(QDir(output).filePath("collection-failure.txt"));
+        if (file.open(QIODevice::WriteOnly)) {
+            file.write(stage);
+            file.write("\n");
+            if (job) file.write(job->fixtureDiagnostic());
+        }
+        if (job) job->grab().save(QDir(output).filePath("collection-failure.png"));
+        return false;
+    };
+    if (!job || !job->isVisible() || window.collectionIdle()) return failure("job-admission");
     auto *stop=job->findChild<QPushButton*>("collection_stop");
     auto *close=job->findChild<QPushButton*>("collection_close");
     auto *progress=job->findChild<QProgressBar*>("collection_progress");
     auto *status=job->findChild<QLabel*>("collection_status");
-    if (!stop || !close || !progress || !status || close->isEnabled()) return false;
+    if (!stop || !close || !progress || !status || close->isEnabled()) return failure("controls");
     if (cancel) {
-        if (!await([&]{return progress->value()>=1 && stop->isEnabled();},60000)) return false;
+        if (!await([&]{return (progress->value()>=1 && stop->isEnabled()) || close->isEnabled();},60000)
+            || close->isEnabled()) return failure("first-capture");
         QTest::mouseClick(stop,Qt::LeftButton);
-        if (stop->isEnabled() || close->isEnabled() || window.collectionIdle()) return false;
+        if (stop->isEnabled() || close->isEnabled() || window.collectionIdle()) return failure("stop-click");
     }
-    if (!await([&]{return close->isEnabled();},120000)) return false;
+    if (!await([&]{return close->isEnabled();},120000)) return failure("terminal-timeout");
     const auto expected=cancel?"Отменено: браузер закрыт, главы не записаны":
         "Готово: добавлено 2, сохранено прежних 1, недоступно 6";
     if (status->text()!=expected || !job->grab().save(QDir(output).filePath(cancel?"cancelled.png":"completed.png")))
-        return false;
+        return failure("terminal-result");
     QTest::mouseClick(close,Qt::LeftButton);
     return await([&]{return window.collectionIdle() && !window.findChild<QDialog*>("collection_job")
         && card->loaded() && card->sourceLoaded();});
