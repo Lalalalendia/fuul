@@ -22,9 +22,9 @@ pub(super) struct Plan {
 }
 
 impl Plan {
-    pub(super) fn load(root: &Path, key: ChapterIdentity) -> Result<Self> {
+    pub(super) fn load(root: &Path, key: ChapterIdentity, expected: Option<&str>) -> Result<Self> {
         let root = root.canonicalize()?;
-        let config = ConfigFile::load(&root, key)?;
+        let config = ConfigFile::load(&root, key, expected)?;
         guard::absent(&root, key)?;
         Ok(Self { root, key, config })
     }

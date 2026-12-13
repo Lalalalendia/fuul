@@ -24,8 +24,10 @@ public:
     bool configureUpdateEntry(const QString &backend);
     bool configureCollection(const QString &collector, const QString &worker, const QString &origin);
     bool collectionAvailable(const QJsonObject &source) const;
-    bool configureTranslation(const QString &executor);
-    bool translationAvailable(const QJsonObject &chapter) const;
+    bool configureTranslation(const QString &executor,bool live=false);
+    bool translationAvailable(const QJsonObject &chapter,qint64 account,qint64 project) const;
+    bool approveTranslation(const QJsonObject &chapter,qint64 account,qint64 project,QWidget *parent);
+    bool liveTranslationPilot() const { return !livePlan_.isEmpty(); }
     bool startTranslation(const QJsonObject &chapter,qint64 account,qint64 project,
                           std::function<void(bool,bool)> done);
     bool collectionIdle() const { return !collectionActive_ && !collectionUncertain_; }
@@ -93,6 +95,9 @@ private:
     bool fixtureWritable_ = false;
     QString collector_, collectionWorker_, collectionOrigin_, translator_;
     qint64 replayChapter_ = 0;
+    QJsonObject livePlan_;
+    QString liveReviewHash_;
+    bool liveApproved_ = false;
     QPointer<CollectionDialog> collectionJob_;
     bool collectionActive_ = false, collectionUncertain_ = false;
     std::function<void(bool)> sourceEditDone_;

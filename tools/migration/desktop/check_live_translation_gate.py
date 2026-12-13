@@ -56,6 +56,17 @@ def main():
         write({**config,"account":scope["account"]+1000})
         run(cmd,"",False)
         write(config)
+        reviewed=cmd.copy()
+        reviewed[1]="--disposable-live-reviewed-translation-events"
+        approved=hashlib.sha256(path.read_bytes()).hexdigest()
+        run(reviewed,"",False)  # missing review digest
+        run(reviewed+["0"*64],"",False)
+        write({**config,"custom_prompt":"Changed after review."})
+        stale=run(reviewed+[approved],"",False)
+        assert "live pilot review changed" in stale.stderr
+        write(config)
+        checked=run(reviewed+[approved],"cancel\n",True)
+        assert json.loads(checked.stdout.splitlines()[-1])["status"]=="CANCELLED"
         cancelled=run(cmd,"cancel\n",True)
         terminal=json.loads(cancelled.stdout.splitlines()[-1])
         assert terminal["status"]=="CANCELLED" and terminal["provider_mode"]=="live"

@@ -42,6 +42,7 @@ private:
     QPushButton *stop_ = nullptr, *close_ = nullptr;
     int total_, last_ = -1;
     const qint64 translationChapter_;
+    const bool liveTranslation_;
     bool stopRequested_ = false, stopSent_ = false, commitAdmitted_ = false;
     bool faulted_ = false, finished_ = false, confirmed_ = false, cancelled_ = false;
 };

@@ -79,10 +79,13 @@ enum Mode {
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    if args.len() != 6
-        || !(args[0] == "--disposable-translation-events"
-            || args[0] == "--disposable-live-translation-events")
-    {
+    let reviewed = args.first().is_some_and(|arg| {
+        arg == "--disposable-live-reviewed-translation-events"
+    });
+    let standard = args.len() == 6
+        && (args[0] == "--disposable-translation-events"
+            || args[0] == "--disposable-live-translation-events");
+    if !standard && !(reviewed && args.len() == 7) {
         return Err(
             "expected explicit disposable translation ROOT ACCOUNT PROJECT SOURCE CHAPTER".into(),
         );
@@ -102,8 +105,13 @@ async fn main() -> Result<()> {
     let timestamp = chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339();
     let name = format!("qt-{}-{}", std::process::id(), elapsed.as_nanos());
     let mut writer = FixtureWriteSession::open(root, &timestamp)?;
-    let mode = if args[0] == "--disposable-live-translation-events" {
-        Mode::Live(Box::new(live::Plan::load(root, key)?))
+    let mode = if reviewed || args[0] == "--disposable-live-translation-events" {
+        let expected = if reviewed {
+            Some(args[6].to_str().ok_or("invalid live review digest")?)
+        } else {
+            None
+        };
+        Mode::Live(Box::new(live::Plan::load(root, key, expected)?))
     } else {
         Mode::Replay(fixture(root)?)
     };

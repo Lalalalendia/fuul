@@ -10,9 +10,11 @@
 
 CollectionDialog::CollectionDialog(const QString &program,const QStringList &arguments,
                                    int total,QWidget *parent,qint64 translationChapter)
-    : QDialog(parent),total_(total),translationChapter_(translationChapter) {
+    : QDialog(parent),total_(total),translationChapter_(translationChapter),
+      liveTranslation_(arguments.value(0)=="--disposable-live-reviewed-translation-events") {
     setObjectName(translationChapter_?"translation_job":"collection_job");
-    setWindowTitle(translationChapter_?"Перевод главы — записанный ответ":"Сбор глав — испытательный профиль");
+    setWindowTitle(translationChapter_?(liveTranslation_?"Перевод главы — Gemini, испытание":
+        "Перевод главы — записанный ответ"):"Сбор глав — испытательный профиль");
     setModal(true);
     setMinimumWidth(440);
     auto *layout=new QVBoxLayout(this);
@@ -41,7 +43,8 @@ CollectionDialog::CollectionDialog(const QString &program,const QStringList &arg
     connect(&process_,&QProcess::readyReadStandardError,this,[this]{
         // This dialog only admits disposable, local fixture executors.
         // Keep bounded diagnostics in memory, never display their raw text.
-        errors_=(errors_+process_.readAllStandardError()).right(8192);
+        const auto bytes=process_.readAllStandardError();
+        if (!liveTranslation_) errors_=(errors_+bytes).right(8192);
     });
     connect(&process_,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),
             this,&CollectionDialog::complete);
@@ -153,7 +156,8 @@ void CollectionDialog::complete(int code,QProcess::ExitStatus exit) {
 
 bool CollectionDialog::translationReceipt(bool receipt) {
     const bool owned=receipt && terminal_["job_kind"]=="translation" &&
-        terminal_["chapter_index"].toInteger()==translationChapter_;
+        terminal_["chapter_index"].toInteger()==translationChapter_ &&
+        (liveTranslation_?terminal_["provider_mode"]=="live":terminal_.value("provider_mode").isUndefined());
     cancelled_=owned && stopSent_ && !commitAdmitted_ &&
         terminal_["status"]=="CANCELLED" && terminal_["cancelled"]==QJsonValue(true);
     return cancelled_ || (owned && commitAdmitted_ && !stopSent_ &&

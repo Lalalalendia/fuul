@@ -10,7 +10,8 @@ void ProjectCard::translateSelected() {
     if (rows.size()!=1 || rows.front().row()<0 || rows.front().row()>=chapterRows_.size()) return;
     const auto chapter=chapterRows_[rows.front().row()].toObject();
     const auto source=chapter["project_source_id"].toInteger();
-    if (source<=0 || source!=selectedSource() || !window->translationAvailable(chapter)) return;
+    if (source<=0 || source!=selectedSource() || !window->translationAvailable(chapter,account_,project_)) return;
+    if (!window->approveTranslation(chapter,account_,project_,this)) return;
     const auto finish=[self=QPointer<ProjectCard>(this),source](bool confirmed,bool cancelled) {
         if (!self) return;
         self->controlPending_=false;

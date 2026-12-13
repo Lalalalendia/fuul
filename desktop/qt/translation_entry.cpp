@@ -3,9 +3,13 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
+#include <QJsonArray>
+#include <QCryptographicHash>
+#include <QMessageBox>
+#include <QRegularExpression>
 #include <utility>
 
-bool Window::configureTranslation(const QString &executor) {
+bool Window::configureTranslation(const QString &executor,bool live) {
     if (fixtureMode_ || !collectionIdle() || !translator_.isEmpty()) return false;
     const QFileInfo program(executor),database(backend_.arguments().front());
     const auto root=database.dir();
@@ -18,34 +22,81 @@ bool Window::configureTranslation(const QString &executor) {
     QFile lease(marker.absoluteFilePath());
     if (!marker.isFile() || marker.isSymLink() || !lease.open(QIODevice::ReadOnly) ||
         lease.read(32)!="disposable\n") return false;
-    const QFileInfo replay(root.filePath(".fuul-translation-replay.json"));
-    QFile file(replay.absoluteFilePath());
-    if (!replay.isFile() || replay.isSymLink() || replay.size()>1024*1024 || !file.open(QIODevice::ReadOnly))
+    const QFileInfo plan(root.filePath(live?".fuul-translation-live.json":".fuul-translation-replay.json"));
+    QFile file(plan.absoluteFilePath());
+    if (!plan.isFile() || plan.isSymLink() || plan.size()>1024*1024 || !file.open(QIODevice::ReadOnly))
         return false;
-    const auto document=QJsonDocument::fromJson(file.read(1024*1024+1));
-    const auto chapter=document.object()["chapter_index"].toInteger();
-    if (chapter<=0 || !document.isObject()) return false;
+    const auto bytes=file.read(1024*1024+1);
+    if (bytes.size()>1024*1024) return false;
+    const auto document=QJsonDocument::fromJson(bytes);
+    if (!document.isObject()) return false;
+    const auto data=document.object();
+    const auto chapter=data[live?"chapter":"chapter_index"].toInteger();
+    if (chapter<=0) return false;
+    if (live) {
+        const QRegularExpression digest("^[0-9a-f]{64}$");
+        if (data["consent"]!="SEND_SELECTED_CHAPTER_TO_GEMINI_ONCE"
+            || data["account"].toInteger()<=0 || data["project"].toInteger()<=0
+            || data["source"].toInteger()<=0 || data["model_id"].toString().isEmpty()
+            || !digest.match(data["key_sha256"].toString()).hasMatch()
+            || !digest.match(data["source_hash"].toString()).hasMatch()
+            || !digest.match(data["xhtml_sha256"].toString()).hasMatch()) return false;
+        livePlan_=data;
+        liveReviewHash_=QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex());
+    }
     translator_=canonical;
     replayChapter_=chapter;
     return true;
 }
 
-bool Window::translationAvailable(const QJsonObject &chapter) const {
-    return !translator_.isEmpty() && collectionIdle() && loaded() && !fixtureMode_
+bool Window::translationAvailable(const QJsonObject &chapter,qint64 account,qint64 project) const {
+    const bool scope=livePlan_.isEmpty() || (livePlan_["account"].toInteger()==account
+        && livePlan_["project"].toInteger()==project
+        && livePlan_["source"].toInteger()==chapter["project_source_id"].toInteger());
+    return scope && !translator_.isEmpty() && collectionIdle() && loaded() && !fixtureMode_
         && chapter["chapter_index"].toInteger()==replayChapter_
         && chapter["project_source_id"].toInteger()>0 && chapter["parse_status"]=="saved"
         && chapter["working_text_len"].toInteger()>0 && chapter["translated_text_len"].toInteger()==0
         && chapter["publish_status"].toString().isEmpty();
 }
 
+bool Window::approveTranslation(const QJsonObject &chapter,qint64 account,qint64 project,QWidget *parent) {
+    liveApproved_=false;
+    if (!translationAvailable(chapter,account,project)) return false;
+    if (livePlan_.isEmpty()) return true;
+    const auto key=livePlan_["key_sha256"].toString().right(8);
+    const auto request=QString::fromUtf8(QJsonDocument(livePlan_["request"].toObject()).toJson(QJsonDocument::Compact));
+    const auto summary=QString("Будет отправлена одна выбранная глава в Gemini. Возможен расход квоты.\n"
+        "Испытательная копия профиля; повтор неопределённого запроса запрещён.\n\n"
+        "Аккаунт: %1; проект: %2; источник: %3; глава: %4\n"
+        "Модель: %5\nКлюч (суффикс SHA-256): %6\nНастройки: %7\nПрокси: %8\n"
+        "Записей глоссария: %9\n\nПодтвердить отправку?")
+        .arg(account).arg(project).arg(livePlan_["source"].toInteger()).arg(replayChapter_)
+        .arg(livePlan_["model_id"].toString(),key,request)
+        .arg(livePlan_["proxy"].toObject()["enabled"].toBool()?"включён":"выключен")
+        .arg(livePlan_["glossary"].toArray().size());
+    QMessageBox review(QMessageBox::Question,"Gemini — подтверждение испытания",summary,
+                       QMessageBox::Yes|QMessageBox::No,parent);
+    review.setTextFormat(Qt::PlainText);
+    review.setDetailedText(livePlan_["custom_prompt"].toString());
+    review.setDefaultButton(QMessageBox::No);
+    review.setEscapeButton(QMessageBox::No);
+    liveApproved_=review.exec()==QMessageBox::Yes;
+    return liveApproved_;
+}
+
 bool Window::startTranslation(const QJsonObject &chapter,qint64 account,qint64 project,
                                std::function<void(bool,bool)> done) {
-    if (!translationAvailable(chapter) || account<=0 || project<=0 || !done) return false;
+    const bool approved=std::exchange(liveApproved_,false);
+    const bool live=!livePlan_.isEmpty();
+    if ((live && !approved) || !translationAvailable(chapter,account,project) || account<=0 || project<=0 || !done)
+        return false;
     const auto owners=accounts_->selectionModel()->selectedRows(0);
     if (owners.size()!=1 || owners.front().data(Qt::UserRole).toLongLong()!=account) return false;
     const auto index=chapter["chapter_index"].toInteger();
-    const QStringList args{"--disposable-translation-events",
+    QStringList args{live?"--disposable-live-reviewed-translation-events":"--disposable-translation-events",
         QFileInfo(backend_.arguments().front()).dir().absolutePath(),QString::number(account),
         QString::number(project),QString::number(chapter["project_source_id"].toInteger()),QString::number(index)};
+    if (live) args<<liveReviewHash_;
     return startOwnedJob(translator_,args,1,index,std::move(done));
 }

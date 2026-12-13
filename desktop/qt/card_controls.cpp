@@ -42,10 +42,11 @@ void ProjectCard::updateControls() {
     const int chapterRow=selectedRows.size()==1?selectedRows.front().row():-1;
     const bool canTranslate=window && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
         && chapterRow>=0 && chapterRow<chapterRows_.size()
-        && window->translationAvailable(chapterRows_[chapterRow].toObject());
+        && window->translationAvailable(chapterRows_[chapterRow].toObject(),account_,project_);
     translate_->setEnabled(canTranslate);
-    translate_->setToolTip(canTranslate?"Испытание одной главы на записанном ответе, без Gemini API":
-                            "Рабочий перевод пока не допущен");
+    translate_->setToolTip(canTranslate?(window->liveTranslationPilot()?
+        "Gemini: испытание одной главы с явным подтверждением":"Испытание одной главы на записанном ответе, без Gemini API"):
+        "Рабочий перевод пока не допущен");
     preview_->setEnabled(loaded_ && sourceLoaded_ && !failed_ && !controlPending_
         && selectedSource()>0 && account_>0 && selected>0 && selected<=256);
     preview_->setToolTip("Только локальный план для явно выбранных глав; без отправки на Rulate");

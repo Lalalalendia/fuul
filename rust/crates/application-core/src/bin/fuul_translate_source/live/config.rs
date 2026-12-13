@@ -6,6 +6,7 @@ use fuul_storage_core::{
 };
 use serde::Deserialize;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -42,12 +43,20 @@ fn ordinary(path: &Path) -> Result<fs::Metadata> {
     Ok(meta)
 }
 
-fn read(path: &Path, max: u64) -> Result<Value> {
+fn read_bytes(path: &Path, max: u64) -> Result<Vec<u8>> {
     let meta = ordinary(path)?;
     if !meta.is_file() || meta.len() > max {
         return Err("invalid or oversized live pilot file".into());
     }
-    serde_json::from_slice(&fs::read(path)?).map_err(|_| "invalid live pilot JSON".into())
+    let bytes = fs::read(path)?;
+    if bytes.len() as u64 > max {
+        return Err("oversized live pilot file".into());
+    }
+    Ok(bytes)
+}
+
+fn read(path: &Path, max: u64) -> Result<Value> {
+    serde_json::from_slice(&read_bytes(path, max)?).map_err(|_| "invalid live pilot JSON".into())
 }
 
 fn digest(value: &str) -> bool {
@@ -55,10 +64,15 @@ fn digest(value: &str) -> bool {
 }
 
 impl ConfigFile {
-    pub(super) fn load(root: &Path, key: ChapterIdentity) -> Result<Self> {
-        let value = read(&root.join(".fuul-translation-live.json"), 1024 * 1024)?;
+    pub(super) fn load(root: &Path, key: ChapterIdentity, expected: Option<&str>) -> Result<Self> {
+        let bytes = read_bytes(&root.join(".fuul-translation-live.json"), 1024 * 1024)?;
+        if let Some(expected) = expected {
+            if !digest(expected) || format!("{:x}", Sha256::digest(&bytes)) != expected {
+                return Err("live pilot review changed".into());
+            }
+        }
         let config: Self =
-            serde_json::from_value(value).map_err(|_| "invalid live pilot configuration")?;
+            serde_json::from_slice(&bytes).map_err(|_| "invalid live pilot configuration")?;
         config.validate(key)?;
         config.provider()?;
         Ok(config)

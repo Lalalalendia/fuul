@@ -19,6 +19,7 @@ int main(int argc, char **argv) {
     parser.addOption({"collection-origin", "Exact loopback fixture origin", "origin"});
     parser.addOption({"collection-test", "Exercise real disposable Qt collection", "output"});
     parser.addOption({"translation-executor", "Absolute disposable recorded translation executor", "path"});
+    parser.addOption({"translation-live-pilot", "Explicit Gemini pilot on a disposable copy with reviewed admission"});
     parser.addOption({"translation-job-test", "Exercise real Qt recorded translation", "output"});
     parser.addOption({"publication-reference-test", "Exercise query-only publication review", "output"});
     parser.addOption({"update-backend", "Explicit absolute local updater candidate bridge", "path"});
@@ -58,13 +59,15 @@ int main(int argc, char **argv) {
     const bool translation=parser.isSet("translation-executor");
     if (translation && (parser.isSet("fixture-write") || parser.isSet("update-backend") ||
         parser.isSet("update-health-probe"))) return 2;
+    const bool livePilot=parser.isSet("translation-live-pilot");
+    if (livePilot && (!translation || collection || parser.isSet("translation-job-test"))) return 2;
     if (parser.isSet("translation-job-test") && (!translation || collection)) return 2;
     if (parser.isSet("publication-reference-test") && (collection || translation || parser.isSet("fixture-write")
         || parser.isSet("update-backend") || parser.isSet("update-health-probe"))) return 2;
     Window window(backend.canonicalFilePath(), db.canonicalFilePath(), parser.isSet("fixture-write"));
     if (collection && !window.configureCollection(parser.value("collection-executor"),
         parser.value("collection-worker"), parser.value("collection-origin"))) return 2;
-    if (translation && !window.configureTranslation(parser.value("translation-executor"))) return 2;
+    if (translation && !window.configureTranslation(parser.value("translation-executor"),livePilot)) return 2;
     if (parser.isSet("update-backend")) {
         const QFileInfo updater(parser.value("update-backend"));
         if (parser.isSet("fixture-write") || !updater.isAbsolute() || !updater.isFile()
