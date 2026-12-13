@@ -206,14 +206,18 @@ impl CandidateWorker {
         layout: SourceLayout,
         chapters: &[u32],
         url: &str,
-    ) -> Result<CapturedBatch> {
+        progress: &mut impl FnMut(&str, usize, usize) -> Result<bool>,
+    ) -> Result<Option<CapturedBatch>> {
         fixture_indexes(chapters)?;
+        if !progress("capture", 0, chapters.len())? {
+            return Ok(None);
+        }
         let mut batch = CapturedBatch {
             items: Vec::new(),
             ready: Vec::new(),
             unavailable: Vec::new(),
         };
-        for chapter in chapters {
+        for (index, chapter) in chapters.iter().enumerate() {
             match self.read_fixture_chapter(layout, *chapter)? {
                 ChapterRead::Ready(page) => {
                     batch.ready.push(i64::from(*chapter));
@@ -226,8 +230,11 @@ impl CandidateWorker {
                 }
                 ChapterRead::Unavailable { .. } => batch.unavailable.push(*chapter),
             }
+            if !progress("capture", index + 1, chapters.len())? {
+                return Ok(None);
+            }
         }
-        Ok(batch)
+        Ok(Some(batch))
     }
 
     /// Retained low-level fixture adapter for the existing compatibility probe.
@@ -247,7 +254,9 @@ impl CandidateWorker {
         {
             return Err("source fixture binding changed".into());
         }
-        let batch = self.capture_fixture(layout, chapters, &url)?;
+        let batch = self
+            .capture_fixture(layout, chapters, &url, &mut |_, _, _| Ok(true))?
+            .ok_or("unexpected cancellation in uninterruptible fixture probe")?;
         let inserted = store
             .append_missing_source_chapters(source, &url, &domain, &batch.items)
             .map_err(|e| e.to_string())?;
@@ -264,6 +273,19 @@ pub fn collect_guarded_fixture_source(
     origin: &str,
     request: FixtureCollectionRequest<'_>,
 ) -> Result<Value> {
+    collect_guarded_fixture_source_controlled(writer, binary, origin, request, |_, _, _| Ok(true))
+}
+
+/// The owner acknowledges each bounded capture boundary and the final
+/// commit boundary. Returning false cancels the entire append, but the
+/// worker must still acknowledge close and exit successfully.
+pub fn collect_guarded_fixture_source_controlled(
+    writer: &mut FixtureWriteSession,
+    binary: &Path,
+    origin: &str,
+    request: FixtureCollectionRequest<'_>,
+    mut progress: impl FnMut(&str, usize, usize) -> Result<bool>,
+) -> Result<Value> {
     wire::validate_origin(origin)?;
     let last = fixture_indexes(request.chapters)?;
     let scope = (request.account, request.project);
@@ -272,8 +294,15 @@ pub fn collect_guarded_fixture_source(
         .collection_binding(scope, request.source, &url, &domain, i64::from(last))
         .map_err(|e| e.to_string())?;
     let mut client = CandidateWorker::launch(binary, origin)?;
-    let batch = client.capture_fixture(request.layout, request.chapters, &url)?;
+    let batch = client.capture_fixture(request.layout, request.chapters, &url, &mut progress)?;
     client.close()?;
+    let Some(batch) = batch else {
+        return Ok(json!({"cancelled":true,"inserted":[]}));
+    };
+    let total = request.chapters.len();
+    if !progress("commit", total, total)? {
+        return Ok(json!({"cancelled":true,"inserted":[]}));
+    }
     let inserted = writer
         .append_collected_source(scope, request.source, &url, &domain, &batch.items)
         .map_err(|e| e.to_string())?;

@@ -102,6 +102,7 @@ void ProjectCard::build() {
     connect(lifecycle_, &QComboBox::activated, this, &ProjectCard::changeLifecycle);
     connect(link_, &QPushButton::clicked, this, [this] { changeLinks(true); });
     connect(unlink_, &QPushButton::clicked, this, [this] { changeLinks(false); });
+    connect(collect_, &QPushButton::clicked, this, &ProjectCard::collectText);
 }
 
 QWidget *ProjectCard::buildOverview() {
@@ -226,7 +227,10 @@ QWidget *ProjectCard::buildSource() {
         toc_->clearSelection();
         toc_->setRangeSelected(QTableWidgetSelectionRange(row, 0, toc_->rowCount()-1, toc_->columnCount()-1), true);
     });
-    for (const QString &title : QStringList{"Собрать текст", "Ручной текст", "Стоп (текст)"}) pending(parse, title);
+    collect_ = pending(parse, "Собрать текст");
+    collect_->setObjectName("card_collect_source");
+    pending(parse, "Ручной текст");
+    pending(parse, "Стоп (текст)");
     layout->addLayout(parse);
     auto *translate = new QHBoxLayout;
     translate->addWidget(new QLabel("Перевод:"));

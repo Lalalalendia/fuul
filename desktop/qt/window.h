@@ -4,6 +4,7 @@
 #include <QLabel>
 #include <QMainWindow>
 #include <QProcess>
+#include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QStandardItemModel>
@@ -13,11 +14,19 @@
 #include <QHash>
 #include <functional>
 
+class CollectionDialog;
+class QCloseEvent;
+
 class Window final : public QMainWindow {
 public:
     Window(const QString &backend, const QString &database, bool fixtureMode = false);
     ~Window() override;
     bool configureUpdateEntry(const QString &backend);
+    bool configureCollection(const QString &collector, const QString &worker, const QString &origin);
+    bool collectionAvailable(const QJsonObject &source) const;
+    bool collectionIdle() const { return !collectionActive_ && !collectionUncertain_; }
+    bool startCollection(const QJsonObject &source, qint64 account, qint64 project,
+                         const QList<qint64> &indexes, std::function<void(bool,bool)> done);
     bool shutdownReaderForHealth();
     void restrictSupervisedSession();
     bool loaded() const { return ready_ && !busy_ && !failed_; }
@@ -28,6 +37,9 @@ public:
                         const QString &revision, const QString &text, std::function<void(bool)> done);
     bool saveTranslation(qint64 account, qint64 project, qint64 source, qint64 chapter,
                          const QString &revision, const QString &html, std::function<void(bool)> done);
+
+protected:
+    void closeEvent(QCloseEvent *event) override;
 
 private:
     bool submitFixtureWrite(QJsonObject request, std::function<void(bool)> done);
@@ -73,6 +85,9 @@ private:
     bool failed_ = false;
     bool fixtureMode_ = false;
     bool fixtureWritable_ = false;
+    QString collector_, collectionWorker_, collectionOrigin_;
+    QPointer<CollectionDialog> collectionJob_;
+    bool collectionActive_ = false, collectionUncertain_ = false;
     std::function<void(bool)> sourceEditDone_;
     QJsonObject sourceEditRequest_;
 };
@@ -83,3 +98,5 @@ int runIntegratedUpdateTest(Window &window, const QString &output);
 
 bool validateUpdateBootProbe(const QString &database, const QString &receipt, const QString &nonce);
 int runUpdateBootProbe(Window &window, const QString &database, const QString &receipt, const QString &nonce, bool live = false, const QString &offer = {});
+
+int runCollectionTest(Window &window, const QString &output);

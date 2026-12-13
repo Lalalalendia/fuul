@@ -32,6 +32,12 @@ void ProjectCard::updateControls() {
     const bool remote=source && !rulate_->selectionModel()->selectedRows(0).isEmpty();
     link_->setEnabled(remote && !toc_->selectionModel()->selectedRows(0).isEmpty());
     unlink_->setEnabled(remote);
+    const auto row=sources_->currentRow();
+    const bool canCollect=window && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
+        && row>=0 && row<sourceRows_.size()
+        && window->collectionAvailable(sourceRows_[row].toObject());
+    collect_->setEnabled(canCollect);
+    collect_->setToolTip(canCollect?"Изолированное испытание сборщика":"Рабочий сбор пока не допущен");
     lifecycle_->setToolTip(writable?"Локальное состояние проекта":"Только чтение");
     for (auto *button:{link_,unlink_})
         button->setToolTip(writable?"Ручная связь сохранённых глав; без действий на сайте":"Только чтение");
@@ -82,4 +88,40 @@ void ProjectCard::submitControl(QJsonObject request,qint64 source) {
     setEnabled(false);
     status_->setText("Сохранение…");
     if (!window->saveProjectControl(request,finish)) finish(false);
+}
+
+void ProjectCard::collectText() {
+    auto *window=dynamic_cast<Window*>(parentWidget());
+    const auto row=sources_->currentRow();
+    if (!window || !collect_->isEnabled() || row<0 || row>=sourceRows_.size()) return;
+    const auto source=sourceRows_[row].toObject();
+    QList<qint64> indexes;
+    for (const auto &value:selectedIds(toc_,chapterRows_,"chapter_index"))
+        indexes.append(value.toInteger());
+    if (indexes.isEmpty()) {
+        const auto count=source["toc_count"].toInteger();
+        if (count<1 || count>9) return;
+        for (qint64 index=1;index<=count;++index) indexes.append(index);
+    }
+    const auto id=source["id"].toInteger();
+    const auto finish=[self=QPointer<ProjectCard>(this),id](bool confirmed,bool cancelled) {
+        if (!self) return;
+        self->controlPending_=false;
+        self->setEnabled(true);
+        if (!confirmed || cancelled) {
+            self->status_->setText(confirmed?"Сбор отменён, главы не записаны":
+                                   "HOLD: результат сборщика не подтверждён");
+            self->updateControls();
+            return;
+        }
+        self->refreshSource_=id;
+        self->loaded_=false;
+        self->sourceLoaded_=false;
+        self->updateControls();
+        self->request();
+    };
+    controlPending_=true;
+    updateControls();
+    setEnabled(false);
+    if (!window->startCollection(source,account_,project_,indexes,finish)) finish(false,false);
 }
