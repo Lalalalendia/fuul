@@ -143,3 +143,66 @@ pub(crate) fn strip_source_slots(
         removed,
     )
 }
+
+// Only mirror a simple metadata title that duplicates the original body
+// heading. Distinct or structurally ambiguous metadata is retained verbatim.
+pub(crate) fn mirror_duplicate_title(source: &str, translated: &str) -> String {
+    let source = Fragment::new(source);
+    let Some(head) = source.first(0, &["head"]) else {
+        return translated.to_owned();
+    };
+    let Some(title) = source.first(head, &["title"]) else {
+        return translated.to_owned();
+    };
+    let Some(heading) = source.first(source.root(), &["h1", "h2", "h3"]) else {
+        return translated.to_owned();
+    };
+    let old = source.text(title, " ");
+    if old.is_empty() || old != source.text(heading, " ") {
+        return translated.to_owned();
+    }
+    let mut target = Fragment::new(translated);
+    let Some(head) = target.first(0, &["head"]) else {
+        return translated.to_owned();
+    };
+    let Some(title) = target.first(head, &["title"]) else {
+        return translated.to_owned();
+    };
+    let Some(heading) = target.first(target.root(), &["h1", "h2", "h3"]) else {
+        return translated.to_owned();
+    };
+    let new = target.text(heading, " ");
+    if new.is_empty() || new == old || target.text(title, " ") != old {
+        return translated.to_owned();
+    }
+    let [child] = target.nodes[title].children.as_slice() else {
+        return translated.to_owned();
+    };
+    let child = *child;
+    if !matches!(&target.nodes[child].kind, Kind::Text(_)) {
+        return translated.to_owned();
+    }
+    target.nodes[child].kind = Kind::Text(new);
+    target.html()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mirror_duplicate_title;
+
+    #[test]
+    fn mirror_only_an_exact_duplicate_document_title() {
+        let source = "<html><head><title>第一章</title></head><body><h1>第一章</h1><p>原文。</p></body></html>";
+        let target = "<html><head><title>第一章</title></head><body><h1>Глава 1 &amp; 2</h1><p>Текст.</p></body></html>";
+        let result = mirror_duplicate_title(source, target);
+        assert!(result.contains("<title>Глава 1 &amp; 2</title>"));
+        assert!(result.contains("<p>Текст.</p>"));
+        let distinct = source.replace("<title>第一章</title>", "<title>Книга</title>");
+        assert_eq!(mirror_duplicate_title(&distinct, target), target);
+        let already_translated = target.replace("<title>第一章</title>", "<title>Другое</title>");
+        assert_eq!(
+            mirror_duplicate_title(source, &already_translated),
+            already_translated
+        );
+    }
+}

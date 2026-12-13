@@ -13,12 +13,12 @@ pub(super) async fn complete(job: &DatabaseChapterJob, name: &str) -> Value {
         epub_import::read_original_chapter(&job.workspace().join("source.epub"), job.chapter())
             .unwrap();
     let prepared = chapter_pipeline::prepare(&source, job.chapter(), name).unwrap();
-    // The full legacy XHTML contains both head/title and body/h1.
-    // Bind each recorded answer to its original domain text instead of
-    // assuming the simplified body-only fixture has the same atom count.
+    // The canonical body has one heading and two paragraphs. The duplicate
+    // metadata title is mirrored from the accepted heading, not billed or
+    // registered as a fourth source unit.
     let atoms = prepared["atoms"].as_array().unwrap();
     let rows = translation_atoms::domain_rows(atoms);
-    assert_eq!(rows.len(), 4);
+    assert_eq!(rows.len(), 3);
     let mut titles = 0;
     let mut paragraphs = [0; 2];
     let raw = rows
@@ -29,10 +29,7 @@ pub(super) async fn complete(job: &DatabaseChapterJob, name: &str) -> Value {
                 .unwrap()
                 .iter()
                 .map(|id| {
-                    atoms
-                        .iter()
-                        .find(|atom| atom["atom_id"] == *id)
-                        .unwrap()["source_text"]
+                    atoms.iter().find(|atom| atom["atom_id"] == *id).unwrap()["source_text"]
                         .as_str()
                         .unwrap()
                 })
@@ -57,7 +54,7 @@ pub(super) async fn complete(job: &DatabaseChapterJob, name: &str) -> Value {
         })
         .collect::<Vec<_>>()
         .join("\n");
-    assert_eq!((titles, paragraphs), (2, [1, 1]));
+    assert_eq!((titles, paragraphs), (1, [1, 1]));
     let session = Session::open(
         json!({"models":{"test":{"id":"m","rpd":4,"rpm":0,"max_output_tokens":8192,"min_thinking_budget":false}}}),
         &json!({}),
