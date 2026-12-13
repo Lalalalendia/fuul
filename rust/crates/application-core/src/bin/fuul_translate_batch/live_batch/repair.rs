@@ -144,9 +144,11 @@ pub(crate) fn repair_import(root: &Path, scope: [i64; 3], digest: &str) -> Resul
         &json!({"event":"chapter_saved","done":work.saved.len(),"total":work.chapters.len(),
         "chapter_index":receipt["chapter_index"],"revision_id":receipt["revision_id"]}),
     )?;
-    Ok(work.local_terminal(if work.saved.len() == work.chapters.len() {
-        "BATCH_COMPLETED"
-    } else {
-        "BATCH_RECOVERY_PENDING"
-    }))
+    Ok(
+        work.local_terminal(if work.saved.len() == work.chapters.len() {
+            "BATCH_COMPLETED"
+        } else {
+            "BATCH_RECOVERY_PENDING"
+        }),
+    )
 }
