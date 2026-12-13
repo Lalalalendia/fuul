@@ -6,7 +6,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPlainTextEdit>
-#include <QProcess>
+#include "owned_read_process.h"
 #include <QPushButton>
 #include <QTableWidget>
 #include <QTabWidget>
@@ -52,7 +52,7 @@ private:
     Window *const host_;
     qint64 chapter_=0;
     int row_=-1;
-    QProcess reader_;
+    OwnedReadProcess reader_;
     QTimer timeout_;
     QString html_,revision_;
     QJsonObject chapterData_;

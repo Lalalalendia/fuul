@@ -4,7 +4,7 @@
 #include <QJsonArray>
 #include <QLabel>
 #include <QPlainTextEdit>
-#include <QProcess>
+#include "owned_read_process.h"
 #include <QProgressBar>
 #include <QPushButton>
 #include <QTableWidget>
@@ -33,7 +33,7 @@ private:
     const QString backend_,database_;
     const qint64 account_,project_;
     CardLog *const log_;
-    QProcess *process_ = nullptr;
+    OwnedReadProcess *process_ = nullptr;
     QTimer *timeout_ = nullptr;
     bool ready_ = false, running_ = false;
     QString abortReason_;

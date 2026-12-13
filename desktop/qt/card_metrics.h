@@ -8,7 +8,7 @@
 #include <QCheckBox>
 #include <QLabel>
 #include <QLineEdit>
-#include <QProcess>
+#include "owned_read_process.h"
 #include <QPushButton>
 #include <QTabWidget>
 #include <QTimer>
@@ -37,7 +37,7 @@ private:
 
     const QString backend_, database_;
     const qint64 account_, project_;
-    QProcess *process_ = nullptr;
+    OwnedReadProcess *process_ = nullptr;
     QTimer *timeout_ = nullptr;
     bool pending_ = false, loaded_ = false;
     QLineEdit *adTitle_ = nullptr;

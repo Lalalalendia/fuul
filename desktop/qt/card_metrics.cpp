@@ -69,7 +69,7 @@ CardMetrics::CardMetrics(QTabWidget *tabs, const QString &backend, const QString
     const int adsIndex = tabs->addTab(buildAds(), "Реклама");
     const int statsIndex = tabs->addTab(buildStatistics(), "Статистика");
     tabs->addTab(buildTasks(), "Задачи");
-    process_ = new QProcess(this);
+    process_ = new OwnedReadProcess(this);
     timeout_ = new QTimer(this);
     timeout_->setSingleShot(true);
     connect(timeout_, &QTimer::timeout, this, [this] {

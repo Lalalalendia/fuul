@@ -1,4 +1,5 @@
 #include "project_card.h"
+#include "owned_read_process.h"
 #include "card_quality.h"
 #include "card_log.h"
 #include <QJsonDocument>
@@ -58,7 +59,7 @@ void ProjectCard::request(qint64 source) {
         else reader_->kill();
         reader_.clear();
     }
-    auto *proc = new QProcess(this);
+    auto *proc = new OwnedReadProcess(this);
     reader_ = proc;
     proc->setProgram(backend_);
     QStringList args{"--card-read", database_, QString::number(account_), QString::number(project_)};

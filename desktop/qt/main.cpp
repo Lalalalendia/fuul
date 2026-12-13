@@ -4,6 +4,7 @@
 #include <QCommandLineParser>
 #include <QFileInfo>
 #include <QDir>
+#include <cstdio>
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
@@ -13,19 +14,55 @@ int main(int argc, char **argv) {
     parser.addOption({{"b", "backend"}, "Absolute Rust reader executable", "path"});
     parser.addOption({{"d", "database"}, "Existing absolute projects.sqlite3", "path"});
     parser.addOption({"fixture-write", "Enable the disposable fixture-only write gate"});
+    parser.addOption({"update-backend", "Explicit absolute local updater candidate bridge", "path"});
+    parser.addOption({"update-reference-test", "Exercise integrated updater in an isolated read-only GUI", "output"});
+    parser.addOption({"update-health-probe", "Disposable installed GUI startup receipt", "path"});
+    parser.addOption({"update-health-nonce", "One-time startup nonce", "nonce"});
+    parser.addOption({"update-health-live", "Supervised disposable read-only GUI session"});
+    parser.addOption({"update-health-offer", "Supervisor-admitted disposable update version", "version"});
     parser.addOption({"reference-test", "Run real offline GUI fixture interactions", "output"});
     parser.addOption({"card-reference-test", "Run real offline project card interactions", "output"});
     parser.addOption({"card-write-test", "Exercise source-copy saving on a disposable profile", "output"});
     parser.addOption({"card-translation-write-test", "Exercise manual translation saving on a disposable profile", "output"});
     parser.process(app);
+    if (parser.isSet("update-health-live") && !parser.isSet("update-health-probe")) return 2;
+    if (parser.isSet("update-health-offer") && !parser.isSet("update-health-live")) return 2;
     const QFileInfo backend(parser.value("backend"));
     const QFileInfo db(parser.value("database"));
     if (!backend.isAbsolute() || !backend.isFile() || !db.isAbsolute() || !db.isFile()) {
         qCritical("Existing absolute backend and database paths are required");
         return 2;
     }
+    // Validate the supervisor ticket before starting even the read-only
+    // bridge; health mode cannot be used against an unmarked profile.
+    if (parser.isSet("update-health-probe")
+        && (parser.isSet("fixture-write") || !parser.isSet("update-backend")
+            || !validateUpdateBootProbe(db.canonicalFilePath(), parser.value("update-health-probe"),
+                                        parser.value("update-health-nonce")))) {
+        std::fputs("HOLD: invalid installed GUI startup admission\n", stderr);
+        return 32;
+    }
     Window window(backend.canonicalFilePath(), db.canonicalFilePath(), parser.isSet("fixture-write"));
+    if (parser.isSet("update-backend")) {
+        const QFileInfo updater(parser.value("update-backend"));
+        if (parser.isSet("fixture-write") || !updater.isAbsolute() || !updater.isFile()
+            || updater.canonicalFilePath() == backend.canonicalFilePath()
+            || updater.canonicalFilePath() == db.canonicalFilePath()
+            || !window.configureUpdateEntry(updater.canonicalFilePath())) return 2;
+    }
+    if (parser.isSet("update-health-live")) window.restrictSupervisedSession();
     window.show();
+    if (parser.isSet("update-health-probe")) {
+        if (!parser.isSet("update-backend") || parser.isSet("fixture-write")) return 2;
+        return runUpdateBootProbe(window, db.canonicalFilePath(), parser.value("update-health-probe"),
+                                  parser.value("update-health-nonce"), parser.isSet("update-health-live"),
+                                  parser.value("update-health-offer"));
+    }
+    if (parser.isSet("update-reference-test")) {
+        const auto output = parser.value("update-reference-test");
+        if (!parser.isSet("update-backend") || parser.isSet("fixture-write") || !QDir::isAbsolutePath(output)) return 2;
+        return runIntegratedUpdateTest(window, output);
+    }
     if (parser.isSet("reference-test")) {
         const auto output = parser.value("reference-test");
         if (!QDir::isAbsolutePath(output)) return 2;

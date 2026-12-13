@@ -3,7 +3,7 @@
 #include <QJsonObject>
 #include <QLabel>
 #include <QPlainTextEdit>
-#include <QProcess>
+#include "owned_read_process.h"
 #include <QPushButton>
 #include <QTextBrowser>
 #include <QTimer>
@@ -37,7 +37,7 @@ private:
     const QList<qint64> indexes_;
     Window *const host_;
     qint64 chapter_;
-    QProcess process_;
+    OwnedReadProcess process_;
     QTimer timeout_;
     QJsonObject row_;
     QString revision_;
