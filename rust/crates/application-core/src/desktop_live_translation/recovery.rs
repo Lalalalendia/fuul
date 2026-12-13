@@ -205,6 +205,9 @@ fn missing_review(
     } else {
         let description = prepared.description();
         prepared.plan["strict_missing"] = description;
+        prepared.plan["repair_attempt_exists"] = serde_json::json!(
+            guard::read_optional(&prepared.job.workspace().join("repair_intent.json"))?.is_some()
+        );
         Ok(prepared.plan)
     }
 }

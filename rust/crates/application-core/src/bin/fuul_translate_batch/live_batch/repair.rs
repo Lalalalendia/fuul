@@ -111,10 +111,13 @@ pub(crate) async fn repair_events(root: &Path, scope: [i64; 3], digest: &str) ->
     if !acknowledge("repair", work.saved.len(), work.chapters.len())? {
         let mut result = work.terminal("BATCH_CANCELLED");
         result["provider_attempts"] = json!(0);
+        result["provider_mode"] = json!("live_repair");
         return Ok(result);
     }
     let result = submit_missing(root, &work.writer, next, &approval, config, work.now).await?;
     let mut terminal = work.terminal(result["status"].as_str().ok_or("missing repair status")?);
+    terminal["provider_mode"] = json!("live_repair");
+    terminal["provider_attempts"] = result["provider_attempts"].clone();
     terminal["repair"] = result;
     Ok(terminal)
 }

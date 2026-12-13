@@ -200,6 +200,7 @@ fn arguments() -> Result<Args> {
             | "--disposable-live-batch-repair-replay"
             | "--disposable-live-batch-repair-events"
             | "--disposable-live-batch-repair-import"
+            | "--disposable-live-batch-retire"
     );
     let offline_review = matches!(
         mode.as_str(),
@@ -284,6 +285,7 @@ async fn live_receipt(args: &Args) -> Result<Value> {
             live_batch::repair_events(root, scope, digest).await
         }
         "--disposable-live-batch-repair-import" => live_batch::repair_import(root, scope, digest),
+        "--disposable-live-batch-retire" => live_batch::retire(root, scope, digest),
         _ => Err("invalid live batch mode".into()),
     }
 }

@@ -7,12 +7,15 @@
 #include <QVBoxLayout>
 
 BatchDialog::BatchDialog(const QString &program,const QStringList &arguments,const QJsonArray &chapters,
-                         int workers,bool resume,QWidget *parent,const QJsonArray &waves,bool recovery)
-    : QDialog(parent),protocol_(chapters,workers,resume,waves,recovery),live_(!waves.isEmpty()),recovery_(recovery) {
+                         int workers,bool resume,QWidget *parent,const QJsonArray &waves,bool recovery,
+                         const QJsonObject &repairApproval,int repairPrefix)
+    : QDialog(parent),protocol_(chapters,workers,resume,waves,recovery,repairPrefix),
+      repairApproval_(QJsonDocument(repairApproval).toJson(QJsonDocument::Compact)),
+      live_(!waves.isEmpty()),recovery_(recovery),repair_(repairPrefix>=0) {
     setObjectName("translation_batch_job");
-    setWindowTitle(recovery_?"Локальное восстановление Gemini — без запросов":
+    setWindowTitle(repair_?"Выборочный доперевод Gemini":(recovery_?"Локальное восстановление Gemini — без запросов":
         (live_?"Очередь Gemini — реальный запрос, испытательный профиль":
-        "Очередь перевода — записанные ответы"));
+        "Очередь перевода — записанные ответы")));
     setModal(true);
     setMinimumWidth(480);
     auto *layout=new QVBoxLayout(this);
@@ -28,15 +31,15 @@ BatchDialog::BatchDialog(const QString &program,const QStringList &arguments,con
     progress_=new QProgressBar;
     progress_->setObjectName("batch_progress");
     progress_->setRange(0,protocol_.total());
-    progress_->setValue(0);
+    progress_->setValue(protocol_.saved());
     layout->addWidget(progress_);
     stop_=new QPushButton("Стоп после текущей операции");
     stop_->setObjectName("batch_stop");
     close_=new QPushButton("Закрыть");
     close_->setObjectName("batch_close");
     close_->setEnabled(false);
-    if (live_) {
-        begin_=new QPushButton("Разрешить первую отправку Gemini");
+    if (live_ || repair_) {
+        begin_=new QPushButton(repair_?"Разрешить один запрос доперевода":"Разрешить первую отправку Gemini");
         begin_->setObjectName("batch_begin_send");
         begin_->setAutoDefault(false);
         begin_->setDefault(false);
@@ -50,6 +53,12 @@ BatchDialog::BatchDialog(const QString &program,const QStringList &arguments,con
     connect(close_,&QPushButton::clicked,this,&QDialog::accept);
     process_.setProgram(program);
     process_.setArguments(arguments);
+    if (repair_) {
+        connect(&process_,&QProcess::started,this,[this]{
+            const auto bytes=repairApproval_+'\n';
+            if (process_.write(bytes)!=bytes.size()) fault();
+        });
+    }
     connect(&process_,&QProcess::readyReadStandardOutput,this,&BatchDialog::consume);
     connect(&process_,&QProcess::readyReadStandardError,this,[this]{process_.readAllStandardError();});
     connect(&process_,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,&BatchDialog::complete);
@@ -114,9 +123,11 @@ void BatchDialog::consume() {
 }
 
 void BatchDialog::event(const QJsonObject &message) {
-    if (live_ && !firstReviewed_) {
-        if (!pendingFirst_.isEmpty() || message["event"]!="translate"
-            || message["done"].toInteger(-1)!=0 || message["total"].toInteger(-1)!=protocol_.total()) {
+    if ((live_ || repair_) && !firstReviewed_) {
+        const auto expected=repair_?QStringLiteral("repair"):QStringLiteral("translate");
+        if (!pendingFirst_.isEmpty() || message["event"]!=expected
+            || message["done"].toInteger(-1)!=(repair_?protocol_.saved():0)
+            || message["total"].toInteger(-1)!=protocol_.total()) {
             fault(); return;
         }
         pendingFirst_=message;
@@ -162,7 +173,9 @@ void BatchDialog::complete(int code,QProcess::ExitStatus exit) {
         if (recovery_ && protocol_.terminalStatus()=="BATCH_RECOVERY_PENDING") state="Остались неподтверждённые главы";
         QString summary=QString("%1: сохранено %2 из %3")
             .arg(state).arg(protocol_.saved()).arg(protocol_.total());
-        if (live_ && cancelled_) summary+=". Задание сохранено; автоматический повтор запрещён.";
+        if (repair_ && protocol_.terminalStatus()=="REPAIR_RECEIVED")
+            summary="Ответ доперевода сохранён и проверен. Выполните локальный импорт через меню восстановления.";
+        if ((live_ || repair_) && cancelled_) summary+=". Задание сохранено; автоматический повтор запрещён.";
         status_->setText(summary);
     }
     else status_->setText("HOLD: результат не подтверждён; повторный запуск заблокирован");

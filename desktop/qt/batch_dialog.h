@@ -11,7 +11,8 @@ class QCloseEvent;
 class BatchDialog final : public QDialog {
 public:
     BatchDialog(const QString &program,const QStringList &arguments,const QJsonArray &chapters,
-                int workers,bool resume,QWidget *parent,const QJsonArray &waves={},bool recovery=false);
+                int workers,bool resume,QWidget *parent,const QJsonArray &waves={},bool recovery=false,
+                const QJsonObject &repairApproval={},int repairPrefix=-1);
     ~BatchDialog() override;
     void start();
     bool confirmed() const { return confirmed_; }
@@ -35,6 +36,7 @@ private:
     QProgressBar *progress_=nullptr;
     QPushButton *stop_=nullptr,*close_=nullptr,*begin_=nullptr;
     QJsonObject pendingFirst_;
-    bool live_=false,recovery_=false,firstReviewed_=false;
+    QByteArray repairApproval_;
+    bool live_=false,recovery_=false,repair_=false,firstReviewed_=false;
     bool stopRequested_=false,finished_=false,faulted_=false,confirmed_=false,cancelled_=false;
 };

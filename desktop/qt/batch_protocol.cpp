@@ -1,8 +1,10 @@
 #include "batch_protocol.h"
 #include <algorithm>
 
-BatchProtocol::BatchProtocol(const QJsonArray &chapters,int workers,bool resume,const QJsonArray &waves,bool recovery)
-    : chapters_(chapters),workers_(workers),done_(resume?-1:0),resume_(resume),live_(!waves.isEmpty()),recovery_(recovery) {
+BatchProtocol::BatchProtocol(const QJsonArray &chapters,int workers,bool resume,const QJsonArray &waves,bool recovery,int repairPrefix)
+    : chapters_(chapters),workers_(workers),done_(repairPrefix>=0?repairPrefix:(resume?-1:0)),
+      resume_(resume),live_(!waves.isEmpty()),recovery_(recovery),repair_(repairPrefix>=0) {
+    if (repair_ && (resume_ || live_ || recovery_ || done_>=total())) { fail(); return; }
     if (recovery_ && (!resume_ || live_)) { fail(); return; }
     if (!live_) return;
     if (resume_ || workers_<1 || workers_>8) { fail(); return; }
@@ -101,16 +103,32 @@ bool BatchProtocol::receipts(const QJsonObject &message,int done) const {
 BatchProtocol::Reply BatchProtocol::terminal(const QJsonObject &message) {
     const auto done=message["done"].toInteger(-1);
     const auto status=message["status"].toString();
-    const auto mode=recovery_?QStringLiteral("live_recovery"):
-        (live_?QStringLiteral("live"):QStringLiteral("replay"));
+    const auto mode=repair_?QStringLiteral("live_repair"):(recovery_?QStringLiteral("live_recovery"):
+        (live_?QStringLiteral("live"):QStringLiteral("replay")));
     if (message["job_kind"]!="translation_batch"
         || message["provider_mode"].toString()!=mode
         || (recovery_ && message["provider_starts"].toInteger(-1)!=0)
-        || (live_ && message["automatic_retry"]!=QJsonValue(false))
+        || ((live_ || repair_) && message["automatic_retry"]!=QJsonValue(false))
         || message["worker_closed"]!=QJsonValue(true)
         || message["production_authority"]!=QJsonValue(false) || !receipts(message,static_cast<int>(done))) return fail();
     if (done_>=0 && done!=done_) return fail();
     if (done_<0 && (!resume_ || phase_!=Ready || (!recovery_ && done!=total()))) return fail();
+    if (repair_) {
+        const bool cancelled=status=="BATCH_CANCELLED" && phase_==Stopped
+            && message["provider_attempts"].toInteger(-1)==0;
+        const auto result=message["repair"].toObject();
+        const bool received=phase_==Translating && status=="REPAIR_RECEIVED"
+            && result["status"]==status && message["provider_attempts"].toInteger(-1)==1
+            && result["provider_attempts"].toInteger(-1)==1 && result["automatic_retry"]==QJsonValue(false)
+            && result["preview"].isObject();
+        const bool held=phase_==Translating && status=="REPAIR_HELD" && message["provider_attempts"].toInteger(-1)==1;
+        if (!cancelled && !received && !held) return fail();
+        phase_=Finished;
+        terminalStatus_=status;
+        confirmed_=cancelled || received;
+        cancelled_=cancelled;
+        return NoReply;
+    }
     const bool complete=status=="BATCH_COMPLETED" && done==total() && phase_==Ready;
     const bool cancel=status=="BATCH_CANCELLED" && phase_==Stopped && done<total();
     const bool held=status=="BATCH_HELD" && phase_!=Stopped && done<total()
@@ -132,6 +150,10 @@ BatchProtocol::Reply BatchProtocol::accept(const QJsonObject &message,bool stop)
         || done<0 || done>total()) return fail();
     if (stage=="finished") return terminal(message);
     if (phase_==Stopped) return fail();
+    if (repair_) {
+        if (stage!="repair" || phase_!=Ready || done!=done_ || done>=total()) return fail();
+        return acknowledge(stop,Translating);
+    }
     if (recovery_ && stage!="commit" && stage!="chapter_saved") return fail();
     if (stage=="translate") return translate(static_cast<int>(done),stop);
     if (stage=="wave_joined") return joined(message,static_cast<int>(done));

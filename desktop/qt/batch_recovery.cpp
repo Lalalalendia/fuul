@@ -3,7 +3,9 @@
 #include "batch_dialog.h"
 #include "project_card.h"
 #include "card_quality.h"
+#include <QComboBox>
 #include <QCryptographicHash>
+#include <QRegularExpression>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -62,7 +64,9 @@ QJsonObject review(const QString &program,const QStringList &args) {
     return result;
 }
 
-void showReview(const QJsonObject &result,const QJsonArray &chapters,QWidget *parent) {
+QJsonObject showReview(const QJsonObject &result,const QJsonArray &chapters,
+                       const QJsonObject &manifest,QWidget *parent) {
+    QJsonObject approval;
     QDialog dialog(parent);
     dialog.setObjectName("batch_repair_review");
     dialog.setWindowTitle("Недостающие фрагменты — локальная проверка");
@@ -89,11 +93,52 @@ void showReview(const QJsonObject &result,const QJsonArray &chapters,QWidget *pa
         text->setPlainText("HOLD: нет подтверждённого плана восстановления для следующей главы.");
     }
     layout->addWidget(text);
+    const auto plan=result["plan"].toObject();
+    const auto strict=plan["strict_missing"].toObject();
+    const QRegularExpression hash("^[0-9a-f]{64}$");
+    if (text->property("strict_status").toString()=="REVIEW_READY"
+        && plan["repair_attempt_exists"]==QJsonValue(false)
+        && strict["estimated_requests"].toInteger(-1)==1
+        && hash.match(strict["pack_sha256"].toString()).hasMatch()
+        && hash.match(strict["coverage_sha256"].toString()).hasMatch()) {
+        auto *keys=new QComboBox;
+        keys->setObjectName("batch_repair_key");
+        for (const auto &key:manifest["selected_keys"].toArray()) {
+            const auto id=key.toString();
+            if (hash.match(id).hasMatch()) keys->addItem("Ключ "+id.right(8),id);
+        }
+        layout->addWidget(keys);
+        auto *send=new QPushButton("Утвердить один запрос доперевода");
+        send->setObjectName("batch_repair_approve");
+        send->setAutoDefault(false);
+        send->setEnabled(keys->count()>0);
+        layout->addWidget(send);
+        QObject::connect(send,&QPushButton::clicked,&dialog,[&]{
+            const auto key=keys->currentData().toString();
+            if (!hash.match(key).hasMatch()) return;
+            QMessageBox consent(QMessageBox::Warning,"Подтверждение доперевода",
+                QString("Глава %1. Модель %2. Ключ %3.\n"
+                    "Один запрос только для проверенных пропусков; расход квоты и возможная оплата. "
+                    "Повтор не выполняется автоматически.\nSHA-256 пакета: %4")
+                    .arg(result["chapter_index"].toInteger()).arg(manifest["model_id"].toString())
+                    .arg(key.right(8),strict["pack_sha256"].toString()),
+                QMessageBox::Yes|QMessageBox::No,&dialog);
+            consent.setObjectName("batch_repair_consent");
+            consent.setDefaultButton(QMessageBox::No);
+            consent.setEscapeButton(QMessageBox::No);
+            consent.setTextFormat(Qt::PlainText);
+            if (consent.exec()!=QMessageBox::Yes) return;
+            approval=QJsonObject{{"consent","SEND_REVIEWED_MISSING_ONCE"},{"key_sha256",key},
+                {"pack_sha256",strict["pack_sha256"]},{"coverage_sha256",strict["coverage_sha256"]}};
+            dialog.accept();
+        });
+    }
     auto *close=new QPushButton("Закрыть");
     close->setObjectName("batch_repair_review_close");
     layout->addWidget(close);
     QObject::connect(close,&QPushButton::clicked,&dialog,&QDialog::accept);
     dialog.exec();
+    return approval;
 }
 }
 
@@ -112,13 +157,9 @@ bool Window::recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *p
     const auto retained=readRetained(root,account,project,source);
     if (retained.bytes.isEmpty()) return false;
     const QFileInfo journal(root.filePath(".fuul-batch-"+retained.sha));
-    if (!journal.isDir() || journal.isSymLink()) {
-        QMessageBox::information(parent,"Восстановление Gemini",
-            "Нет подтверждённого журнала пакета. Возможно, отправка была отменена до начала. Новые запросы не выполняются.");
-        return false;
-    }
+    const bool hasJournal=journal.isDir() && !journal.isSymLink();
     QMessageBox menu(QMessageBox::Information,"Восстановление Gemini",
-        "Операции с сохранённым пакетом. Ни одна из них не отправляет запросы Gemini.",
+        "Локальный импорт, проверка пропусков и закрытие задания. Доперевод требует отдельного согласия и разрешения отправки.",
         QMessageBox::NoButton,parent);
     menu.setObjectName("batch_recovery_menu");
     auto *recover=menu.addButton("Импорт готовых ответов",QMessageBox::ActionRole);
@@ -127,24 +168,61 @@ bool Window::recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *p
     inspect->setObjectName("batch_recover_inspect");
     auto *repair=menu.addButton("Импорт сохранённого доперевода",QMessageBox::ActionRole);
     repair->setObjectName("batch_recover_import");
+    recover->setEnabled(hasJournal);
+    inspect->setEnabled(hasJournal);
+    repair->setEnabled(hasJournal);
+    auto *retire=menu.addButton("Закрыть задание и сохранить историю",QMessageBox::ActionRole);
+    retire->setObjectName("batch_recover_retire");
     auto *cancel=menu.addButton(QMessageBox::Cancel);
     menu.setDefaultButton(cancel);
     menu.setEscapeButton(cancel);
     menu.exec();
     const auto *selected=menu.clickedButton();
-    if (selected!=recover && selected!=inspect && selected!=repair) return false;
+    if (selected!=recover && selected!=inspect && selected!=repair && selected!=retire) return false;
     if (readRetained(root,account,project,source).bytes!=retained.bytes || collectionActive_) return false;
     const QStringList scope{root.absolutePath(),QString::number(account),
         QString::number(project),QString::number(source),retained.sha};
     auto args=scope;
     const auto chapters=retained.manifest["chapters"].toArray();
+    if (selected==retire) {
+        args.prepend("--disposable-live-batch-retire");
+        if (QMessageBox::question(parent,"Закрытие задания",
+            "Сохранить историю и освободить очередь? Неимпортированные ответы и неопределённые запросы заблокируют закрытие.",
+            QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return false;
+        collectionActive_=true;
+        const auto result=review(batchExecutor_,args);
+        collectionActive_=false;
+        const bool ok=result["status"]=="BATCH_RETIRED" && result["archived_sha256"]==retained.sha
+            && result["total"].toInteger(-1)==chapters.size()
+            && !QFileInfo::exists(root.filePath(".fuul-translation-live-batch.json"));
+        if (ok) collectionUncertain_=false;
+        QMessageBox::information(parent,"Закрытие задания",ok?
+            "История сохранена. Можно подготовить следующее задание.":
+            "HOLD: закрытие не подтверждено; сохранённое задание остаётся.");
+        return ok;
+    }
     if (selected==inspect) {
         args.prepend("--disposable-live-batch-repair-review");
         collectionActive_=true;
         const auto result=review(batchExecutor_,args);
         collectionActive_=false;
-        showReview(result,chapters,parent);
-        return false;
+        const auto approval=showReview(result,chapters,retained.manifest,parent);
+        if (approval.isEmpty() || collectionActive_
+            || readRetained(root,account,project,source).bytes!=retained.bytes) return false;
+        auto sendArgs=scope;
+        sendArgs.prepend("--disposable-live-batch-repair-events");
+        const auto prefix=static_cast<int>(result["done"].toInteger(-1));
+        if (prefix<0 || prefix>=chapters.size()) return false;
+        const bool priorUncertain=collectionUncertain_;
+        BatchDialog job(batchExecutor_,sendArgs,chapters,1,false,this,{},false,approval,prefix);
+        collectionJob_=&job;
+        collectionActive_=true;
+        job.start();
+        job.exec();
+        collectionActive_=false;
+        collectionUncertain_=priorUncertain || !job.confirmed();
+        collectionJob_.clear();
+        return true;
     }
     args.prepend(selected==repair?"--disposable-live-batch-repair-import":"--disposable-live-batch-recover");
     const bool priorUncertain=collectionUncertain_;
