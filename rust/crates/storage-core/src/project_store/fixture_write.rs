@@ -207,7 +207,9 @@ impl FixtureWriteSession {
             || binding["source_url"] != url
             || binding["domain"] != domain
             || !binding["catalog_kind"].is_null()
-            || binding["toc_count"].as_i64().is_none_or(|toc| toc < last_index)
+            || binding["toc_count"]
+                .as_i64()
+                .is_none_or(|toc| toc < last_index)
         {
             return Err("collection source outside selected fixture scope".into());
         }
