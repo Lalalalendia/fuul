@@ -212,8 +212,77 @@ def partial_review(binary,root,ids,sha,env,repo,before,ledger,settings):
     review(False)
     checkpoint.write_bytes(original)
     assert review()==result
+    assert strict["coverage_sha256"]==digest(original)
+    missing_transport_check(cmd,root,workspace,strict,candidate,before,checkpoint,original,ledger,settings)
     ledger.write_bytes(ledger_before)
-    print("PASS partial retained coverage: deterministic local debt planning, corrupt snapshot held, no provider starts")
+    with closing(sqlite3.connect(ledger)) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM request_ledger").fetchone()==(0,)
+    print("PASS partial retained coverage: reviewed one-shot repair, local import and no provider starts")
+
+
+def missing_transport_check(cmd,root,workspace,strict,candidate,before,checkpoint,original,ledger,settings):
+    manifest=json.loads((root/".fuul-translation-live-batch.json").read_text(encoding="utf-8"))
+    key=manifest["selected_keys"][0]
+    approval={"consent":"SEND_REVIEWED_MISSING_ONCE","key_sha256":key,
+              "pack_sha256":strict["pack_sha256"],"coverage_sha256":strict["coverage_sha256"]}
+    fence=workspace/"repair_intent.json"
+    response=workspace/"repair_response.json"
+
+    def run(mode,reply="",ok=True,unchanged=True):
+        args=cmd.copy()
+        args[1]="--disposable-live-batch-repair-"+mode
+        result=subprocess.run(args,input=reply,encoding="utf-8",capture_output=True,timeout=60)
+        assert (result.returncode==0)==ok,(result.stdout,result.stderr)
+        assert not settings.exists() and not ledger.exists()
+        assert checkpoint.read_bytes()==original
+        if unchanged:
+            assert rows(root)==before
+        if ok:
+            return json.loads(result.stdout.splitlines()[-1])
+        return result
+
+    def send(value,ack="cancel",ok=True):
+        return run("events",json.dumps(value)+"\n"+ack+"\n",ok)
+
+    # No credentials are present anywhere on this copied profile's provider
+    # path. Even a regression in the approval gate cannot reach Gemini.
+    send({**approval,"consent":"unapproved"},ok=False)
+    send({**approval,"pack_sha256":"0"*64},ok=False)
+    send({**approval,"coverage_sha256":"0"*64},ok=False)
+    send({**approval,"key_sha256":"0"*64},ok=False)
+    assert send(approval)["status"]=="BATCH_CANCELLED"
+    assert not fence.exists() and not response.exists()
+    # Stage a recorded response at the exact immutable transport boundary.
+    record={"status":"HOLD_BEFORE_REPAIR_PROVIDER","review":cmd[-1],
+            "chapter_index":2,"model_id":manifest["model_id"],"key_sha256":key,
+            "pack_sha256":strict["pack_sha256"],"coverage_sha256":strict["coverage_sha256"]}
+    fence.write_text(json.dumps(record),encoding="utf-8")
+    denied=send(approval,"continue",ok=False)
+    assert "prior repair attempt" in denied.stderr
+    run("import","continue\n",ok=False)
+    stored={"intent":record,"complete":True,"reply":{"pack_sha256":strict["pack_sha256"],
+            "response":json.dumps(candidate,ensure_ascii=False)}}
+    response.write_text(json.dumps({**stored,"complete":False}),encoding="utf-8")
+    run("import","continue\n",ok=False)
+    response.write_text(json.dumps({**stored,"intent":{**record,"review":"0"*64}}),encoding="utf-8")
+    run("import","continue\n",ok=False)
+    response.write_text(json.dumps(stored),encoding="utf-8")
+    assert run("import","cancel\n")["status"]=="BATCH_CANCELLED"
+    assert not (workspace/"repair_outcome.json").exists()
+    receipt=run("import","continue\n",unchanged=False)
+    assert receipt["status"]=="BATCH_COMPLETED" and receipt["done"]==2
+    assert receipt["provider_attempts"]==0 and receipt["automatic_retry"] is False
+    after=rows(root)
+    assert after[0]==before[0] and after[2]==before[2]
+    assert after[1]["translation_quality_status"]=="deterministic_accepted"
+    assert "Герой вошёл в комнату." in after[1]["translated_text"]
+    assert "За окном наступил вечер." in after[1]["translated_text"]
+    for field in ("source_text","edited_source_text","normalized_source_text","publish_status"):
+        assert after[1][field]==before[1][field]
+    assert (workspace/"repair_outcome.json").is_file()
+    assert run("import","",unchanged=False)["status"]=="BATCH_COMPLETED"
+    assert rows(root)==after
+    print("PASS missing-only repair: separate approval, prior fence, incomplete response hold, local SQLite import")
 
 
 if __name__=="__main__":
