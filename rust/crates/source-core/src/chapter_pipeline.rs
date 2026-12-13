@@ -229,10 +229,18 @@ mod tests {
         let prepared = prepare(html, path, "fixture").unwrap();
         let atoms = prepared["atoms"].as_array().unwrap();
         let snapshot = source_snapshot::snapshot(document, html, path, "");
-        let units = snapshot["source_units"].as_array().unwrap();
+        // QualityStore::register_source persists the enclosing document_id
+        // on every row; the standalone source snapshot keeps it at the root.
+        let mut units = snapshot["source_units"].as_array().unwrap().clone();
+        for unit in &mut units {
+            unit["document_id"] = serde_json::json!(document);
+        }
         assert_eq!(source_snapshot::provider_bundle(html).1.len(), 4);
         assert_eq!(atoms.len(), 3);
-        assert_eq!(canonical_source_ids(atoms, document, units).unwrap().len(), 3);
+        assert_eq!(
+            canonical_source_ids(atoms, document, &units).unwrap().len(),
+            3
+        );
         assert_eq!(atoms[0]["source_text"], "第一章");
         assert!(prepared["marked_source_html"]
             .as_str()
