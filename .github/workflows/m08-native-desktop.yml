@@ -40,7 +40,7 @@ jobs:
           rustup toolchain install 1.100.1 --profile minimal
           cargo +1.100.1 fetch --manifest-path rust/Cargo.toml --locked
           cargo +1.100.1 test --manifest-path rust/Cargo.toml -p fuul-application-core --bin desktop_read_bridge --locked --offline
-          cargo +1.100.1 build --manifest-path rust/Cargo.toml -p fuul-application-core --bin desktop_read_bridge --bin fuul_update_bridge --bin fuul_update_install --bin fuul_translate_source --bin fuul_translate_batch --locked --offline
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml -p fuul-application-core --bin desktop_read_bridge --bin fuul_update_bridge --bin fuul_update_install --bin fuul_translate_source --bin fuul_translate_batch --bin fuul_publication_lab --locked --offline
       - name: Install Qt Widgets development SDK (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -140,6 +140,16 @@ jobs:
           python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/publication/after.txt
           diff native-evidence/publication/before.txt native-evidence/publication/after.txt
           grep -F 'PASS Qt publication preview: gaps, access changes, unchanged database' native-evidence/publication/result.txt
+      - name: Recorded Qt Rulate and Boosty publication with independent SQLite readback
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/src"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          suffix=""
+          gui="$PWD/desktop-build/fuul-desktop"
+          if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; gui="$PWD/desktop-build/Release/fuul-desktop.exe"; fi
+          python tools/migration/desktop/qt_publication_lab_probe.py "$gui" "$PWD/rust/target/debug/desktop_read_bridge$suffix" "$PWD/rust/target/debug/fuul_publication_lab$suffix" "$PWD/native-evidence/publication-lab"
       - name: Real Qt controlled translation and SQLite readback
         shell: bash
         run: |

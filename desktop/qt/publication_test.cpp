@@ -8,6 +8,9 @@
 #include <QTest>
 #include <functional>
 
+int runPublicationLabExercise(Window &window,ProjectCard *card,QTableWidget *toc,
+                              QPushButton *button,const QString &output);
+
 namespace {
 bool await(const std::function<bool()> &condition) {
     QElapsedTimer clock;
@@ -81,6 +84,7 @@ int runPublicationTest(Window &window,const QString &output) {
     auto *button=card->findChild<QPushButton*>("card_publication_preview");
     if (!workspace || !toc || !button || toc->rowCount()!=3) return 125;
     workspace->setCurrentIndex(1);
+    if (window.publicationLabMode()) return runPublicationLabExercise(window,card,toc,button,output);
     toc->clearSelection();
     if (button->isEnabled()) return 126;
     toc->selectRow(0);

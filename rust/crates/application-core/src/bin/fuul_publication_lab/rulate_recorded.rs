@@ -38,7 +38,7 @@ struct Page {
     base: String,
     account: i64,
     url: String,
-    next: i64,
+    ids: std::collections::VecDeque<i64>,
     current: i64,
     draft: Value,
     pending: Value,
@@ -48,12 +48,12 @@ struct Page {
 }
 
 impl Page {
-    fn new(book: i64, account: i64) -> Self {
+    fn new(book: i64, account: i64, ids: std::collections::VecDeque<i64>) -> Self {
         Self {
             base: format!("https://tl.rulate.ru/book/{book}"),
             account,
             url: String::new(),
-            next: 8_000_000_000,
+            ids,
             current: 0,
             draft: Value::Null,
             pending: Value::Null,
@@ -101,8 +101,7 @@ impl Page {
         if !self.imported || self.draft["title"].as_str().is_none_or(str::is_empty) {
             return Err("recorded create has no confirmed form".into());
         }
-        self.next += 1;
-        self.current = self.next;
+        self.current = self.ids.pop_front().ok_or("no recorded chapter identity")?;
         self.rows.insert(self.current, self.draft.clone());
         self.url = format!("{}/{}", self.base, self.current);
         self.imported = false;
@@ -183,7 +182,16 @@ pub(super) fn run(
     if plan.items.iter().any(|row| row.remote_id != 0) {
         return Err("recorded lab requires unlinked chapters".into());
     }
-    let mut page = Page::new(plan.target.book, plan.target.site_user);
+    let ids = plan
+        .items
+        .iter()
+        .map(|row| {
+            row.index
+                .checked_add(8_000_000_000)
+                .ok_or("recorded chapter ID overflow")
+        })
+        .collect::<std::result::Result<std::collections::VecDeque<_>, _>>()?;
+    let mut page = Page::new(plan.target.book, plan.target.site_user, ids);
     let mut clock = Clock { stop, seconds: 0.0 };
     let result = publish_reviewed(store, &mut page, &mut clock, request, expected)?;
     let saved = result["published"].as_u64().unwrap_or(0) as usize;
