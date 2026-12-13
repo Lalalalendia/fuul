@@ -45,7 +45,8 @@ bool validManifest(const QJsonObject &manifest) {
 }
 
 bool Window::configureBatch(const QString &executor,bool live) {
-    if (fixtureMode_ || !collectionIdle() || batchMode() || !translator_.isEmpty() || !collector_.isEmpty())
+    if (fixtureMode_ || !collectionIdle() || batchMode() || !translator_.isEmpty()
+        || (!managedProfile_ && !collector_.isEmpty()))
         return false;
     const QFileInfo program(executor),database(backend_.arguments().front());
     const auto root=database.dir();

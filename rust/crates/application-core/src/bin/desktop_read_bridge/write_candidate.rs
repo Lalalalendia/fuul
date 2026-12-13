@@ -2,15 +2,8 @@
 use fuul_application_core::desktop::AccountProjectLoader;
 use fuul_storage_core::project_store::fixture_write::FixtureWriteSession;
 use serde_json::{json, Value};
-use std::{path::Path, time::SystemTime};
-
-pub fn open(db: &Path) -> Result<FixtureWriteSession, Box<dyn std::error::Error>> {
-    if db.file_name().and_then(|n| n.to_str()) != Some("projects.sqlite3") {
-        return Err("fixture writer requires projects.sqlite3".into());
-    }
-    let timestamp = chrono::DateTime::<chrono::Utc>::from(SystemTime::now()).to_rfc3339();
-    FixtureWriteSession::open(db.parent().ok_or("missing profile root")?, &timestamp)
-}
+mod authority;
+pub use authority::{Authority, Mode};
 
 pub fn pin(
     writer: Option<&mut FixtureWriteSession>,

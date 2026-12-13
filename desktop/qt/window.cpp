@@ -7,8 +7,8 @@
 #include <QMenu>
 #include <utility>
 
-Window::Window(const QString &backend, const QString &database, bool fixtureMode)
-    : fixtureMode_(fixtureMode) {
+Window::Window(const QString &backend, const QString &database, bool fixtureMode,bool managedProfile)
+    : fixtureMode_(fixtureMode),managedProfile_(managedProfile) {
     build();
     connectView();
     connect(&backend_, &QProcess::started, this, [this] { send({{"op", "accounts"}}); });
@@ -18,7 +18,7 @@ Window::Window(const QString &backend, const QString &database, bool fixtureMode
     });
     connect(&backend_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) { failure(); });
     connect(&backend_, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
-            this, [this](int, QProcess::ExitStatus) { failure(); });
+            this, [this](int, QProcess::ExitStatus) { if (!readerClosing_) failure(); });
     connect(&poll_, &QTimer::timeout, this, [this] {
         if (busy_ && !pollPending_ && !failed_) {
             pollPending_ = true;
@@ -29,6 +29,7 @@ Window::Window(const QString &backend, const QString &database, bool fixtureMode
     backend_.setProgram(backend);
     QStringList args{database};
     if (fixtureMode_) args << "--fixture-write";
+    if (managedProfile_) args << "--managed-disposable-profile";
     backend_.setArguments(args);
     backend_.start();
 }
@@ -40,7 +41,12 @@ Window::~Window() {
     // EOF joins the reader and closes the fixture-only SQLite session. Allow
     // the transaction busy timeout before killing a hung disposable candidate.
     // Never use this shutdown fallback for production publication workers.
-    if (!backend_.waitForFinished(fixtureMode_ ? 8000 : 3000)) {
+    if (backend_.state()!=QProcess::NotRunning && managedProfile_) {
+        // The managed bridge can own an in-flight local mutation. Never kill it
+        // merely because a graceful EOF is slower than the laboratory timeout.
+        backend_.waitForFinished(-1);
+    } else if (backend_.state()!=QProcess::NotRunning
+               && !backend_.waitForFinished(fixtureMode_ ? 8000 : 3000)) {
         backend_.kill();
         backend_.waitForFinished(3000);
     }
@@ -68,7 +74,7 @@ void Window::connectView() {
 }
 
 void Window::send(QJsonObject message) {
-    if (failed_ || backend_.state() != QProcess::Running) {
+    if (failed_ || readerClosing_ || backend_.state() != QProcess::Running) {
         return;
     }
     message["epoch"] = epoch_;
@@ -98,6 +104,7 @@ void Window::receive() {
 
 void Window::reply(const QJsonObject &message) {
     const auto operation = message["op"].toString();
+    if (operation == "pin") pinPending_=false;
     if (operation == "poll") {
         pollPending_ = false;
     }
@@ -129,7 +136,7 @@ void Window::reply(const QJsonObject &message) {
     busy_ = message["busy"].toBool();
     const auto value = message["value"].toObject();
     if (operation == "accounts") {
-        fixtureWritable_ = fixtureMode_ && value["fixture_writable"].toBool();
+        fixtureWritable_ = (fixtureMode_ || managedProfile_) && value["fixture_writable"].toBool();
         ready_ = true;
         setAccounts(value);
     } else if (!value.isEmpty()) {
@@ -141,6 +148,7 @@ void Window::reply(const QJsonObject &message) {
 void Window::failure() {
     failed_ = true;
     fixtureWritable_ = false;
+    pinPending_=false;
     if (sourceEditDone_) {
         auto done = std::move(sourceEditDone_);
         sourceEditDone_ = {};
@@ -212,7 +220,7 @@ void Window::projectMenu(const QPoint &point) {
     menu->setAttribute(Qt::WA_DeleteOnClose);
     auto *toggle = menu->addAction(index.data(Qt::UserRole + 2).toBool() ? "Открепить" : "Закрепить");
     const auto owners = accounts_->selectionModel()->selectedRows(0);
-    toggle->setEnabled(fixtureWritable_ && loaded() && owners.size() == 1);
+    toggle->setEnabled(fixtureWritable() && loaded() && owners.size() == 1);
     if (toggle->isEnabled()) {
         const auto account = owners.front().data(Qt::UserRole).toLongLong();
         const auto id = index.data(Qt::UserRole).toLongLong();
@@ -226,7 +234,8 @@ void Window::projectMenu(const QPoint &point) {
 }
 
 void Window::pinProject(qint64 account, qint64 id, bool pinned, int generation) {
-    if (!fixtureWritable_ || !loaded() || generation != epoch_ || !projects_->isEnabled()) return;
+    if (!fixtureWritable() || !loaded() || generation != epoch_ || !projects_->isEnabled()) return;
+    pinPending_=true;
     ++epoch_;
     busy_ = true;
     projects_->setEnabled(false);
@@ -268,7 +277,7 @@ bool Window::saveProjectControl(QJsonObject request,std::function<void(bool)> do
 
 bool Window::submitFixtureWrite(QJsonObject request,std::function<void(bool)> done) {
     const auto account=request["account"].toInteger(-1);
-    if (!fixtureWritable_ || !loaded() || sourceEditDone_ || !done ||
+    if (!fixtureWritable() || !loaded() || !done ||
         backend_.state()!=QProcess::Running || account<0 || request["id"].toInteger()<=0) return false;
     const auto owners=accounts_->selectionModel()->selectedRows(0);
     if (owners.size()!=1 || owners.front().data(Qt::UserRole).toLongLong()!=account) return false;

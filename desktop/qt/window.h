@@ -21,7 +21,8 @@ class QCloseEvent;
 
 class Window final : public QMainWindow {
 public:
-    Window(const QString &backend, const QString &database, bool fixtureMode = false);
+    Window(const QString &backend, const QString &database, bool fixtureMode = false,
+           bool managedProfile = false);
     ~Window() override;
     bool configureUpdateEntry(const QString &backend);
     bool configurePublicationLab(const QString &executor);
@@ -45,14 +46,17 @@ public:
     bool liveTranslationPilot() const { return !livePlan_.isEmpty(); }
     bool startTranslation(const QJsonObject &chapter,qint64 account,qint64 project,
                           std::function<void(bool,bool)> done);
-    bool collectionIdle() const { return !collectionActive_ && !collectionUncertain_; }
+    bool collectionIdle() const {
+        return !collectionActive_ && !collectionUncertain_ && !draining_ && !pinPending_ && !sourceEditDone_;
+    }
+    bool managedProfile() const { return managedProfile_; }
     bool startCollection(const QJsonObject &source, qint64 account, qint64 project,
                          const QList<qint64> &indexes, std::function<void(bool,bool)> done);
     bool shutdownReaderForHealth();
     void restrictSupervisedSession();
     bool loaded() const { return ready_ && !busy_ && !failed_; }
     bool failed() const { return failed_; }
-    bool fixtureWritable() const { return fixtureWritable_; }
+    bool fixtureWritable() const { return fixtureWritable_ && collectionIdle(); }
     bool saveProjectControl(QJsonObject request, std::function<void(bool)> done);
     bool saveSourceCopy(qint64 account, qint64 project, qint64 source, qint64 chapter,
                         const QString &revision, const QString &text, std::function<void(bool)> done);
@@ -87,6 +91,7 @@ private:
     void setAccounts(const QJsonObject &value);
     void setProjects(const QJsonObject &value);
     void updateCounters();
+    void continueManagedDrain();
 
     QTabWidget *tabs_ = nullptr;
     QTableView *accounts_ = nullptr;
@@ -108,7 +113,8 @@ private:
     bool ready_ = false;
     bool failed_ = false;
     bool fixtureMode_ = false;
-    bool fixtureWritable_ = false;
+    bool managedProfile_ = false, draining_ = false, drainScheduled_ = false, readerClosing_ = false;
+    bool fixtureWritable_ = false, pinPending_ = false;
     QString collector_, collectionWorker_, collectionOrigin_, translator_;
     qint64 replayChapter_ = 0;
     QJsonObject livePlan_;

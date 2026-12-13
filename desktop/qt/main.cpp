@@ -14,6 +14,7 @@ int main(int argc, char **argv) {
     parser.addOption({{"b", "backend"}, "Absolute Rust reader executable", "path"});
     parser.addOption({{"d", "database"}, "Existing absolute projects.sqlite3", "path"});
     parser.addOption({"fixture-write", "Enable the disposable fixture-only write gate"});
+    parser.addOption({"managed-disposable-profile", "One owner with scoped local writes and sequential disposable jobs"});
     parser.addOption({"collection-executor", "Absolute disposable source collection executor", "path"});
     parser.addOption({"collection-worker", "Absolute disposable browser worker", "path"});
     parser.addOption({"collection-origin", "Exact loopback fixture origin", "origin"});
@@ -39,6 +40,10 @@ int main(int argc, char **argv) {
     parser.addOption({"card-translation-write-test", "Exercise manual translation saving on a disposable profile", "output"});
     parser.addOption({"card-glossary-write-test", "Exercise manual glossary saving on a disposable profile", "output"});
     parser.process(app);
+    const bool managed=parser.isSet("managed-disposable-profile");
+    if (managed && (parser.isSet("fixture-write") || parser.isSet("update-backend")
+        || parser.isSet("update-health-probe") || parser.isSet("translation-live-pilot")
+        || parser.isSet("translation-batch-live-pilot"))) return 2;
     if (parser.isSet("update-health-live") && !parser.isSet("update-health-probe")) return 2;
     if (parser.isSet("update-health-offer") && !parser.isSet("update-health-live")) return 2;
     const QFileInfo backend(parser.value("backend"));
@@ -69,20 +74,20 @@ int main(int argc, char **argv) {
     if (livePilot && (!translation || collection || parser.isSet("translation-job-test"))) return 2;
     if (parser.isSet("translation-job-test") && (!translation || collection)) return 2;
     const bool batch=parser.isSet("translation-batch-executor");
-    if (batch && (collection || translation || parser.isSet("fixture-write")
+    if (batch && ((!managed && collection) || translation || parser.isSet("fixture-write")
         || parser.isSet("update-backend") || parser.isSet("update-health-probe")
-        || parser.isSet("publication-reference-test"))) return 2;
+        || (!managed && parser.isSet("publication-reference-test")))) return 2;
     const bool liveBatch=parser.isSet("translation-batch-live-pilot");
     if (liveBatch && !batch) return 2;
     if (parser.isSet("translation-batch-test") && !batch) return 2;
     if (parser.isSet("translation-batch-recovery-test") &&
         (!liveBatch || parser.isSet("translation-batch-test"))) return 2;
-    if (parser.isSet("publication-reference-test") && (collection || translation || parser.isSet("fixture-write")
+    if (parser.isSet("publication-reference-test") && ((!managed && (collection || translation)) || parser.isSet("fixture-write")
         || parser.isSet("update-backend") || parser.isSet("update-health-probe"))) return 2;
     const bool publicationLab=parser.isSet("publication-lab-executor");
-    if (publicationLab && (collection || translation || batch || parser.isSet("fixture-write")
+    if (publicationLab && ((!managed && (collection || translation || batch)) || parser.isSet("fixture-write")
         || parser.isSet("update-backend") || parser.isSet("update-health-probe"))) return 2;
-    Window window(backend.canonicalFilePath(), db.canonicalFilePath(), parser.isSet("fixture-write"));
+    Window window(backend.canonicalFilePath(), db.canonicalFilePath(), parser.isSet("fixture-write"),managed);
     if (publicationLab && !window.configurePublicationLab(parser.value("publication-lab-executor"))) return 2;
     if (collection && !window.configureCollection(parser.value("collection-executor"),
         parser.value("collection-worker"), parser.value("collection-origin"))) return 2;
@@ -145,17 +150,17 @@ int main(int argc, char **argv) {
     }
     if (parser.isSet("card-write-test")) {
         const auto output=parser.value("card-write-test");
-        if (!QDir::isAbsolutePath(output) || !parser.isSet("fixture-write")) return 2;
+        if (!QDir::isAbsolutePath(output) || !(parser.isSet("fixture-write") || managed)) return 2;
         return runCardTest(window,output,true);
     }
     if (parser.isSet("card-translation-write-test")) {
         const auto output=parser.value("card-translation-write-test");
-        if (!QDir::isAbsolutePath(output) || !parser.isSet("fixture-write")) return 2;
+        if (!QDir::isAbsolutePath(output) || !(parser.isSet("fixture-write") || managed)) return 2;
         return runCardTest(window,output,false,true);
     }
     if (parser.isSet("card-glossary-write-test")) {
         const auto output=parser.value("card-glossary-write-test");
-        if (!QDir::isAbsolutePath(output) || !parser.isSet("fixture-write")) return 2;
+        if (!QDir::isAbsolutePath(output) || !(parser.isSet("fixture-write") || managed)) return 2;
         return runCardTest(window,output,false,false,true);
     }
     return app.exec();

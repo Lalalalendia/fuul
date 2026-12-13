@@ -86,7 +86,39 @@ bool Window::startOwnedJob(const QString &program,const QStringList &args,int to
     return true;
 }
 
+void Window::continueManagedDrain() {
+    if (drainScheduled_) return;
+    drainScheduled_=true;
+    QTimer::singleShot(100,this,[this]{
+        drainScheduled_=false;
+        if (draining_) close();
+    });
+}
+
 void Window::closeEvent(QCloseEvent *event) {
+    if (managedProfile_) {
+        const bool first=!draining_;
+        draining_=true;
+        fixtureWritable_=false;
+        if (collectionActive_ || sourceEditDone_ || pinPending_) {
+            if (first && collectionJob_) collectionJob_->reject();
+            event->ignore();
+            continueManagedDrain();
+            return;
+        }
+        if (backend_.state()!=QProcess::NotRunning) {
+            if (!readerClosing_) {
+                readerClosing_=true;
+                poll_.stop();
+                backend_.closeWriteChannel();
+            }
+            event->ignore();
+            continueManagedDrain();
+            return;
+        }
+        QMainWindow::closeEvent(event);
+        return;
+    }
     if (collectionActive_) {
         if (collectionJob_) collectionJob_->reject();
         event->ignore();

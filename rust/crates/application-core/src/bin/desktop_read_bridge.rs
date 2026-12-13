@@ -91,13 +91,14 @@ fn execute(
     db: &Path,
     loader: &mut AccountProjectLoader,
     writer: Option<&mut FixtureWriteSession>,
+    writable: bool,
     input: &Value,
 ) -> Answer {
     match input["op"].as_str().unwrap_or("") {
         "accounts" => Ok(json!({
             "accounts": desktop_read::accounts(db).map_err(|_| "cannot read account list")?,
             "legacy": desktop_read::unassigned_project_count(db).map_err(|_| "cannot count legacy projects")?,
-            "fixture_writable": writer.as_ref().is_some_and(|session| session.writes_available())
+            "fixture_writable": writable
         })),
         "choose" => {
             loader.request(account(input)?)?;
@@ -126,19 +127,20 @@ fn execute(
     }
 }
 
-fn database() -> Result<(PathBuf, bool), String> {
+fn database() -> Result<(PathBuf, write_candidate::Mode), String> {
     let mut args = std::env::args_os().skip(1);
     let path = PathBuf::from(args.next().ok_or("expected absolute database path")?);
-    let fixture_write = match args.next() {
-        None => false,
-        Some(arg) if arg == "--fixture-write" => true,
+    let mode = match args.next() {
+        None => write_candidate::Mode::ReadOnly,
+        Some(arg) if arg == "--fixture-write" => write_candidate::Mode::Persistent,
+        Some(arg) if arg == "--managed-disposable-profile" => write_candidate::Mode::Managed,
         Some(_) => return Err("unsupported desktop mode".into()),
     };
     if args.next().is_some() || !path.is_absolute() || !path.is_file() {
         return Err("existing absolute database path required".into());
     }
     let path = path.canonicalize().map_err(|_| "database unavailable")?;
-    Ok((path, fixture_write))
+    Ok((path, mode))
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -152,13 +154,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         return card_once::run(option);
     }
-    let (db, fixture_write) = database()?;
-    // The loader is dropped before the writer, including its joined read worker.
-    let mut writer = if fixture_write {
-        Some(write_candidate::open(&db)?)
-    } else {
-        None
-    };
+    let (db, mode) = database()?;
+    // The loader is joined before the write authority and owner lease drop.
+    let mut authority = write_candidate::Authority::open(&db, mode)?;
     let mut loader = AccountProjectLoader::new(db.clone());
     let stdout = io::stdout();
     let mut out = stdout.lock();
@@ -168,7 +166,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             return Err("desktop command too large".into());
         }
         let input: Value = serde_json::from_str(&line)?;
-        let result = execute(&db, &mut loader, writer.as_mut(), &input);
+        let result = authority.command(&db, &input, |writer, writable| {
+            execute(&db, &mut loader, writer, writable, &input)
+        });
         let mut reply = json!({
             "op": input["op"], "epoch": input["epoch"], "busy": loader.busy()
         });
