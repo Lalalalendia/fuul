@@ -9,7 +9,7 @@ pub(super) type Signature = BTreeMap<String, (String, String)>;
 
 pub(super) fn rows(conn: &Connection, project: i64) -> Result<Vec<Value>> {
     query(conn,
-        "SELECT original,rus,note FROM project_glossary WHERE project_id=? ORDER BY original COLLATE NOCASE ASC",
+        "SELECT original,rus,note FROM project_glossary WHERE project_id=? ORDER BY original COLLATE NOCASE ASC,original ASC",
         [project],
     )
 }

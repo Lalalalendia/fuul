@@ -102,7 +102,7 @@ void Window::reply(const QJsonObject &message) {
         pollPending_ = false;
     }
     const bool projectControl = operation == "project_lifecycle" ||
-        operation == "chapter_link" || operation == "chapter_unlink";
+        operation == "chapter_link" || operation == "chapter_unlink" || operation == "glossary_edit";
     if (operation == "source_edit" || operation == "translation_edit" || projectControl) {
         if (!sourceEditDone_) return;
         auto done = std::move(sourceEditDone_);
@@ -262,7 +262,7 @@ bool Window::saveChapterEdit(const QString &operation,qint64 account,qint64 proj
 
 bool Window::saveProjectControl(QJsonObject request,std::function<void(bool)> done) {
     const auto op=request["op"].toString();
-    if (op!="project_lifecycle" && op!="chapter_link" && op!="chapter_unlink") return false;
+    if (op!="project_lifecycle" && op!="chapter_link" && op!="chapter_unlink" && op!="glossary_edit") return false;
     return submitFixtureWrite(request,std::move(done));
 }
 
@@ -276,6 +276,7 @@ bool Window::submitFixtureWrite(QJsonObject request,std::function<void(bool)> do
     if (QJsonDocument(request).toJson(QJsonDocument::Compact).size()>260000) return false;
     sourceEditRequest_ = request;
     sourceEditRequest_.remove("text");
+    sourceEditRequest_.remove("changes");
     sourceEditDone_ = std::move(done);
     send(request);
     return true;

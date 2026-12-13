@@ -18,6 +18,9 @@ pub fn pin(
     input: &Value,
 ) -> Result<(), String> {
     let writer = writer.ok_or("fixture write mode not enabled")?;
+    if !writer.writes_available() {
+        return Err("manual glossary recovery required".into());
+    }
     let account = input["account"].as_i64().ok_or("invalid account")?;
     let id = input["id"].as_i64().ok_or("invalid project")?;
     let pinned = input["pinned"].as_bool().ok_or("invalid pin flag")?;
@@ -43,6 +46,9 @@ pub fn edit_chapter(
     input: &Value,
 ) -> Result<Value, String> {
     let writer = writer.ok_or("fixture write mode not enabled")?;
+    if !writer.writes_available() {
+        return Err("manual glossary recovery required".into());
+    }
     let account = input["account"].as_i64().ok_or("invalid account")?;
     let id = input["id"].as_i64().ok_or("invalid project")?;
     let source = input["source"].as_i64().ok_or("invalid source")?;
@@ -112,6 +118,9 @@ pub fn project_control(
     input: &Value,
 ) -> Result<Value, String> {
     let writer = writer.ok_or("fixture write mode not enabled")?;
+    if !writer.writes_available() {
+        return Err("manual glossary recovery required".into());
+    }
     let account = input["account"].as_i64().ok_or("invalid account")?;
     let id = input["id"].as_i64().ok_or("invalid project")?;
     let source = input["source"].as_i64().ok_or("invalid source")?;
@@ -129,6 +138,18 @@ pub fn project_control(
                     .as_str()
                     .ok_or("missing lifecycle snapshot")?,
                 input["state"].as_str().ok_or("missing lifecycle state")?,
+            )
+            .is_ok(),
+        Some("glossary_edit") if source == 0 => writer
+            .edit_glossary(
+                account,
+                id,
+                input["revision"]
+                    .as_str()
+                    .ok_or("missing glossary revision")?,
+                input["changes"]
+                    .as_array()
+                    .ok_or("missing glossary patch")?,
             )
             .is_ok(),
         Some("chapter_link") => link_control(writer, input, account, id, source, true)?,

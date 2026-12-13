@@ -108,7 +108,7 @@ pub fn project_card(db: &Path, account: i64, project: i64) -> Result<Value> {
     let glossary_mirror = query(
         &tx,
         "SELECT original,rus,note,updated_at FROM project_glossary
-         WHERE project_id=? ORDER BY original COLLATE NOCASE ASC",
+         WHERE project_id=? ORDER BY original COLLATE NOCASE ASC,original ASC",
         [project],
     )?;
     tx.commit()?;

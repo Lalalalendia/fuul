@@ -25,6 +25,8 @@ public:
     bool loaded() const { return loaded_; }
     bool sourceLoaded() const { return sourceLoaded_; }
     bool failed() const { return failed_; }
+    void accept() override;
+    void reject() override;
 
 protected:
     void showEvent(QShowEvent *event) override;
@@ -82,4 +84,5 @@ private:
     CardLog *cardLog_ = nullptr;
 };
 
-int runCardTest(Window &window, const QString &output, bool write = false, bool translationWrite = false);
+int runCardTest(Window &window, const QString &output, bool write = false, bool translationWrite = false, bool glossaryWrite = false);
+int runGlossaryCardActions(ProjectCard *card,QTabWidget *tabs,const QString &output);

@@ -89,7 +89,15 @@ void ProjectCard::build() {
     projectRoot->addWidget(progress);
     tabs_->addTab(project, "Проект");
     new CardMetrics(tabs_, backend_, database_, account_, project_, this);
-    glossary_ = new GlossaryPage;
+    glossary_ = new GlossaryPage(dynamic_cast<Window*>(parentWidget()), account_, project_, [this] {
+        refreshSource_ = selectedSource();
+        failed_ = false;
+        loaded_ = false;
+        sourceLoaded_ = false;
+        updateControls();
+        qualityPages_->invalidate();
+        request();
+    });
     tabs_->addTab(glossary_, "Глоссарий");
     cardLog_ = new CardLog;
     qualityPages_ = new CardQuality(tabs_, backend_, database_, account_, project_, cardLog_, this);

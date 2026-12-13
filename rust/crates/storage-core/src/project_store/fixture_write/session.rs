@@ -1,6 +1,6 @@
 //! Candidate write authority for explicitly disposable, isolated profiles only.
 //! The marker lock coordinates native candidates, not the frozen Python app.
-use super::super::{base::ProjectStore, desktop_read::chapter_view};
+use super::super::{base::ProjectStore, desktop_read::chapter_view, glossary_ops};
 use crate::{archive, Result};
 use rusqlite::{params, TransactionBehavior};
 use std::{
@@ -87,12 +87,34 @@ impl FixtureWriteSession {
         regular(&database)?;
         prepare_snapshot(&root, timestamp)?;
         // Never open a writable connection until startup checks and backup pass.
-        let store = ProjectStore::open_existing(&database)?;
+        let mut store = ProjectStore::open_existing(&database)?;
+        glossary_ops::recover_manual(&mut store.conn, &root)?;
         Ok(Self {
             store,
             root,
             _lease: lease,
         })
+    }
+
+    pub fn edit_glossary(
+        &mut self,
+        account: i64,
+        project: i64,
+        expected: &str,
+        changes: &[serde_json::Value],
+    ) -> Result<()> {
+        glossary_ops::save_manual(
+            &mut self.store.conn,
+            &self.root,
+            account,
+            project,
+            expected,
+            changes,
+        )
+    }
+
+    pub fn writes_available(&self) -> bool {
+        matches!(glossary_ops::manual_pending(&self.root), Ok(false))
     }
 
     /// Compare the loaded revision inside the same immediate transaction.

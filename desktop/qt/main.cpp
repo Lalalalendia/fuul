@@ -36,6 +36,7 @@ int main(int argc, char **argv) {
     parser.addOption({"card-reference-test", "Run real offline project card interactions", "output"});
     parser.addOption({"card-write-test", "Exercise source-copy saving on a disposable profile", "output"});
     parser.addOption({"card-translation-write-test", "Exercise manual translation saving on a disposable profile", "output"});
+    parser.addOption({"card-glossary-write-test", "Exercise manual glossary saving on a disposable profile", "output"});
     parser.process(app);
     if (parser.isSet("update-health-live") && !parser.isSet("update-health-probe")) return 2;
     if (parser.isSet("update-health-offer") && !parser.isSet("update-health-live")) return 2;
@@ -146,6 +147,11 @@ int main(int argc, char **argv) {
         const auto output=parser.value("card-translation-write-test");
         if (!QDir::isAbsolutePath(output) || !parser.isSet("fixture-write")) return 2;
         return runCardTest(window,output,false,true);
+    }
+    if (parser.isSet("card-glossary-write-test")) {
+        const auto output=parser.value("card-glossary-write-test");
+        if (!QDir::isAbsolutePath(output) || !parser.isSet("fixture-write")) return 2;
+        return runCardTest(window,output,false,false,true);
     }
     return app.exec();
 }

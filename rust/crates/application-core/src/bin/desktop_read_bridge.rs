@@ -97,7 +97,7 @@ fn execute(
         "accounts" => Ok(json!({
             "accounts": desktop_read::accounts(db).map_err(|_| "cannot read account list")?,
             "legacy": desktop_read::unassigned_project_count(db).map_err(|_| "cannot count legacy projects")?,
-            "fixture_writable": writer.is_some()
+            "fixture_writable": writer.as_ref().is_some_and(|session| session.writes_available())
         })),
         "choose" => {
             loader.request(account(input)?)?;
@@ -117,7 +117,7 @@ fn execute(
             view(loader, input)
         }
         "source_edit" | "translation_edit" => write_candidate::edit_chapter(writer, loader, input),
-        "project_lifecycle" | "chapter_link" | "chapter_unlink" => {
+        "project_lifecycle" | "chapter_link" | "chapter_unlink" | "glossary_edit" => {
             write_candidate::project_control(writer, loader, input)
         }
         "poll" if loader.poll() => view(loader, input),
