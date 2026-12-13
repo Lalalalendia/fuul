@@ -176,6 +176,38 @@ def partial_review(binary,root,ids,sha,env,repo,before,ledger,settings):
     assert result["plan"]["status"]=="DEFERRED" and result["plan"]["debt_count"]>0
     assert result["plan"]["retained_segments"]>0 and result["plan"]["missing_atom_count"]>0
     assert review()==result and checkpoint.read_bytes()==original
+    strict=result["plan"]["strict_missing"]
+    assert strict["status"]=="REVIEW_READY"
+    pack=strict["pack"]
+    assert pack["kind"]=="missing" and len(pack["items"])==1
+    item=pack["items"][0]
+    missing=item["payload"]["atom_ids"]
+    assert missing==result["plan"]["missing_atom_ids"] and len(missing)==1
+    candidate={"debt_id":item["work_id"],"segments":[{"segment_id":"repair-one",
+                "covers":missing,"translation":"За окном наступил вечер."}]}
+    replay_cmd=cmd.copy()
+    replay_cmd[1]="--disposable-live-batch-repair-replay"
+
+    def replay(value,ok=True):
+        reply={"pack_sha256":strict["pack_sha256"],"response":json.dumps(value,ensure_ascii=False)}
+        result=subprocess.run(replay_cmd,input=json.dumps(reply),encoding="utf-8",
+                              capture_output=True,timeout=60)
+        assert (result.returncode==0)==ok,(result.stdout,result.stderr)
+        assert rows(root)==before and checkpoint.read_bytes()==original
+        assert not ledger.exists() and not settings.exists()
+        if ok:
+            return json.loads(result.stdout.splitlines()[-1])
+        return None
+
+    invalid={**candidate,"segments":[{**candidate["segments"][0],"covers":["000000",*missing]}]}
+    replay(invalid,False)
+    replay({**candidate,"debt_id":"unapproved"},False)
+    accepted=replay(candidate)
+    assert accepted["status"]=="LOCAL_REPAIR_REPLAY"
+    assert accepted["plan"]["status"]=="READY_FOR_REVIEW"
+    assert accepted["plan"]["preserved_segments"]==result["plan"]["retained_segments"]
+    assert accepted["plan"]["missing_atom_count"]==0 and accepted["plan"]["provider_starts"]==0
+    assert replay(candidate)==accepted
     checkpoint.write_bytes(b"corrupt")
     review(False)
     checkpoint.write_bytes(original)

@@ -1,5 +1,5 @@
 //! Import only a fully completed retained result; no Session, key or network access.
-use super::guard;
+use super::{guard, missing};
 use crate::{
     chapter_primary::review_primary_coverage,
     database_translation::DatabaseChapterJob,
@@ -101,6 +101,27 @@ pub fn review_retained_coverage(
     scope: RecoveryScope<'_>,
     now: f64,
 ) -> Result<Value> {
+    missing_review(root, writer, scope, now, None)
+}
+
+/// Explicit offline candidate validation. Never opens a provider session.
+pub fn replay_retained_missing(
+    root: &Path,
+    writer: &FixtureWriteSession,
+    scope: RecoveryScope<'_>,
+    now: f64,
+    reply: &Value,
+) -> Result<Value> {
+    missing_review(root, writer, scope, now, Some(reply))
+}
+
+fn missing_review(
+    root: &Path,
+    writer: &FixtureWriteSession,
+    scope: RecoveryScope<'_>,
+    now: f64,
+    reply: Option<&Value>,
+) -> Result<Value> {
     let intent = guard::read_intent(root, scope.key)?.ok_or("no retained live intent")?;
     verify_intent(&intent, &scope)?;
     let workspace = intent["workspace"]
@@ -110,12 +131,26 @@ pub fn review_retained_coverage(
     verify_binding(&job, &intent)?;
     let glossary = verify_glossary(root, &job, &scope)?;
     let (job_id, _, _) = job.fixture_identity();
-    review_primary_coverage(
+    let input = job.publication_input(&glossary, now);
+    let local = input.local;
+    let mut plan = review_primary_coverage(
         job.queue(),
-        job.publication_input(&glossary, now),
+        input,
         &job.workspace().join("source.epub"),
         job.chapter(),
         job_id,
-    )
-    .map_err(Into::into)
+    )?;
+    let pack = missing::prepare(job.queue(), &plan, local.parent, now)?;
+    match (pack, reply) {
+        (Some(pack), Some(reply)) => missing::preview(job.queue(), local, &pack, reply, now),
+        (Some(pack), None) => {
+            plan["strict_missing"] = missing::description(&pack);
+            Ok(plan)
+        }
+        (None, Some(_)) => Err("repair requires a separately reviewed expanded scope".into()),
+        (None, None) => {
+            plan["strict_missing"] = serde_json::json!({"status":"HOLD"});
+            Ok(plan)
+        }
+    }
 }

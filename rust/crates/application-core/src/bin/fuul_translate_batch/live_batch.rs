@@ -7,4 +7,4 @@ mod manifest;
 mod recovery;
 
 pub(super) use execute::run;
-pub(super) use recovery::{recover, repair_review};
+pub(super) use recovery::{recover, repair_replay, repair_review};

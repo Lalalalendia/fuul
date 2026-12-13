@@ -196,7 +196,8 @@ fn arguments() -> Result<Args> {
         (
             "--disposable-live-batch-events"
                 | "--disposable-live-batch-recover"
-                | "--disposable-live-batch-repair-review",
+                | "--disposable-live-batch-repair-review"
+                | "--disposable-live-batch-repair-replay",
             Some(value),
         ) => Some(
             value
@@ -207,7 +208,8 @@ fn arguments() -> Result<Args> {
         (
             "--disposable-live-batch-events"
                 | "--disposable-live-batch-recover"
-                | "--disposable-live-batch-repair-review",
+                | "--disposable-live-batch-repair-review"
+                | "--disposable-live-batch-repair-replay",
             None,
         )
         | (_, Some(_)) => {
@@ -284,6 +286,11 @@ async fn main() -> Result<()> {
             args.review.as_deref().ok_or("missing review")?,
         )?,
         "--disposable-live-batch-repair-review" => live_batch::repair_review(
+            &args.root,
+            args.scope,
+            args.review.as_deref().ok_or("missing review")?,
+        )?,
+        "--disposable-live-batch-repair-replay" => live_batch::repair_replay(
             &args.root,
             args.scope,
             args.review.as_deref().ok_or("missing review")?,

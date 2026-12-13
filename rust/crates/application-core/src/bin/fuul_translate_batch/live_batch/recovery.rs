@@ -3,7 +3,9 @@ use super::manifest::Manifest;
 use crate::journal::Journal;
 use fuul_application_core::{
     desktop_job_wire::{acknowledge, emit},
-    desktop_live_translation::{recover_completed, review_retained_coverage, RecoveryScope},
+    desktop_live_translation::{
+        recover_completed, replay_retained_missing, review_retained_coverage, RecoveryScope,
+    },
 };
 use fuul_storage_core::{
     project_store::fixture_write::{ChapterIdentity, FixtureWriteSession},
@@ -11,6 +13,7 @@ use fuul_storage_core::{
 };
 use serde_json::{json, Value};
 use std::{
+    io::{self, Read},
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -94,6 +97,25 @@ pub(crate) fn recover(root: &Path, scope: [i64; 3], digest: &str) -> Result<Valu
 /// Report the first unfinished chapter's retained coverage and required repair
 /// work; never automatically send or commit that chapter.
 pub(crate) fn repair_review(root: &Path, scope: [i64; 3], digest: &str) -> Result<Value> {
+    repair(root, scope, digest, None)
+}
+
+pub(crate) fn repair_replay(root: &Path, scope: [i64; 3], digest: &str) -> Result<Value> {
+    let mut bytes = Vec::new();
+    io::stdin().lock().take(262145).read_to_end(&mut bytes)?;
+    if bytes.len() > 262144 {
+        return Err("oversized offline repair candidate".into());
+    }
+    let reply: Value = serde_json::from_slice(&bytes)?;
+    repair(root, scope, digest, Some(&reply))
+}
+
+fn repair(
+    root: &Path,
+    scope: [i64; 3],
+    digest: &str,
+    reply: Option<&Value>,
+) -> Result<Value> {
     let manifest = Manifest::load(root, scope, digest)?;
     let time = SystemTime::now();
     let elapsed = time.duration_since(UNIX_EPOCH)?;
@@ -113,19 +135,24 @@ pub(crate) fn repair_review(root: &Path, scope: [i64; 3], digest: &str) -> Resul
         source,
         chapter: chapter["chapter_index"].as_i64().ok_or("invalid chapter")?,
     };
-    let plan = review_retained_coverage(
-        root,
-        &writer,
-        RecoveryScope {
-            key,
-            review: digest,
-            model: &manifest.model_id,
-            chapter,
-        },
-        elapsed.as_secs_f64(),
-    )?;
+    let recovery_scope = RecoveryScope {
+        key,
+        review: digest,
+        model: &manifest.model_id,
+        chapter,
+    };
+    let plan = if let Some(reply) = reply {
+        replay_retained_missing(root, &writer, recovery_scope, elapsed.as_secs_f64(), reply)?
+    } else {
+        review_retained_coverage(root, &writer, recovery_scope, elapsed.as_secs_f64())?
+    };
+    let status = if reply.is_some() {
+        "LOCAL_REPAIR_REPLAY"
+    } else {
+        "LOCAL_REPAIR_REVIEW"
+    };
     Ok(json!({
-        "event":"finished","job_kind":"translation_batch","status":"LOCAL_REPAIR_REVIEW",
+        "event":"finished","job_kind":"translation_batch","status":status,
         "chapter_index":key.chapter,"done":saved.len(),"total":chapters.len(),
         "plan":plan,"provider_starts":0,"production_authority":false,"worker_closed":true
     }))

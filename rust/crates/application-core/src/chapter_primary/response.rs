@@ -155,11 +155,12 @@ pub(crate) fn review_primary_coverage(
     let missing = coverage["missing_atom_ids"]
         .as_array()
         .ok_or(Error::InvalidConfiguration)?
-        .len();
+        .clone();
     let owned = Owned::load(queue, &input)?.ok_or(Error::InvalidConfiguration)?;
     let mut result = plan_pending(queue, &input, &owned)?;
     result["retained_segments"] = json!(segments);
-    result["missing_atom_count"] = json!(missing);
+    result["missing_atom_count"] = json!(missing.len());
+    result["missing_atom_ids"] = json!(missing);
     result["provider_starts"] = json!(0);
     Ok(result)
 }
