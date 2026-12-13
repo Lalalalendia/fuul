@@ -83,15 +83,26 @@ impl Scope {
     }
 
     pub fn validate_backup_paths(&self) -> Result<()> {
+        self.validate_paths(false)
+    }
+
+    pub fn validate_recovery_paths(&self) -> Result<()> {
+        self.validate_paths(true)
+    }
+
+    fn validate_paths(&self, allow_restore_journal: bool) -> Result<()> {
         let backups = directory(&self.data.join("db_backups"))?;
         if backups.parent() != Some(self.data.as_path()) {
             return Err("HOLD: redirected backups directory".into());
         }
-        for path in [
-            self.data.join(".fuul_restore_txn"),
+        let mut pending = vec![
             backups.join("restore_pending.json"),
             self.data.join(".legacy_import_pending.json"),
-        ] {
+        ];
+        if !allow_restore_journal {
+            pending.push(self.data.join(".fuul_restore_txn"));
+        }
+        for path in pending {
             match fs::symlink_metadata(path) {
                 Ok(_) => return Err("HOLD: pending profile recovery".into()),
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
