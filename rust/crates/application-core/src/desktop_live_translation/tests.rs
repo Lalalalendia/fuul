@@ -24,7 +24,11 @@ async fn stage_recorded_recovery() {
         chapter: if partial { 2 } else { 1 },
     };
     let writer = FixtureWriteSession::open(&root, "2026-12-13T00:00:00Z").unwrap();
-    let name = if partial { "recovery-partial" } else { "recovery-recorded" };
+    let name = if partial {
+        "recovery-partial"
+    } else {
+        "recovery-recorded"
+    };
     let job = DatabaseChapterJob::prepare(&writer, key, name).unwrap();
     let snapshot = ProjectGlossary::load(
         &root.join("projects.sqlite3"),

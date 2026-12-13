@@ -16,7 +16,10 @@ fn atom_ids(value: &Value) -> Result<BTreeSet<String>> {
     let values = value.as_array().ok_or("missing repair atom IDs")?;
     let mut ids = BTreeSet::new();
     for value in values {
-        let id = value.as_str().filter(|s| !s.is_empty()).ok_or("invalid atom ID")?;
+        let id = value
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .ok_or("invalid atom ID")?;
         if !ids.insert(id.to_owned()) {
             return Err("duplicate repair atom ID".into());
         }
@@ -24,7 +27,11 @@ fn atom_ids(value: &Value) -> Result<BTreeSet<String>> {
     Ok(ids)
 }
 
-fn strict_items(rows: &[Value], parent: &str, missing: &BTreeSet<String>) -> Result<Option<Vec<Value>>> {
+fn strict_items(
+    rows: &[Value],
+    parent: &str,
+    missing: &BTreeSet<String>,
+) -> Result<Option<Vec<Value>>> {
     let mut used = BTreeSet::new();
     let mut items = Vec::new();
     for row in rows {
@@ -36,7 +43,9 @@ fn strict_items(rows: &[Value], parent: &str, missing: &BTreeSet<String>) -> Res
             || payload["editable_window_expanded"] == true
             || payload["missing_window_expanded"] == true
             || ids.is_empty()
-            || ids.iter().any(|id| !missing.contains(id) || !used.insert(id.clone()))
+            || ids
+                .iter()
+                .any(|id| !missing.contains(id) || !used.insert(id.clone()))
         {
             return Ok(None);
         }
@@ -46,7 +55,12 @@ fn strict_items(rows: &[Value], parent: &str, missing: &BTreeSet<String>) -> Res
     Ok((used == *missing).then_some(items))
 }
 
-pub(super) fn prepare(queue: &Queue, review: &Value, parent: &str, now: f64) -> Result<Option<Value>> {
+pub(super) fn prepare(
+    queue: &Queue,
+    review: &Value,
+    parent: &str,
+    now: f64,
+) -> Result<Option<Value>> {
     if review["status"] != "DEFERRED" {
         return Ok(None);
     }
@@ -65,8 +79,12 @@ pub(super) fn prepare(queue: &Queue, review: &Value, parent: &str, now: f64) -> 
         "max_expected_output_chars":MAX_OUTPUT,"max_atoms":MAX_ATOMS});
     let mut packs = request_budget::pack_items(&items, &budget, "strict-missing")?;
     if packs.len() != 1
-        || packs[0]["source_chars"].as_i64().is_none_or(|n| n > MAX_SOURCE)
-        || packs[0]["expected_output_chars"].as_i64().is_none_or(|n| n > MAX_OUTPUT)
+        || packs[0]["source_chars"]
+            .as_i64()
+            .is_none_or(|n| n > MAX_SOURCE)
+        || packs[0]["expected_output_chars"]
+            .as_i64()
+            .is_none_or(|n| n > MAX_OUTPUT)
     {
         return Ok(None);
     }
@@ -103,12 +121,16 @@ fn exact_reply(pack: &Value, reply: &Value) -> Result<Map<String, Value>> {
     if reply["pack_sha256"] != digest(pack) {
         return Err("repair pack changed after review".into());
     }
-    let raw = reply["response"].as_str().ok_or("missing recorded repair response")?;
+    let raw = reply["response"]
+        .as_str()
+        .ok_or("missing recorded repair response")?;
     if raw.len() > 262144 {
         return Err("oversized recorded repair response".into());
     }
     let items = pack["items"].as_array().ok_or("missing repair jobs")?;
-    let expected = items.iter().map(|item| item["work_id"].as_str().ok_or("invalid debt ID"))
+    let expected = items
+        .iter()
+        .map(|item| item["work_id"].as_str().ok_or("invalid debt ID"))
         .collect::<std::result::Result<BTreeSet<_>, _>>()?;
     let mut seen = BTreeSet::new();
     for line in raw.lines().filter(|line| !line.trim().is_empty()) {
@@ -122,39 +144,61 @@ fn exact_reply(pack: &Value, reply: &Value) -> Result<Map<String, Value>> {
         return Err("incomplete reviewed repair response".into());
     }
     let result = debt_response::parse(raw, pack)?;
-    let accepted = result["accepted"].as_object().ok_or("invalid repair acceptance")?;
-    if accepted.len() != expected.len() || result["errors"].as_object().is_none_or(|m| !m.is_empty()) {
+    let accepted = result["accepted"]
+        .as_object()
+        .ok_or("invalid repair acceptance")?;
+    if accepted.len() != expected.len()
+        || result["errors"].as_object().is_none_or(|m| !m.is_empty())
+    {
         return Err("repair response failed exact-scope acceptance".into());
     }
     Ok(accepted.clone())
 }
 
 fn local_preview(queue: &Queue, input: LocalChapter<'_>) -> Result<Value> {
-    let claim = queue.claim(input.worker)?.ok_or("no local repair finalization")?;
+    let claim = queue
+        .claim(input.worker)?
+        .ok_or("no local repair finalization")?;
     if claim.task_id != input.parent {
         return Err("foreign local repair task".into());
     }
-    let view = queue.finalization_view(input.parent, input.worker)?.ok_or("lost repair owner")?;
+    let view = queue
+        .finalization_view(input.parent, input.worker)?
+        .ok_or("lost repair owner")?;
     let payload = view.payload();
     let epub = payload[1].as_str().ok_or("missing retained EPUB")?;
     let chapter = payload[2].as_str().ok_or("missing retained chapter")?;
     let source = epub_import::read_original_chapter(Path::new(epub), chapter)?;
     let document = document_id(chapter, &source);
     let before = payload[3]["recovery_checkpoint"]["coverage"]["segments"]
-        .as_array().ok_or("missing retained segments")?;
-    let review = build_review(LocalChapter { document: &document, ..input }, &view, &source)?;
-    let after = review["coverage"]["segments"].as_array().ok_or("missing repaired coverage")?;
+        .as_array()
+        .ok_or("missing retained segments")?;
+    let review = build_review(
+        LocalChapter {
+            document: &document,
+            ..input
+        },
+        &view,
+        &source,
+    )?;
+    let after = review["coverage"]["segments"]
+        .as_array()
+        .ok_or("missing repaired coverage")?;
     if review["status"] != "READY_FOR_REVIEW"
-        || review["coverage"]["missing_atom_ids"].as_array().is_none_or(|ids| !ids.is_empty())
+        || review["coverage"]["missing_atom_ids"]
+            .as_array()
+            .is_none_or(|ids| !ids.is_empty())
         || before.iter().any(|segment| !after.contains(segment))
     {
         return Err("repair requires additional review or modifies retained coverage".into());
     }
     let html = review["html"].as_str().ok_or("missing local review HTML")?;
-    Ok(json!({"status":"READY_FOR_REVIEW","preserved_segments":before.len(),
+    Ok(
+        json!({"status":"READY_FOR_REVIEW","preserved_segments":before.len(),
         "total_segments":after.len(),"missing_atom_count":0,"provider_starts":0,
         "document_id":document,
-        "html_sha256":format!("{:x}", Sha256::digest(html.as_bytes()))}))
+        "html_sha256":format!("{:x}", Sha256::digest(html.as_bytes()))}),
+    )
 }
 
 /// Validate a recorded response in a private restored queue. No durable import.
@@ -168,7 +212,10 @@ pub(super) fn preview(
     let accepted = exact_reply(pack, reply)?;
     let report = queue.complete_debts(WORKER, &accepted, &Map::new(), now)?;
     if report["accepted"].as_u64() != Some(accepted.len() as u64)
-        || queue.debt_results(input.parent)?["completed"].as_array().map(Vec::len) != Some(accepted.len())
+        || queue.debt_results(input.parent)?["completed"]
+            .as_array()
+            .map(Vec::len)
+            != Some(accepted.len())
     {
         return Err("repair completion did not match reviewed jobs".into());
     }

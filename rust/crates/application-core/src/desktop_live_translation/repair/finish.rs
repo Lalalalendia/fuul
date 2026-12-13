@@ -35,8 +35,16 @@ pub fn finish_missing(
         return Err("HOLD: repair response is incomplete or does not match intent".into());
     }
     let mut input = prepared.job.publication_input(&prepared.glossary.rows, now);
-    let preview = missing::preview(prepared.job.queue(), input.local, pack, &response["reply"], now)?;
-    input.local.document = preview["document_id"].as_str().ok_or("missing repair document")?;
+    let preview = missing::preview(
+        prepared.job.queue(),
+        input.local,
+        pack,
+        &response["reply"],
+        now,
+    )?;
+    input.local.document = preview["document_id"]
+        .as_str()
+        .ok_or("missing repair document")?;
     let result = publish_deferred_chapter(prepared.job.queue(), input)?;
     prepared.job.verify_completed(&result)?;
     prepared.job.save_checkpoint()?;

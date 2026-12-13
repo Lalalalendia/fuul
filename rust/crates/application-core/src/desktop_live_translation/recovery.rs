@@ -189,8 +189,17 @@ fn missing_review(
 ) -> Result<Value> {
     let mut prepared = prepare_missing(root, writer, &scope, now)?;
     if let Some(reply) = reply {
-        let local = prepared.job.publication_input(&prepared.glossary.rows, now).local;
-        missing::preview(prepared.job.queue(), local, prepared.require_pack()?, reply, now)
+        let local = prepared
+            .job
+            .publication_input(&prepared.glossary.rows, now)
+            .local;
+        missing::preview(
+            prepared.job.queue(),
+            local,
+            prepared.require_pack()?,
+            reply,
+            now,
+        )
     } else {
         let description = prepared.description();
         prepared.plan["strict_missing"] = description;

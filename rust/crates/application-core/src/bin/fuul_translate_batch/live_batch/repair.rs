@@ -36,7 +36,8 @@ impl Work {
         let timestamp = chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339();
         let writer = FixtureWriteSession::open(root, &timestamp)?;
         let journal = Journal::new(root, scope, digest);
-        let chapters: Vec<Value> = serde_json::from_value(serde_json::to_value(&manifest.chapters)?)?;
+        let chapters: Vec<Value> =
+            serde_json::from_value(serde_json::to_value(&manifest.chapters)?)?;
         let saved = journal.resume(&chapters)?;
         Ok(Self {
             manifest,
@@ -50,14 +51,19 @@ impl Work {
     }
 
     fn next<'a>(&'a self, digest: &'a str) -> Result<RecoveryScope<'a>> {
-        let chapter = self.chapters.get(self.saved.len()).ok_or("batch already completed")?;
+        let chapter = self
+            .chapters
+            .get(self.saved.len())
+            .ok_or("batch already completed")?;
         let [account, project, source] = self.scope;
         Ok(RecoveryScope {
             key: ChapterIdentity {
                 account,
                 project,
                 source,
-                chapter: chapter["chapter_index"].as_i64().ok_or("invalid repair chapter")?,
+                chapter: chapter["chapter_index"]
+                    .as_i64()
+                    .ok_or("invalid repair chapter")?,
             },
             review: digest,
             model: &self.manifest.model_id,
@@ -74,7 +80,10 @@ impl Work {
 
 fn approval() -> Result<RepairApproval> {
     let mut bytes = Vec::new();
-    io::stdin().lock().take(16385).read_until(b'\n', &mut bytes)?;
+    io::stdin()
+        .lock()
+        .take(16385)
+        .read_until(b'\n', &mut bytes)?;
     if bytes.len() > 16384 || bytes.pop() != Some(b'\n') {
         return Err("missing or oversized repair approval".into());
     }
@@ -111,7 +120,13 @@ pub(crate) fn repair_import(root: &Path, scope: [i64; 3], digest: &str) -> Resul
         return Ok(work.terminal("BATCH_CANCELLED"));
     }
     let next = work.next(digest)?;
-    let (job, result) = finish_missing(root, &work.writer, next, &work.manifest.selected_keys, work.now)?;
+    let (job, result) = finish_missing(
+        root,
+        &work.writer,
+        next,
+        &work.manifest.selected_keys,
+        work.now,
+    )?;
     let chapter = &work.chapters[work.saved.len()];
     work.journal.begin(chapter)?;
     let receipt = job.commit(&mut work.writer, &result)?;
