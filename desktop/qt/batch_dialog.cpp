@@ -7,16 +7,18 @@
 #include <QVBoxLayout>
 
 BatchDialog::BatchDialog(const QString &program,const QStringList &arguments,const QJsonArray &chapters,
-                         int workers,bool resume,QWidget *parent,const QJsonArray &waves)
-    : QDialog(parent),protocol_(chapters,workers,resume,waves),live_(!waves.isEmpty()) {
+                         int workers,bool resume,QWidget *parent,const QJsonArray &waves,bool recovery)
+    : QDialog(parent),protocol_(chapters,workers,resume,waves,recovery),live_(!waves.isEmpty()),recovery_(recovery) {
     setObjectName("translation_batch_job");
-    setWindowTitle(live_?"Очередь Gemini — реальный запрос, испытательный профиль":
-        "Очередь перевода — записанные ответы");
+    setWindowTitle(recovery_?"Локальное восстановление Gemini — без запросов":
+        (live_?"Очередь Gemini — реальный запрос, испытательный профиль":
+        "Очередь перевода — записанные ответы"));
     setModal(true);
     setMinimumWidth(480);
     auto *layout=new QVBoxLayout(this);
     auto *summary=new QLabel(QString("Глав: %1 · Исполнителей: %2 · %3")
-        .arg(protocol_.total()).arg(workers).arg(resume?"Возобновление":"Новый пакет"));
+        .arg(protocol_.total()).arg(workers).arg(recovery_?"Локальный импорт":
+            (resume?"Возобновление":"Новый пакет")));
     layout->addWidget(summary);
     status_=new QLabel("Проверка задания и сохранённых ревизий…");
     status_->setObjectName("batch_status");
@@ -155,8 +157,11 @@ void BatchDialog::complete(int code,QProcess::ExitStatus exit) {
         && pendingFirst_.isEmpty() && protocol_.confirmed();
     cancelled_=confirmed_ && protocol_.cancelled();
     if (confirmed_) {
+        QString state=cancelled_?"Остановлено":"Готово";
+        if (recovery_ && protocol_.terminalStatus()=="BATCH_HELD") state="HOLD: требуется проверка";
+        if (recovery_ && protocol_.terminalStatus()=="BATCH_RECOVERY_PENDING") state="Остались неподтверждённые главы";
         QString summary=QString("%1: сохранено %2 из %3")
-            .arg(cancelled_?"Остановлено":"Готово").arg(protocol_.saved()).arg(protocol_.total());
+            .arg(state).arg(protocol_.saved()).arg(protocol_.total());
         if (live_ && cancelled_) summary+=". Задание сохранено; автоматический повтор запрещён.";
         status_->setText(summary);
     }

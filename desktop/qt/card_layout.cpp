@@ -106,6 +106,7 @@ void ProjectCard::build() {
     connect(collect_, &QPushButton::clicked, this, &ProjectCard::collectText);
     connect(translate_, &QPushButton::clicked, this, &ProjectCard::translateSelected);
     connect(batchReview_, &QPushButton::clicked, this, &ProjectCard::reviewBatchSelected);
+    connect(batchRecovery_, &QPushButton::clicked, this, &ProjectCard::recoverBatchSelected);
     connect(preview_, &QPushButton::clicked, this, &ProjectCard::previewPublication);
 }
 
@@ -245,9 +246,15 @@ QWidget *ProjectCard::buildSource() {
     pending(translate, "＋ API ключи");
     batchReview_ = pending(translate, "Квоты Gemini");
     batchReview_->setObjectName("card_batch_key_review");
-    if (const auto *window=dynamic_cast<Window*>(parentWidget()))
+    batchRecovery_ = pending(translate, "Восстановление Gemini");
+    batchRecovery_->setObjectName("card_batch_recovery");
+    if (const auto *window=dynamic_cast<Window*>(parentWidget())) {
         batchReview_->setVisible(window->batchMode());
-    else batchReview_->hide();
+        batchRecovery_->setVisible(window->liveBatchPilot());
+    } else {
+        batchReview_->hide();
+        batchRecovery_->hide();
+    }
     pending(translate, "Стоп перевод");
     layout->addLayout(translate);
     auto *publish = new QHBoxLayout;

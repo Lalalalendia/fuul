@@ -2,7 +2,7 @@
 use super::manifest::Manifest;
 use crate::journal::Journal;
 use fuul_application_core::{
-    desktop_job_wire::acknowledge,
+    desktop_job_wire::{acknowledge, emit},
     desktop_live_translation::{
         finish_missing, review_retained_coverage, submit_missing, RecoveryScope, RepairApproval,
     },
@@ -76,6 +76,14 @@ impl Work {
             "done":self.saved.len(),"total":self.chapters.len(),"saved":self.saved,
             "worker_closed":true,"production_authority":false,"automatic_retry":false})
     }
+
+    fn local_terminal(&self, status: &str) -> Value {
+        let mut result = self.terminal(status);
+        result["provider_mode"] = json!("live_recovery");
+        result["provider_starts"] = json!(0);
+        result["provider_attempts"] = json!(0);
+        result
+    }
 }
 
 fn approval() -> Result<RepairApproval> {
@@ -114,10 +122,10 @@ pub(crate) async fn repair_events(root: &Path, scope: [i64; 3], digest: &str) ->
 pub(crate) fn repair_import(root: &Path, scope: [i64; 3], digest: &str) -> Result<Value> {
     let mut work = Work::open(root, scope, digest)?;
     if work.saved.len() == work.chapters.len() {
-        return Ok(work.terminal("BATCH_COMPLETED"));
+        return Ok(work.local_terminal("BATCH_COMPLETED"));
     }
     if !acknowledge("commit", work.saved.len(), work.chapters.len())? {
-        return Ok(work.terminal("BATCH_CANCELLED"));
+        return Ok(work.local_terminal("BATCH_CANCELLED"));
     }
     let next = work.next(digest)?;
     let (job, result) = finish_missing(
@@ -131,12 +139,14 @@ pub(crate) fn repair_import(root: &Path, scope: [i64; 3], digest: &str) -> Resul
     work.journal.begin(chapter)?;
     let receipt = job.commit(&mut work.writer, &result)?;
     work.journal.saved(chapter, &receipt)?;
-    work.saved.push(receipt);
-    let mut terminal = work.terminal(if work.saved.len() == work.chapters.len() {
+    work.saved.push(receipt.clone());
+    emit(
+        &json!({"event":"chapter_saved","done":work.saved.len(),"total":work.chapters.len(),
+        "chapter_index":receipt["chapter_index"],"revision_id":receipt["revision_id"]}),
+    )?;
+    Ok(work.local_terminal(if work.saved.len() == work.chapters.len() {
         "BATCH_COMPLETED"
     } else {
         "BATCH_RECOVERY_PENDING"
-    });
-    terminal["provider_attempts"] = json!(0);
-    Ok(terminal)
+    }))
 }
