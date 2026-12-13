@@ -1,10 +1,13 @@
 //! Native read-only settings for a proposed Gemini batch.
 #include "window.h"
 #include "project_card.h"
+#include <QCheckBox>
 #include <QComboBox>
+#include <QCryptographicHash>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QDoubleSpinBox>
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QJsonDocument>
@@ -90,12 +93,43 @@ QString renderPlan(const QJsonObject &plan) {
     return text;
 }
 
+bool showDraft(QPlainTextEdit &result,const QJsonObject &review,const QJsonArray &chapters) {
+    if (review["reservation"]!=QJsonValue(false)) return false;
+    const auto plan=review["plan"].toObject();
+    if (plan["total"].toInteger()!=chapters.size()) return false;
+    if (review["status"]=="LOCAL_BATCH_DRAFT_BLOCKED") {
+        result.setPlainText("HOLD: нет подтверждённой локальной ёмкости для всего пакета.\n"+renderPlan(plan));
+        return true;
+    }
+    const auto bytes=review["draft_json"].toString().toUtf8();
+    const auto sha=QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex());
+    const auto draft=QJsonDocument::fromJson(bytes).object();
+    const auto rows=draft["chapters"].toArray();
+    const auto details=review["chapter_details"].toArray();
+    if (review["status"]!="LOCAL_BATCH_DRAFT_REVIEW" || review["draft_sha256"]!=sha
+        || draft["consent"]!="NOT_APPROVED_FOR_SEND" || rows.size()!=chapters.size()
+        || details.size()!=rows.size() || plan["assigned"].toInteger()!=chapters.size()) return false;
+    QString summary=renderPlan(plan);
+    for (qsizetype i=0;i<rows.size();++i) {
+        const auto row=rows[i].toObject(),detail=details[i].toObject();
+        if (row["chapter_index"]!=chapters[i] || detail["chapter_index"]!=chapters[i]) return false;
+        summary+=QString("\nГлава %1: %2 — %3 символов; терминов: %4")
+            .arg(row["chapter_index"].toInteger()).arg(detail["title"].toString())
+            .arg(detail["source_chars"].toInteger()).arg(detail["glossary"].toObject()["terms"].toInteger());
+    }
+    result.setProperty("draft_sha256",sha);
+    result.setProperty("draft_json",QString::fromUtf8(bytes));
+    result.setPlainText("ЧЕРНОВИК — ОТПРАВКА НЕ РАЗРЕШЕНА\nSHA-256: "+sha+"\n"+summary
+        +"\n\nТочное задание:\n"+QString::fromUtf8(QJsonDocument(draft).toJson(QJsonDocument::Indented)));
+    return true;
+}
+
 void showReview(const QString &program,const QStringList &scope,const QJsonArray &chapters,
                 const QJsonArray &keys,QWidget *parent) {
     QDialog dialog(parent);
     dialog.setObjectName("batch_key_review");
     dialog.setWindowTitle("Оценка пакетного перевода Gemini");
-    dialog.resize(640,560);
+    dialog.resize(720,740);
     auto *layout=new QFormLayout(&dialog);
     auto *note=new QLabel("Только расчёт по локальной истории RPD. Один основной запрос на главу; "
         "доперевод, серверные и общие лимиты Google не учтены. Запросы Gemini не выполняются.");
@@ -119,18 +153,52 @@ void showReview(const QString &program,const QStringList &scope,const QJsonArray
     auto *calculate=new QPushButton("Рассчитать");
     calculate->setObjectName("batch_review_calculate");
     layout->addRow(calculate);
+    auto *prompt=new QPlainTextEdit;
+    prompt->setObjectName("batch_review_prompt");
+    prompt->setPlaceholderText("Укажите промпт перевода для всего пакета");
+    prompt->setMaximumHeight(100);
+    layout->addRow("Промпт",prompt);
+    auto *stream=new QCheckBox("Потоковый ответ");
+    stream->setObjectName("batch_review_stream");
+    stream->setChecked(true);
+    layout->addRow(stream);
+    auto *overrideTemperature=new QCheckBox("Температура (если модель поддерживает)");
+    auto *temperature=new QDoubleSpinBox;
+    temperature->setRange(0.0,2.0);
+    temperature->setValue(0.2);
+    temperature->setEnabled(false);
+    layout->addRow(overrideTemperature,temperature);
+    auto *draftButton=new QPushButton("Сформировать черновик");
+    draftButton->setObjectName("batch_review_draft");
+    layout->addRow(draftButton);
     auto *result=new QPlainTextEdit;
     result->setObjectName("batch_review_result");
     result->setReadOnly(true);
     layout->addRow(result);
     auto *buttons=new QDialogButtonBox(QDialogButtonBox::Close);
     layout->addRow(buttons);
+    const auto selection=[&]{
+        return QJsonObject{{"model_id",models->currentData().toString()},{"chapters",chapters},
+            {"selected_keys",selectedKeys(*list)},{"max_workers",workers->value()}};
+    };
     const auto invalidate=[&]{
         result->clear();
+        result->setProperty("draft_sha256",QString());
+        result->setProperty("draft_json",QString());
         result->setProperty("assigned",-1);
         result->setProperty("peak",-1);
-        calculate->setEnabled(!models->currentData().toString().isEmpty() && !selectedKeys(*list).isEmpty());
+        const bool available=!models->currentData().toString().isEmpty() && !selectedKeys(*list).isEmpty();
+        calculate->setEnabled(available);
+        const auto text=prompt->toPlainText();
+        draftButton->setEnabled(available && !text.trimmed().isEmpty() && text.toUtf8().size()<=32768);
     };
+    QObject::connect(prompt,&QPlainTextEdit::textChanged,&dialog,invalidate);
+    QObject::connect(stream,&QCheckBox::toggled,&dialog,invalidate);
+    QObject::connect(overrideTemperature,&QCheckBox::toggled,&dialog,[&](bool checked){
+        temperature->setEnabled(checked);
+        invalidate();
+    });
+    QObject::connect(temperature,&QDoubleSpinBox::valueChanged,&dialog,invalidate);
     QObject::connect(list,&QListWidget::itemChanged,&dialog,invalidate);
     QObject::connect(workers,&QSpinBox::valueChanged,&dialog,invalidate);
     QObject::connect(models,&QComboBox::currentIndexChanged,&dialog,[&]{
@@ -139,8 +207,7 @@ void showReview(const QString &program,const QStringList &scope,const QJsonArray
     });
     QObject::connect(calculate,&QPushButton::clicked,&dialog,[&]{
         invalidate();
-        const QJsonObject input{{"model_id",models->currentData().toString()},{"chapters",chapters},
-            {"selected_keys",selectedKeys(*list)},{"max_workers",workers->value()}};
+        const auto input=selection();
         auto args=scope;
         args.prepend("--disposable-batch-key-review");
         const auto plan=query(program,args,QJsonDocument(input));
@@ -153,6 +220,17 @@ void showReview(const QString &program,const QStringList &scope,const QJsonArray
         result->setProperty("assigned",plan["assigned"].toInt(-1));
         result->setProperty("peak",plan["estimated_peak_workers"].toInt(-1));
         result->setPlainText(renderPlan(plan));
+    });
+    QObject::connect(draftButton,&QPushButton::clicked,&dialog,[&]{
+        invalidate();
+        QJsonObject input{{"selection",selection()},{"stream",stream->isChecked()},
+            {"custom_prompt",prompt->toPlainText()}};
+        if (overrideTemperature->isChecked()) input["temperature_override"]=temperature->value();
+        auto args=scope;
+        args.prepend("--disposable-batch-draft-review");
+        const auto review=query(program,args,QJsonDocument(input));
+        if (!showDraft(*result,review,chapters))
+            result->setPlainText("HOLD: не удалось подтвердить черновик");
     });
     QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     fillKeys(*list,keys,models->currentData().toString());

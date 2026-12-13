@@ -10,6 +10,7 @@ import tempfile
 import time
 
 from check_translation_events import prepare, rows
+from check_translation_batch import fixtures
 
 
 def main():
@@ -70,6 +71,42 @@ def main():
         review({**request,"selected_keys":["0"*64]},False)
         review({**request,"model_id":"unlisted"},False)
         review(request,False,[*cmd[:-3],str(scope["account"]+1000),*cmd[-2:]])
+        draft_cmd=cmd.copy()
+        draft_cmd[1]="--disposable-batch-draft-review"
+        selection={**request,"selected_keys":hashes[:2]}
+        payload={"selection":selection,"stream":True,"temperature_override":0.2,
+                 "custom_prompt":"Translate all selected chapters into Russian."}
+        draft=review(payload,command=draft_cmd)
+        assert draft["status"]=="LOCAL_BATCH_DRAFT_REVIEW"
+        assert draft["production_authority"] is False and draft["reservation"] is False
+        raw=draft["draft_json"]
+        sha=hashlib.sha256(raw.encode()).hexdigest()
+        assert sha==draft["draft_sha256"]
+        manifest=json.loads(raw)
+        assert manifest["consent"]=="NOT_APPROVED_FOR_SEND"
+        assert manifest["selected_keys"]==hashes[:2] and manifest["workers"]==2
+        assert manifest["request"]=={"stream":True,"temperature_override":0.2}
+        assert manifest["custom_prompt"]==payload["custom_prompt"]
+        for actual,expected,detail in zip(manifest["chapters"],fixtures(before),draft["chapter_details"]):
+            assert actual["chapter_index"]==expected["chapter_index"]
+            assert actual["source_hash"]==expected["source_hash"]
+            assert actual["xhtml_sha256"]==expected["xhtml_sha256"]
+            assert actual["glossary_sha256"]==detail["glossary"]["revision"]
+            assert len(detail["database_revision"])==2 and all(len(r)==64 for r in detail["database_revision"])
+        assert review(payload,command=draft_cmd)==draft
+        blocked=review({**payload,"selection":{**selection,"selected_keys":hashes[:1]}},command=draft_cmd)
+        assert blocked["status"]=="LOCAL_BATCH_DRAFT_BLOCKED" and "draft_json" not in blocked
+        review({**payload,"custom_prompt":" "},False,draft_cmd)
+        review({**payload,"temperature_override":9},False,draft_cmd)
+        review({**payload,"selection":{**selection,"chapters":[1,3]}},False,draft_cmd)
+        # Exact inert draft must not be interpreted as permission to send.
+        live=root/".fuul-translation-live-batch.json"
+        live.write_bytes(raw.encode())
+        refused=subprocess.run([str(binary),"--disposable-live-batch-events",str(root),
+            *cmd[-3:],sha],input="",encoding="utf-8",capture_output=True,timeout=60)
+        assert refused.returncode!=0 and "consent" in refused.stderr
+        assert rows(root)==before and snapshots==[p.read_bytes() for p in files]
+        live.unlink()
         assert not list(root.glob(".fuul-batch-*"))
         assert not list(root.glob(".fuul-translation-*")) or all(
             path.is_file() for path in root.glob(".fuul-translation-*"))

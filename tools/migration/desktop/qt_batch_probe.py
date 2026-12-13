@@ -61,6 +61,8 @@ def main():
         assert (journal/"1-saved.json").is_file() and (journal/"2-saved.json").is_file()
         assert path.read_bytes()==original
         assert provider_before==[settings.read_bytes(),ledger.read_bytes()]
+        assert not (root/".fuul-translation-live-batch.json").exists()
+        assert not list(root.glob(".fuul-live-*.json"))
         assert not any(key.encode() in result.stdout+result.stderr for key in keys)
         print("PASS Qt batch queue, protected selection, partial stop and verified resume")
 

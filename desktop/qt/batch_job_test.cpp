@@ -3,6 +3,9 @@
 #include "batch_protocol.h"
 #include "batch_dialog.h"
 #include <QComboBox>
+#include <QCryptographicHash>
+#include <QJsonDocument>
+#include <QTimer>
 #include <QListWidget>
 #include <QSpinBox>
 #include <QPlainTextEdit>
@@ -104,8 +107,24 @@ bool quotaExercise(ProjectCard *card) {
         workers->setValue(1);
         const bool invalidated=result->property("assigned").toInt()==-1;
         calculate->click();
-        passed=selected==2 && blocked==1 && parallel && invalidated
+        const bool capacity=selected==2 && blocked==1 && parallel && invalidated
             && result->property("assigned").toInt()==2 && result->property("peak").toInt()==1;
+        auto *prompt=dialog->findChild<QPlainTextEdit*>("batch_review_prompt");
+        auto *draftButton=dialog->findChild<QPushButton*>("batch_review_draft");
+        if (!prompt || !draftButton || draftButton->isEnabled()) { dialog->reject(); return; }
+        prompt->setPlainText("Translate the selected chapters into Russian.");
+        if (!draftButton->isEnabled()) { dialog->reject(); return; }
+        draftButton->click();
+        const auto bytes=result->property("draft_json").toString().toUtf8();
+        const auto draft=QJsonDocument::fromJson(bytes).object();
+        const auto sha=QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex());
+        const bool exact=!bytes.isEmpty() && result->property("draft_sha256").toString()==sha
+            && draft["consent"]=="NOT_APPROVED_FOR_SEND" && draft["model_id"]=="gemini-2.5-flash"
+            && draft["chapters"].toArray().size()==2 && draft["workers"].toInteger()==1
+            && draft["custom_prompt"]==prompt->toPlainText();
+        prompt->appendPlainText("A changed prompt.");
+        passed=capacity && exact && result->property("draft_json").toString().isEmpty()
+            && result->property("draft_sha256").toString().isEmpty();
         dialog->reject();
     });
     button->click();
