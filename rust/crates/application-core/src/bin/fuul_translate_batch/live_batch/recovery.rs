@@ -110,12 +110,7 @@ pub(crate) fn repair_replay(root: &Path, scope: [i64; 3], digest: &str) -> Resul
     repair(root, scope, digest, Some(&reply))
 }
 
-fn repair(
-    root: &Path,
-    scope: [i64; 3],
-    digest: &str,
-    reply: Option<&Value>,
-) -> Result<Value> {
+fn repair(root: &Path, scope: [i64; 3], digest: &str, reply: Option<&Value>) -> Result<Value> {
     let manifest = Manifest::load(root, scope, digest)?;
     let time = SystemTime::now();
     let elapsed = time.duration_since(UNIX_EPOCH)?;

@@ -259,6 +259,23 @@ async fn run_batch(root: &Path, scope: [i64; 3], resume: bool) -> Result<Value> 
     .await
 }
 
+async fn live_receipt(args: &Args) -> Result<Value> {
+    let root = &args.root;
+    let scope = args.scope;
+    let digest = args.review.as_deref().ok_or("missing review")?;
+    match args.mode.as_str() {
+        "--disposable-live-batch-events" => live_batch::run(root, scope, digest).await,
+        "--disposable-live-batch-recover" => live_batch::recover(root, scope, digest),
+        "--disposable-live-batch-repair-review" => live_batch::repair_review(root, scope, digest),
+        "--disposable-live-batch-repair-replay" => live_batch::repair_replay(root, scope, digest),
+        "--disposable-live-batch-repair-events" => {
+            live_batch::repair_events(root, scope, digest).await
+        }
+        "--disposable-live-batch-repair-import" => live_batch::repair_import(root, scope, digest),
+        _ => Err("invalid live batch mode".into()),
+    }
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
     let args = arguments()?;
@@ -266,43 +283,7 @@ async fn main() -> Result<()> {
         "--disposable-batch-key-review" => review::plan(&args.root, args.scope)?,
         "--disposable-batch-replay" => run_batch(&args.root, args.scope, false).await?,
         "--disposable-batch-resume" => run_batch(&args.root, args.scope, true).await?,
-        "--disposable-live-batch-events" => {
-            live_batch::run(
-                &args.root,
-                args.scope,
-                args.review.as_deref().ok_or("missing review")?,
-            )
-            .await?
-        }
-        "--disposable-live-batch-recover" => live_batch::recover(
-            &args.root,
-            args.scope,
-            args.review.as_deref().ok_or("missing review")?,
-        )?,
-        "--disposable-live-batch-repair-review" => live_batch::repair_review(
-            &args.root,
-            args.scope,
-            args.review.as_deref().ok_or("missing review")?,
-        )?,
-        "--disposable-live-batch-repair-replay" => live_batch::repair_replay(
-            &args.root,
-            args.scope,
-            args.review.as_deref().ok_or("missing review")?,
-        )?,
-        "--disposable-live-batch-repair-events" => {
-            live_batch::repair_events(
-                &args.root,
-                args.scope,
-                args.review.as_deref().ok_or("missing review")?,
-            )
-            .await?
-        }
-        "--disposable-live-batch-repair-import" => live_batch::repair_import(
-            &args.root,
-            args.scope,
-            args.review.as_deref().ok_or("missing review")?,
-        )?,
-        _ => return Err("invalid offline batch mode".into()),
+        _ => live_receipt(&args).await?,
     };
     emit(&receipt)
 }
