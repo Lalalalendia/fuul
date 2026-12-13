@@ -1,6 +1,7 @@
 //! Read only the original provider catalogue and explicitly selected copied
 //! settings. Credentials stay in the original settings file, not CLI or JSONL.
 use fuul_application_core::{database_translation::DatabaseChapterJob, desktop_key_review};
+pub(super) use fuul_application_core::desktop_key_review::{profile_files, verify_review_root};
 use fuul_storage_core::{
     project_store::{fixture_write::ChapterIdentity, ProjectGlossary},
     rpd_ledger::key_hash,
@@ -12,7 +13,7 @@ use sha2::{Digest, Sha256};
 use std::{
     fs,
     io::{self, BufRead, Read},
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 const PROVIDERS: &str = include_str!(
@@ -209,48 +210,6 @@ impl ConfigFile {
         }
         Ok(key.to_owned())
     }
-}
-
-pub(super) fn verify_review_root(root: &Path) -> Result<()> {
-    if !root
-        .file_name()
-        .and_then(|name| name.to_str())
-        .is_some_and(|name| name.starts_with("fuul-native-"))
-        || read_bytes(&root.join(".fuul-test-profile"), 32)? != b"disposable\n"
-    {
-        return Err("disposable review profile required".into());
-    }
-    ordinary(&root.join("projects.sqlite3"))?;
-    Ok(())
-}
-
-pub(super) fn profile_files(root: &Path) -> Result<(PathBuf, PathBuf)> {
-    let directory = root.join("gemini");
-    if !ordinary(&directory)?.is_dir() {
-        return Err("missing copied Gemini profile".into());
-    }
-    let settings = directory.join("settings.json");
-    let ledger = directory.join("rpd_ledger.sqlite3");
-    for path in [&settings, &ledger] {
-        if !ordinary(path)?.is_file() {
-            return Err("live pilot requires existing settings and RPD ledger".into());
-        }
-    }
-    for name in [
-        "settings.json.lock",
-        "rpd_ledger.sqlite3-wal",
-        "rpd_ledger.sqlite3-shm",
-        "rpd_ledger.sqlite3-journal",
-    ] {
-        let path = directory.join(name);
-        match fs::symlink_metadata(&path) {
-            Ok(_) if ordinary(&path)?.is_file() => {}
-            Ok(_) => return Err("invalid live pilot sidecar".into()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.into()),
-        }
-    }
-    Ok((settings, ledger))
 }
 
 pub(super) fn key_review(

@@ -18,6 +18,8 @@ use std::{
 
 #[path = "fuul_translate_batch/journal.rs"]
 mod journal;
+#[path = "fuul_translate_batch/review.rs"]
+mod review;
 
 const MAX_MANIFEST: u64 = 4 * 1024 * 1024;
 
@@ -159,11 +161,6 @@ async fn main() -> Result<()> {
     if args.len() != 5 {
         return Err("expected explicit offline batch ROOT ACCOUNT PROJECT SOURCE".into());
     }
-    let resume = match args[0].to_str() {
-        Some("--disposable-batch-replay") => false,
-        Some("--disposable-batch-resume") => true,
-        _ => return Err("invalid offline batch mode".into()),
-    };
     let root = Path::new(&args[1]);
     if !root.is_absolute() {
         return Err("absolute disposable profile required".into());
@@ -176,6 +173,12 @@ async fn main() -> Result<()> {
             return Err("invalid batch identity".into());
         }
     }
+    let resume = match args[0].to_str() {
+        Some("--disposable-batch-key-review") => return emit(&review::plan(&root, scope)?),
+        Some("--disposable-batch-replay") => false,
+        Some("--disposable-batch-resume") => true,
+        _ => return Err("invalid offline batch mode".into()),
+    };
     let (manifest, digest) = read_manifest(&root, scope)?;
     let time = SystemTime::now();
     let elapsed = time.duration_since(UNIX_EPOCH)?;

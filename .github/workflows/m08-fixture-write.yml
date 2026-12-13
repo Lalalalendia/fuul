@@ -10,6 +10,10 @@ on:
       - 'rust/crates/application-core/src/chapter_primary/fixture_replay.rs'
       - 'rust/crates/application-core/src/bin/fuul_translate_source.rs'
       - 'rust/crates/application-core/src/bin/fuul_translate_batch.rs'
+      - 'rust/crates/application-core/src/bin/fuul_translate_batch/**'
+      - 'rust/crates/application-core/src/desktop_key_review.rs'
+      - 'rust/crates/application-core/src/desktop_key_review/**'
+      - 'tools/migration/desktop/check_batch_key_review.py'
       - 'tools/migration/desktop/check_translation_batch.py'
       - 'rust/crates/application-core/src/bin/fuul_translate_source/**'
       - 'tools/migration/desktop/check_live_translation_gate.py'
@@ -76,3 +80,4 @@ jobs:
           batch="$PWD/rust/target/debug/fuul_translate_batch"
           if [ "$RUNNER_OS" = Windows ]; then batch="$batch.exe"; fi
           python tools/migration/desktop/check_translation_batch.py "$batch"
+          python tools/migration/desktop/check_batch_key_review.py "$batch"
