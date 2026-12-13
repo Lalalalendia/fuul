@@ -1,4 +1,6 @@
 #include "card_glossary.h"
+#include <QSignalBlocker>
+#include <utility>
 #include <QHeaderView>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
@@ -20,7 +22,8 @@ void pending(QHBoxLayout *layout, const QString &title) {
 }
 }
 
-GlossaryPage::GlossaryPage(QWidget *parent) : QWidget(parent) {
+GlossaryPage::GlossaryPage(Window *host,qint64 account,qint64 project,std::function<void()> reload)
+    : host_(host),account_(account),project_(project),reload_(std::move(reload)) {
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(4,4,4,4);
     root->setSpacing(6);
@@ -72,8 +75,16 @@ GlossaryPage::GlossaryPage(QWidget *parent) : QWidget(parent) {
     connect(next_, &QPushButton::clicked, this, [this] { changePage(page_+1); });
     connect(last_, &QPushButton::clicked, this, [this] { changePage(totalPages()-1); });
     auto *actions = new QHBoxLayout;
-    for (const QString &title : QStringList{"➕ Добавить","➖ Удалить","💾 Сохранить в проект","↻ Перечитать"})
-        pending(actions,title);
+    add_ = button(actions,"➕ Добавить","glossary_add");
+    remove_ = button(actions,"➖ Удалить","glossary_remove");
+    save_ = button(actions,"💾 Сохранить в проект","glossary_save");
+    reloadButton_ = button(actions,"↻ Перечитать","glossary_reload");
+    connect(add_,&QPushButton::clicked,this,&GlossaryPage::addRow);
+    connect(remove_,&QPushButton::clicked,this,&GlossaryPage::removeRows);
+    connect(save_,&QPushButton::clicked,this,&GlossaryPage::save);
+    connect(reloadButton_,&QPushButton::clicked,this,&GlossaryPage::reload);
+    connect(table_,&QTableWidget::itemChanged,this,&GlossaryPage::onCellChanged);
+    connect(table_,&QTableWidget::itemSelectionChanged,this,&GlossaryPage::updateEditing);
     actions->addStretch();
     for (const QString &title : QStringList{"Импорт…","Экспорт…","🛠️ Менеджер…","✨ Обновить по новым главам","✨ Генерация AI…","❌ Прервать"})
         pending(actions,title);
@@ -82,13 +93,25 @@ GlossaryPage::GlossaryPage(QWidget *parent) : QWidget(parent) {
 }
 
 void GlossaryPage::setSnapshot(const QJsonObject &value) {
-    rows_ = value["rows"].toArray();
-    page_ = 0;
-    const auto warning = value["warning"].toString();
-    status_->setText(QString("Глоссарий проекта: %1 терминов").arg(rows_.size()));
-    status_->setToolTip(value["origin"].toString() == "json" ? "JSON — только чтение" : "SQLite — только чтение");
-    warning_->setText(warning.isEmpty() ? "" : "Проверьте зеркала · только чтение");
-    warning_->setToolTip(warning);
+    const auto revision = value["edit_revision"].toString();
+    if (dirty_ && !awaiting_) {
+        if (revision != revision_) conflict_ = true;
+        updateEditing();
+        return;
+    }
+    revision_ = revision;
+    snapshotWarning_ = value["warning"].toString();
+    baseline_ = value["rows"].toArray();
+    rows_ = {};
+    for (int i=0;i<baseline_.size();++i) {
+        auto row = baseline_[i].toObject();
+        row["_index"] = i;
+        rows_.append(row);
+    }
+    page_ = qMin(page_,totalPages()-1);
+    ready_ = value["rows"].isArray();
+    dirty_ = saving_ = awaiting_ = conflict_ = false;
+    status_->setToolTip(value["origin"].toString()=="json"?"JSON":"SQLite");
     render();
 }
 
@@ -102,6 +125,7 @@ void GlossaryPage::changePage(int page) {
 }
 
 void GlossaryPage::render() {
+    const QSignalBlocker block(table_);
     // Rust supplies Python-compatible Unicode casefold/trim keys. Sort over the
     // full list, not the current 100-row page; keep empty cells last in both orders.
     order_.resize(rows_.size());
@@ -125,7 +149,8 @@ void GlossaryPage::render() {
         table_->insertRow(visible);
         for (int col=0; col<3; ++col) {
             auto *item = new QTableWidgetItem(row[fields[col]].toString());
-            item->setFlags(item->flags() & ~Qt::ItemIsEditable);
+            item->setData(Qt::UserRole,order_[i]);
+            if (!writable()) item->setFlags(item->flags() & ~Qt::ItemIsEditable);
             table_->setItem(visible,col,item);
         }
     }
@@ -134,4 +159,5 @@ void GlossaryPage::render() {
     prev_->setEnabled(page_>0);
     next_->setEnabled(page_+1<totalPages());
     last_->setEnabled(page_+1<totalPages());
+    updateEditing();
 }

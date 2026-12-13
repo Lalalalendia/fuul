@@ -216,7 +216,7 @@ int qualityAndLogs(ProjectCard *card,QTabWidget *tabs,const QString &output) {
 }
 }
 
-int runCardTest(Window &window, const QString &output, bool write, bool translationWrite) {
+int runCardTest(Window &window, const QString &output, bool write, bool translationWrite, bool glossaryWrite) {
     if (!QDir().mkpath(output)) return 30;
     auto *tabs = window.findChild<QTabWidget*>("main_tabs");
     auto *projects = window.findChild<QTableView*>("projects_table");
@@ -233,7 +233,7 @@ int runCardTest(Window &window, const QString &output, bool write, bool translat
                static_cast<ProjectCard*>(window.findChild<QDialog*>("project_card")) : nullptr;
         return card && card->isVisible() && card->loaded() && card->sourceLoaded();
     })) return 34;
-    if (!card->isModal() || window.fixtureWritable()!=(write||translationWrite)) return 35;
+    if (!card->isModal() || window.fixtureWritable()!=(write||translationWrite||glossaryWrite)) return 35;
     auto *cardTabs = card->findChild<QTabWidget*>("card_tabs");
     auto *workspace = card->findChild<QTabWidget*>("workspace_tabs");
     auto *sources = card->findChild<QTableWidget*>("card_sources");
@@ -246,6 +246,12 @@ int runCardTest(Window &window, const QString &output, bool write, bool translat
     const QStringList labels{"Проект","Реклама","Статистика","Задачи","Глоссарий","Единообразие","Перепроверка","Логи"};
     for (int i = 0; i < labels.size(); ++i) if (cardTabs->tabText(i) != labels[i]) return 37;
     if (!shot(card, output, "card_00_project_rulate")) return 38;
+    if (glossaryWrite) {
+        const auto code=runGlossaryCardActions(card,cardTabs,output);
+        if (code!=0) return code;
+        card->reject();
+        return waitFor([&]{return !window.findChild<QDialog*>("project_card");})?0:99;
+    }
     if (!translationWrite) {
         if (const auto code=chapterViews(card,workspace,rulate,toc,output,write);code!=0) return code;
     }
