@@ -100,3 +100,5 @@ bool validateUpdateBootProbe(const QString &database, const QString &receipt, co
 int runUpdateBootProbe(Window &window, const QString &database, const QString &receipt, const QString &nonce, bool live = false, const QString &offer = {});
 
 int runCollectionTest(Window &window, const QString &output);
+
+int runPublicationTest(Window &window, const QString &output);

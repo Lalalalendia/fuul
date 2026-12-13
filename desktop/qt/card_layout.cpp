@@ -103,6 +103,7 @@ void ProjectCard::build() {
     connect(link_, &QPushButton::clicked, this, [this] { changeLinks(true); });
     connect(unlink_, &QPushButton::clicked, this, [this] { changeLinks(false); });
     connect(collect_, &QPushButton::clicked, this, &ProjectCard::collectText);
+    connect(preview_, &QPushButton::clicked, this, &ProjectCard::previewPublication);
 }
 
 QWidget *ProjectCard::buildOverview() {
@@ -262,6 +263,8 @@ QWidget *ProjectCard::buildSource() {
     delay->setEnabled(false);
     timing->addWidget(delay);
     timing->addStretch();
+    preview_ = pending(timing, "Проверить план выкладки");
+    preview_->setObjectName("card_publication_preview");
     layout->addLayout(timing);
     root->addWidget(group, 1);
     return page;

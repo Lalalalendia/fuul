@@ -1,5 +1,6 @@
 #include "project_card.h"
 #include "window.h"
+#include "publication_dialog.h"
 #include <QPushButton>
 #include <QSignalBlocker>
 
@@ -36,6 +37,10 @@ void ProjectCard::updateControls() {
     const bool canCollect=window && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
         && row>=0 && row<sourceRows_.size()
         && window->collectionAvailable(sourceRows_[row].toObject());
+    const auto selected=toc_->selectionModel()->selectedRows(0).size();
+    preview_->setEnabled(loaded_ && sourceLoaded_ && !failed_ && !controlPending_
+        && selectedSource()>0 && account_>0 && selected>0 && selected<=256);
+    preview_->setToolTip("Только локальный план для явно выбранных глав; без отправки на Rulate");
     collect_->setEnabled(canCollect);
     collect_->setToolTip(canCollect?"Изолированное испытание сборщика":"Рабочий сбор пока не допущен");
     lifecycle_->setToolTip(writable?"Локальное состояние проекта":"Только чтение");
@@ -125,4 +130,13 @@ void ProjectCard::collectText() {
     updateControls();
     setEnabled(false);
     if (!window->startCollection(source,account_,project_,indexes,finish)) finish(false,false);
+}
+
+void ProjectCard::previewPublication() {
+    if (!preview_->isEnabled()) return;
+    const auto selected=selectedIds(toc_,chapterRows_,"chapter_index");
+    if (selected.isEmpty() || selected.size()>256) return;
+    auto *dialog=new PublicationDialog(backend_,database_,account_,project_,selectedSource(),selected,this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->open();
 }

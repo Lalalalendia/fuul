@@ -3,6 +3,8 @@
 mod card_once;
 #[path = "desktop_read_bridge/display.rs"]
 mod display;
+#[path = "desktop_read_bridge/publication_once.rs"]
+mod publication_once;
 #[path = "desktop_read_bridge/write_candidate.rs"]
 mod write_candidate;
 
@@ -141,6 +143,9 @@ fn database() -> Result<(PathBuf, bool), String> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mode = std::env::args_os().nth(1);
+    if mode.as_deref().and_then(std::ffi::OsStr::to_str) == Some("--card-publication") {
+        return publication_once::run();
+    }
     if let Some(
         option @ ("--card-read" | "--card-metrics" | "--card-quick-review" | "--card-chapter"),
     ) = mode.as_deref().and_then(std::ffi::OsStr::to_str)
