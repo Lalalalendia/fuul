@@ -1,6 +1,11 @@
 #include "window.h"
 #include "project_card.h"
 #include "collection_dialog.h"
+#include "live_translation_settings.h"
+#include <QApplication>
+#include <QComboBox>
+#include <QDialogButtonBox>
+#include <QPlainTextEdit>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -13,6 +18,40 @@ bool await(const std::function<bool()> &predicate,int budget=20000) {
     clock.start();
     while (!predicate() && clock.elapsed()<budget) QTest::qWait(25);
     return predicate();
+}
+
+bool settingsExercise() {
+    const QJsonObject original{{"model_id","gemini-2.5-flash"},
+        {"custom_prompt","Original prompt"},
+        {"request",QJsonObject{{"stream",false},{"temperature",0.2},{"thinking_enabled",true}}},
+        {"account",99},{"key_sha256","unchanged"}};
+    QJsonObject draft;
+    bool interacted=false;
+    QTimer::singleShot(0,[&]{
+        auto *dialog=QApplication::activeModalWidget();
+        auto *models=dialog?dialog->findChild<QComboBox*>("live_settings_model"):nullptr;
+        auto *prompt=dialog?dialog->findChild<QPlainTextEdit*>("live_settings_prompt"):nullptr;
+        auto *buttons=dialog?dialog->findChild<QDialogButtonBox*>("live_settings_buttons"):nullptr;
+        const auto id=QStringLiteral("gemini-2.5-flash-lite");
+        if (!models || !prompt || !buttons || models->findData(id)<0) {
+            if (auto *modal=qobject_cast<QDialog*>(dialog)) modal->reject();
+            return;
+        }
+        models->setCurrentIndex(models->findData(id));
+        prompt->setPlainText("Edited prompt");
+        interacted=true;
+        buttons->button(QDialogButtonBox::Ok)->click();
+    });
+    if (!editLiveTranslationSettings(original,draft,nullptr) || !interacted) return false;
+    if (draft["model_id"]!="gemini-2.5-flash-lite" || draft["custom_prompt"]!="Edited prompt"
+        || draft.contains("account") || draft.contains("key_sha256")
+        || draft["request"].toObject()["thinking_enabled"]!=QJsonValue(true)
+        || original["custom_prompt"]!="Original prompt") return false;
+    const auto previous=draft;
+    QTimer::singleShot(0,[]{
+        if (auto *dialog=qobject_cast<QDialog*>(QApplication::activeModalWidget())) dialog->reject();
+    });
+    return !editLiveTranslationSettings(original,draft,nullptr) && draft==previous;
 }
 
 bool exercise(Window &window,ProjectCard *card,const QString &output,bool cancel) {
@@ -57,6 +96,7 @@ bool exercise(Window &window,ProjectCard *card,const QString &output,bool cancel
 
 int runTranslationTest(Window &window,const QString &output) {
     if (!QDir().mkpath(output)) return 140;
+    if (!settingsExercise()) return 151;
     auto *tabs=window.findChild<QTabWidget*>("main_tabs");
     auto *projects=window.findChild<QTableView*>("projects_table");
     if (!tabs || !projects) return 141;

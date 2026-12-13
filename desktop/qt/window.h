@@ -49,7 +49,7 @@ protected:
 
 private:
     bool startOwnedJob(const QString &program,const QStringList &args,int total,qint64 chapter,
-                       std::function<void(bool,bool)> done);
+                       std::function<void(bool,bool)> done,const QByteArray &initialInput={});
     bool submitFixtureWrite(QJsonObject request, std::function<void(bool)> done);
     bool saveChapterEdit(const QString &operation, qint64 account, qint64 project, qint64 source,
                          qint64 chapter, const QString &revision, const QString &text, std::function<void(bool)> done);
@@ -97,6 +97,7 @@ private:
     qint64 replayChapter_ = 0;
     QJsonObject livePlan_;
     QString liveReviewHash_;
+    QByteArray liveDraft_;
     bool liveApproved_ = false;
     QPointer<CollectionDialog> collectionJob_;
     bool collectionActive_ = false, collectionUncertain_ = false;

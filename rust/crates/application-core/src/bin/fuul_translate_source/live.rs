@@ -22,10 +22,18 @@ pub(super) struct Plan {
 }
 
 impl Plan {
-    pub(super) fn load(root: &Path, key: ChapterIdentity, expected: Option<&str>) -> Result<Self> {
+    pub(super) fn load(
+        root: &Path,
+        key: ChapterIdentity,
+        expected: Option<&str>,
+        draft: Option<&str>,
+    ) -> Result<Self> {
         let root = root.canonicalize()?;
-        let config = ConfigFile::load(&root, key, expected)?;
+        let mut config = ConfigFile::load(&root, key, expected)?;
         guard::absent(&root, key)?;
+        if let Some(digest) = draft {
+            config.apply_draft(key, digest)?;
+        }
         Ok(Self { root, key, config })
     }
 

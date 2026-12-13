@@ -13,7 +13,7 @@ class QCloseEvent;
 class CollectionDialog final : public QDialog {
 public:
     CollectionDialog(const QString &program,const QStringList &arguments,int total,QWidget *parent,
-                     qint64 translationChapter=0);
+                     qint64 translationChapter=0,const QByteArray &initialInput={});
     ~CollectionDialog() override;
     void start();
     bool confirmed() const { return confirmed_; }

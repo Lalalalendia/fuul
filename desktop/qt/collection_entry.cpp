@@ -68,9 +68,9 @@ bool Window::startCollection(const QJsonObject &source,qint64 account,qint64 pro
 }
 
 bool Window::startOwnedJob(const QString &program,const QStringList &args,int total,qint64 chapter,
-                           std::function<void(bool,bool)> done) {
-    if (!collectionIdle() || !done || program.isEmpty() || total<=0) return false;
-    auto *job=new CollectionDialog(program,args,total,this,chapter);
+                           std::function<void(bool,bool)> done,const QByteArray &initialInput) {
+    if (!collectionIdle() || !done || program.isEmpty() || total<=0 || initialInput.size()>256*1024) return false;
+    auto *job=new CollectionDialog(program,args,total,this,chapter,initialInput);
     collectionJob_=job;
     collectionActive_=true;
     job->setAttribute(Qt::WA_DeleteOnClose);

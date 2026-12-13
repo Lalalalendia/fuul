@@ -76,20 +76,33 @@ enum Mode {
     Live(Box<live::Plan>),
 }
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<()> {
-    let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let reviewed = args.first().is_some_and(|arg| {
-        arg == "--disposable-live-reviewed-translation-events"
-    });
-    let standard = args.len() == 6
-        && (args[0] == "--disposable-translation-events"
-            || args[0] == "--disposable-live-translation-events");
-    if !standard && !(reviewed && args.len() == 7) {
-        return Err(
-            "expected explicit disposable translation ROOT ACCOUNT PROJECT SOURCE CHAPTER".into(),
-        );
-    }
+struct Arguments<'a> {
+    root: &'a Path,
+    key: ChapterIdentity,
+    mode: &'a str,
+    review: Option<&'a str>,
+    draft: Option<&'a str>,
+}
+
+fn parse_args(args: &[OsString]) -> Result<Arguments<'_>> {
+    let mode = args
+        .first()
+        .and_then(|arg| arg.to_str())
+        .ok_or("missing translation mode")?;
+    let (review, draft) = match (mode, args.len()) {
+        ("--disposable-translation-events" | "--disposable-live-translation-events", 6) => {
+            (None, None)
+        }
+        ("--disposable-live-reviewed-translation-events", 7) => (
+            Some(args[6].to_str().ok_or("invalid live review digest")?),
+            None,
+        ),
+        ("--disposable-live-draft-translation-events", 8) => (
+            Some(args[6].to_str().ok_or("invalid live review digest")?),
+            Some(args[7].to_str().ok_or("invalid live draft digest")?),
+        ),
+        _ => return Err("invalid explicit disposable translation arguments".into()),
+    };
     let root = Path::new(&args[1]);
     if !root.is_absolute() {
         return Err("absolute disposable profile required".into());
@@ -100,20 +113,35 @@ async fn main() -> Result<()> {
         source: id(&args[4])?,
         chapter: id(&args[5])?,
     };
+    Ok(Arguments {
+        root,
+        key,
+        mode,
+        review,
+        draft,
+    })
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<()> {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let args = parse_args(&args)?;
+    let root = args.root;
+    let key = args.key;
     let time = SystemTime::now();
     let elapsed = time.duration_since(UNIX_EPOCH)?;
     let timestamp = chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339();
     let name = format!("qt-{}-{}", std::process::id(), elapsed.as_nanos());
     let mut writer = FixtureWriteSession::open(root, &timestamp)?;
-    let mode = if reviewed || args[0] == "--disposable-live-translation-events" {
-        let expected = if reviewed {
-            Some(args[6].to_str().ok_or("invalid live review digest")?)
-        } else {
-            None
-        };
-        Mode::Live(Box::new(live::Plan::load(root, key, expected)?))
-    } else {
+    let mode = if args.mode == "--disposable-translation-events" {
         Mode::Replay(fixture(root)?)
+    } else {
+        Mode::Live(Box::new(live::Plan::load(
+            root,
+            key,
+            args.review,
+            args.draft,
+        )?))
     };
     let mut receipt = translate(&mut writer, key, &mode, elapsed.as_secs_f64(), &name).await?;
     drop(writer);

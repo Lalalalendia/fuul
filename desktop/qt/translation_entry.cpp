@@ -1,4 +1,5 @@
 #include "window.h"
+#include "live_translation_settings.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -62,41 +63,48 @@ bool Window::translationAvailable(const QJsonObject &chapter,qint64 account,qint
 
 bool Window::approveTranslation(const QJsonObject &chapter,qint64 account,qint64 project,QWidget *parent) {
     liveApproved_=false;
+    liveDraft_.clear();
     if (!translationAvailable(chapter,account,project)) return false;
     if (livePlan_.isEmpty()) return true;
+    QJsonObject draft;
+    if (!editLiveTranslationSettings(livePlan_,draft,parent)) return false;
     const auto key=livePlan_["key_sha256"].toString().right(8);
-    const auto request=QString::fromUtf8(QJsonDocument(livePlan_["request"].toObject()).toJson(QJsonDocument::Compact));
+    const auto request=QString::fromUtf8(QJsonDocument(draft["request"].toObject()).toJson(QJsonDocument::Compact));
     const auto summary=QString("Будет отправлена одна выбранная глава в Gemini. Возможен расход квоты.\n"
         "Испытательная копия профиля; повтор неопределённого запроса запрещён.\n\n"
         "Аккаунт: %1; проект: %2; источник: %3; глава: %4\n"
         "Модель: %5\nКлюч (суффикс SHA-256): %6\nНастройки: %7\nПрокси: %8\n"
         "Записей глоссария: %9\n\nПодтвердить отправку?")
         .arg(account).arg(project).arg(livePlan_["source"].toInteger()).arg(replayChapter_)
-        .arg(livePlan_["model_id"].toString(),key,request)
+        .arg(draft["model_id"].toString(),key,request)
         .arg(livePlan_["proxy"].toObject()["enabled"].toBool()?"включён":"выключен")
         .arg(livePlan_["glossary"].toArray().size());
     QMessageBox review(QMessageBox::Question,"Gemini — подтверждение испытания",summary,
                        QMessageBox::Yes|QMessageBox::No,parent);
     review.setTextFormat(Qt::PlainText);
-    review.setDetailedText(livePlan_["custom_prompt"].toString());
+    review.setDetailedText(draft["custom_prompt"].toString());
     review.setDefaultButton(QMessageBox::No);
     review.setEscapeButton(QMessageBox::No);
     liveApproved_=review.exec()==QMessageBox::Yes;
+    if (liveApproved_) liveDraft_=QJsonDocument(draft).toJson(QJsonDocument::Compact);
     return liveApproved_;
 }
 
 bool Window::startTranslation(const QJsonObject &chapter,qint64 account,qint64 project,
                                std::function<void(bool,bool)> done) {
     const bool approved=std::exchange(liveApproved_,false);
+    auto draft=std::exchange(liveDraft_,QByteArray{});
     const bool live=!livePlan_.isEmpty();
-    if ((live && !approved) || !translationAvailable(chapter,account,project) || account<=0 || project<=0 || !done)
+    if ((live && (!approved || draft.isEmpty())) || !translationAvailable(chapter,account,project)
+        || account<=0 || project<=0 || !done)
         return false;
     const auto owners=accounts_->selectionModel()->selectedRows(0);
     if (owners.size()!=1 || owners.front().data(Qt::UserRole).toLongLong()!=account) return false;
     const auto index=chapter["chapter_index"].toInteger();
-    QStringList args{live?"--disposable-live-reviewed-translation-events":"--disposable-translation-events",
+    QStringList args{live?"--disposable-live-draft-translation-events":"--disposable-translation-events",
         QFileInfo(backend_.arguments().front()).dir().absolutePath(),QString::number(account),
         QString::number(project),QString::number(chapter["project_source_id"].toInteger()),QString::number(index)};
-    if (live) args<<liveReviewHash_;
-    return startOwnedJob(translator_,args,1,index,std::move(done));
+    if (live) args<<liveReviewHash_<<QString::fromLatin1(
+        QCryptographicHash::hash(draft,QCryptographicHash::Sha256).toHex());
+    return startOwnedJob(translator_,args,1,index,std::move(done),draft);
 }

@@ -9,9 +9,11 @@
 #include <QVBoxLayout>
 
 CollectionDialog::CollectionDialog(const QString &program,const QStringList &arguments,
-                                   int total,QWidget *parent,qint64 translationChapter)
+                                   int total,QWidget *parent,qint64 translationChapter,
+                                   const QByteArray &initialInput)
     : QDialog(parent),total_(total),translationChapter_(translationChapter),
-      liveTranslation_(arguments.value(0)=="--disposable-live-reviewed-translation-events") {
+      liveTranslation_(arguments.value(0)=="--disposable-live-reviewed-translation-events" ||
+                       arguments.value(0)=="--disposable-live-draft-translation-events") {
     setObjectName(translationChapter_?"translation_job":"collection_job");
     setWindowTitle(translationChapter_?(liveTranslation_?"Перевод главы — Gemini, испытание":
         "Перевод главы — записанный ответ"):"Сбор глав — испытательный профиль");
@@ -39,6 +41,12 @@ CollectionDialog::CollectionDialog(const QString &program,const QStringList &arg
     connect(close_,&QPushButton::clicked,this,&QDialog::accept);
     process_.setProgram(program);
     process_.setArguments(arguments);
+    if (!initialInput.isEmpty()) {
+        connect(&process_,&QProcess::started,this,[this,initialInput]{
+            const auto payload=initialInput+'\n';
+            if (process_.write(payload)!=payload.size()) fault();
+        });
+    }
     connect(&process_,&QProcess::readyReadStandardOutput,this,&CollectionDialog::consume);
     connect(&process_,&QProcess::readyReadStandardError,this,[this]{
         // This dialog only admits disposable, local fixture executors.

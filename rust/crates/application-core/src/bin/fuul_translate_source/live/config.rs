@@ -9,6 +9,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{
     fs,
+    io::{self, BufRead, Read},
     path::{Path, PathBuf},
 };
 
@@ -33,6 +34,36 @@ pub(super) struct ConfigFile {
     pub(super) custom_prompt: String,
     pub(super) glossary_context: String,
     pub(super) glossary: Vec<Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Draft {
+    model_id: String,
+    request: Value,
+    custom_prompt: String,
+}
+
+fn read_draft(expected: &str) -> Result<Draft> {
+    const LIMIT: u64 = 256 * 1024;
+    let mut line = Vec::new();
+    io::stdin()
+        .lock()
+        .take(LIMIT + 2)
+        .read_until(b'\n', &mut line)?;
+    if line.pop() != Some(b'\n') {
+        return Err("missing live draft delimiter".into());
+    }
+    if line.last() == Some(&b'\r') {
+        line.pop();
+    }
+    if line.len() as u64 > LIMIT
+        || !digest(expected)
+        || format!("{:x}", Sha256::digest(&line)) != expected
+    {
+        return Err("live draft review changed".into());
+    }
+    serde_json::from_slice(&line).map_err(|_| "invalid live translation draft".into())
 }
 
 fn ordinary(path: &Path) -> Result<fs::Metadata> {
@@ -76,6 +107,16 @@ impl ConfigFile {
         config.validate(key)?;
         config.provider()?;
         Ok(config)
+    }
+
+    pub(super) fn apply_draft(&mut self, key: ChapterIdentity, expected: &str) -> Result<()> {
+        let draft = read_draft(expected)?;
+        self.model_id = draft.model_id;
+        self.request = draft.request;
+        self.custom_prompt = draft.custom_prompt;
+        self.validate(key)?;
+        self.provider()?;
+        Ok(())
     }
 
     fn validate(&self, key: ChapterIdentity) -> Result<()> {

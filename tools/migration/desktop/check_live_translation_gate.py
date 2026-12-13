@@ -67,6 +67,22 @@ def main():
         write(config)
         checked=run(reviewed+[approved],"cancel\n",True)
         assert json.loads(checked.stdout.splitlines()[-1])["status"]=="CANCELLED"
+        draft_cmd=cmd.copy()
+        draft_cmd[1]="--disposable-live-draft-translation-events"
+        def send_draft(value, ok, wrong_hash=False):
+            payload=json.dumps(value,ensure_ascii=True,separators=(",",":"))
+            digest=hashlib.sha256(payload.encode()).hexdigest()
+            return run(draft_cmd+[approved,"0"*64 if wrong_hash else digest],
+                       payload+"\ncancel\n",ok)
+        draft={"model_id":"gemini-2.5-flash-lite","request":{"stream":True,
+            "temperature":0.2,"temperature_override":0.6},"custom_prompt":"Edited native prompt."}
+        send_draft(draft,False,wrong_hash=True)
+        send_draft({**draft,"account":scope["account"]},False)
+        send_draft({**draft,"model_id":"unlisted-model"},False)
+        send_draft({**draft,"custom_prompt":""},False)
+        accepted=send_draft(draft,True)
+        assert json.loads(accepted.stdout.splitlines()[-1])["status"]=="CANCELLED"
+        assert hashlib.sha256(path.read_bytes()).hexdigest()==approved
         cancelled=run(cmd,"cancel\n",True)
         terminal=json.loads(cancelled.stdout.splitlines()[-1])
         assert terminal["status"]=="CANCELLED" and terminal["provider_mode"]=="live"
