@@ -7,6 +7,9 @@ use std::{
     path::Path,
 };
 
+#[path = "review/draft.rs"]
+mod draft_review;
+
 fn request<T: serde::de::DeserializeOwned>() -> Result<T> {
     let mut bytes = Vec::new();
     io::stdin().lock().take(65537).read_to_end(&mut bytes)?;
@@ -60,4 +63,9 @@ pub(super) fn snapshot(root: &Path, scope: [i64; 3]) -> Result<Value> {
     let review = snapshot_disposable(root)?;
     check_chapters(root, scope, &chapters)?;
     Ok(review)
+}
+
+/// Build an inert draft from a fresh read-only review, not a provider permit.
+pub(super) fn draft(root: &Path, scope: [i64; 3]) -> Result<Value> {
+    draft_review::build(root, scope, request()?)
 }

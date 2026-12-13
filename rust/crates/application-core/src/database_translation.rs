@@ -14,7 +14,9 @@ use std::{
 
 mod glossary;
 mod result;
+mod review;
 pub use glossary::ChapterGlossary;
+pub use review::review_chapter;
 mod source_epub;
 
 const TASK: &str = "chapter";

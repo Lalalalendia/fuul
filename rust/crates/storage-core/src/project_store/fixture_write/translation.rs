@@ -12,7 +12,10 @@ use crate::{
 use fuul_source_core::chapter_context::sha;
 use rusqlite::{Connection, TransactionBehavior};
 use serde_json::Value;
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 #[derive(Clone, Copy)]
 pub struct ChapterIdentity {
@@ -94,29 +97,45 @@ fn source_and_target(conn: &Connection, key: ChapterIdentity) -> Result<(Value, 
     Ok((source, target))
 }
 
+fn prepare_source(conn: &Connection, root: &Path, key: ChapterIdentity) -> Result<TranslationSource> {
+    let (source, target) = source_and_target(conn, key)?;
+    let text = working_text(&source);
+    if clean(text).is_empty() || text.len() > 200_000 {
+        return Err("empty or oversized source text".into());
+    }
+    let title = field(&source, "chapter_title");
+    Ok(TranslationSource {
+        identity: key,
+        title: if title.is_empty() {
+            format!("Chapter {}", key.chapter)
+        } else {
+            title.to_owned()
+        },
+        text: text.to_owned(),
+        hash: sha(text),
+        source_revision: chapter_view::revision(&source)?,
+        target_revision: chapter_view::revision(&target)?,
+        root: root.to_path_buf(),
+    })
+}
+
+impl TranslationSource {
+    /// Read-only preparation with the same source and blank-target contract.
+    /// No workspace, backup or write session is created.
+    pub fn review(root: &Path, key: ChapterIdentity) -> Result<Self> {
+        let conn = crate::open_read_only(&root.join("projects.sqlite3"))?;
+        let tx = conn.unchecked_transaction()?;
+        let prepared = prepare_source(&tx, root, key)?;
+        tx.commit()?;
+        Ok(prepared)
+    }
+}
+
 impl FixtureWriteSession {
     /// Keep a full source/target revision and exact Python working-text authority.
     pub fn translation_source(&self, key: ChapterIdentity) -> Result<TranslationSource> {
         let tx = self.store.conn.unchecked_transaction()?;
-        let (source, target) = source_and_target(&tx, key)?;
-        let text = working_text(&source);
-        if clean(text).is_empty() || text.len() > 200_000 {
-            return Err("empty or oversized source text".into());
-        }
-        let title = field(&source, "chapter_title");
-        let prepared = TranslationSource {
-            identity: key,
-            title: if title.is_empty() {
-                format!("Chapter {}", key.chapter)
-            } else {
-                title.to_owned()
-            },
-            text: text.to_owned(),
-            hash: sha(text),
-            source_revision: chapter_view::revision(&source)?,
-            target_revision: chapter_view::revision(&target)?,
-            root: self.root.clone(),
-        };
+        let prepared = prepare_source(&tx, &self.root, key)?;
         tx.commit()?;
         Ok(prepared)
     }
