@@ -1,7 +1,7 @@
 //! Own exactly one asynchronously polled controller operation.
 use super::super::controller::UpdateController;
-use super::super::manifest::{Platform, Version};
-use super::super::trust::PUBLISHER_KEY;
+use super::super::manifest::Version;
+use super::super::trust::channel_ready;
 use super::wire::{Command, Request, Response};
 use std::future::{pending, poll_fn, Future};
 use std::pin::Pin;
@@ -88,7 +88,7 @@ impl Session {
         Response::new(
             request,
             self.current,
-            PUBLISHER_KEY.is_some() && Platform::native().is_some(),
+            channel_ready(),
             self.controller.status(),
             result,
         )

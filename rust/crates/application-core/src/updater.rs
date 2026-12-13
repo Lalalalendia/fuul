@@ -20,10 +20,10 @@ pub use transaction::{FixtureInstall, Recovery};
 pub use transport::{check, download};
 pub use trust::{VerifiedOffer, VerifiedPackage};
 
-/// Provision a dedicated FUUL publisher key in a reviewed release ceremony.
-/// Do not import Akula's key or accept keys from remote manifests.
+/// A reviewed publisher pin is not itself an activation decision.
+/// Keep network update authority closed until the installed path is accepted.
 pub const fn channel_ready() -> bool {
-    trust::PUBLISHER_KEY.is_some() && Platform::native().is_some()
+    trust::channel_ready()
 }
 
 #[cfg(test)]

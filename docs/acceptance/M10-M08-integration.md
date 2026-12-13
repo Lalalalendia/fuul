@@ -61,3 +61,7 @@ At 1b2c131d, combined candidate workflow 49043165466 completed five jobs success
 ## M10J2a acceptance and M10J2b
 
 At c602d588 seven workflows SUCCESS, including M08 Windows/Linux and combined all-asset review. No release exists in the repository at inspection. Add read-only remote draft/public verification, immutable-release policy and identity-bound review digest with mocked remote acceptance. No protected environment or real publication is enabled. M10K must separately inventory production blockers and accept the final runtime, not infer readiness from disposable installation tests. New CI pending.
+
+## M10K1 readiness audit
+
+At 42d0ef5d the repository rules, signed updater transaction (including mocked promotion review), native updater, backup policy and Rust core workflows passed; native desktop and combined release were still running at audit. Previous c602d588 had all seven SUCCESS. See M10K-production-readiness.md for explicit blocking gates. Introduce a separate disabled stable-channel activation switch and negative process-level installation scope checks. No production installation or release activation.

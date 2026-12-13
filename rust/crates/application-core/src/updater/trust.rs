@@ -10,6 +10,23 @@ type Result<T> = std::result::Result<T, String>;
 // a remote key field is accepted as production trust authority.
 pub(super) const PUBLISHER_KEY: Option<[u8; 32]> = None;
 
+// Pinning an authentic publisher is necessary but does not approve the
+// production lifecycle. Keep network authority closed until a separate
+// reviewed activation change after full product and installed-path acceptance.
+const STABLE_CHANNEL_ENABLED: bool = false;
+
+const fn channel_allowed(key_present: bool, native: bool, enabled: bool) -> bool {
+    key_present && native && enabled
+}
+
+pub(super) const fn channel_ready() -> bool {
+    channel_allowed(
+        PUBLISHER_KEY.is_some(),
+        Platform::native().is_some(),
+        STABLE_CHANNEL_ENABLED,
+    )
+}
+
 const MANIFEST_DOMAIN: &[u8] = b"FUUL-MANIFEST-V1\0";
 const PACKAGE_DOMAIN: &[u8] = b"FUUL-PACKAGE-V1\0";
 
@@ -142,4 +159,25 @@ pub(super) fn test_manifest_message(raw: &[u8]) -> Vec<u8> {
 #[cfg(test)]
 pub(super) fn test_package_message(offer: &VerifiedOffer) -> Vec<u8> {
     package_message(offer)
+}
+
+#[cfg(test)]
+mod channel_tests {
+    use super::{channel_allowed, channel_ready};
+
+    #[test]
+    fn publisher_pin_alone_cannot_activate_stable_channel() {
+        for key in [false, true] {
+            for native in [false, true] {
+                for enabled in [false, true] {
+                    assert_eq!(
+                        channel_allowed(key, native, enabled),
+                        key && native && enabled
+                    );
+                }
+            }
+        }
+        assert!(!channel_ready());
+        println!("PASS stable channel independently closed even with a publisher pin");
+    }
 }

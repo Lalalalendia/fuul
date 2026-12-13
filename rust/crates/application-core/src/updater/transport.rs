@@ -1,7 +1,9 @@
 //! Fixed first-party HTTPS discovery and bounded downloads. No update is
-//! offered or downloaded while the FUUL publisher key has not been provisioned.
+//! offered or downloaded before separate stable-channel activation.
 use super::manifest::{Platform, Version, MAX_MANIFEST, MAX_PACKAGE};
-use super::trust::{admit, verify_package, VerifiedOffer, VerifiedPackage, PUBLISHER_KEY};
+use super::trust::{
+    admit, channel_ready, verify_package, VerifiedOffer, VerifiedPackage, PUBLISHER_KEY,
+};
 use reqwest::{redirect::Policy, Client, Response, StatusCode};
 use std::time::Duration;
 
@@ -104,13 +106,17 @@ fn authority() -> Result<(&'static [u8; 32], Platform)> {
         .as_ref()
         .ok_or("HOLD: FUUL publisher key not provisioned")?;
     let platform = Platform::native().ok_or("unsupported update platform")?;
+    if !channel_ready() {
+        return Err("HOLD: FUUL stable channel not activated".into());
+    }
     Ok((key, platform))
 }
 
 /// The current version and persisted trusted floor are supplied by the
 /// future installed launcher. A caller-provided floor is not yet a durable
 /// anti-rollback witness. Production calls fail closed before any network
-/// operation until the independent FUUL publisher key exists.
+/// operation until the independent publisher is pinned and the stable
+/// channel is separately enabled.
 pub async fn check(current: Version, floor: Version) -> Result<Option<VerifiedOffer>> {
     let (key, platform) = authority()?;
     let client = client()?;
@@ -153,7 +159,7 @@ mod tests {
     use super::{append, authority};
 
     #[test]
-    fn missing_key_stops_before_transport() {
+    fn inactive_channel_stops_before_transport() {
         assert!(authority().is_err());
     }
 
