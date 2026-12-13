@@ -165,14 +165,35 @@ impl ProjectStore {
         expected_domain: &str,
         chapters: &[Value],
     ) -> Result<Vec<i64>> {
+        self.append_scoped_missing_source_chapters(
+            source,
+            None,
+            expected_url,
+            expected_domain,
+            chapters,
+        )
+    }
+
+    pub(super) fn append_scoped_missing_source_chapters(
+        &mut self,
+        source: i64,
+        scope: Option<(i64, i64)>,
+        expected_url: &str,
+        expected_domain: &str,
+        chapters: &[Value],
+    ) -> Result<Vec<i64>> {
         require_id(source)?;
+        let (account, project) = scope.map_or((None, None), |(a, p)| (Some(a), Some(p)));
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let (url, domain, toc): (String, String, i64) = tx
             .query_row(
-                "SELECT source_url,domain,toc_count FROM project_sources ps WHERE id=? AND NOT EXISTS (SELECT 1 FROM project_source_catalog_links WHERE project_source_id=ps.id)",
-                [source],
+                "SELECT source_url,domain,toc_count FROM project_sources ps WHERE id=?1
+                 AND NOT EXISTS (SELECT 1 FROM project_source_catalog_links WHERE project_source_id=ps.id)
+                 AND (?2 IS NULL OR EXISTS (SELECT 1 FROM projects p
+                      WHERE p.id=ps.project_id AND p.account_id=?2 AND p.id=?3))",
+                params![source, account, project],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .optional()?
