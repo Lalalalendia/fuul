@@ -24,6 +24,10 @@ public:
     bool configureUpdateEntry(const QString &backend);
     bool configureCollection(const QString &collector, const QString &worker, const QString &origin);
     bool collectionAvailable(const QJsonObject &source) const;
+    bool configureTranslation(const QString &executor);
+    bool translationAvailable(const QJsonObject &chapter) const;
+    bool startTranslation(const QJsonObject &chapter,qint64 account,qint64 project,
+                          std::function<void(bool,bool)> done);
     bool collectionIdle() const { return !collectionActive_ && !collectionUncertain_; }
     bool startCollection(const QJsonObject &source, qint64 account, qint64 project,
                          const QList<qint64> &indexes, std::function<void(bool,bool)> done);
@@ -42,6 +46,8 @@ protected:
     void closeEvent(QCloseEvent *event) override;
 
 private:
+    bool startOwnedJob(const QString &program,const QStringList &args,int total,qint64 chapter,
+                       std::function<void(bool,bool)> done);
     bool submitFixtureWrite(QJsonObject request, std::function<void(bool)> done);
     bool saveChapterEdit(const QString &operation, qint64 account, qint64 project, qint64 source,
                          qint64 chapter, const QString &revision, const QString &text, std::function<void(bool)> done);
@@ -85,7 +91,8 @@ private:
     bool failed_ = false;
     bool fixtureMode_ = false;
     bool fixtureWritable_ = false;
-    QString collector_, collectionWorker_, collectionOrigin_;
+    QString collector_, collectionWorker_, collectionOrigin_, translator_;
+    qint64 replayChapter_ = 0;
     QPointer<CollectionDialog> collectionJob_;
     bool collectionActive_ = false, collectionUncertain_ = false;
     std::function<void(bool)> sourceEditDone_;
@@ -102,3 +109,5 @@ int runUpdateBootProbe(Window &window, const QString &database, const QString &r
 int runCollectionTest(Window &window, const QString &output);
 
 int runPublicationTest(Window &window, const QString &output);
+
+int runTranslationTest(Window &window, const QString &output);

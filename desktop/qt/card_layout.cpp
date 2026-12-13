@@ -103,6 +103,7 @@ void ProjectCard::build() {
     connect(link_, &QPushButton::clicked, this, [this] { changeLinks(true); });
     connect(unlink_, &QPushButton::clicked, this, [this] { changeLinks(false); });
     connect(collect_, &QPushButton::clicked, this, &ProjectCard::collectText);
+    connect(translate_, &QPushButton::clicked, this, &ProjectCard::translateSelected);
     connect(preview_, &QPushButton::clicked, this, &ProjectCard::previewPublication);
 }
 
@@ -237,7 +238,10 @@ QWidget *ProjectCard::buildSource() {
     translate->addWidget(new QLabel("Перевод:"));
     combo(translate, {"Gemini API", "AI Studio Web"});
     translate->addStretch();
-    for (const QString &title : QStringList{"▶ Перевести выбранные", "＋ API ключи", "Стоп перевод"}) pending(translate, title);
+    translate_ = pending(translate, "▶ Перевести выбранные");
+    translate_->setObjectName("card_translate_source");
+    pending(translate, "＋ API ключи");
+    pending(translate, "Стоп перевод");
     layout->addLayout(translate);
     auto *publish = new QHBoxLayout;
     publish->addWidget(new QLabel("Выкладка:"));

@@ -18,6 +18,8 @@ int main(int argc, char **argv) {
     parser.addOption({"collection-worker", "Absolute disposable browser worker", "path"});
     parser.addOption({"collection-origin", "Exact loopback fixture origin", "origin"});
     parser.addOption({"collection-test", "Exercise real disposable Qt collection", "output"});
+    parser.addOption({"translation-executor", "Absolute disposable recorded translation executor", "path"});
+    parser.addOption({"translation-job-test", "Exercise real Qt recorded translation", "output"});
     parser.addOption({"publication-reference-test", "Exercise query-only publication review", "output"});
     parser.addOption({"update-backend", "Explicit absolute local updater candidate bridge", "path"});
     parser.addOption({"update-reference-test", "Exercise integrated updater in an isolated read-only GUI", "output"});
@@ -53,11 +55,16 @@ int main(int argc, char **argv) {
         parser.isSet("update-health-probe") || !parser.isSet("collection-executor") ||
         !parser.isSet("collection-worker") || !parser.isSet("collection-origin"))) return 2;
     if (parser.isSet("collection-test") && !collection) return 2;
-    if (parser.isSet("publication-reference-test") && (collection || parser.isSet("fixture-write")
+    const bool translation=parser.isSet("translation-executor");
+    if (translation && (parser.isSet("fixture-write") || parser.isSet("update-backend") ||
+        parser.isSet("update-health-probe"))) return 2;
+    if (parser.isSet("translation-job-test") && (!translation || collection)) return 2;
+    if (parser.isSet("publication-reference-test") && (collection || translation || parser.isSet("fixture-write")
         || parser.isSet("update-backend") || parser.isSet("update-health-probe"))) return 2;
     Window window(backend.canonicalFilePath(), db.canonicalFilePath(), parser.isSet("fixture-write"));
     if (collection && !window.configureCollection(parser.value("collection-executor"),
         parser.value("collection-worker"), parser.value("collection-origin"))) return 2;
+    if (translation && !window.configureTranslation(parser.value("translation-executor"))) return 2;
     if (parser.isSet("update-backend")) {
         const QFileInfo updater(parser.value("update-backend"));
         if (parser.isSet("fixture-write") || !updater.isAbsolute() || !updater.isFile()
@@ -67,6 +74,11 @@ int main(int argc, char **argv) {
     }
     if (parser.isSet("update-health-live")) window.restrictSupervisedSession();
     window.show();
+    if (parser.isSet("translation-job-test")) {
+        const auto output=parser.value("translation-job-test");
+        if (!QDir::isAbsolutePath(output)) return 2;
+        return runTranslationTest(window,output);
+    }
     if (parser.isSet("publication-reference-test")) {
         const auto output=parser.value("publication-reference-test");
         if (!QDir::isAbsolutePath(output)) return 2;

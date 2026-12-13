@@ -47,6 +47,7 @@ private:
     void changeLifecycle(int index);
     void changeLinks(bool add);
     void collectText();
+    void translateSelected();
     void previewPublication();
     void submitControl(QJsonObject request, qint64 source);
     qint64 selectedSource() const;
@@ -69,6 +70,7 @@ private:
     QString lifecycleState_;
     bool controlPending_ = false;
     QPushButton *link_ = nullptr, *unlink_ = nullptr, *collect_ = nullptr, *preview_ = nullptr;
+    QPushButton *translate_ = nullptr;
     QTableWidget *sources_ = nullptr, *rulate_ = nullptr, *toc_ = nullptr;
     QTabWidget *tabs_ = nullptr, *workspace_ = nullptr;
     GlossaryPage *glossary_ = nullptr;

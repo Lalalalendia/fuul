@@ -64,7 +64,13 @@ bool Window::startCollection(const QJsonObject &source,qint64 account,qint64 pro
         unique.insert(index);
         args<<QString::number(index);
     }
-    auto *job=new CollectionDialog(collector_,args,static_cast<int>(indexes.size()),this);
+    return startOwnedJob(collector_,args,static_cast<int>(indexes.size()),0,std::move(done));
+}
+
+bool Window::startOwnedJob(const QString &program,const QStringList &args,int total,qint64 chapter,
+                           std::function<void(bool,bool)> done) {
+    if (!collectionIdle() || !done || program.isEmpty() || total<=0) return false;
+    auto *job=new CollectionDialog(program,args,total,this,chapter);
     collectionJob_=job;
     collectionActive_=true;
     job->setAttribute(Qt::WA_DeleteOnClose);

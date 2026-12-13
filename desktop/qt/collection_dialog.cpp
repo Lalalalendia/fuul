@@ -5,17 +5,18 @@
 #include <QLabel>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QVBoxLayout>
 
 CollectionDialog::CollectionDialog(const QString &program,const QStringList &arguments,
-                                   int total,QWidget *parent)
-    : QDialog(parent),total_(total) {
-    setObjectName("collection_job");
-    setWindowTitle("Сбор глав — испытательный профиль");
+                                   int total,QWidget *parent,qint64 translationChapter)
+    : QDialog(parent),total_(total),translationChapter_(translationChapter) {
+    setObjectName(translationChapter_?"translation_job":"collection_job");
+    setWindowTitle(translationChapter_?"Перевод главы — записанный ответ":"Сбор глав — испытательный профиль");
     setModal(true);
     setMinimumWidth(440);
     auto *layout=new QVBoxLayout(this);
-    status_=new QLabel("Резервирование и запуск браузера…");
+    status_=new QLabel(translationChapter_?"Резервирование и подготовка EPUB…":"Резервирование и запуск браузера…");
     status_->setObjectName("collection_status");
     status_->setWordWrap(true);
     status_->setTextFormat(Qt::PlainText);
@@ -66,7 +67,8 @@ void CollectionDialog::requestStop() {
     if (finished_ || commitAdmitted_ || stopRequested_) return;
     stopRequested_=true;
     stop_->setEnabled(false);
-    status_->setText("Остановка после текущего запроса; ожидается закрытие браузера…");
+    status_->setText(translationChapter_?"Остановка на границе перевода; сохранение очереди…":
+                     "Остановка после текущего запроса; ожидается закрытие браузера…");
 }
 
 void CollectionDialog::reject() {
@@ -109,7 +111,7 @@ void CollectionDialog::event(const QJsonObject &message) {
     if (stage=="finished") { terminal_=message; return; }
     const auto done=message["done"].toInteger(-1);
     if (stopSent_ || commitAdmitted_ || message["total"].toInteger(-1)!=total_) { fault(); return; }
-    if (stage=="capture" && done==last_+1 && done<=total_) {
+    if (stage==(translationChapter_?"translate":"capture") && done==last_+1 && done<=total_) {
         last_=static_cast<int>(done);
         progress_->setValue(last_);
         if (!stopRequested_) status_->setText(QString("Обработано %1 из %2 глав").arg(last_).arg(total_));
@@ -117,7 +119,8 @@ void CollectionDialog::event(const QJsonObject &message) {
         if (!stopRequested_) {
             commitAdmitted_=true;
             stop_->setEnabled(false);
-            status_->setText("Браузер закрыт; сохранение пакета SQLite…");
+            status_->setText(translationChapter_?"Результат проверен; сохранение главы SQLite…":
+                             "Браузер закрыт; сохранение пакета SQLite…");
         }
     } else { fault(); return; }
     const QByteArray reply=stopRequested_?"cancel\n":"continue\n";
@@ -137,19 +140,32 @@ void CollectionDialog::complete(int code,QProcess::ExitStatus exit) {
     const auto unavailable=terminal_["unavailable"];
     const bool receipt=exit==QProcess::NormalExit && code==0 && !faulted_ && buffer_.isEmpty()
         && terminal_["worker_closed"]==QJsonValue(true) && terminal_["production_authority"]==QJsonValue(false);
-    cancelled_=receipt && stopSent_ && !commitAdmitted_ && terminal_["cancelled"]==QJsonValue(true)
-        && inserted.isArray() && inserted.toArray().isEmpty();
+    cancelled_=receipt && !translationChapter_ && stopSent_ && !commitAdmitted_
+        && terminal_["cancelled"]==QJsonValue(true) && inserted.isArray() && inserted.toArray().isEmpty();
     const bool saved=receipt && commitAdmitted_ && !stopSent_ && terminal_.value("cancelled").isUndefined()
         && inserted.isArray() && preserved.isArray() && unavailable.isArray()
         && inserted.toArray().size()+preserved.toArray().size()+unavailable.toArray().size()==total_;
-    confirmed_=cancelled_ || saved;
+    confirmed_=translationChapter_?translationReceipt(receipt):cancelled_ || saved;
     renderTerminal();
     stop_->setEnabled(false);
     close_->setEnabled(true);
 }
 
+bool CollectionDialog::translationReceipt(bool receipt) {
+    const bool owned=receipt && terminal_["job_kind"]=="translation" &&
+        terminal_["chapter_index"].toInteger()==translationChapter_;
+    cancelled_=owned && stopSent_ && !commitAdmitted_ &&
+        terminal_["status"]=="CANCELLED" && terminal_["cancelled"]==QJsonValue(true);
+    return cancelled_ || (owned && commitAdmitted_ && !stopSent_ &&
+        terminal_.value("cancelled").isUndefined() && terminal_["status"]=="DATABASE_SAVED" &&
+        terminal_["revision_id"].toInteger()>0 &&
+        QRegularExpression("^[0-9a-f]{64}$").match(terminal_["source_hash"].toString()).hasMatch());
+}
+
 void CollectionDialog::renderTerminal() {
-    if (cancelled_) status_->setText("Отменено: браузер закрыт, главы не записаны");
+    if (translationChapter_ && cancelled_) status_->setText("Отменено: очередь сохранена, перевод не записан");
+    else if (translationChapter_ && confirmed_) status_->setText("Готово: перевод сохранён в SQLite");
+    else if (cancelled_) status_->setText("Отменено: браузер закрыт, главы не записаны");
     else if (confirmed_) status_->setText(QString("Готово: добавлено %1, сохранено прежних %2, недоступно %3")
         .arg(terminal_["inserted"].toArray().size()).arg(terminal_["preserved"].toArray().size())
         .arg(terminal_["unavailable"].toArray().size()));

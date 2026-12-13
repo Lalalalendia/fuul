@@ -12,7 +12,8 @@ class QCloseEvent;
 // Never report success from a progress event or kill a running job on Stop.
 class CollectionDialog final : public QDialog {
 public:
-    CollectionDialog(const QString &program,const QStringList &arguments,int total,QWidget *parent);
+    CollectionDialog(const QString &program,const QStringList &arguments,int total,QWidget *parent,
+                     qint64 translationChapter=0);
     ~CollectionDialog() override;
     void start();
     bool confirmed() const { return confirmed_; }
@@ -30,6 +31,7 @@ private:
     void requestStop();
     void complete(int code,QProcess::ExitStatus exit);
     void renderTerminal();
+    bool translationReceipt(bool receipt);
     QProcess process_;
     QByteArray buffer_, errors_;
     int exitCode_ = -1;
@@ -39,6 +41,7 @@ private:
     QProgressBar *progress_ = nullptr;
     QPushButton *stop_ = nullptr, *close_ = nullptr;
     int total_, last_ = -1;
+    const qint64 translationChapter_;
     bool stopRequested_ = false, stopSent_ = false, commitAdmitted_ = false;
     bool faulted_ = false, finished_ = false, confirmed_ = false, cancelled_ = false;
 };
