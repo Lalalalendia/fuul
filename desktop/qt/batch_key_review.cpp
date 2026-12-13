@@ -1,6 +1,7 @@
 //! Native read-only settings for a proposed Gemini batch.
 #include "window.h"
 #include "project_card.h"
+#include "card_quality.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCryptographicHash>
@@ -124,8 +125,9 @@ bool showDraft(QPlainTextEdit &result,const QJsonObject &review,const QJsonArray
     return true;
 }
 
-void showReview(const QString &program,const QStringList &scope,const QJsonArray &chapters,
-                const QJsonArray &keys,QWidget *parent) {
+QByteArray showReview(const QString &program,const QStringList &scope,const QJsonArray &chapters,
+                      const QJsonArray &keys,QWidget *parent,bool permitLive) {
+    QByteArray approved;
     QDialog dialog(parent);
     dialog.setObjectName("batch_key_review");
     dialog.setWindowTitle("Оценка пакетного перевода Gemini");
@@ -171,6 +173,11 @@ void showReview(const QString &program,const QStringList &scope,const QJsonArray
     auto *draftButton=new QPushButton("Сформировать черновик");
     draftButton->setObjectName("batch_review_draft");
     layout->addRow(draftButton);
+    auto *approveButton=new QPushButton("Утвердить задание Gemini");
+    approveButton->setObjectName("batch_review_approve");
+    approveButton->setVisible(permitLive);
+    approveButton->setEnabled(false);
+    layout->addRow(approveButton);
     auto *result=new QPlainTextEdit;
     result->setObjectName("batch_review_result");
     result->setReadOnly(true);
@@ -183,6 +190,7 @@ void showReview(const QString &program,const QStringList &scope,const QJsonArray
     };
     const auto invalidate=[&]{
         result->clear();
+        approveButton->setEnabled(false);
         result->setProperty("draft_sha256",QString());
         result->setProperty("draft_json",QString());
         result->setProperty("assigned",-1);
@@ -221,29 +229,65 @@ void showReview(const QString &program,const QStringList &scope,const QJsonArray
         result->setProperty("peak",plan["estimated_peak_workers"].toInt(-1));
         result->setPlainText(renderPlan(plan));
     });
-    QObject::connect(draftButton,&QPushButton::clicked,&dialog,[&]{
-        invalidate();
+    const auto freshDraft=[&]{
         QJsonObject input{{"selection",selection()},{"stream",stream->isChecked()},
             {"custom_prompt",prompt->toPlainText()}};
         if (overrideTemperature->isChecked()) input["temperature_override"]=temperature->value();
         auto args=scope;
         args.prepend("--disposable-batch-draft-review");
-        const auto review=query(program,args,QJsonDocument(input));
+        return query(program,args,QJsonDocument(input));
+    };
+    QObject::connect(draftButton,&QPushButton::clicked,&dialog,[&]{
+        invalidate();
+        const auto review=freshDraft();
         if (!showDraft(*result,review,chapters))
             result->setPlainText("HOLD: не удалось подтвердить черновик");
+        approveButton->setEnabled(permitLive && !result->property("draft_json").toString().isEmpty());
+    });
+    QObject::connect(approveButton,&QPushButton::clicked,&dialog,[&]{
+        if (!permitLive || !approveButton->isEnabled()) return;
+        const auto reviewed=result->property("draft_json").toString();
+        const auto fresh=freshDraft();
+        if (reviewed.isEmpty() || fresh["draft_json"].toString()!=reviewed
+            || !showDraft(*result,fresh,chapters)) {
+            invalidate();
+            result->setPlainText("HOLD: задание изменилось. Сформируйте новый черновик.");
+            return;
+        }
+        auto manifest=QJsonDocument::fromJson(reviewed.toUtf8()).object();
+        manifest["consent"]="SEND_SELECTED_BATCH_TO_GEMINI_ONCE";
+        const auto bytes=QJsonDocument(manifest).toJson(QJsonDocument::Compact);
+        const auto sha=QString::fromLatin1(QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex());
+        QMessageBox consent(QMessageBox::Warning,"Утверждение пакета Gemini",
+            QString("Модель: %1\nГлав: %2\nОсновных запросов: не более %2\n"
+                "Текст выбранных глав и применимый глоссарий будут переданы Gemini. "
+                "Запросы расходуют квоту и могут быть платными. Автоматический повтор запрещён.\n"
+                "SHA-256 утверждаемого задания: %3")
+                .arg(manifest["model_id"].toString()).arg(chapters.size()).arg(sha),
+            QMessageBox::Yes|QMessageBox::No,&dialog);
+        consent.setObjectName("batch_live_consent");
+        consent.setTextFormat(Qt::PlainText);
+        consent.setDefaultButton(QMessageBox::No);
+        consent.setEscapeButton(QMessageBox::No);
+        consent.setDetailedText(QString::fromUtf8(QJsonDocument(manifest).toJson(QJsonDocument::Indented)));
+        if (consent.exec()!=QMessageBox::Yes) return;
+        approved=bytes;
+        dialog.accept();
     });
     QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     fillKeys(*list,keys,models->currentData().toString());
     invalidate();
     dialog.exec();
+    return approved;
 }
 }
 
 bool Window::batchReviewAvailable(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source) const {
     if (!batchMode() || !collectionIdle() || !loaded() || fixtureMode_ || account<=0 || project<=0
         || source<=0 || chapters.isEmpty() || chapters.size()>32
-        || batchManifest_["account"].toInteger()!=account || batchManifest_["project"].toInteger()!=project
-        || batchManifest_["source"].toInteger()!=source) return false;
+        || (!liveBatchPilot_ && (batchManifest_["account"].toInteger()!=account
+            || batchManifest_["project"].toInteger()!=project || batchManifest_["source"].toInteger()!=source)))
+        return false;
     for (const auto &entry:chapters) {
         const auto row=entry.toObject();
         if (row["chapter_index"].toInteger()<=0 || row["project_source_id"].toInteger()!=source
@@ -253,10 +297,10 @@ bool Window::batchReviewAvailable(const QJsonArray &chapters,qint64 account,qint
     return true;
 }
 
-void Window::reviewBatchKeys(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source,QWidget *parent) {
-    if (!batchReviewAvailable(chapters,account,project,source)) return;
+bool Window::reviewBatchKeys(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source,QWidget *parent) {
+    if (!batchReviewAvailable(chapters,account,project,source)) return false;
     const auto owners=accounts_->selectionModel()->selectedRows(0);
-    if (owners.size()!=1 || owners.front().data(Qt::UserRole).toLongLong()!=account) return;
+    if (owners.size()!=1 || owners.front().data(Qt::UserRole).toLongLong()!=account) return false;
     const QStringList scope{QFileInfo(backend_.arguments().front()).dir().absolutePath(),
         QString::number(account),QString::number(project),QString::number(source)};
     auto args=scope;
@@ -265,13 +309,30 @@ void Window::reviewBatchKeys(const QJsonArray &chapters,qint64 account,qint64 pr
     const auto review=query(batchExecutor_,args,QJsonDocument(ids));
     if (review["status"]!="LOCAL_KEY_REVIEW") {
         QMessageBox::warning(parent,"Gemini","Не удалось прочитать локальные ключи и квоты.");
-        return;
+        return false;
     }
-    showReview(batchExecutor_,scope,ids,review["keys"].toArray(),parent);
+    const QFileInfo existing(QDir(scope.front()).filePath(".fuul-translation-live-batch.json"));
+    const bool permitLive=liveBatchPilot_ && !existing.exists() && !existing.isSymLink();
+    const auto approved=showReview(batchExecutor_,scope,ids,review["keys"].toArray(),parent,permitLive);
+    if (approved.isEmpty()) return false;
+    if (!batchReviewAvailable(chapters,account,project,source)) return false;
+    return startApprovedBatch(approved,account,project,source);
 }
 
 void ProjectCard::reviewBatchSelected() {
     auto *window=dynamic_cast<Window*>(parentWidget());
-    if (window && batchReview_->isEnabled())
-        window->reviewBatchKeys(selectedBatchRows(),account_,project_,selectedSource(),this);
+    if (!window || !batchReview_->isEnabled()) return;
+    const auto source=selectedSource();
+    if (!window->reviewBatchKeys(selectedBatchRows(),account_,project_,source,this)) return;
+    if (!window->collectionIdle()) {
+        status_->setText("HOLD: результат пакета Gemini не подтверждён; повтор заблокирован");
+        updateControls();
+        return;
+    }
+    qualityPages_->invalidate();
+    refreshSource_=source;
+    loaded_=false;
+    sourceLoaded_=false;
+    updateControls();
+    request();
 }

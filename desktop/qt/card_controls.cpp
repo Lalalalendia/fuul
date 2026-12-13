@@ -46,11 +46,13 @@ void ProjectCard::updateControls() {
     const bool batch=window && window->batchMode();
     const bool canBatch=batch && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
         && window->batchAvailable(selectedBatchRows(),account_,project_,selectedSource());
-    translate_->setEnabled(batch?canBatch:canTranslate);
-    batchReview_->setEnabled(batch && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
-        && window->batchReviewAvailable(selectedBatchRows(),account_,project_,selectedSource()));
-    translate_->setToolTip(batch?(canBatch?"Записанный пакет; возобновление по журналу":
-        "Выберите все главы подготовленного пакета"):(canTranslate?(window->liveTranslationPilot()?
+    const bool canReview=batch && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
+        && window->batchReviewAvailable(selectedBatchRows(),account_,project_,selectedSource());
+    const bool liveBatch=batch && window->liveBatchPilot();
+    translate_->setEnabled(batch?(liveBatch?canReview:canBatch):canTranslate);
+    batchReview_->setEnabled(canReview);
+    translate_->setToolTip(batch?(liveBatch?"Gemini: проверка и отдельное утверждение задания":
+        (canBatch?"Записанный пакет; возобновление по журналу":"Выберите все главы подготовленного пакета")):(canTranslate?(window->liveTranslationPilot()?
         "Gemini: испытание одной главы с явным подтверждением":"Испытание одной главы на записанном ответе, без Gemini API"):
         "Рабочий перевод пока не допущен"));
     preview_->setEnabled(loaded_ && sourceLoaded_ && !failed_ && !controlPending_

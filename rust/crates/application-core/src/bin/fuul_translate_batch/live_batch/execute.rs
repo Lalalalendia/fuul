@@ -129,8 +129,17 @@ async fn execute(
             plan.verify_glossary()?;
         }
         let (results, joined) = wave(&session, jobs, plans, now).await;
+        let completed = results
+            .iter()
+            .filter(|result| {
+                result
+                    .as_ref()
+                    .is_some_and(|row| row["status"] == "COMPLETED")
+            })
+            .count();
         emit(
-            &json!({"event":"wave_joined","done":saved.len(),"total":total,"workers_joined":joined}),
+            &json!({"event":"wave_joined","done":saved.len(),"total":total,
+            "workers_joined":joined,"completed":completed}),
         )?;
         let status = parallel::settle(
             writer,

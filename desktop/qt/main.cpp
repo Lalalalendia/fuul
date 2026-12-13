@@ -21,7 +21,8 @@ int main(int argc, char **argv) {
     parser.addOption({"translation-executor", "Absolute disposable recorded translation executor", "path"});
     parser.addOption({"translation-live-pilot", "Explicit Gemini pilot on a disposable copy with reviewed admission"});
     parser.addOption({"translation-job-test", "Exercise real Qt recorded translation", "output"});
-    parser.addOption({"translation-batch-executor", "Absolute disposable recorded batch executor", "path"});
+    parser.addOption({"translation-batch-executor", "Absolute disposable batch executor", "path"});
+    parser.addOption({"translation-batch-live-pilot", "Explicit Gemini batch on a disposable profile only"});
     parser.addOption({"translation-batch-test", "Exercise real Qt recorded batch and resume", "output"});
     parser.addOption({"publication-reference-test", "Exercise query-only publication review", "output"});
     parser.addOption({"update-backend", "Explicit absolute local updater candidate bridge", "path"});
@@ -68,6 +69,8 @@ int main(int argc, char **argv) {
     if (batch && (collection || translation || parser.isSet("fixture-write")
         || parser.isSet("update-backend") || parser.isSet("update-health-probe")
         || parser.isSet("publication-reference-test"))) return 2;
+    const bool liveBatch=parser.isSet("translation-batch-live-pilot");
+    if (liveBatch && !batch) return 2;
     if (parser.isSet("translation-batch-test") && !batch) return 2;
     if (parser.isSet("publication-reference-test") && (collection || translation || parser.isSet("fixture-write")
         || parser.isSet("update-backend") || parser.isSet("update-health-probe"))) return 2;
@@ -75,7 +78,7 @@ int main(int argc, char **argv) {
     if (collection && !window.configureCollection(parser.value("collection-executor"),
         parser.value("collection-worker"), parser.value("collection-origin"))) return 2;
     if (translation && !window.configureTranslation(parser.value("translation-executor"),livePilot)) return 2;
-    if (batch && !window.configureBatch(parser.value("translation-batch-executor"))) return 2;
+    if (batch && !window.configureBatch(parser.value("translation-batch-executor"),liveBatch)) return 2;
     if (parser.isSet("update-backend")) {
         const QFileInfo updater(parser.value("update-backend"));
         if (parser.isSet("fixture-write") || !updater.isAbsolute() || !updater.isFile()

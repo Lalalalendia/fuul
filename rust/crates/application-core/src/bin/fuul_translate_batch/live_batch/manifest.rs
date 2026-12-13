@@ -105,7 +105,9 @@ impl Manifest {
         };
         let plan = plan_batch(&request, &snapshot_disposable(root)?)?;
         if plan["assigned"].as_u64() != Some(self.chapters.len() as u64)
-            || plan["excluded"].as_array().is_none_or(|rows| !rows.is_empty())
+            || plan["excluded"]
+                .as_array()
+                .is_none_or(|rows| !rows.is_empty())
         {
             return Err("insufficient known local quota for approved batch".into());
         }

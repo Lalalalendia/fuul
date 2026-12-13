@@ -3,11 +3,11 @@
 #include <QJsonArray>
 #include <QJsonObject>
 
-// UI projection of the owned Rust recorded batch protocol; never writes SQLite.
+// UI projection of the owned Rust batch protocol; never writes SQLite.
 class BatchProtocol final {
 public:
     enum Reply { NoReply, Continue, Cancel, Fault };
-    BatchProtocol(const QJsonArray &chapters,int workers,bool resume);
+    BatchProtocol(const QJsonArray &chapters,int workers,bool resume,const QJsonArray &waves={});
     Reply accept(const QJsonObject &message,bool stop);
     bool confirmed() const;
     bool cancelled() const;
@@ -26,6 +26,7 @@ private:
     QJsonArray chapters_;
     QHash<qint64,qint64> revisions_;
     int workers_,done_,width_=0,completed_=0;
-    bool resume_,cancelled_=false,confirmed_=false;
+    bool resume_,live_,cancelled_=false,confirmed_=false;
+    QHash<int,int> waveWidths_;
     Phase phase_=Ready;
 };

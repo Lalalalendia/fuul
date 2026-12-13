@@ -7,10 +7,11 @@
 #include <QVBoxLayout>
 
 BatchDialog::BatchDialog(const QString &program,const QStringList &arguments,const QJsonArray &chapters,
-                         int workers,bool resume,QWidget *parent)
-    : QDialog(parent),protocol_(chapters,workers,resume) {
+                         int workers,bool resume,QWidget *parent,const QJsonArray &waves)
+    : QDialog(parent),protocol_(chapters,workers,resume,waves),live_(!waves.isEmpty()) {
     setObjectName("translation_batch_job");
-    setWindowTitle("Очередь перевода — записанные ответы");
+    setWindowTitle(live_?"Очередь Gemini — реальный запрос, испытательный профиль":
+        "Очередь перевода — записанные ответы");
     setModal(true);
     setMinimumWidth(480);
     auto *layout=new QVBoxLayout(this);
@@ -32,6 +33,13 @@ BatchDialog::BatchDialog(const QString &program,const QStringList &arguments,con
     close_=new QPushButton("Закрыть");
     close_->setObjectName("batch_close");
     close_->setEnabled(false);
+    if (live_) {
+        begin_=new QPushButton("Разрешить первую отправку Gemini");
+        begin_->setObjectName("batch_begin_send");
+        begin_->setEnabled(false);
+        layout->addWidget(begin_);
+        connect(begin_,&QPushButton::clicked,this,&BatchDialog::permitFirstSend);
+    }
     layout->addWidget(stop_);
     layout->addWidget(close_);
     connect(stop_,&QPushButton::clicked,this,&BatchDialog::stop);
@@ -62,6 +70,8 @@ void BatchDialog::stop() {
     stopRequested_=true;
     stop_->setEnabled(false);
     status_->setText("Остановка на ближайшей границе; ожидается подтверждение…");
+    if (begin_) begin_->setEnabled(false);
+    if (!pendingFirst_.isEmpty()) permitFirstSend();
 }
 
 void BatchDialog::reject() {
@@ -77,6 +87,7 @@ void BatchDialog::closeEvent(QCloseEvent *event) {
 void BatchDialog::fault() {
     if (faulted_) return;
     faulted_=true;
+    if (begin_) begin_->setEnabled(false);
     stop_->setEnabled(false);
     status_->setText("HOLD: нарушение протокола; ожидается завершение процесса");
     process_.closeWriteChannel();
@@ -99,6 +110,30 @@ void BatchDialog::consume() {
 }
 
 void BatchDialog::event(const QJsonObject &message) {
+    if (live_ && !firstReviewed_) {
+        if (!pendingFirst_.isEmpty() || message["event"]!="translate"
+            || message["done"].toInteger(-1)!=0 || message["total"].toInteger(-1)!=protocol_.total()) {
+            fault(); return;
+        }
+        pendingFirst_=message;
+        if (stopRequested_) { permitFirstSend(); return; }
+        status_->setText("Задание проверено. Запросы ещё не отправлены. Разрешите отправку или остановите пакет.");
+        begin_->setEnabled(true);
+        return;
+    }
+    acceptEvent(message);
+}
+
+void BatchDialog::permitFirstSend() {
+    if (pendingFirst_.isEmpty() || faulted_ || finished_) return;
+    const auto message=pendingFirst_;
+    pendingFirst_=QJsonObject{};
+    firstReviewed_=true;
+    begin_->setEnabled(false);
+    acceptEvent(message);
+}
+
+void BatchDialog::acceptEvent(const QJsonObject &message) {
     const auto reply=protocol_.accept(message,stopRequested_);
     if (reply==BatchProtocol::Fault) { fault(); return; }
     progress_->setValue(protocol_.saved());
@@ -115,11 +150,16 @@ void BatchDialog::complete(int code,QProcess::ExitStatus exit) {
     finished_=true;
     process_.readAllStandardError();
     confirmed_=exit==QProcess::NormalExit && code==0 && !faulted_ && buffer_.isEmpty()
-        && protocol_.confirmed();
+        && pendingFirst_.isEmpty() && protocol_.confirmed();
     cancelled_=confirmed_ && protocol_.cancelled();
-    if (confirmed_) status_->setText(QString("%1: сохранено %2 из %3")
-        .arg(cancelled_?"Остановлено":"Готово").arg(protocol_.saved()).arg(protocol_.total()));
+    if (confirmed_) {
+        QString summary=QString("%1: сохранено %2 из %3")
+            .arg(cancelled_?"Остановлено":"Готово").arg(protocol_.saved()).arg(protocol_.total());
+        if (live_ && cancelled_) summary+=". Задание сохранено; автоматический повтор запрещён.";
+        status_->setText(summary);
+    }
     else status_->setText("HOLD: результат не подтверждён; повторный запуск заблокирован");
+    if (begin_) begin_->setEnabled(false);
     stop_->setEnabled(false);
     close_->setEnabled(true);
 }

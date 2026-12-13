@@ -27,10 +27,11 @@ public:
     bool configureCollection(const QString &collector, const QString &worker, const QString &origin);
     bool collectionAvailable(const QJsonObject &source) const;
     bool configureTranslation(const QString &executor,bool live=false);
-    bool configureBatch(const QString &executor);
+    bool configureBatch(const QString &executor,bool live=false);
+    bool liveBatchPilot() const { return liveBatchPilot_; }
     bool batchMode() const { return !batchExecutor_.isEmpty(); }
     bool batchReviewAvailable(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source) const;
-    void reviewBatchKeys(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source,QWidget *parent);
+    bool reviewBatchKeys(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source,QWidget *parent);
     bool batchAvailable(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source) const;
     bool startBatch(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source,
                     std::function<void(bool,bool)> done);
@@ -57,6 +58,7 @@ protected:
     void closeEvent(QCloseEvent *event) override;
 
 private:
+    bool startApprovedBatch(const QByteArray &approved,qint64 account,qint64 project,qint64 source);
     bool startOwnedJob(const QString &program,const QStringList &args,int total,qint64 chapter,
                        std::function<void(bool,bool)> done,const QByteArray &initialInput={});
     bool submitFixtureWrite(QJsonObject request, std::function<void(bool)> done);
@@ -110,6 +112,7 @@ private:
     bool liveApproved_ = false;
     QString batchExecutor_, batchHash_;
     QJsonObject batchManifest_;
+    bool liveBatchPilot_ = false;
     QPointer<QDialog> collectionJob_;
     bool collectionActive_ = false, collectionUncertain_ = false;
     std::function<void(bool)> sourceEditDone_;

@@ -6,6 +6,7 @@
 void ProjectCard::translateSelected() {
     auto *window=dynamic_cast<Window*>(parentWidget());
     if (!window || !translate_->isEnabled()) return;
+    if (window->liveBatchPilot()) { reviewBatchSelected(); return; }
     if (window->batchMode()) { translateBatchSelected(*window); return; }
     const auto rows=toc_->selectionModel()->selectedRows(0);
     if (rows.size()!=1 || rows.front().row()<0 || rows.front().row()>=chapterRows_.size()) return;

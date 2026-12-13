@@ -44,7 +44,7 @@ bool validManifest(const QJsonObject &manifest) {
 }
 }
 
-bool Window::configureBatch(const QString &executor) {
+bool Window::configureBatch(const QString &executor,bool live) {
     if (fixtureMode_ || !collectionIdle() || batchMode() || !translator_.isEmpty() || !collector_.isEmpty())
         return false;
     const QFileInfo program(executor),database(backend_.arguments().front());
@@ -57,17 +57,20 @@ bool Window::configureBatch(const QString &executor) {
     QFile lease(marker.absoluteFilePath());
     if (!marker.isFile() || marker.isSymLink() || !lease.open(QIODevice::ReadOnly)
         || lease.read(32)!="disposable\n") return false;
-    const auto bytes=readManifest(root);
-    const auto manifest=QJsonDocument::fromJson(bytes).object();
-    if (!validManifest(manifest)) return false;
-    batchManifest_=manifest;
-    batchHash_=digest(bytes);
+    if (!live) {
+        const auto bytes=readManifest(root);
+        const auto manifest=QJsonDocument::fromJson(bytes).object();
+        if (!validManifest(manifest)) return false;
+        batchManifest_=manifest;
+        batchHash_=digest(bytes);
+    }
+    liveBatchPilot_=live;
     batchExecutor_=canonical;
     return true;
 }
 
 bool Window::batchAvailable(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source) const {
-    if (!batchMode() || !collectionIdle() || !loaded() || fixtureMode_
+    if (!batchMode() || liveBatchPilot_ || !collectionIdle() || !loaded() || fixtureMode_
         || batchManifest_["account"].toInteger()!=account || batchManifest_["project"].toInteger()!=project
         || batchManifest_["source"].toInteger()!=source) return false;
     const auto planned=batchManifest_["chapters"].toArray();

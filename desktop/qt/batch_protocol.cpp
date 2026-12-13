@@ -1,8 +1,25 @@
 #include "batch_protocol.h"
 #include <algorithm>
 
-BatchProtocol::BatchProtocol(const QJsonArray &chapters,int workers,bool resume)
-    : chapters_(chapters),workers_(workers),done_(resume?-1:0),resume_(resume) {}
+BatchProtocol::BatchProtocol(const QJsonArray &chapters,int workers,bool resume,const QJsonArray &waves)
+    : chapters_(chapters),workers_(workers),done_(resume?-1:0),resume_(resume),live_(!waves.isEmpty()) {
+    if (!live_) return;
+    if (resume_ || workers_<1 || workers_>8) { fail(); return; }
+    int offset=0;
+    for (const auto &wave:waves) {
+        const auto assignments=wave.toObject()["assignments"].toArray();
+        const int width=static_cast<int>(assignments.size());
+        if (width<1 || width>workers_ || offset+width>total()) { fail(); return; }
+        for (int i=0;i<width;++i) {
+            if (assignments[i].toObject()["chapter_index"]!=chapters_[offset+i].toObject()["chapter_index"]) {
+                fail(); return;
+            }
+        }
+        waveWidths_.insert(offset,width);
+        offset+=width;
+    }
+    if (offset!=total()) fail();
+}
 
 BatchProtocol::Reply BatchProtocol::fail() {
     phase_=Broken;
@@ -19,15 +36,16 @@ BatchProtocol::Reply BatchProtocol::acknowledge(bool stop,Phase next) {
 BatchProtocol::Reply BatchProtocol::translate(int done,bool stop) {
     if (phase_!=Ready || done<0 || done>=total() || (done_>=0 && done!=done_)) return fail();
     done_=done;
-    width_=std::min(workers_,total()-done_);
-    completed_=workers_==1?1:0;
+    width_=live_?waveWidths_.value(done_,0):std::min(workers_,total()-done_);
+    if (width_<=0) return fail();
+    completed_=!live_ && workers_==1?1:0;
     return acknowledge(stop,Translating);
 }
 
 BatchProtocol::Reply BatchProtocol::joined(const QJsonObject &message,int done) {
     const auto joined=message["workers_joined"].toInteger(-1);
     const auto completed=message["completed"].toInteger(-1);
-    if (workers_<=1 || phase_!=Translating || done!=done_ || joined!=width_
+    if ((!live_ && workers_<=1) || phase_!=Translating || done!=done_ || joined!=width_
         || completed<0 || completed>joined) return fail();
     completed_=static_cast<int>(completed);
     phase_=Joined;
@@ -35,7 +53,7 @@ BatchProtocol::Reply BatchProtocol::joined(const QJsonObject &message,int done) 
 }
 
 BatchProtocol::Reply BatchProtocol::commit(int done,bool stop) {
-    const bool serial=workers_==1 && phase_==Translating;
+    const bool serial=!live_ && workers_==1 && phase_==Translating;
     if ((!serial && phase_!=Joined) || done_!=done || done_<0
         || done_>=total() || completed_<=0) return fail();
     return acknowledge(stop,Committing);
@@ -75,7 +93,9 @@ bool BatchProtocol::receipts(const QJsonObject &message,int done) const {
 BatchProtocol::Reply BatchProtocol::terminal(const QJsonObject &message) {
     const auto done=message["done"].toInteger(-1);
     const auto status=message["status"].toString();
-    if (message["job_kind"]!="translation_batch" || message["provider_mode"]!="replay"
+    if (message["job_kind"]!="translation_batch"
+        || message["provider_mode"].toString()!=(live_?QStringLiteral("live"):QStringLiteral("replay"))
+        || (live_ && message["automatic_retry"]!=QJsonValue(false))
         || message["worker_closed"]!=QJsonValue(true)
         || message["production_authority"]!=QJsonValue(false) || !receipts(message,static_cast<int>(done))) return fail();
     if (done_>=0 && done!=done_) return fail();
