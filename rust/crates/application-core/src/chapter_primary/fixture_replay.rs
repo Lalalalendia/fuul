@@ -16,7 +16,11 @@ use serde_json::{json, Value};
 struct Recorded(Option<String>);
 
 impl Sender for Recorded {
-    async fn send(&mut self, lease: &KeyLease<'_>, request: Request<'_>) -> WorkerResult<Execution> {
+    async fn send(
+        &mut self,
+        lease: &KeyLease<'_>,
+        request: Request<'_>,
+    ) -> WorkerResult<Execution> {
         let text = self
             .0
             .take()
@@ -53,7 +57,8 @@ fn response(job: &DatabaseChapterJob, fixture: &Value) -> Result<String> {
             return Err("invalid recorded response segment".into());
         }
         raw.push(
-            json!({"job_id":id,"covers":row["covers"],"translation":row["translation"]}).to_string(),
+            json!({"job_id":id,"covers":row["covers"],"translation":row["translation"]})
+                .to_string(),
         );
     }
     Ok(raw.join("\n"))

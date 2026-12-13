@@ -5,12 +5,7 @@ use fuul_application_core::browser_runtime::{
 };
 use fuul_application_core::desktop_job_wire::{acknowledge, emit};
 use fuul_storage_core::project_store::fixture_write::FixtureWriteSession;
-use std::{
-    env,
-    ffi::OsString,
-    path::Path,
-    time::SystemTime,
-};
+use std::{env, ffi::OsString, path::Path, time::SystemTime};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 

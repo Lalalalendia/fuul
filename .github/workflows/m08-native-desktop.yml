@@ -144,6 +144,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export PYTHONPATH="$PWD/src"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
           suffix=""
           gui="$PWD/desktop-build/fuul-desktop"
           if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; gui="$PWD/desktop-build/Release/fuul-desktop.exe"; fi
