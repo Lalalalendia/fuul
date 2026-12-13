@@ -137,7 +137,8 @@ void CollectionDialog::complete(int code,QProcess::ExitStatus exit) {
     finished_=true;
     exitCode_=code;
     exitStatus_=exit;
-    errors_=(errors_+process_.readAllStandardError()).right(8192);
+    const auto remainingErrors=process_.readAllStandardError();
+    if (!liveTranslation_) errors_=(errors_+remainingErrors).right(8192);
     const auto inserted=terminal_["inserted"];
     const auto preserved=terminal_["preserved"];
     const auto unavailable=terminal_["unavailable"];

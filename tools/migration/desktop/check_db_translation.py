@@ -34,13 +34,15 @@ def seed(root):
     finally:
         store.close()
     with closing(sqlite3.connect(db)) as conn, conn:
-        conn.execute("UPDATE source_chapters SET normalized_source_text='other normalization', "
-                     "edited_source_text=?,edited_at='2026-01-01' WHERE project_source_id=? AND chapter_index=1",
-                     (TEXT,source))
+        conn.execute("UPDATE source_chapters SET normalized_source_text=?,normalized_text_len=?, "
+                     "edited_source_text=?,edited_text_len=?,edited_at='2026-01-01' "
+                     "WHERE project_source_id=? AND chapter_index=1",
+                     ("other normalization",len("other normalization"),TEXT,len(TEXT),source))
     with closing(sqlite3.connect(db)) as conn:
         conn.row_factory = sqlite3.Row
         before = [dict(row) for row in conn.execute(
             "SELECT * FROM source_chapters WHERE project_source_id=? ORDER BY chapter_index", (source,))]
+    assert before[0]["edited_text_len"] == len(TEXT)
     described = describe_source_chapters([before[0]])["OEBPS/chapters/chapter_000001.xhtml"]
     (root / "expected.json").write_text(json.dumps({"account":account,"project":project,"source":source,
             "source_hash":described["source_hash"],"xhtml":described["xhtml"]},ensure_ascii=False),encoding="utf-8")

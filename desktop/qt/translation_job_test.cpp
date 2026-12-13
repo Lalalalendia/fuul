@@ -17,9 +17,7 @@ bool await(const std::function<bool()> &predicate,int budget=20000) {
 
 bool exercise(Window &window,ProjectCard *card,const QString &output,bool cancel) {
     auto *button=card->findChild<QPushButton*>("card_translate_source");
-    if (!button || !button->isEnabled()) return false;
-    QTest::mouseClick(button,Qt::LeftButton);
-    auto *job=static_cast<CollectionDialog*>(window.findChild<QDialog*>("translation_job"));
+    CollectionDialog *job=nullptr;
     auto failure=[&](const char *stage) {
         QFile file(QDir(output).filePath("translation-failure.txt"));
         if (file.open(QIODevice::WriteOnly)) {
@@ -28,8 +26,12 @@ bool exercise(Window &window,ProjectCard *card,const QString &output,bool cancel
             if (job) file.write(job->fixtureDiagnostic());
         }
         if (job) job->grab().save(QDir(output).filePath("translation-failure.png"));
+        else card->grab().save(QDir(output).filePath("translation-failure.png"));
         return false;
     };
+    if (!button || !button->isEnabled()) return failure("translation-button-disabled");
+    QTest::mouseClick(button,Qt::LeftButton);
+    job=static_cast<CollectionDialog*>(window.findChild<QDialog*>("translation_job"));
     if (!job || !job->isVisible() || window.collectionIdle()) return failure("admission");
     auto *stop=job->findChild<QPushButton*>("collection_stop");
     auto *close=job->findChild<QPushButton*>("collection_close");
@@ -44,8 +46,12 @@ bool exercise(Window &window,ProjectCard *card,const QString &output,bool cancel
     if (status->text()!=expected || !job->confirmed() || job->cancelled()!=cancel ||
         !job->grab().save(QDir(output).filePath(cancel?"cancelled.png":"saved.png"))) return failure("receipt");
     QTest::mouseClick(close,Qt::LeftButton);
-    return await([&]{return window.collectionIdle() && !window.findChild<QDialog*>("translation_job")
-        && card->loaded() && card->sourceLoaded();});
+    if (!await([&]{return window.collectionIdle() && !window.findChild<QDialog*>("translation_job")
+        && card->loaded() && card->sourceLoaded();})) {
+        job=nullptr;
+        return failure("card-refresh");
+    }
+    return true;
 }
 }
 
