@@ -2,6 +2,7 @@
 use fuul_application_core::desktop::AccountProjectLoader;
 use fuul_storage_core::project_store::fixture_write::FixtureWriteSession;
 use serde_json::{json, Value};
+#[path = "write_candidate/authority.rs"]
 mod authority;
 pub use authority::{Authority, Mode};
 
