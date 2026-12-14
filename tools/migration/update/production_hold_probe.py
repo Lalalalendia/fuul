@@ -7,6 +7,7 @@ import hashlib
 import os
 from pathlib import Path
 import sqlite3
+import shutil
 import subprocess
 import tempfile
 
@@ -47,10 +48,13 @@ def main():
         root = Path(temp).resolve() / "installation"
         root.mkdir()
         seed(root)
+        installed = root / launcher.name
+        shutil.copy2(launcher, installed)
         before = snapshot(root)
         refuse(launcher, ["--installation", root, "install", "0.2.0"])
         assert "only disposable" in refuse(
             launcher, ["--disposable-installation", root, "install", "0.2.0"])
+        assert "only disposable" in refuse(installed, ["--installed-fixture", "probe"])
         assert snapshot(root) == before
         assert not (root / ".fuul-install.lock").exists()
         marker = root / ".fuul-install-fixture"
@@ -58,12 +62,15 @@ def main():
         before = snapshot(root)
         assert "fixture profile marker absent" in refuse(
             launcher, ["--disposable-installation", root, "update", "0.2.0"])
+        assert "fixture profile marker absent" in refuse(installed, ["--installed-fixture", "run"])
         assert snapshot(root) == before
         profile_marker = root / "fuul-native-profile/.fuul-test-profile"
         profile_marker.write_bytes(b"production\n")
         before = snapshot(root)
         assert "invalid locked disposable profile marker" in refuse(
             launcher, ["--disposable-installation", root, "run"])
+        assert "invalid locked disposable profile marker" in refuse(
+            installed, ["--installed-fixture", "run"])
         assert snapshot(root) == before
         assert not (root / ".fuul-update").exists()
         assert not (root / ".fuul-boot-pending").exists()

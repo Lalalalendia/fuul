@@ -76,7 +76,8 @@ def seed(root):
 
 
 def installed_command(launcher, root, env, op, version=None, ok=True):
-    args = [launcher, "--disposable-installation", root, op]
+    assert launcher.parent == root
+    args = [launcher, "--installed-fixture", op]
     if version is not None:
         args.append(version)
     output = run(args, env=env, ok=ok, timeout=300)
@@ -133,7 +134,7 @@ def installed_live_update(launcher, root, env, version, expected, current=None, 
     # the supervisor, and failure diagnostics survive early process exit.
     with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
         process = subprocess.Popen(
-            [launcher, "--disposable-installation", root, operation, version],
+            [launcher, "--installed-fixture", operation, version],
             env=env, stdout=stdout_file, stderr=stderr_file,
         )
         return drive_live_update(process, launcher, root, env, version, expected,
@@ -228,6 +229,7 @@ def main():
         # Keep the actual supervisor outside either installed generation.
         launcher = root / f"fuul_update_install{SUFFIX}"
         shutil.copy2(RUST / launcher.name, launcher)
+        launcher_before = digest(launcher)
         for name in ("QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH", "QTDIR"):
             env.pop(name, None)
         if os.name == "nt":
@@ -252,6 +254,8 @@ def main():
         assert digest(root / "current" / f"fuul{SUFFIX}") == digest(new / f"fuul{SUFFIX}")
         assert digest(root / ".fuul-history-0.2.0/previous" / f"fuul{SUFFIX}") == digest(old / f"fuul{SUFFIX}")
         assert digest(database) == before
+        assert digest(launcher) == launcher_before
+        assert not (root / "current" / launcher.name).exists()
         check = sqlite3.connect(database)
         try:
             assert check.execute("PRAGMA integrity_check").fetchone()[0] == "ok"

@@ -27,6 +27,10 @@ BUILD = ROOT / "desktop-build"
 RUST = ROOT / "rust/target/release"
 
 
+def launcher_name(platform):
+    return "fuul_update_install" + (".exe" if platform == "windows-x64" else "")
+
+
 def bridge_status(executable, expected):
     result = subprocess.run(
         [str(executable), "--stdio"],
@@ -85,10 +89,13 @@ def collect(args):
         count = archive_bundle(bundle, output / "bundle.tar")
     verifier = output / f"fuul_update_verify{SUFFIX}"
     shutil.copy2(RUST / verifier.name, verifier)
-    receipt = {"schema": 1, "platform": args.platform, "version": args.version,
+    launcher = output / launcher_name(args.platform)
+    shutil.copy2(RUST / launcher.name, launcher)
+    receipt = {"schema": 2, "platform": args.platform, "version": args.version,
                "commit": commit, "cargo_lock_sha256": lock_hash, "files": count,
                "bundle_sha256": digest(output / "bundle.tar"),
                "verifier_sha256": digest(verifier),
+               "launcher_sha256": digest(launcher),
                "production_authority": False}
     (output / "receipt.json").write_text(json.dumps(receipt), encoding="utf-8")
     print(json.dumps(receipt))
@@ -101,7 +108,7 @@ def checked_input(args):
     if not stat.S_ISREG(ordinary(receipt_file).st_mode) or receipt_file.stat().st_size > 4096:
         raise ValueError("invalid native candidate receipt")
     receipt = json.loads(receipt_file.read_bytes())
-    if (receipt["schema"] != 1 or receipt["platform"] != args.platform
+    if (receipt["schema"] != 2 or receipt["platform"] != args.platform
             or receipt["version"] != args.version or receipt["commit"] != commit
             or receipt["cargo_lock_sha256"] != lock_hash
             or receipt["production_authority"] is not False):
@@ -111,6 +118,10 @@ def checked_input(args):
     if (not stat.S_ISREG(meta.st_mode) or not 0 < meta.st_size <= MAX_INSTALLED + 16 * 1024 * 1024
             or digest(archive) != receipt["bundle_sha256"]):
         raise ValueError("candidate transport archive differs")
+    launcher = root / launcher_name(args.platform)
+    if (not stat.S_ISREG(ordinary(launcher).st_mode)
+            or digest(launcher) != receipt["launcher_sha256"]):
+        raise ValueError("stable launcher differs from build receipt")
     return root, receipt
 
 
@@ -127,6 +138,7 @@ def unpack(args):
             folded = entry.name.lower()
             total += entry.size
             if (not entry.isfile() or not safe_name(entry.name) or folded in names
+                    or folded == launcher_name(args.platform).lower()
                     or entry.size < 0 or entry.mode not in (0o644, 0o755)
                     or len(names) >= MAX_FILES or total > MAX_INSTALLED):
                 raise ValueError("unsafe transport archive entry")
@@ -135,6 +147,24 @@ def unpack(args):
     if len(names) != receipt["files"] or len(inventory(destination)) != len(names):
         raise ValueError("transport inventory mismatch")
     print(f"PASS unpacked {args.platform} candidate: {len(names)} files")
+
+
+def verify_launcher(root, platform):
+    # The transported launcher is separate from the replaceable signed tree.
+    # Smoke-test the actual executable in a new, unadmitted install root.
+    with tempfile.TemporaryDirectory(prefix="fuul-launcher-check-") as temp:
+        location = Path(temp)
+        launcher = location / launcher_name(platform)
+        shutil.copy2(root / launcher.name, launcher)
+        if os.name != "nt":
+            launcher.chmod(0o755)
+        result = subprocess.run([str(launcher), "--installed-fixture", "probe"],
+                                cwd=root, capture_output=True, timeout=30)
+        if (result.returncode == 0 or result.stdout.strip()
+                or b"only disposable" not in result.stderr
+                or (location / ".fuul-install.lock").exists()):
+            raise ValueError("stable launcher failed unadmitted-root refusal")
+    print("PASS transported stable launcher refuses unadmitted installation")
 
 
 def verify(args):
@@ -146,6 +176,7 @@ def verify(args):
         raise ValueError("native verifier differs from build receipt")
     if os.name != "nt":
         verifier.chmod(0o755)
+    verify_launcher(root, args.platform)
     release = args.release.resolve(strict=True)
     manifest = json.loads((release / "latest.json").read_bytes())
     if (manifest["source_commit"] != args.commit or manifest["version"] != args.version

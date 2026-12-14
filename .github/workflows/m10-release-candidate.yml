@@ -37,7 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           rustup toolchain install 1.100.1 --profile minimal
-          cargo +1.100.1 build --manifest-path rust/Cargo.toml --locked --release -p fuul-application-core --bin desktop_read_bridge --bin fuul_update_bridge --bin fuul_update_verify
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml --locked --release -p fuul-application-core --bin desktop_read_bridge --bin fuul_update_bridge --bin fuul_update_verify --bin fuul_update_install
       - name: Install Windows Qt SDK
         if: runner.os == 'Windows'
         shell: pwsh
