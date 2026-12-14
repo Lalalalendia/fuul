@@ -195,8 +195,9 @@ int runWorkspaceSourceTest(Window &window, const QString &root, bool reopen) {
 
 
 int exerciseGlossaryExchange(ProjectCard &card, const QString &root, bool reopen);
+int exerciseGlossaryGeneration(ProjectCard &card);
 
-int runWorkspaceGlossaryTest(Window &window,const QString &root,bool reopen) {
+int runWorkspaceGlossaryTest(Window &window,const QString &root,bool reopen,bool generation) {
     if (!openAccounts(window)) return 151;
     auto *accounts=window.findChild<QTableView*>("accounts_table");
     auto *projects=window.findChild<QTableView*>("projects_table");
@@ -208,7 +209,7 @@ int runWorkspaceGlossaryTest(Window &window,const QString &root,bool reopen) {
         card=static_cast<ProjectCard*>(window.findChild<QDialog*>("project_card"));
         return card && card->isVisible() && card->loaded() && card->sourceLoaded();
     })) return 154;
-    const int result=exerciseGlossaryExchange(*card,root,reopen);
+    const int result=generation?exerciseGlossaryGeneration(*card):exerciseGlossaryExchange(*card,root,reopen);
     card->reject();
     return result;
 }

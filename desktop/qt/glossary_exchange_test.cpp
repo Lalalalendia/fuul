@@ -1,5 +1,7 @@
 #include "project_card.h"
 #include <QApplication>
+#include <QAbstractButton>
+#include <QPushButton>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -68,7 +70,7 @@ bool term(QTableWidget &table,const QString &source,const QString &translation) 
 }
 
 int exerciseGlossaryExchange(ProjectCard &card,const QString &root,bool reopen) {
-    auto *tabs=card.findChild<QTabWidget*>("workspace_tabs");
+    auto *tabs=card.findChild<QTabWidget*>("card_tabs");
     auto *table=card.findChild<QTableWidget*>("card_glossary_table");
     auto *save=card.findChild<QPushButton*>("glossary_save");
     auto *importButton=card.findChild<QPushButton*>("glossary_import");

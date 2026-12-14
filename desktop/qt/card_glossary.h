@@ -15,6 +15,8 @@ public:
     void setSnapshot(const QJsonObject &value);
     void unavailable();
     bool canClose();
+    void setGenerationAction(std::function<void()> action);
+    bool stageGenerated(const QJsonArray &terms);
 private:
     void render();
     int totalPages() const;
@@ -27,6 +29,7 @@ private:
     void reload();
     void importTerms();
     void exportTerms();
+    bool stageIncoming(const QJsonArray &incoming,bool merge);
     QJsonArray changes() const;
     bool writable() const;
     bool discard();
@@ -45,5 +48,6 @@ private:
     QLabel *status_ = nullptr, *warning_ = nullptr, *pageInfo_ = nullptr;
     QTableWidget *table_ = nullptr;
     QPushButton *first_ = nullptr, *prev_ = nullptr, *next_ = nullptr, *last_ = nullptr;
-    QPushButton *import_ = nullptr, *export_ = nullptr;
+    QPushButton *import_ = nullptr, *export_ = nullptr, *generate_ = nullptr;
+    std::function<void()> generateAction_;
 };

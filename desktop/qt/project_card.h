@@ -50,6 +50,7 @@ private:
     void changeLinks(bool add);
     void collectText();
     void importFile();
+    void generateGlossary();
     void translateSelected();
     void translateBatchSelected(Window &window);
     void reviewBatchSelected();

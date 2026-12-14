@@ -38,6 +38,8 @@ void GlossaryPage::updateEditing() {
     reloadButton_->setEnabled(!saving_&&!awaiting_);
     const bool exchange=host_ && host_->workspaceRegistry();
     import_->setEnabled(exchange && edit && !dirty_);
+    generate_->setEnabled(exchange && edit && !dirty_ && host_->batchMode() && bool(generateAction_));
+    generate_->setToolTip("Выбор глав, извлечение и канонизация Gemini; сохранить новые термины после проверки");
     export_->setEnabled(exchange && ready_ && !dirty_ && !saving_ && !awaiting_ && !conflict_ && revision_.size()==64);
     import_->setToolTip("Импорт терминов JSON/TXT с предпросмотром; затем сохраните изменения");
     export_->setToolTip("Экспорт сохранённых терминов, не резервная копия истории");

@@ -90,7 +90,11 @@ GlossaryPage::GlossaryPage(Window *host,qint64 account,qint64 project,std::funct
     export_ = button(actions,"Экспорт…","glossary_export");
     connect(import_,&QPushButton::clicked,this,&GlossaryPage::importTerms);
     connect(export_,&QPushButton::clicked,this,&GlossaryPage::exportTerms);
-    for (const QString &title : QStringList{"🛠️ Менеджер…","✨ Обновить по новым главам","✨ Генерация AI…","❌ Прервать"})
+    generate_ = button(actions,"✨ Генерация AI…","glossary_generate");
+    connect(generate_,&QPushButton::clicked,this,[this] {
+        if (writable() && !dirty_ && generateAction_) generateAction_();
+    });
+    for (const QString &title : QStringList{"🛠️ Менеджер…","✨ Обновить по новым главам","❌ Прервать"})
         pending(actions,title);
     root->addLayout(actions);
     render();
@@ -163,5 +167,10 @@ void GlossaryPage::render() {
     prev_->setEnabled(page_>0);
     next_->setEnabled(page_+1<totalPages());
     last_->setEnabled(page_+1<totalPages());
+    updateEditing();
+}
+
+void GlossaryPage::setGenerationAction(std::function<void()> action) {
+    generateAction_=std::move(action);
     updateEditing();
 }

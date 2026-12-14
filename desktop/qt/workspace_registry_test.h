@@ -6,4 +6,4 @@ int runWorkspaceRegistryReopen(Window &window);
 class QString;
 int runWorkspaceSourceTest(Window &window, const QString &root, bool reopen);
 
-int runWorkspaceGlossaryTest(Window &window, const QString &root, bool reopen);
+int runWorkspaceGlossaryTest(Window &window, const QString &root, bool reopen, bool generation=false);

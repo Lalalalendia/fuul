@@ -127,6 +127,8 @@ int runWorkspace(const QString &testRoot) {
     if (test) {
         if (QFileInfo::exists(QDir(base).filePath("batch-test")))
             return runBatchTest(window, QDir(base).filePath("evidence/batch"));
+        if (QFileInfo::exists(QDir(base).filePath("glossary-generation-test")))
+            return runWorkspaceGlossaryTest(window, base, false, true);
         if (QFileInfo::exists(QDir(base).filePath("glossary-exchange-test")))
             return runWorkspaceGlossaryTest(window, base, false);
         if (QFileInfo::exists(QDir(base).filePath("glossary-exchange-reopen")))

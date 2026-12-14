@@ -238,22 +238,42 @@ void GlossaryPage::importTerms() {
     const auto options=choose(this,true);
     if (options.path.isEmpty()) return;
     QJsonArray incoming;
-    Merge merged;
-    if (!readTerms(options.path,incoming) || !mergeTerms(rows_,incoming,options.merge,merged)) {
-        QMessageBox::warning(this,"Глоссарий","Импорт отклонён: неверный формат, дубликаты или превышение лимита.");
+    if (!readTerms(options.path,incoming)) {
+        QMessageBox::warning(this,"Глоссарий","Импорт отклонён: неверный формат или превышение лимита.");
         return;
+    }
+    stageIncoming(incoming,options.merge);
+}
+
+bool GlossaryPage::stageGenerated(const QJsonArray &terms) {
+    QJsonArray incoming;
+    for (const auto &term:terms)
+        if (!term.isObject() || !append(incoming,term.toObject())) return false;
+    if (incoming.isEmpty()) {
+        QMessageBox::information(this,"Глоссарий","Обработка завершена, новых подтверждённых терминов нет.");
+        return true;
+    }
+    return stageIncoming(incoming,false);
+}
+
+bool GlossaryPage::stageIncoming(const QJsonArray &incoming,bool merge) {
+    if (!writable() || dirty_) return false;
+    Merge merged;
+    if (!mergeTerms(rows_,incoming,merge,merged)) {
+        QMessageBox::warning(this,"Глоссарий","Импорт отклонён: дубликаты или превышение лимита.");
+        return false;
     }
     if (!merged.added && !merged.changed) {
         QMessageBox::information(this,"Глоссарий","Новых изменений нет. Существующие термины сохранены.");
-        return;
+        return true;
     }
     // Confirm before replacing the UI draft. The existing save action then
     // uses its original revision and transaction/recovery path.
     if (QMessageBox::question(this,"Проверка импорта",
         QString("Добавить: %1\nОбновить: %2\nБез изменений: %3\n\nПодготовить правки для сохранения?")
             .arg(merged.added).arg(merged.changed).arg(merged.skipped),
-        QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return;
-    if (!writable() || dirty_) return;
+        QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return false;
+    if (!writable() || dirty_) return false;
     auto previous=rows_;
     rows_=merged.rows;
     const auto patch=changes();
@@ -262,11 +282,12 @@ void GlossaryPage::importTerms() {
         .toJson(QJsonDocument::Compact).size()>259800) {
         rows_=previous;
         QMessageBox::warning(this,"Глоссарий","Разделите файл на меньшие партии; изменения не внесены.");
-        return;
+        return false;
     }
     dirty_=!patch.isEmpty();
     page_=0;
     render();
+    return true;
 }
 
 void GlossaryPage::exportTerms() {

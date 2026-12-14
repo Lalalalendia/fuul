@@ -10,7 +10,7 @@ fn escape(text: &str) -> String {
 }
 
 /// Byte-exact equivalent of the original Python source_text_to_xhtml.
-fn xhtml(title: &str, text: &str) -> String {
+pub fn xhtml(title: &str, text: &str) -> String {
     let title = escape(title);
     let body = text
         .replace("\r\n", "\n")

@@ -294,6 +294,11 @@ async fn live_receipt(args: &Args) -> Result<Value> {
 async fn main() -> Result<()> {
     let args = arguments()?;
     let receipt = match args.mode.as_str() {
+        "--disposable-glossary-options"
+        | "--disposable-glossary-draft"
+        | "--disposable-glossary-events" => {
+            review::glossary(&args.mode, &args.root, args.scope).await?
+        }
         "--disposable-batch-key-snapshot" => review::snapshot(&args.root, args.scope)?,
         "--disposable-batch-key-review" => review::plan(&args.root, args.scope)?,
         "--disposable-batch-draft-review" => review::draft_receipt(&args.root, args.scope)?,

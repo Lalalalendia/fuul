@@ -35,6 +35,7 @@ public:
     bool configureTranslation(const QString &executor,bool live=false);
     bool configureBatch(const QString &executor,bool live=false);
     bool liveBatchPilot() const { return liveBatchPilot_; }
+    QJsonObject generateGlossary(qint64 account,qint64 project,qint64 source,const QJsonArray &chapters,QWidget *parent);
     bool batchRecoveryAvailable(qint64 account,qint64 project,qint64 source) const;
     bool recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *parent);
     bool batchMode() const { return !batchExecutor_.isEmpty(); }

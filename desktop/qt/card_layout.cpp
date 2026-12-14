@@ -98,6 +98,7 @@ void ProjectCard::build() {
         qualityPages_->invalidate();
         request();
     });
+    glossary_->setGenerationAction([this]{generateGlossary();});
     tabs_->addTab(glossary_, "Глоссарий");
     cardLog_ = new CardLog;
     qualityPages_ = new CardQuality(tabs_, backend_, database_, account_, project_, cardLog_, this);

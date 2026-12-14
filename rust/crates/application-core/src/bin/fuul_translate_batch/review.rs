@@ -9,6 +9,9 @@ use std::{
 
 #[path = "review/draft.rs"]
 mod draft_review;
+#[path = "review/glossary.rs"]
+mod glossary_review;
+pub(super) use glossary_review::run as glossary;
 
 fn request<T: serde::de::DeserializeOwned>() -> Result<T> {
     let mut bytes = Vec::new();

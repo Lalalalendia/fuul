@@ -146,6 +146,7 @@ def exercise(program, root, env):
     exercise_source_import(program, root, env, target, registered)
     exercise_workspace_keys(program, root, env, target)
     exercise_glossary_exchange(program, root, env, target)
+    exercise_glossary_generation(program, root, env, target)
     assert hashes(source) == before
     print("PASS local account and project creation, duplicate refusal, restart and unchanged original")
     print("PASS local preview import, real Qt write, restart and unchanged original")
@@ -314,6 +315,85 @@ def exercise_glossary_exchange(program, root, env, target):
     assert glossary.read_bytes() == before_bytes
     assert projects(database) == before_projects
     print("PASS ordinary glossary import supplement/merge, cancel/duplicate refusal, JSON/TXT export, restart, original history preserved")
+
+
+
+def exercise_glossary_generation(program, root, env, target):
+    """Ordinary UI: choose original chapters and key, review, stop, reopen.
+
+    Never acknowledge a provider send. The Rust worker must produce the
+    first boundary and persist the same zero-send discovery queue twice.
+    """
+    gui = program / ("fuul" + SUFFIX)
+    worker = program / ("fuul_translate_batch" + SUFFIX)
+    database = target / "projects.sqlite3"
+    settings = target / "gemini/settings.json"
+    ledger = target / "gemini/rpd_ledger.sqlite3"
+    with closing(sqlite3.connect(database)) as db:
+        pid, account = db.execute(
+            "SELECT id,account_id FROM projects WHERE rulate_book_id=900005").fetchone()
+        source = db.execute(
+            "SELECT id FROM project_sources WHERE project_id=? AND source_url LIKE '%fixture-original.txt'",
+            (pid,)).fetchone()[0]
+        before_chapters = db.execute("SELECT * FROM source_chapters ORDER BY id").fetchall()
+        before_terms = db.execute("SELECT * FROM project_glossary ORDER BY id").fetchall()
+    folder = target / "gemini/projects" / f"project_{pid}"
+    before_glossary = hashes(folder)
+    before_settings = settings.read_bytes()
+    with closing(sqlite3.connect(ledger)) as db:
+        before_ledger = db.execute("SELECT * FROM request_ledger ORDER BY request_id").fetchall()
+    before_projects = projects(database)
+    marker = root / "glossary-generation-test"
+    marker.touch()
+    run([gui, "--workspace-reference-test", root], env, timeout=240)
+    jobs = list(target.glob(".fuul-glossary-*"))
+    assert len(jobs) == 1 and jobs[0].is_dir()
+    job = jobs[0]
+    assert set(p.name for p in job.iterdir()) == {
+        "identity.json", "source.epub", "queue-0.sqlite", "step-0.json"}
+    before_job = hashes(job)
+    with closing(sqlite3.connect(job / "queue-0.sqlite")) as db:
+        assert db.execute("SELECT status FROM tasks").fetchall() == [("pending",)]
+        assert db.execute("SELECT COUNT(*) FROM glossary_results").fetchone() == (3,)
+    run([gui, "--workspace-reference-test", root], env, timeout=240)
+    marker.unlink()
+    assert hashes(job) == before_job
+
+    # An altered approval and an unresolved start are rejected before the
+    # provider is constructed. Keep the synthetic input and old queue intact.
+    scope = [str(target), str(account), str(pid), str(source)]
+    selection = {"chapters": [1, 2], "model_id": "gemini-2.5-flash",
+                 "key_sha256": hashlib.sha256(("AIza" + "e" * 35).encode()).hexdigest(),
+                 "max_requests": 3}
+
+    def invoke(mode, body, ok=True):
+        result = subprocess.run([str(worker), mode, *scope], env=env,
+                                input=(json.dumps(body) + "\n").encode(),
+                                capture_output=True, timeout=120)
+        assert (result.returncode == 0) == ok, (mode, result.returncode, result.stderr)
+        return json.loads(result.stdout) if ok else None
+
+    draft = invoke("--disposable-glossary-draft", selection)
+    assert draft["state"] == {"status": "RESUME", "settled": 0}
+    approved = {"consent": "GENERATE_GLOSSARY_WITH_CONFIRMED_REQUESTS", "plan": draft["plan"]}
+    changed = json.loads(json.dumps(approved))
+    changed["plan"]["identity"]["chapters"][0]["revision"] = "0" * 64
+    invoke("--disposable-glossary-events", changed, ok=False)
+    inflight = job / "inflight.json"
+    inflight.write_text('{"step":1,"task":"discovery"}', encoding="utf-8")
+    held = invoke("--disposable-glossary-draft", selection)
+    assert held["state"]["status"] == "HOLD"
+    invoke("--disposable-glossary-events", approved, ok=False)
+    inflight.unlink()  # synthetic fault fixture only, not a recovery action
+    assert hashes(job) == before_job
+    assert settings.read_bytes() == before_settings and hashes(folder) == before_glossary
+    assert projects(database) == before_projects
+    with closing(sqlite3.connect(database)) as db:
+        assert db.execute("SELECT * FROM source_chapters ORDER BY id").fetchall() == before_chapters
+        assert db.execute("SELECT * FROM project_glossary ORDER BY id").fetchall() == before_terms
+    with closing(sqlite3.connect(ledger)) as db:
+        assert db.execute("SELECT * FROM request_ledger ORDER BY request_id").fetchall() == before_ledger
+    print("PASS ordinary glossary AI review, zero-send pause/reopen, stale approval and inflight HOLD")
 
 
 def exercise_workspace_batch(program, root, env):

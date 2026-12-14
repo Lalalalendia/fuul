@@ -17,6 +17,7 @@ mod result;
 pub mod review;
 pub use glossary::ChapterGlossary;
 mod source_epub;
+pub use source_epub::xhtml as database_source_xhtml;
 
 const TASK: &str = "chapter";
 const WORKER: &str = "database-worker";
