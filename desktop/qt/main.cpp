@@ -1,5 +1,6 @@
 #include "window.h"
 #include "project_card.h"
+#include "workspace_startup.h"
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QFileInfo>
@@ -11,6 +12,7 @@ int main(int argc, char **argv) {
     QCommandLineParser parser;
     parser.setApplicationDescription("FUUL native desktop candidate (read-only by default)");
     parser.addHelpOption();
+    parser.addOption({"workspace-reference-test", "Test the ordinary local preview startup on an isolated root", "root"});
     parser.addOption({{"b", "backend"}, "Absolute Rust reader executable", "path"});
     parser.addOption({{"d", "database"}, "Existing absolute projects.sqlite3", "path"});
     parser.addOption({"fixture-write", "Enable the disposable fixture-only write gate"});
@@ -40,6 +42,11 @@ int main(int argc, char **argv) {
     parser.addOption({"card-translation-write-test", "Exercise manual translation saving on a disposable profile", "output"});
     parser.addOption({"card-glossary-write-test", "Exercise manual glossary saving on a disposable profile", "output"});
     parser.process(app);
+    if (app.arguments().size() == 1) return runWorkspace();
+    if (parser.isSet("workspace-reference-test")) {
+        if (app.arguments().size() != 3 || !QDir::isAbsolutePath(parser.value("workspace-reference-test"))) return 2;
+        return runWorkspace(parser.value("workspace-reference-test"));
+    }
     const bool managed=parser.isSet("managed-disposable-profile");
     if (managed && (parser.isSet("fixture-write") || parser.isSet("update-backend")
         || parser.isSet("update-health-probe") || parser.isSet("translation-live-pilot")

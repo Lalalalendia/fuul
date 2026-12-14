@@ -5,6 +5,8 @@ mod card_once;
 mod display;
 #[path = "desktop_read_bridge/publication_once.rs"]
 mod publication_once;
+#[path = "desktop_read_bridge/workspace.rs"]
+mod workspace;
 #[path = "desktop_read_bridge/write_candidate.rs"]
 mod write_candidate;
 
@@ -145,6 +147,11 @@ fn database() -> Result<(PathBuf, write_candidate::Mode), String> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mode = std::env::args_os().nth(1);
+    if let Some(option @ ("--import-workspace" | "--check-workspace")) =
+        mode.as_deref().and_then(std::ffi::OsStr::to_str)
+    {
+        return workspace::run(option);
+    }
     if mode.as_deref().and_then(std::ffi::OsStr::to_str) == Some("--card-publication") {
         return publication_once::run();
     }
