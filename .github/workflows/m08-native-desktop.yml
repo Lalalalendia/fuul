@@ -304,6 +304,7 @@ jobs:
           python tools/migration/update/installed_probe.py 2>&1 | tee native-evidence/installed-update/receipt.txt
           grep -F 'PASS signed native Qt v1/v2 install' native-evidence/installed-update/receipt.txt
           grep -F 'PASS managed checkpointed signed Qt install, update and rollback' native-evidence/installed-update/receipt.txt
+          grep -F 'PASS confirmed signed Qt writable profile session and independent SQLite readback' native-evidence/installed-update/receipt.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

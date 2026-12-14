@@ -1,7 +1,7 @@
 //! R4a isolated writable-profile backup and offline recovery. No production install.
 use fuul_application_core::updater::Version;
-use fuul_storage_core::{archive, snapshot, Result};
-use serde_json::{json, Value};
+use fuul_storage_core::Result;
+use serde_json::Value;
 use std::io::{self, Write};
 use std::path::Path;
 
@@ -17,45 +17,6 @@ mod recovery;
 mod scope;
 
 use scope::Scope;
-
-fn backup(scope: &Scope, closed: bool) -> Result<Value> {
-    scope.validate_backup_paths()?;
-    let databases = snapshot::discover_databases(&scope.data)?;
-    if !databases.iter().any(|(name, _)| name == "projects.sqlite3") {
-        return Err("HOLD: twin projects database absent".into());
-    }
-    let signature = archive::source_signature(&scope.data)?;
-    let target = metadata::archive(scope);
-    let stage = scope.install.join(".fuul-profile-backup-stage");
-    let time = chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now()).to_rfc3339();
-    let create = if closed {
-        archive::create_closed_backup
-    } else {
-        archive::create_backup
-    };
-    let report = create(&scope.data, &stage, &target, "startup", &time, &time)?;
-    if report["manifest"]["database_count"].as_u64() != Some(databases.len() as u64) {
-        return Err("HOLD: writable twin database count differs".into());
-    }
-    if !report["cleanup_warning"].is_null() {
-        return Err("HOLD: writable twin backup cleanup failed".into());
-    }
-    if archive::verify_archive(&target)? != report["manifest"] {
-        return Err("HOLD: writable twin backup readback differs".into());
-    }
-    if report["manifest"]["source_signature"] != signature
-        || archive::source_signature(&scope.data)? != signature
-    {
-        return Err("HOLD: writable twin source signature changed".into());
-    }
-    Ok(json!({
-        "outcome": "verified_database_backup",
-        "database_count": databases.len(),
-        "archive": target,
-        "production_authority": false,
-        "install_supported": false
-    }))
-}
 
 fn hold() -> Result<()> {
     println!("FUUL writable twin leases held");
@@ -80,8 +41,8 @@ fn managed_mode(mode: &str, op: &str) -> Result<bool> {
 
 fn dispatch(scope: &Scope, op: &str) -> Result<Value> {
     match op {
-        "backup" => backup(scope, false),
-        "checkpoint" => recovery::checkpoint(scope, |scope| backup(scope, true)),
+        "backup" => recovery::backup(scope, false),
+        "checkpoint" => recovery::checkpoint(scope),
         "restore-db" => recovery::restore(scope, recovery::Fault::None),
         "restore-db-fail" => recovery::restore(scope, recovery::Fault::Error),
         "restore-db-interrupt" => recovery::restore(scope, recovery::Fault::Exit),
@@ -99,11 +60,12 @@ fn versioned(args: &[std::ffi::OsString]) -> Result<Value> {
     if op == "checkpoint-release" {
         return fence::resume(&scope, version);
     }
+    if matches!(op, "checkpoint-run" | "checkpoint-card-test") {
+        return managed_update::run_session(&mut scope, version, op == "checkpoint-card-test");
+    }
     let interrupt = op == "checkpoint-update-interrupt-release";
     let operation = if interrupt { "checkpoint-update" } else { op };
-    managed_update::run(&scope, operation, version, interrupt, |scope| {
-        recovery::checkpoint(scope, |scope| backup(scope, true))
-    })
+    managed_update::run(&scope, operation, version, interrupt, recovery::checkpoint)
 }
 
 fn main() -> Result<()> {

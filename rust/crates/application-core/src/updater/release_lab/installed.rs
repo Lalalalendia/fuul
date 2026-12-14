@@ -201,38 +201,68 @@ fn apply_live(
     }))
 }
 
+fn require_idle(root: &Path) -> Result<()> {
+    for marker in [
+        ".fuul-boot-pending",
+        ".fuul-update",
+        ".fuul-managed-session",
+    ] {
+        if ordinary(&root.join(marker))?.is_some() {
+            return Err("HOLD: unresolved fixture installation or session".into());
+        }
+    }
+    Ok(())
+}
+
+fn admit_legacy(root: &Path) -> Result<()> {
+    if ordinary(&root.join(".fuul-writable-install"))?.is_some() {
+        return Err("HOLD: managed fixture requires checkpointed supervisor".into());
+    }
+    if ordinary(&root.join(".fuul-boot-pending"))?.is_some()
+        || ordinary(&root.join(".fuul-managed-session"))?.is_some()
+    {
+        return Err("HOLD: previous startup did not prove process quiescence".into());
+    }
+    Ok(())
+}
+
 /// Root and profile must already be deliberately marked disposable. The
 /// operator supplies signed releases under fixed local paths; no arbitrary
 /// production executable, database, network URL, or restart authority.
 pub fn run_installed_lab(root: &Path, op: &str, version: Option<Version>) -> Result<Value> {
     let install = FixtureInstall::open(root)?;
     let root = root.canonicalize().map_err(io)?;
-    if ordinary(&root.join(".fuul-writable-install"))?.is_some() {
-        return Err("HOLD: managed fixture requires checkpointed supervisor".into());
-    }
-    if ordinary(&root.join(".fuul-boot-pending"))?.is_some() {
-        return Err("HOLD: previous startup did not prove process quiescence".into());
-    }
+    admit_legacy(&root)?;
     let profile = Profile::open(&root)?;
     if op != "install" {
         install.recover()?;
     }
+    dispatch_installed(&root, &install, &profile, op, version)
+}
+
+fn dispatch_installed(
+    root: &Path,
+    install: &FixtureInstall,
+    profile: &Profile,
+    op: &str,
+    version: Option<Version>,
+) -> Result<Value> {
     match (op, version) {
         ("install", Some(version)) => {
-            let package = release(&root, version, zero())?;
-            initial(&root, &install, &profile, &package)
+            let package = release(root, version, zero())?;
+            initial(root, install, profile, &package)
         }
-        ("update", Some(version)) => update(&root, &install, &profile, version),
-        ("run", None) => run_session(&root, &install, &profile),
-        ("run-update", Some(version)) => run_prepared(&root, &install, &profile, version),
+        ("update", Some(version)) => update(root, install, profile, version),
+        ("run", None) => run_session(root, install, profile),
+        ("run-update", Some(version)) => run_prepared(root, install, profile, version),
         ("update-run", Some(version)) => {
-            let current = verified_current(&root, &install)?;
-            let package = release(&root, version, current)?;
-            apply_live(&root, &install, &profile, current, &package)
+            let current = verified_current(root, install)?;
+            let package = release(root, version, current)?;
+            apply_live(root, install, profile, current, &package)
         }
         ("probe", None) => {
-            let version = verified_current(&root, &install)?;
-            if !boot::probe(&root, &install.current(), &profile, version)? {
+            let version = verified_current(root, install)?;
+            if !boot::probe(root, &install.current(), profile, version)? {
                 return Err("confirmed generation startup refused".into());
             }
             Ok(
@@ -256,11 +286,7 @@ pub fn run_checkpointed_fixture(
 ) -> Result<Value> {
     let install = FixtureInstall::open(root)?;
     let root = root.canonicalize().map_err(io)?;
-    for marker in [".fuul-boot-pending", ".fuul-update"] {
-        if ordinary(&root.join(marker))?.is_some() {
-            return Err("HOLD: unresolved fixture installation".into());
-        }
-    }
+    require_idle(&root)?;
     let current = match op {
         "checkpoint-install" => {
             empty_install(&root)?;
@@ -293,13 +319,38 @@ pub fn finalize_checkpointed_fixture(
 ) -> Result<()> {
     let install = FixtureInstall::open(root)?;
     let root = root.canonicalize().map_err(io)?;
-    for marker in [".fuul-boot-pending", ".fuul-update"] {
-        if ordinary(&root.join(marker))?.is_some() {
-            return Err("HOLD: unresolved fixture installation".into());
-        }
-    }
+    require_idle(&root)?;
     if verified_current(&root, &install)? != expected {
         return Err("HOLD: completed generation differs from release receipt".into());
     }
     finalize()
+}
+
+/// Run only the signed confirmed generation while the install lock remains
+/// held. The caller owns the source coordinator and transfers the common
+/// profile leases to the existing managed desktop authority. No update
+/// recovery or new activation is allowed after an uncertain session exit.
+pub fn run_confirmed_fixture_session(
+    root: &Path,
+    expected: Version,
+    run: impl FnOnce(&Path) -> Result<()>,
+) -> Result<()> {
+    let install = FixtureInstall::open(root)?;
+    let root = root.canonicalize().map_err(io)?;
+    if !ordinary(&root.join(".fuul-writable-install"))?.is_some_and(|meta| meta.is_file()) {
+        return Err("HOLD: managed writable fixture marker required".into());
+    }
+    require_idle(&root)?;
+    if verified_current(&root, &install)? != expected {
+        return Err("HOLD: requested generation is not confirmed".into());
+    }
+    let guard = root.join(".fuul-managed-session");
+    fs::create_dir(&guard).map_err(io)?;
+    sync_dir(&root)?;
+    run(&install.current())?;
+    if verified_current(&root, &install)? != expected {
+        return Err("HOLD: installed generation changed during managed session".into());
+    }
+    fs::remove_dir(&guard).map_err(io)?;
+    sync_dir(&root)
 }

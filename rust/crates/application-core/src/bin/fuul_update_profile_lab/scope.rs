@@ -52,6 +52,12 @@ fn acquire(root: &Path, marker: &str, expected: &[u8]) -> Result<File> {
     Ok(lease)
 }
 
+fn managed_leases(data: &Path) -> Result<(File, File)> {
+    let owner = acquire(data, ".fuul-managed-profile", b"managed-disposable\n")?;
+    let writer = acquire(data, ".fuul-test-profile", b"disposable\n")?;
+    Ok((owner, writer))
+}
+
 pub struct Scope {
     pub install: PathBuf,
     pub data: PathBuf,
@@ -85,9 +91,7 @@ impl Scope {
         // Match the native GUI lock order: owner before common writer.
         // Both must remain held through the entire offline checkpoint.
         let managed_leases = if managed {
-            let owner = acquire(&data, ".fuul-managed-profile", b"managed-disposable\n")?;
-            let writer = acquire(&data, ".fuul-test-profile", b"disposable\n")?;
-            Some((owner, writer))
+            Some(managed_leases(&data)?)
         } else {
             None
         };
@@ -99,6 +103,19 @@ impl Scope {
             _managed: managed_leases,
             suffix: String::new(),
         })
+    }
+
+    // The install and data coordinator leases stay held throughout. The
+    // existing managed desktop bridge, not the supervisor, owns the GUI's
+    // session lease and borrows the common writer for each mutation.
+    pub(super) fn desktop_session(&mut self, run: impl FnOnce(&Self) -> Result<()>) -> Result<()> {
+        self.validate_backup_paths()?;
+        let leases = self._managed.take().ok_or("managed source leases absent")?;
+        drop(leases);
+        run(self)?;
+        // A second process winning either lease makes completion fail closed.
+        self._managed = Some(managed_leases(&self.data)?);
+        self.validate_backup_paths()
     }
 
     pub(super) fn select_version(&mut self, version: Version) {

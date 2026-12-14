@@ -16,8 +16,8 @@ pub use bridge::run_desktop_bridge;
 pub use controller::{UpdateController, UpdateStatus};
 pub use manifest::{Platform, Version};
 pub use release_lab::{
-    finalize_checkpointed_fixture, run_checkpointed_fixture, run_installed_lab,
-    verify_offline_release,
+    finalize_checkpointed_fixture, run_checkpointed_fixture, run_confirmed_fixture_session,
+    run_installed_lab, verify_offline_release,
 };
 pub use transaction::{FixtureInstall, Recovery};
 pub use transport::{check, download};

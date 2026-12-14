@@ -12,6 +12,45 @@ pub(super) enum Fault {
     Exit,
 }
 
+pub(super) fn backup(scope: &Scope, closed: bool) -> Result<Value> {
+    scope.validate_backup_paths()?;
+    let databases = snapshot::discover_databases(&scope.data)?;
+    if !databases.iter().any(|(name, _)| name == "projects.sqlite3") {
+        return Err("HOLD: twin projects database absent".into());
+    }
+    let signature = archive::source_signature(&scope.data)?;
+    let target = metadata::archive(scope);
+    let stage = scope.install.join(".fuul-profile-backup-stage");
+    let time = chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now()).to_rfc3339();
+    let create = if closed {
+        archive::create_closed_backup
+    } else {
+        archive::create_backup
+    };
+    let report = create(&scope.data, &stage, &target, "startup", &time, &time)?;
+    if report["manifest"]["database_count"].as_u64() != Some(databases.len() as u64) {
+        return Err("HOLD: writable twin database count differs".into());
+    }
+    if !report["cleanup_warning"].is_null() {
+        return Err("HOLD: writable twin backup cleanup failed".into());
+    }
+    if archive::verify_archive(&target)? != report["manifest"] {
+        return Err("HOLD: writable twin backup readback differs".into());
+    }
+    if report["manifest"]["source_signature"] != signature
+        || archive::source_signature(&scope.data)? != signature
+    {
+        return Err("HOLD: writable twin source signature changed".into());
+    }
+    Ok(json!({
+        "outcome": "verified_database_backup",
+        "database_count": databases.len(),
+        "archive": target,
+        "production_authority": false,
+        "install_supported": false
+    }))
+}
+
 fn closed_databases(scope: &Scope) -> Result<BTreeSet<String>> {
     let mut names = BTreeSet::new();
     for (name, path) in snapshot::discover_databases(&scope.data)? {
@@ -44,13 +83,10 @@ fn matched_archive(scope: &Scope) -> Result<()> {
     metadata::verify(scope)
 }
 
-pub(super) fn checkpoint(
-    scope: &Scope,
-    backup: impl FnOnce(&Scope) -> Result<Value>,
-) -> Result<Value> {
+pub(super) fn checkpoint(scope: &Scope) -> Result<Value> {
     scope.validate_backup_paths()?;
     closed_databases(scope)?;
-    let mut receipt = backup(scope)?;
+    let mut receipt = backup(scope, true)?;
     receipt["metadata"] = metadata::capture(scope)?;
     metadata::verify(scope)?;
     receipt["outcome"] = json!("verified_closed_profile_checkpoint");

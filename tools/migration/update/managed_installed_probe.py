@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import zipfile
 
@@ -106,6 +107,8 @@ def exercise_managed(root, previous_install, env, seed, await_session):
     (data / ".fuul-managed-profile").write_bytes(b"managed-disposable\n")
     (data / "db_backups").mkdir(exist_ok=True)
     (data / "ui_preferences.json").write_bytes(b'{"theme":"dark"}')
+    run([sys.executable, ROOT / "tools/migration/desktop/seed_card_gui_fixture.py", database],
+        env=env, timeout=60)
     with closing(sqlite3.connect(data / "diagnostics.sqlite3")) as db, db:
         db.execute("CREATE TABLE fixture(value TEXT)")
         db.execute("INSERT INTO fixture VALUES('keep')")
@@ -160,3 +163,66 @@ def exercise_managed(root, previous_install, env, seed, await_session):
                             env=env, capture_output=True, timeout=60)
     assert result.returncode == 0, result.stderr
     print("PASS managed checkpointed signed Qt install, update and rollback")
+    exercise_writable_session(root, database, env)
+
+
+def chapter_rows(database):
+    with closing(sqlite3.connect(database)) as db:
+        db.row_factory = sqlite3.Row
+        return [dict(row) for row in db.execute("SELECT * FROM source_chapters ORDER BY id")]
+
+
+def local_controls(database):
+    with closing(sqlite3.connect(database)) as db:
+        return (db.execute("SELECT id,lifecycle_status FROM projects ORDER BY id").fetchall(),
+                db.execute("SELECT project_id,project_source_id,source_chapter_index,rulate_chapter_id "
+                           "FROM source_rulate_links ORDER BY 1,2,3,4").fetchall())
+
+
+def exercise_writable_session(root, database, env):
+    install = root / "install"
+    guard = install / ".fuul-managed-session"
+    data = database.parent
+    before = chapter_rows(database)
+    old_projects, old_links = local_controls(database)
+    old_diag = digest(data / "diagnostics.sqlite3")
+    old_settings = digest(data / "ui_preferences.json")
+    target = next(row for row in before if row["chapter_index"] == 2)
+    with closing(sqlite3.connect(database)) as db:
+        project = db.execute("SELECT id FROM projects WHERE rulate_book_id=900001").fetchone()[0]
+    # The supervisor must never open the stale signed v1 generation for writing.
+    run(command(root, "checkpoint-card-test", "0.1.0"), env=env, ok=False)
+    assert not guard.exists()
+    # Model a previously interrupted managed session. No update or second
+    # installed session may proceed, even if its process locks are free.
+    guard.mkdir()
+    run(command(root, "checkpoint-card-test", "0.2.0"), env=env, ok=False)
+    run(command(root, "checkpoint-update", "0.4.0"), env=env, ok=False)
+    assert guard.is_dir() and chapter_rows(database) == before
+    guard.rmdir()  # only this artificially created disposable test marker
+    result = json.loads(run(command(root, "checkpoint-card-test", "0.2.0"), env=env, timeout=300))
+    assert result["outcome"] == "managed_session_closed" and result["writable_fixture"]
+    assert result["version"] == "0.2.0" and not guard.exists()
+    after = chapter_rows(database)
+    observed = next(row for row in after if row["id"] == target["id"])
+    assert observed["edited_source_text"] == "手动修订 — сохранённая копия"
+    assert observed["translation_status"] == "stale" and observed["edited_at"]
+    # Every other row and the original source/translation fields remain unchanged.
+    for field in ("edited_source_text", "edited_text_len", "edited_at",
+                  "translation_status", "updated_at"):
+        target[field] = observed[field]
+    assert before == after
+    projects, links = local_controls(database)
+    expected_projects = [(pid, "completed" if pid == project else state)
+                         for pid, state in old_projects]
+    source = target["project_source_id"]
+    expected_links = [row for row in old_links if not (row[0] == project and row[3] == 9000011)]
+    expected_links.extend((project, source, index, 9000012) for index in (2, 4))
+    assert projects == expected_projects and links == sorted(set(expected_links))
+    assert digest(data / "diagnostics.sqlite3") == old_diag
+    assert digest(data / "ui_preferences.json") == old_settings
+    assert (install / "managed-card-evidence/card_local_controls_saved.png").is_file()
+    assert (install / "managed-card-evidence/chapter_source_saved.png").is_file()
+    with closing(sqlite3.connect(database)) as db:
+        assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    print("PASS confirmed signed Qt writable profile session and independent SQLite readback")
