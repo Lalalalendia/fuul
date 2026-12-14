@@ -32,6 +32,49 @@ def invoke(lab,root,owner,project,mode,body=None,ok=True):
     return json.loads(result.stdout.splitlines()[-1]) if ok else result.stderr
 
 
+def check_stale_toc(lab, root, owner, project, source, approved):
+    # The independent recorded remote begins empty; a stale local count must
+    # block the exact same queue used by the live browser worker.
+    db = root / "projects.sqlite3"
+    with closing(sqlite3.connect(db)) as conn, conn:
+        assert conn.execute("SELECT COUNT(*) FROM rulate_chapters WHERE project_id=?",
+                            (project,)).fetchone() == (0,)
+        conn.execute("UPDATE projects SET rulate_chapter_count=17 WHERE id=?", (project,))
+    before = snapshot(db, source, project)
+    with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
+        proc = subprocess.Popen([str(lab), "--events", str(root), str(owner), str(project)],
+                                stdin=subprocess.PIPE, stdout=stdout, stderr=stderr)
+        try:
+            proc.stdin.write((json.dumps(approved)+"\ncontinue\n").encode())
+            proc.stdin.flush()
+            # Keep stdin open until the worker exits. EOF is cancellation.
+            assert proc.wait(timeout=90) == 0
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=10)
+            proc.stdin.close()
+        stdout.seek(0)
+        stderr.seek(0)
+        events = [json.loads(line) for line in stdout.read().splitlines()]
+        assert events[0] == {"event":"publish","done":0,"total":2}
+        terminal = events[-1]
+        assert terminal["transport"] == "recorded" and terminal["remote_requests"] == 0
+        assert terminal["saved"] == 0 and terminal["status"] == "SETTLED", (events,stderr.read())
+        assert terminal["result"]["status"] == "REVIEW_REQUIRED"
+        assert terminal["result"]["fixture_progress"] == []
+        assert terminal["result"]["fixture_toc_reads"] == 2
+    assert snapshot(db, source, project) == before
+    with closing(sqlite3.connect(db)) as conn, conn:
+        assert conn.execute("SELECT rulate_chapter_count FROM projects WHERE id=?",
+                            (project,)).fetchone() == (17,)
+        assert conn.execute("SELECT COUNT(*) FROM rulate_chapters WHERE project_id=?",
+                            (project,)).fetchone() == (0,)
+        # Initialize the success fixture consistently with the empty remote.
+        conn.execute("UPDATE projects SET rulate_chapter_count=0 WHERE id=?", (project,))
+    print("PASS shared Rulate batch rejects divergent TOC before publication")
+
+
 def check_managed_owner(bridge,root,owner,project):
     """Actual bridge protocol: exclusive owner, no held idle writer, orderly EOF."""
     db=root/"projects.sqlite3"
@@ -138,12 +181,14 @@ def main():
         assert snapshot(db,source,project)==before
         check_managed_owner(bridge,root,owner,project)
         assert snapshot(db,source,project)==before
+        check_stale_toc(lab,root,owner,project,source,approved)
         result=subprocess.run([str(gui),"--backend",str(bridge),"--database",str(db),
             "--managed-disposable-profile","--publication-lab-executor",str(lab),"--publication-reference-test",str(output)],
             env=env,capture_output=True,timeout=300)
         assert result.returncode==0,(result.returncode,result.stdout[-8000:],result.stderr[-8000:])
         evidence=(output/"result.txt").read_text(encoding="utf-8")
         assert "PASS native recorded Rulate and Boosty publication" in evidence
+        assert "PASS shared Rulate queue: two durable receipts and four TOC observations" in evidence
         assert "PASS managed owner, manual lifecycle between jobs, drained close" in evidence
         reopened=subprocess.run([str(bridge),str(db),"--managed-disposable-profile"],
             input="",text=True,capture_output=True,timeout=60)
@@ -161,8 +206,15 @@ def main():
                 assert old[field]==new[field],field
         with closing(sqlite3.connect(db)) as conn:
             for index in (1,3):
-                assert conn.execute("SELECT COUNT(*) FROM rulate_chapters WHERE project_id=? AND rulate_chapter_id=?",
-                    (project,8000000000+index)).fetchone()[0]==1
+                assert conn.execute("SELECT rulate_chapter_id,chapter_number,chapter_html,is_paid FROM rulate_chapters "
+                    "WHERE project_id=? AND rulate_chapter_id=?",
+                    (project,8000000000+index)).fetchall()==[
+                        (8000000000+index,index,f"<p>Fixture body {index}</p>",1)]
+            assert conn.execute("SELECT rulate_chapter_count FROM projects WHERE id=?",
+                                (project,)).fetchone()==(2,)
+            assert conn.execute("SELECT source_chapter_index,rulate_chapter_id FROM source_rulate_links "
+                                "WHERE project_id=? AND project_source_id=? ORDER BY source_chapter_index",
+                                (project,source)).fetchall()==[(1,8000000001),(3,8000000003)]
             for post in posts:
                 events=conn.execute("SELECT event FROM boosty_publish_events WHERE boosty_post_id=? ORDER BY id",(post,)).fetchall()
                 assert events[0]==("uploading",) and events[-1]==("scheduled",),events

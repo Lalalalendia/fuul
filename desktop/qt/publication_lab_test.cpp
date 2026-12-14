@@ -8,6 +8,8 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QListWidget>
 #include <QMessageBox>
 #include <QPlainTextEdit>
@@ -115,6 +117,17 @@ bool exercise(Window &window,ProjectCard *card,QPushButton *button,const QString
         if (approved && close->isEnabled()) {
             done=admitted && status->property("confirmed").toBool()
                 && status->property("saved").toLongLong()==(cancel?0:2);
+            if (done && !boosty && !cancel) {
+                auto *summary=dialog->findChild<QPlainTextEdit*>("pub_lab_summary");
+                if (!summary) done=false;
+                else {
+                    const auto result=QJsonDocument::fromJson(summary->toPlainText().toUtf8())
+                        .object()["result"].toObject();
+                    done=result["status"]=="FINISHED"
+                        && result["fixture_progress"].toArray()==QJsonArray{1,2}
+                        && result["fixture_toc_reads"].toInt(-1)==4;
+                }
+            }
             if (done) done=dialog->grab().save(QDir(output).filePath(
                 cancel?"recorded-cancel.png":(boosty?"recorded-boosty.png":"recorded-rulate.png")));
             close->click();
@@ -147,6 +160,7 @@ int runPublicationLabExercise(Window &window,ProjectCard *card,QTableWidget *toc
     QFile result(QDir(output).filePath("result.txt"));
     if (!result.open(QIODevice::WriteOnly)) return 203;
     result.write("PASS native recorded Rulate and Boosty publication, cancellation and scoped settlement\n");
+    result.write("PASS shared Rulate queue: two durable receipts and four TOC observations\n");
     if (window.managedProfile()) result.write("PASS managed owner, manual lifecycle between jobs, drained close\n");
     return 0;
 }

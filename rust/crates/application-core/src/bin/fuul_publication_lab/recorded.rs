@@ -78,7 +78,7 @@ fn execute(
     stop: Arc<AtomicBool>,
 ) -> Result<(Value, usize)> {
     match selection {
-        ReviewRequest::Rulate(row) => rulate_recorded::run(store, &row, expected, stop),
+        ReviewRequest::Rulate(row) => rulate_recorded::run(store, &row, expected, now, stop),
         ReviewRequest::Boosty(row) => boosty_recorded::run(store, &row, expected, now, stop),
     }
 }

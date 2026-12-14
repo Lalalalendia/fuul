@@ -1,6 +1,6 @@
 //! Stateful, network-free Rulate page for disposable publication acceptance.
 use fuul_application_core::rulate_publishing::{
-    publish_reviewed, Command, PublishClock, RulatePage,
+    batch::publish_batch, publish_reviewed, Command, PublishClock, PublishPolicy, RulatePage,
 };
 use fuul_storage_core::{
     project_store::{publication_review::RulateReviewRequest, ProjectStore},
@@ -47,6 +47,7 @@ struct Page {
     imported: bool,
     rows: BTreeMap<i64, Value>,
     bodies: BTreeMap<i64, Value>,
+    toc_reads: usize,
 }
 
 impl Page {
@@ -62,7 +63,25 @@ impl Page {
             imported: false,
             rows: BTreeMap::new(),
             bodies: BTreeMap::new(),
+            toc_reads: 0,
         }
+    }
+
+    fn snapshot(&mut self) -> PageResult {
+        if self.url != self.base {
+            return Err("recorded TOC outside selected book".into());
+        }
+        self.toc_reads += 1;
+        let items: Vec<_> = self
+            .rows
+            .iter()
+            .map(|(id, row)| {
+                json!({"dataId":id.to_string(),"rowId":"","title":row["title"],
+                    "href":format!("{}/{id}",self.base),"isPaid":row["paid"],
+                    "isDelayed":row["delayed"],"scheduleText":"","chapterStatus":row["status"]})
+            })
+            .collect();
+        Ok(json!({"bookDetected":true,"tocComplete":true,"rowCount":items.len(),"items":items}))
     }
 
     fn navigate(&mut self, url: &str) -> PageResult {
@@ -154,6 +173,8 @@ impl RulatePage for Page {
                 if frame.is_some() {
                     self.pending = argument;
                     Ok(json!(true))
+                } else if script.contains("tocComplete") && script.contains("chapter_row") {
+                    self.snapshot()
                 } else if script.contains("title.value.trim()") {
                     self.rows
                         .get(&self.current)
@@ -177,6 +198,7 @@ pub(super) fn run(
     store: &mut ProjectStore,
     request: &RulateReviewRequest,
     expected: &str,
+    now: chrono::NaiveDateTime,
     stop: Arc<AtomicBool>,
 ) -> Result<(Value, usize)> {
     let (plan, review) = store.review_rulate(request)?;
@@ -195,7 +217,24 @@ pub(super) fn run(
         .collect::<std::result::Result<std::collections::VecDeque<_>, _>>()?;
     let mut page = Page::new(plan.target.book, plan.target.site_user, ids);
     let mut clock = Clock { stop, seconds: 0.0 };
-    let result = publish_reviewed(store, &mut page, &mut clock, request, expected)?;
+    // Preserve the separate recorded spread-policy experiment. The ordinary
+    // GUI permits only interval pacing; its exact shared queue is used here.
+    let mut progress = Vec::new();
+    let mut result = if request.spread_seconds > 0.0 {
+        publish_reviewed(store, &mut page, &mut clock, request, expected)?
+    } else {
+        let policy = PublishPolicy {
+            allow_gaps: request.allow_gaps,
+            delay_seconds: request.delay_seconds,
+            spread_seconds: 0.0,
+        };
+        publish_batch(store, plan, policy, &mut page, &mut clock, now, |done, _| {
+            progress.push(done);
+            Ok(())
+        })?
+    };
+    result["fixture_progress"] = json!(progress);
+    result["fixture_toc_reads"] = json!(page.toc_reads);
     let saved = result["published"].as_u64().unwrap_or(0) as usize;
     Ok((result, saved))
 }
