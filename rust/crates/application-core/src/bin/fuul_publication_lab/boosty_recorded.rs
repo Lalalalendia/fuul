@@ -129,7 +129,9 @@ pub(super) fn run(
 ) -> Result<(Value, usize)> {
     let review = store.review_boosty(request, &now.format("%Y-%m-%dT%H:%M:%S").to_string())?;
     review.require(expected)?;
-    let creator = review.summary["creator"].as_str().ok_or("missing creator")?;
+    let creator = review.summary["creator"]
+        .as_str()
+        .ok_or("missing creator")?;
     let items = review.summary["items"].as_array().ok_or("missing posts")?;
     let clock = Clock { now, stop };
     let mut rows = Vec::new();

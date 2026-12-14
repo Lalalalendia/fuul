@@ -7,7 +7,8 @@ impl FixtureWriteSession {
     pub fn check_recorded_publication(root: &Path) -> Result<()> {
         let marker = root.join(".fuul-publication-lab");
         regular(&marker)?;
-        if fs::metadata(&marker)?.len() != 26 || fs::read(&marker)? != b"recorded-publication-only\n"
+        if fs::metadata(&marker)?.len() != 26
+            || fs::read(&marker)? != b"recorded-publication-only\n"
         {
             return Err("recorded publication laboratory marker required".into());
         }

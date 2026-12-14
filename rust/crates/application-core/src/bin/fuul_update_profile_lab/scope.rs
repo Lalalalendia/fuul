@@ -56,16 +56,18 @@ pub struct Scope {
     pub data: PathBuf,
     _install: File,
     _data: File,
+    _managed: Option<(File, File)>,
 }
 
 impl Scope {
-    pub fn open(root: &Path) -> Result<Self> {
+    pub fn open(root: &Path, managed: bool) -> Result<Self> {
         if !root.is_absolute() {
             return Err("absolute disposable twin root required".into());
         }
         let root = directory(root)?;
         let install = directory(&root.join("install"))?;
-        let data = directory(&root.join("data"))?;
+        let data_name = if managed { "fuul-native-profile" } else { "data" };
+        let data = directory(&root.join(data_name))?;
         if install.parent() != Some(root.as_path())
             || data.parent() != Some(root.as_path())
             || install == data
@@ -74,11 +76,21 @@ impl Scope {
         }
         let install_lease = acquire(&install, ".fuul-writable-install", INSTALL_MARKER)?;
         let data_lease = acquire(&data, ".fuul-writable-data", DATA_MARKER)?;
+        // Match the native GUI lock order: owner before common writer.
+        // Both must remain held through the entire offline checkpoint.
+        let managed_leases = if managed {
+            let owner = acquire(&data, ".fuul-managed-profile", b"managed-disposable\n")?;
+            let writer = acquire(&data, ".fuul-test-profile", b"disposable\n")?;
+            Some((owner, writer))
+        } else {
+            None
+        };
         Ok(Self {
             install,
             data,
             _install: install_lease,
             _data: data_lease,
+            _managed: managed_leases,
         })
     }
 
@@ -98,6 +110,7 @@ impl Scope {
         let mut pending = vec![
             backups.join("restore_pending.json"),
             self.data.join(".legacy_import_pending.json"),
+            self.data.join(".fuul_glossary_txn.json"),
         ];
         if !allow_restore_journal {
             pending.push(self.data.join(".fuul_restore_txn"));

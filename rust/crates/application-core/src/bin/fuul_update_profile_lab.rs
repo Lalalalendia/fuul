@@ -52,12 +52,18 @@ fn hold() -> Result<()> {
 
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    if args.len() != 3 || args[0] != "--disposable-profile-twin" {
-        return Err(
-            "usage: fuul_update_profile_lab --disposable-profile-twin ROOT OPERATION".into(),
-        );
+    if args.len() != 3 {
+        return Err("expected explicit twin mode, absolute ROOT and OPERATION".into());
     }
-    let scope = Scope::open(Path::new(&args[1]))?;
+    let managed = match args[0].to_str() {
+        Some("--managed-profile-twin") => true,
+        Some("--disposable-profile-twin") => false,
+        _ => return Err("unsupported profile twin mode".into()),
+    };
+    if managed && !matches!(args[2].to_str(), Some("hold" | "checkpoint")) {
+        return Err("managed twin permits only offline hold and checkpoint".into());
+    }
+    let scope = Scope::open(Path::new(&args[1]), managed)?;
     match args[2].to_str() {
         Some("hold") => hold(),
         Some(op) => {

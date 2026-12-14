@@ -83,8 +83,11 @@ fn scope(args: &Args, request: &Request) -> Result<()> {
             Ok(())
         }
         ReviewRequest::Boosty(row) if row.project == args.project => {
-            let catalog =
-                boosty_catalog(&args.root.join("projects.sqlite3"), args.owner, args.project)?;
+            let catalog = boosty_catalog(
+                &args.root.join("projects.sqlite3"),
+                args.owner,
+                args.project,
+            )?;
             if row.posts.iter().all(|id| {
                 catalog.iter().any(|entry| entry["id"] == *id && entry["account_id"] == row.account)
             }) {

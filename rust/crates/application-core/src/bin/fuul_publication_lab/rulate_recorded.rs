@@ -1,5 +1,7 @@
 //! Stateful, network-free Rulate page for disposable publication acceptance.
-use fuul_application_core::rulate_publishing::{publish_reviewed, Command, PublishClock, RulatePage};
+use fuul_application_core::rulate_publishing::{
+    publish_reviewed, Command, PublishClock, RulatePage,
+};
 use fuul_storage_core::{
     project_store::{publication_review::RulateReviewRequest, ProjectStore},
     Result,
