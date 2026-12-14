@@ -5,4 +5,4 @@ mod fragments;
 mod snapshot;
 
 pub use collect::{sync_texts, TextSyncPolicy};
-pub use snapshot::sync_toc;
+pub use snapshot::{read_toc, sync_toc};

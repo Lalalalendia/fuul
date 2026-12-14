@@ -1,46 +1,22 @@
 //! Import an explicitly selected, closed legacy data directory into a private
 //! local preview workspace. Never open the source database through SQLite.
+#[path = "workspace/paths.rs"]
+mod paths;
 #[path = "workspace/rulate_auth.rs"]
 mod rulate_auth;
+#[path = "workspace/rulate_publish.rs"]
+mod rulate_publish;
+
+use paths::{check, directory, ordinary, private_directory, NAME, READY, READY_BYTES};
 
 use fuul_storage_core::{project_store::ProjectStore, snapshot, Result};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
-use std::fs::{self, File, Metadata, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
-const NAME: &str = "fuul-native-workspace";
-const READY: &str = ".fuul-workspace-ready";
-const READY_BYTES: &[u8] = b"FUUL local workspace v1\n";
-
 type Inventory = BTreeMap<PathBuf, u64>;
-
-#[cfg(windows)]
-fn linked(meta: &Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt;
-    meta.file_attributes() & 0x400 != 0
-}
-
-#[cfg(not(windows))]
-fn linked(meta: &Metadata) -> bool {
-    meta.file_type().is_symlink()
-}
-
-fn ordinary(path: &Path) -> Result<Metadata> {
-    let meta = fs::symlink_metadata(path)?;
-    if linked(&meta) || !(meta.is_dir() || meta.is_file()) {
-        return Err("Linked or special profile paths are not supported".into());
-    }
-    Ok(meta)
-}
-
-fn directory(path: &Path) -> Result<PathBuf> {
-    if !path.is_absolute() || !ordinary(path)?.is_dir() {
-        return Err("Select an existing absolute data directory".into());
-    }
-    Ok(path.canonicalize()?)
-}
 
 fn source_root(selected: &Path) -> Result<PathBuf> {
     let root = directory(selected)?;
@@ -206,18 +182,6 @@ fn write_marker(root: &Path, name: &str, body: &[u8]) -> Result<()> {
     Ok(())
 }
 
-fn private_directory(path: &Path) -> Result<()> {
-    let mut builder = fs::DirBuilder::new();
-    builder.recursive(false);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        builder.mode(0o700);
-    }
-    builder.create(path)?;
-    Ok(())
-}
-
 fn destination(source: &Path, requested: &Path) -> Result<PathBuf> {
     if !requested.is_absolute() || requested.file_name().and_then(|n| n.to_str()) != Some(NAME) {
         return Err("Expected a new local FUUL workspace directory".into());
@@ -259,29 +223,6 @@ fn import(selected: &Path, requested: &Path) -> Result<()> {
     Ok(())
 }
 
-fn marker(root: &Path, name: &str, expected: &[u8]) -> Result<()> {
-    let path = root.join(name);
-    let meta = ordinary(&path)?;
-    if !meta.is_file() || meta.len() != expected.len() as u64 || fs::read(path)? != expected {
-        return Err("Incomplete or invalid local workspace".into());
-    }
-    Ok(())
-}
-
-fn check(requested: &Path) -> Result<()> {
-    let root = directory(requested)?;
-    if root.file_name().and_then(|n| n.to_str()) != Some(NAME) {
-        return Err("Invalid local workspace name".into());
-    }
-    marker(&root, READY, READY_BYTES)?;
-    marker(&root, ".fuul-test-profile", b"disposable\n")?;
-    marker(&root, ".fuul-managed-profile", b"managed-disposable\n")?;
-    if !ordinary(&root.join("projects.sqlite3"))?.is_file() {
-        return Err("Local workspace database missing".into());
-    }
-    Ok(())
-}
-
 pub(super) fn run(mode: &str) -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(2).collect();
     match (mode, args.as_slice()) {
@@ -289,6 +230,9 @@ pub(super) fn run(mode: &str) -> Result<()> {
         ("--check-workspace", [target]) => check(Path::new(target))?,
         ("--rulate-auth", [root, account, driver]) => {
             return rulate_auth::run(Path::new(root), account, Path::new(driver));
+        }
+        ("--rulate-publish", [root, account, project, driver]) => {
+            return rulate_publish::run(Path::new(root), account, project, Path::new(driver));
         }
         _ => return Err("Invalid local workspace operation".into()),
     }

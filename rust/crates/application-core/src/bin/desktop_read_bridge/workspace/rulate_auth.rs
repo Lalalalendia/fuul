@@ -1,5 +1,5 @@
 //! Manual, account-scoped Rulate login in the ordinary isolated workspace.
-use super::{check, directory, ordinary, private_directory};
+use super::paths::{check, directory, ordinary, private_directory};
 use fuul_application_core::{
     browser_runtime::{shared_profile, BrowserConfig, BrowserSession},
     desktop_job_wire::emit,
@@ -36,18 +36,31 @@ fn isolated_directory(path: &Path) -> Result<PathBuf> {
     Ok(canonical)
 }
 
-fn config(root: &Path, account: i64, login: &str, driver: &Path) -> Result<BrowserConfig> {
+pub(super) fn config(
+    root: &Path,
+    account: i64,
+    login: &str,
+    driver: &Path,
+    create: bool,
+) -> Result<BrowserConfig> {
     if !driver.is_absolute() || !ordinary(driver)?.is_file() {
         return Err("select a trusted absolute ChromeDriver executable".into());
     }
-    let profiles = isolated_directory(
-        &root
-            .parent()
-            .ok_or("workspace parent missing")?
-            .join("fuul-native-rulate-profiles"),
-    )?;
+    let profiles = root
+        .parent()
+        .ok_or("workspace parent missing")?
+        .join("fuul-native-rulate-profiles");
+    let profiles = if create {
+        isolated_directory(&profiles)?
+    } else {
+        directory(&profiles)?
+    };
     let profile = shared_profile(&profiles, account, login)?;
-    isolated_directory(&profile)?;
+    if create {
+        isolated_directory(&profile)?;
+    } else if directory(&profile)? != profile {
+        return Err("redirected browser profile directory".into());
+    }
     Ok(BrowserConfig {
         driver: driver.canonicalize()?,
         chrome: None,
@@ -58,7 +71,7 @@ fn config(root: &Path, account: i64, login: &str, driver: &Path) -> Result<Brows
     })
 }
 
-fn cancellation() -> Arc<AtomicBool> {
+pub(super) fn cancellation() -> Arc<AtomicBool> {
     let stop = Arc::new(AtomicBool::new(false));
     let signal = Arc::clone(&stop);
     thread::spawn(move || {
@@ -88,7 +101,7 @@ fn wait_login(browser: &mut BrowserSession, site_id: i64, stop: &AtomicBool) -> 
     Ok(false)
 }
 
-fn account_identity(root: &Path, account: i64) -> Result<(String, i64)> {
+pub(super) fn account_identity(root: &Path, account: i64) -> Result<(String, i64)> {
     let rows = desktop_read::accounts(&root.join("projects.sqlite3"))?;
     let row = rows
         .iter()
@@ -119,7 +132,7 @@ pub(super) fn run(root: &Path, account: &OsStr, driver: &Path) -> Result<()> {
     if stop.load(Ordering::Acquire) {
         return Ok(());
     }
-    let config = config(&root, account, &login, driver)?;
+    let config = config(&root, account, &login, driver, true)?;
     let mut browser = BrowserSession::launch(config)?;
     let confirmed = wait_login(&mut browser, site_id, &stop);
     browser.close()?;

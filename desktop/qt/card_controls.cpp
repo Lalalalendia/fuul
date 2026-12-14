@@ -68,7 +68,7 @@ void ProjectCard::updateControls() {
     preview_->setText(publicationLab?"Rulate / Boosty — испытание":
         (publicationWorkspace?"Rulate / Boosty — подготовка":"Проверить план выкладки"));
     preview_->setToolTip(publicationLab?"Только изолированное испытание на имитируемых ответах":
-        (publicationWorkspace?"Проверить и экспортировать тексты для ручной выкладки; без отправки":
+        (publicationWorkspace?"Проверить план, опубликовать одну главу Rulate или экспортировать тексты":
          "Только локальный план для явно выбранных глав; без отправки на Rulate"));
     collect_->setEnabled(canCollect);
     collect_->setToolTip(canCollect?"Изолированное испытание сборщика":"Рабочий сбор пока не допущен");
@@ -176,7 +176,14 @@ void ProjectCard::previewPublication() {
         return;
     }
     if (window && window->workspacePublicationMode()) {
-        window->openWorkspacePublication(account_,project_,selectedSource(),selected,this);
+        const auto source=selectedSource();
+        if (window->openWorkspacePublication(account_,project_,source,selected,this)) {
+            refreshSource_=source;
+            loaded_=false;
+            sourceLoaded_=false;
+            updateControls();
+            request();
+        }
         return;
     }
     if (selected.isEmpty() || selected.size()>256) return;

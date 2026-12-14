@@ -150,6 +150,31 @@ def exercise_publication(program, root, env, target):
     request = {"selection":selection,"now":"2027-01-01T00:00:00"}
     review = invoke("--review",request)
     assert review["ready"]
+    bridge = program / ("desktop_read_bridge" + suffix)
+    single = {**selection, "request": {**selection["request"],
+              "chapters": selection["request"]["chapters"][:1]}}
+    single_review = invoke("--review", {**request, "selection": single})
+    assert single_review["ready"]
+    live = {"selection": single["request"], "expected": single_review["fingerprint"],
+            "consent": "PUBLISH_ONE_RULATE_CHAPTER"}
+    def live_cancel(payload, ok=True, owner_id=owner):
+        result = subprocess.run([str(bridge), "--rulate-publish", str(target), str(owner_id),
+                                 str(project), str(root/"nonexistent-driver")],
+                                env=env,input=(json.dumps(payload)+"\ncancel\n").encode(),
+                                capture_output=True,timeout=120)
+        assert (result.returncode == 0) == ok, (result.returncode,result.stderr)
+        if ok:
+            events = [json.loads(line) for line in result.stdout.splitlines()]
+            assert events[0] == {"event":"publish","done":0,"total":1}
+            assert events[-1]["status"] == "CANCELLED" and events[-1]["saved"] == 0
+            assert events[-1]["transport"] == "live-rulate"
+    live_cancel(live)
+    live_cancel({**live,"consent":"wrong"},False)
+    live_cancel({**live,"expected":"0"*64},False)
+    live_cancel({**live,"selection":selection["request"]},False)
+    live_cancel(live,False,owner+100000)
+    assert snapshot(db) == after
+    assert not (root/"fuul-native-rulate-profiles").exists()
     target_path = root / "refused.zip"
     approval = {**request,"expected":review["fingerprint"],"consent":"EXPORT_FOR_MANUAL_PUBLICATION_ONLY",
                 "destination":str(target_path)}

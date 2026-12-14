@@ -172,13 +172,12 @@ const SNAPSHOT: &str = r####"() => {
             return {siteStatus, coverUrl, bookmarkCount, items, bookDetected, rowCount:rows.length,tocComplete,...taxonomy};
         }"####;
 
-pub fn sync_toc(
-    store: &mut ProjectStore,
+/// Read stable, complete TOC evidence without modifying the cached database.
+pub fn read_toc(
     page: &mut impl RulatePage,
     clock: &mut impl PublishClock,
     scope: &SyncScope,
     now: NaiveDateTime,
-    allow_removed: bool,
 ) -> Result<Value> {
     if clock.stopped() {
         return Err("TOC sync stopped".into());
@@ -201,7 +200,18 @@ pub fn sync_toc(
     {
         return Err("Rulate TOC has not stabilized; cached data retained".into());
     }
-    let normalized = normalize(&second, scope.book, now)?;
+    Ok(normalize(&second, scope.book, now)?)
+}
+
+pub fn sync_toc(
+    store: &mut ProjectStore,
+    page: &mut impl RulatePage,
+    clock: &mut impl PublishClock,
+    scope: &SyncScope,
+    now: NaiveDateTime,
+    allow_removed: bool,
+) -> Result<Value> {
+    let normalized = read_toc(page, clock, scope, now)?;
     if clock.stopped() {
         return Err("TOC sync stopped".into());
     }

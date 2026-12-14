@@ -1,4 +1,4 @@
-//! Recorded-only publication laboratory; never a live browser controller.
+//! Recorded publication and explicitly approved ordinary Rulate pilot.
 #include "window.h"
 #include "boosty_plan_dialog.h"
 #include <QCheckBox>
@@ -49,8 +49,9 @@ QJsonObject query(const QString &program,const QStringList &args,const QJsonObje
 class LabDialog final : public QDialog {
 public:
     LabDialog(const QString &program,const QStringList &scope,qint64 account,qint64 project,
-              qint64 source,const QJsonArray &indexes,QWidget *parent,bool manual=false)
-        : QDialog(parent),program_(program),scope_(scope),account_(account),project_(project),
+              qint64 source,const QJsonArray &indexes,QWidget *parent,bool manual=false,
+              const QString &liveProgram={})
+        : QDialog(parent),program_(program),liveProgram_(liveProgram),scope_(scope),account_(account),project_(project),
           source_(source),indexes_(indexes),manual_(manual) {
         setObjectName(manual_?"publication_workspace":"publication_lab");
         setWindowTitle(manual_?"Rulate / Boosty — подготовка публикации":"Rulate / Boosty — записанная публикация");
@@ -58,9 +59,9 @@ public:
         resize(720,680);
         auto *root=new QVBoxLayout(this);
         auto *notice=new QLabel(manual_?
-            "Подготовка пакета для ручной выкладки. Проверяются точные тексты, права доступа и расписание. "
-            "Экспорт не отправляет запросов на сайты и не отмечает главы опубликованными. "
-            "Проверьте фактическое состояние сайта перед выкладкой.":
+            "Rulate: проверка и пробная публикация одной новой главы. "
+            "Экспорт не отправляет запросов на сайты. Реальная выкладка требует отдельного подтверждения. "
+            "Boosty — пока только локальное планирование и экспорт.":
             "ИСПЫТАТЕЛЬНАЯ КОПИЯ. Запросы на сайты не выполняются. "
             "Полученные идентификаторы имитируются; не переносить эту базу в рабочий профиль.");
         notice->setWordWrap(true);
@@ -106,6 +107,7 @@ public:
         root->addWidget(status_);
         if (manual_) {
             auto *plan=new QPushButton("Сформировать новые части Boosty…");
+            boostyPlan_=plan;
             plan->setObjectName("boosty_plan_open");
             plan->setAutoDefault(false);
             root->addWidget(plan);
@@ -136,6 +138,14 @@ public:
         approve_->setObjectName("pub_lab_approve");
         approve_->setAutoDefault(false);
         root->addWidget(approve_);
+        if (manual_) {
+            liveButton_=new QPushButton("Опубликовать одну главу на Rulate…");
+            liveButton_->setObjectName("rulate_live_approve");
+            liveButton_->setAutoDefault(false);
+            liveButton_->setEnabled(false);
+            root->addWidget(liveButton_);
+            connect(liveButton_,&QPushButton::clicked,this,[this]{approveLive();});
+        }
         begin_=new QPushButton("Начать испытание");
         begin_->setObjectName("pub_lab_begin");
         begin_->setAutoDefault(false);
@@ -249,6 +259,7 @@ private:
         status_->setProperty("exported",false);
         summary_->clear();
         approve_->setEnabled(false);
+        if (liveButton_) liveButton_->setEnabled(false);
         check_->setEnabled(!selection().isEmpty());
         status_->setText("План не проверен");
     }
@@ -295,6 +306,11 @@ private:
         summary_->setPlainText(QString::fromUtf8(QJsonDocument(reviewed_).toJson(QJsonDocument::Indented)));
         const bool ready=reviewed_["ready"].toBool();
         approve_->setEnabled(ready);
+        if (liveButton_) {
+            const auto items=reviewed_["summary"].toObject()["items"].toArray();
+            liveButton_->setEnabled(ready && !liveProgram_.isEmpty() && selected["site"]=="rulate"
+                && items.size()==1 && items.at(0).toObject()["remote_id"].toInteger(-1)==0);
+        }
         status_->setText(ready?"План проверен":"План заблокирован");
     }
     void exportReview() {
@@ -323,6 +339,42 @@ private:
         }
         status_->setProperty("exported",true);
         status_->setText(QString("Сохранён архив: %1 документов. Ничего не опубликовано.").arg(count));
+    }
+    void approveLive() {
+        if (started_ || !liveButton_ || !liveButton_->isEnabled()) return;
+        const auto summary=reviewed_["summary"].toObject();
+        const auto item=summary["items"].toArray().at(0).toObject();
+        QMessageBox consent(QMessageBox::Warning,"Реальная публикация Rulate",
+            QString("Книга #%1, пользователь #%2, глава #%3: %4\nДоступ: %5.\n"
+                    "Будет выполнена настоящая публикация. Проверьте оглавление на сайте.\n"
+                    "Не запускайте другую выкладку одновременно.")
+                .arg(summary["book"].toInteger()).arg(summary["site_user"].toInteger())
+                .arg(item["index"].toInteger()).arg(item["title"].toString())
+                .arg(item["paid"].toBool()?"Подписка":"Бесплатно"),
+            QMessageBox::Yes|QMessageBox::No,this);
+        consent.setObjectName("rulate_live_consent");
+        consent.setTextFormat(Qt::PlainText);
+        consent.setDefaultButton(QMessageBox::No);
+        if (consent.exec()!=QMessageBox::Yes) return;
+        const auto driver=QFileDialog::getOpenFileName(this,"Выберите доверенный ChromeDriver");
+        if (!QFileInfo(driver).isAbsolute() || !QFileInfo(driver).isFile()) return;
+        request_={{"selection",request_["selection"].toObject()["request"]},
+                  {"expected",reviewed_["fingerprint"]},{"consent","PUBLISH_ONE_RULATE_CHAPTER"}};
+        live_=true;
+        total_=1;
+        started_=running_=true;
+        for (auto *widget:QList<QWidget*>{site_,owner_,posts_,paid_,delayed_,gaps_,timing_,check_,
+                                        approve_,close_,liveButton_,boostyPlan_,exportPath_})
+            if (widget) widget->setEnabled(false);
+        begin_->setText("Подтвердить реальную публикацию");
+        begin_->show();
+        stop_->show();
+        stop_->setEnabled(true);
+        status_->setText("Повторная проверка плана…");
+        auto arguments=scope_;
+        arguments.prepend("--rulate-publish");
+        arguments.append(driver);
+        process_.start(liveProgram_,arguments);
     }
     void approve() {
         if (started_ || !approve_->isEnabled() || !reviewed_["ready"].toBool()) return;
@@ -381,7 +433,8 @@ private:
                 && message["done"].toInteger(-1)==0 && message["total"].toInteger(-1)==total_) {
                 pending_=true;
                 if (stopped_) acknowledge(true);
-                else { begin_->setEnabled(true); status_->setText("План подтверждён. Начните или остановите испытание."); }
+                else { begin_->setEnabled(true); status_->setText(live_?"План подтверждён. Разрешить реальную публикацию?":
+                    "План подтверждён. Начните или остановите испытание."); }
             } else if (message["event"]=="finished" && !pending_ && terminal_.isEmpty()) {
                 terminal_=message;
             } else fault();
@@ -394,8 +447,10 @@ private:
         const auto saved=terminal_["saved"].toInteger(-1);
         const auto state=terminal_["status"].toString();
         confirmed_=code==0 && exit==QProcess::NormalExit && !faulted_ && buffer_.isEmpty()
-            && !pending_ && terminal_["job_kind"]=="publication" && terminal_["transport"]=="recorded"
-            && terminal_["remote_requests"].toInteger(-1)==0 && terminal_["production_authority"]==QJsonValue(false)
+            && !pending_ && terminal_["job_kind"]=="publication"
+            && terminal_["transport"]==(live_?"live-rulate":"recorded")
+            && (live_ || terminal_["remote_requests"].toInteger(-1)==0)
+            && terminal_["production_authority"]==QJsonValue(false)
             && terminal_["worker_closed"]==QJsonValue(true) && terminal_["fingerprint"]==request_["expected"]
             && terminal_["total"].toInteger(-1)==total_ && saved>=0 && saved<=total_
             && ((state=="CANCELLED" && !admitted_ && stopped_ && saved==0) || (state=="SETTLED" && admitted_));
@@ -403,14 +458,15 @@ private:
             QStringLiteral("HOLD: результат испытания не подтверждён"));
         status_->setProperty("confirmed",confirmed_);
         status_->setProperty("saved",confirmed_?saved:-1);
-        status_->setText(confirmed_?QString("Записано на испытательной копии: %1 из %2. Запросов на сайты: 0.")
-            .arg(saved).arg(total_):"HOLD: проверьте локальный журнал");
+        status_->setText(confirmed_?(live_?QString("Подтверждено опубликованных глав: %1 из %2.").arg(saved).arg(total_):
+            QString("Записано на испытательной копии: %1 из %2. Запросов на сайты: 0.").arg(saved).arg(total_)):
+            "HOLD: проверьте локальный журнал и оглавление перед повтором");
         begin_->setEnabled(false);
         stop_->setEnabled(false);
         close_->setEnabled(true);
     }
 
-    QString program_;
+    QString program_,liveProgram_;
     QStringList scope_;
     qint64 account_,project_,source_;
     QJsonArray indexes_,catalog_;
@@ -419,6 +475,7 @@ private:
     QCheckBox *paid_=nullptr,*delayed_=nullptr,*gaps_=nullptr;
     QDoubleSpinBox *timing_=nullptr;
     QPushButton *check_=nullptr,*approve_=nullptr,*begin_=nullptr,*stop_=nullptr,*close_=nullptr;
+    QPushButton *liveButton_=nullptr,*boostyPlan_=nullptr;
     QPlainTextEdit *summary_=nullptr;
     QLabel *status_=nullptr;
     QLineEdit *exportPath_=nullptr;
@@ -426,7 +483,7 @@ private:
     QProcess process_;
     QByteArray buffer_;
     qsizetype total_=0;
-    bool manual_=false;
+    bool manual_=false,live_=false;
     bool started_=false,running_=false,pending_=false,admitted_=false,stopped_=false,
         faulted_=false,confirmed_=false;
 };
@@ -484,11 +541,12 @@ bool Window::openWorkspacePublication(qint64 account,qint64 project,qint64 sourc
     if (!marker(root,".fuul-test-profile","disposable\n")
         || !marker(root,".fuul-workspace-ready","FUUL local workspace v1\n")) return false;
     const QStringList scope{root.absolutePath(),QString::number(account),QString::number(project)};
-    LabDialog dialog(workspacePublication_,scope,account,project,source,indexes,parent,true);
+    LabDialog dialog(workspacePublication_,scope,account,project,source,indexes,parent,true,backend_.program());
     collectionActive_=true;
     collectionJob_=&dialog;
     dialog.exec();
     collectionJob_.clear();
     collectionActive_=false;
-    return true;
+    collectionUncertain_=dialog.uncertain();
+    return dialog.started();
 }

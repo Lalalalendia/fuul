@@ -1,9 +1,7 @@
 //! Concrete Rulate command adapter. Keep the generic WebDriver transport reusable.
 mod controls;
-mod dom;
+pub(super) mod dom;
 mod evaluate;
-
-pub use dom::authenticated_account;
 
 use super::browser::{chapter_id, Command, RulatePage};
 use crate::browser_runtime::WebDriver;
