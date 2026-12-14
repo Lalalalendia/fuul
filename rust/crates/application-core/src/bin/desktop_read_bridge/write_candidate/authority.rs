@@ -71,6 +71,8 @@ fn mutation(input: &Value) -> bool {
                 | "chapter_link"
                 | "chapter_unlink"
                 | "glossary_edit"
+                | "create_account"
+                | "create_project"
         )
     )
 }

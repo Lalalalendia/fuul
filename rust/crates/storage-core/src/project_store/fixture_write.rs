@@ -3,6 +3,7 @@ mod collection;
 mod project_controls;
 mod publication_lab;
 mod quality;
+mod registry;
 mod session;
 mod translation;
 

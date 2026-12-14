@@ -1,0 +1,132 @@
+#include "window.h"
+#include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QLineEdit>
+#include <QSpinBox>
+
+namespace {
+QLineEdit *field(QFormLayout &form, const QString &label, const QString &name,
+                 int limit, const QString &hint = {}) {
+    auto *edit = new QLineEdit;
+    edit->setObjectName(name);
+    edit->setMaxLength(limit);
+    edit->setPlaceholderText(hint);
+    form.addRow(label, edit);
+    return edit;
+}
+
+void buttons(QDialog &dialog, QFormLayout &form) {
+    auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    box->setObjectName("registry_buttons");
+    box->button(QDialogButtonBox::Ok)->setText("Добавить");
+    QObject::connect(box, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QObject::connect(box, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    form.addRow(box);
+}
+}
+
+void Window::enableWorkspaceRegistry() {
+    workspaceRegistry_ = true;
+    connect(buttons_.value("add_button"), &QPushButton::clicked, this, &Window::registerAccount);
+    connect(buttons_.value("add_project_button"), &QPushButton::clicked, this, &Window::registerProject);
+    updateRegistryActions();
+}
+
+void Window::updateRegistryActions() {
+    if (!workspaceRegistry_) return;
+    const bool ready = loaded() && fixtureWritable() && projects_->isEnabled();
+    const auto owners = accounts_->selectionModel()->selectedRows(0);
+    buttons_.value("add_button")->setEnabled(ready);
+    buttons_.value("add_button")->setToolTip("Добавить локальную запись аккаунта Rulate");
+    buttons_.value("add_project_button")->setEnabled(ready && owners.size() == 1
+        && owners.front().data(Qt::UserRole).toLongLong() > 0);
+    buttons_.value("add_project_button")->setToolTip("Добавить книгу вручную в выбранный аккаунт");
+}
+
+void Window::registerAccount() {
+    if (!workspaceRegistry_ || !loaded() || !fixtureWritable()) return;
+    QDialog dialog(this);
+    dialog.setObjectName("local_account_dialog");
+    dialog.setWindowTitle("Добавить аккаунт Rulate");
+    dialog.resize(560, 220);
+    QFormLayout form(&dialog);
+    auto *url = field(form, "Ссылка на профиль:", "registry_url", 2048,
+                      "https://tl.rulate.ru/users/6578");
+    auto *login = field(form, "Ник:", "registry_login", 100);
+    auto *agent = field(form, "User-Agent (необязательно):", "registry_agent", 1024);
+    auto *hint = new QLabel("Создаётся локальная запись. Вход на сайт пока не подключён; пароль не запрашивается.");
+    hint->setWordWrap(true);
+    form.addRow(hint);
+    buttons(dialog, form);
+    if (dialog.exec() != QDialog::Accepted) return;
+    submitRegistry({{"op", "create_account"}, {"url", url->text()},
+                    {"login", login->text()}, {"agent", agent->text()}});
+}
+
+void Window::registerProject() {
+    if (!workspaceRegistry_ || !loaded() || !fixtureWritable()) return;
+    const auto owners = accounts_->selectionModel()->selectedRows(0);
+    if (owners.size() != 1) return;
+    const auto account = owners.front().data(Qt::UserRole).toLongLong();
+    if (account <= 0) return;
+    QDialog dialog(this);
+    dialog.setObjectName("local_project_dialog");
+    dialog.setWindowTitle("Добавить проект");
+    dialog.resize(620, 240);
+    QFormLayout form(&dialog);
+    form.addRow("Аккаунт Rulate:", new QLabel(accountModel_->index(owners.front().row(), 1).data().toString()));
+    auto *url = field(form, "Книга Rulate:", "registry_url", 2048,
+                      "https://tl.rulate.ru/book/150269");
+    auto *title = field(form, "Название:", "registry_title", 500);
+    auto *count = new QSpinBox;
+    count->setObjectName("registry_count");
+    count->setRange(0, 1000000);
+    form.addRow("Глав на Rulate:", count);
+    auto *hint = new QLabel("Предварительная версия: название и число глав указываются вручную; сайт не запрашивается.");
+    hint->setWordWrap(true);
+    form.addRow(hint);
+    buttons(dialog, form);
+    if (dialog.exec() != QDialog::Accepted) return;
+    const auto current = accounts_->selectionModel()->selectedRows(0);
+    if (current.size() != 1 || current.front().data(Qt::UserRole).toLongLong() != account) return;
+    submitRegistry({{"op", "create_project"}, {"account", QJsonValue(account)},
+                    {"url", url->text()}, {"title", title->text()}, {"count", count->value()}});
+}
+
+void Window::submitRegistry(QJsonObject request) {
+    if (!workspaceRegistry_ || !loaded() || !fixtureWritable() || !projects_->isEnabled()) return;
+    registryOperation_ = request["op"].toString();
+    ++epoch_;
+    accounts_->setEnabled(false);
+    projects_->setEnabled(false);
+    for (auto *filter : {active_, completed_, archive_}) filter->setEnabled(false);
+    updateRegistryActions();
+    status_->setText("Сохранение локальной записи…");
+    send(request);
+}
+
+bool Window::registryReply(const QJsonObject &message) {
+    const auto op = message["op"].toString();
+    if (op != "create_account" && op != "create_project") return false;
+    if (registryOperation_ != op || message["epoch"].toInt(-1) != epoch_) {
+        failure();
+        return true;
+    }
+    registryOperation_.clear();
+    accounts_->setEnabled(!draining_);
+    for (auto *filter : {active_, completed_, archive_}) filter->setEnabled(!draining_);
+    const auto value = message["value"].toObject();
+    if (!message["ok"].toBool() || !value["saved"].toBool()
+        || value["account"].toInteger() <= 0 || value["id"].toInteger() <= 0) {
+        projects_->setEnabled(!draining_);
+        status_->setText("Не сохранено: проверьте ссылку и поля. Дубликаты запрещены.");
+        updateRegistryActions();
+        return true;
+    }
+    registryAccount_ = value["account"].toInteger();
+    busy_ = true;
+    updateRegistryActions();
+    status_->setText("Сохранено — перечитывание данных…");
+    send({{"op", "accounts"}});
+    return true;
+}

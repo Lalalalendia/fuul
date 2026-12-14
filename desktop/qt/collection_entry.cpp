@@ -99,7 +99,7 @@ void Window::closeEvent(QCloseEvent *event) {
     if (managedProfile_) {
         draining_=true;
         fixtureWritable_=false;
-        if (collectionActive_ || sourceEditDone_ || pinPending_) {
+        if (collectionActive_ || sourceEditDone_ || pinPending_ || !registryOperation_.isEmpty()) {
             if (collectionJob_) collectionJob_->reject();
             event->ignore();
             continueManagedDrain();

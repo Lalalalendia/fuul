@@ -104,6 +104,7 @@ void Window::receive() {
 
 void Window::reply(const QJsonObject &message) {
     const auto operation = message["op"].toString();
+    if (registryReply(message)) return;
     if (operation == "pin") pinPending_=false;
     if (operation == "poll") {
         pollPending_ = false;
@@ -147,6 +148,7 @@ void Window::reply(const QJsonObject &message) {
 
 void Window::failure() {
     failed_ = true;
+    registryOperation_.clear();
     fixtureWritable_ = false;
     pinPending_=false;
     if (sourceEditDone_) {
@@ -191,8 +193,8 @@ void Window::choose() {
         const QSignalBlocker block(projects_->selectionModel());
         projectModel_->removeRows(0, projectModel_->rowCount());
     }
-    updateCounters();
     busy_ = true;
+    updateCounters();
     send({{"op", "choose"}, {"account", id}});
 }
 
@@ -202,6 +204,7 @@ void Window::setFilters() {
     }
     ++epoch_;
     projects_->setEnabled(false);
+    updateRegistryActions();
     send({{"op", "filters"}, {"active", active_->isChecked()},
           {"completed", completed_->isChecked()}, {"archive", archive_->isChecked()}});
 }
@@ -210,6 +213,7 @@ void Window::sortProjects(int column, Qt::SortOrder order) {
     if (!ready_ || failed_) return;
     ++epoch_;
     projects_->setEnabled(false);
+    updateRegistryActions();
     send({{"op", "sort"}, {"column", column}, {"descending", order == Qt::DescendingOrder}});
 }
 

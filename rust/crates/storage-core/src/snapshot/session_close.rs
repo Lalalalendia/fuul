@@ -1,5 +1,5 @@
 //! SQLite-owned WAL settlement at a proven joined cooperative session boundary.
-use super::{no_sidecars, quick_check, sha256_file, verify_closed_database};
+use crate::snapshot::{no_sidecars, quick_check, sha256_file, verify_closed_database};
 use crate::Result;
 use rusqlite::{Connection, OpenFlags};
 use std::fs;
@@ -34,10 +34,9 @@ fn checkpoint(path: &Path) -> Result<()> {
         return Err("HOLD: session sidecars require a WAL-mode database".into());
     }
     quick_check(&conn)?;
-    let status: (i64, i64, i64) =
-        conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
-            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
-        })?;
+    let status: (i64, i64, i64) = conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
+        Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+    })?;
     if status != (0, 0, 0) {
         return Err(format!("HOLD: incomplete session WAL checkpoint: {status:?}").into());
     }
@@ -91,10 +90,8 @@ mod tests {
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
                 .as_nanos();
-            let root = std::env::temp_dir().join(format!(
-                "fuul-session-wal-{}-{nonce}",
-                std::process::id()
-            ));
+            let root = std::env::temp_dir()
+                .join(format!("fuul-session-wal-{}-{nonce}", std::process::id()));
             fs::create_dir(&root).unwrap();
             Self(root.canonicalize().unwrap())
         }
@@ -144,7 +141,9 @@ mod tests {
         let root = Scratch::new();
         let db = root.database();
         let reading = reader(&db);
-        reading.execute_batch("BEGIN; SELECT * FROM items;").unwrap();
+        reading
+            .execute_batch("BEGIN; SELECT * FROM items;")
+            .unwrap();
         let writer = Connection::open(&db).unwrap();
         writer
             .execute_batch("PRAGMA wal_autocheckpoint=0; INSERT INTO items VALUES(2);")
@@ -158,7 +157,8 @@ mod tests {
         verify_closed_database(&db).unwrap();
         let conn = Connection::open(&db).unwrap();
         assert_eq!(
-            conn.query_row("SELECT SUM(value) FROM items", [], |row| row.get::<_, i64>(0))
+            conn.query_row("SELECT SUM(value) FROM items", [], |row| row
+                .get::<_, i64>(0))
                 .unwrap(),
             3
         );

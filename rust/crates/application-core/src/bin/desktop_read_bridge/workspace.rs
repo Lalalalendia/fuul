@@ -56,7 +56,9 @@ fn absent(path: &Path) -> Result<()> {
     match fs::symlink_metadata(path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(error.into()),
-        Ok(_) => Err("Close the old application and resolve pending recovery before importing".into()),
+        Ok(_) => {
+            Err("Close the old application and resolve pending recovery before importing".into())
+        }
     }
 }
 
@@ -173,7 +175,9 @@ fn copy_files(source: &Path, target: &Path, plan: &Inventory) -> Result<()> {
 
 fn verify_copy(source: &Path, target: &Path, plan: &Inventory) -> Result<()> {
     // All SQLite validation happens in the private copy.
-    drop(ProjectStore::open_existing(&target.join("projects.sqlite3"))?);
+    drop(ProjectStore::open_existing(
+        &target.join("projects.sqlite3"),
+    )?);
     for (_, path) in snapshot::discover_databases(target)? {
         snapshot::verify_closed_database(&path)?;
     }
@@ -242,7 +246,10 @@ fn import(selected: &Path, requested: &Path) -> Result<()> {
     private_directory(&target)?;
     if let Err(error) = populate(&source, &target, &plan) {
         if fs::remove_dir_all(&target).is_err() {
-            return Err("Import failed; an incomplete local copy remains. Move that copy before retrying".into());
+            return Err(
+                "Import failed; an incomplete local copy remains. Move that copy before retrying"
+                    .into(),
+            );
         }
         return Err(error);
     }

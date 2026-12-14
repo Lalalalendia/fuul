@@ -1,4 +1,5 @@
 #include "workspace_startup.h"
+#include "workspace_registry_test.h"
 #include "window.h"
 #include <QApplication>
 #include <QDir>
@@ -118,10 +119,13 @@ int runWorkspace(const QString &testRoot) {
     if (database.isEmpty()) return fail(test, "Не найдена база локальной копии.");
     qputenv("FULL_CYCLE_DATA_DIR", QFileInfo(workspace).canonicalFilePath().toUtf8());
     Window window(QFileInfo(reader).canonicalFilePath(), database, false, true);
+    window.enableWorkspaceRegistry();
     window.setWindowTitle("FUUL — локальная копия (предварительная версия)");
     window.show();
     if (test) {
         if (fresh) return runReferenceTest(window, QDir(base).filePath("evidence/initial"));
+        if (QFileInfo::exists(QDir(base).filePath("registry-test"))) return runWorkspaceRegistryTest(window);
+        if (QFileInfo::exists(QDir(base).filePath("registry-reopen"))) return runWorkspaceRegistryReopen(window);
         return reopenTest(window);
     }
     // The existing Books tab is still a placeholder. Start this preview on

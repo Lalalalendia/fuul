@@ -271,7 +271,7 @@ pub(super) fn database_records(scope: &Scope) -> Result<BTreeMap<String, Record>
 // checkpoint, release reconciliation and preflight remain strictly sidecar-free.
 pub(super) fn settle_session(scope: &Scope) -> Result<()> {
     for (name, path) in snapshot::discover_databases(&scope.data)? {
-        snapshot::settle_closed_session(&path)
+        fuul_storage_core::session_close::settle_closed_session(&path)
             .map_err(|error| format!("joined session database {name}: {error}"))?;
     }
     Ok(())

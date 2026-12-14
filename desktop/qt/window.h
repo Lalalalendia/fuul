@@ -24,6 +24,7 @@ public:
     Window(const QString &backend, const QString &database, bool fixtureMode = false,
            bool managedProfile = false);
     ~Window() override;
+    void enableWorkspaceRegistry();
     bool configureUpdateEntry(const QString &backend);
     bool configurePublicationLab(const QString &executor);
     bool publicationLabMode() const { return !publicationLab_.isEmpty(); }
@@ -47,7 +48,7 @@ public:
     bool startTranslation(const QJsonObject &chapter,qint64 account,qint64 project,
                           std::function<void(bool,bool)> done);
     bool collectionIdle() const {
-        return !collectionActive_ && !collectionUncertain_ && !draining_ && !pinPending_ && !sourceEditDone_;
+        return !collectionActive_ && !collectionUncertain_ && !draining_ && !pinPending_ && !sourceEditDone_ && registryOperation_.isEmpty();
     }
     bool managedProfile() const { return managedProfile_; }
     bool startCollection(const QJsonObject &source, qint64 account, qint64 project,
@@ -92,6 +93,11 @@ private:
     void setProjects(const QJsonObject &value);
     void updateCounters();
     void continueManagedDrain();
+    void updateRegistryActions();
+    void registerAccount();
+    void registerProject();
+    void submitRegistry(QJsonObject request);
+    bool registryReply(const QJsonObject &message);
 
     QTabWidget *tabs_ = nullptr;
     QTableView *accounts_ = nullptr;
@@ -115,6 +121,9 @@ private:
     bool fixtureMode_ = false;
     bool managedProfile_ = false, draining_ = false, drainScheduled_ = false, readerClosing_ = false;
     bool fixtureWritable_ = false, pinPending_ = false;
+    bool workspaceRegistry_ = false;
+    QString registryOperation_;
+    qint64 registryAccount_ = -1;
     QString collector_, collectionWorker_, collectionOrigin_, translator_;
     qint64 replayChapter_ = 0;
     QJsonObject livePlan_;

@@ -1,0 +1,54 @@
+//! Local create operations for the ordinary workspace and disposable tests.
+use fuul_application_core::desktop::AccountProjectLoader;
+use fuul_storage_core::project_store::fixture_write::FixtureWriteSession;
+use serde_json::{json, Value};
+
+fn field<'a>(input: &'a Value, name: &str) -> Result<&'a str, String> {
+    input[name].as_str().ok_or_else(|| format!("missing {name}"))
+}
+
+fn project(
+    writer: &mut FixtureWriteSession,
+    loader: &AccountProjectLoader,
+    input: &Value,
+) -> Result<(i64, i64), String> {
+    let account = input["account"].as_i64().ok_or("invalid account")?;
+    if loader.view().account() != Some(account) {
+        return Err("selected account changed".into());
+    }
+    let id = writer
+        .create_local_project(
+            account,
+            field(input, "url")?,
+            field(input, "title")?,
+            input["count"].as_i64().ok_or("invalid chapter count")?,
+        )
+        .map_err(|_| "cannot register book")?;
+    Ok((account, id))
+}
+
+pub(super) fn create(
+    writer: Option<&mut FixtureWriteSession>,
+    loader: &AccountProjectLoader,
+    input: &Value,
+) -> Result<Value, String> {
+    let writer = writer.ok_or("local write mode not enabled")?;
+    if loader.busy() || !writer.writes_available() {
+        return Err("profile unavailable for registration".into());
+    }
+    let (account, id) = match input["op"].as_str() {
+        Some("create_account") => {
+            let account = writer
+                .create_local_account(
+                    field(input, "url")?,
+                    field(input, "login")?,
+                    field(input, "agent")?,
+                )
+                .map_err(|_| "cannot register account")?;
+            (account, account)
+        }
+        Some("create_project") => project(writer, loader, input)?,
+        _ => return Err("unsupported registration".into()),
+    };
+    Ok(json!({"saved":true,"account":account,"id":id}))
+}

@@ -1,6 +1,8 @@
 //! M06 candidate: read-only access to the original SQLite format.
 //! Read-only inspection and isolated backup staging; no migration or restore.
 pub mod archive;
+#[path = "snapshot/session_close.rs"]
+pub mod session_close;
 pub mod snapshot;
 use rusqlite::{types::ValueRef, Connection, OpenFlags};
 use serde_json::{json, Map, Value};

@@ -126,11 +126,7 @@ pub(super) fn run(
     }))
 }
 
-pub(super) fn run_session(
-    scope: &mut scope::Scope,
-    version: Version,
-    op: &str,
-) -> Result<Value> {
+pub(super) fn run_session(scope: &mut scope::Scope, version: Version, op: &str) -> Result<Value> {
     scope.validate_backup_paths()?;
     metadata::database_records(scope)
         .map_err(|error| format!("HOLD: before managed session: {error}"))?;

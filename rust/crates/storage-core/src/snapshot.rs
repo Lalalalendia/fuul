@@ -24,9 +24,6 @@ const FIXED: &[&str] = &[
     "source_parser/china_projects.db",
     "gemini/rpd_ledger.sqlite3",
 ];
-#[path = "snapshot/session_close.rs"]
-mod session_close;
-pub use session_close::settle_closed_session;
 
 const PAGE_BATCH: i32 = 2048;
 const RETRY_DELAY: Duration = Duration::from_millis(20);
@@ -263,7 +260,7 @@ mod tests {
     }
 }
 
-fn no_sidecars(path: &Path) -> Result<()> {
+pub(crate) fn no_sidecars(path: &Path) -> Result<()> {
     for suffix in ["-wal", "-shm", "-journal"] {
         let mut name = path.as_os_str().to_os_string();
         name.push(suffix);
@@ -271,7 +268,10 @@ fn no_sidecars(path: &Path) -> Result<()> {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(error.into()),
             Ok(_) => {
-                return Err(format!("HOLD: SQLite sidecar {suffix} present; close/checkpoint profile").into())
+                return Err(format!(
+                    "HOLD: SQLite sidecar present ({suffix}); close/checkpoint profile"
+                )
+                .into())
             }
         }
     }

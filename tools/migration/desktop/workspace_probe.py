@@ -108,8 +108,29 @@ def exercise(program, root, env):
     run([bridge, "--import-workspace", source, target], env, ok=False)
     assert projects(target / "projects.sqlite3") == expected
     assert hashes(source) == before
+    # Use the same startup entry and actual modal registration forms.
+    marker = root / "registry-test"
+    marker.touch()
+    run([gui, "--workspace-reference-test", root], env, timeout=180)
+    marker.unlink()
     with closing(sqlite3.connect(target / "projects.sqlite3")) as db:
+        account = db.execute(
+            "SELECT id,site_user_id,auth_status FROM rulate_accounts WHERE login='reference-new'"
+        ).fetchone()
+        assert account is not None and account[1:] == (900000003, "new")
+        assert db.execute("SELECT COUNT(*) FROM rulate_accounts").fetchone() == (3,)
+        assert db.execute(
+            "SELECT account_id,title_ru,rulate_chapter_count FROM projects WHERE rulate_book_id=900005"
+        ).fetchone() == (account[0], "Новый проект", 12)
         assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    registered = projects(target / "projects.sqlite3")
+    assert len(registered) == 5
+    assert [row for row in registered if row["rulate_book_id"] != 900005] == expected
+    (root / "registry-reopen").touch()
+    run([gui, "--workspace-reference-test", root], env, timeout=180)
+    assert projects(target / "projects.sqlite3") == registered
+    assert hashes(source) == before
+    print("PASS local account and project creation, duplicate refusal, restart and unchanged original")
     print("PASS local preview import, real Qt write, restart and unchanged original")
 
 

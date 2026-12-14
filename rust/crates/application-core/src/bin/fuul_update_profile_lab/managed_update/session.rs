@@ -56,7 +56,10 @@ fn loopback(value: &str) -> bool {
 fn parse(bytes: &[u8]) -> Result<Workers> {
     let workers: Workers = serde_json::from_slice(bytes)?;
     if workers.schema != 1
-        || workers.collection_origin.as_deref().is_some_and(|origin| !loopback(origin))
+        || workers
+            .collection_origin
+            .as_deref()
+            .is_some_and(|origin| !loopback(origin))
         || (workers.translation == Translation::None
             && !workers.publication
             && workers.collection_origin.is_none())
@@ -82,10 +85,16 @@ fn prerequisites(scope: &Scope, workers: &Workers) -> Result<()> {
     match workers.translation {
         Translation::None => {}
         Translation::Single => {
-            bounded(&scope.data.join(".fuul-translation-replay.json"), 1024 * 1024)?;
+            bounded(
+                &scope.data.join(".fuul-translation-replay.json"),
+                1024 * 1024,
+            )?;
         }
         Translation::Batch => {
-            bounded(&scope.data.join(".fuul-translation-batch.json"), 4 * 1024 * 1024)?;
+            bounded(
+                &scope.data.join(".fuul-translation-batch.json"),
+                4 * 1024 * 1024,
+            )?;
         }
     }
     if workers.publication
@@ -104,7 +113,10 @@ pub(super) fn prepare(scope: &Scope, op: &str) -> Result<Plan> {
         "checkpoint-run" => Ok(Plan::Plain),
         "checkpoint-card-test" => Ok(Plan::CardTest),
         "checkpoint-run-workers" => {
-            let bytes = bounded(&scope.data.join(".fuul-managed-worker-session.json"), MAX_PLAN)?;
+            let bytes = bounded(
+                &scope.data.join(".fuul-managed-worker-session.json"),
+                MAX_PLAN,
+            )?;
             let workers = parse(&bytes)?;
             prerequisites(scope, &workers)?;
             Ok(Plan::Workers(workers))

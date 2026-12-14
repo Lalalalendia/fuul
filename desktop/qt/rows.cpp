@@ -48,8 +48,15 @@ void Window::setAccounts(const QJsonObject &value) {
                                                {"project_count", legacy}, {"auth_status", "legacy"}}));
         }
         if (accountModel_->rowCount() > 0) {
-            accounts_->selectRow(0);
+            int selected = 0;
+            if (registryAccount_ > 0) {
+                for (int row = 0; row < accountModel_->rowCount(); ++row)
+                    if (accountModel_->index(row, 0).data(Qt::UserRole).toLongLong() == registryAccount_)
+                        selected = row;
+            }
+            accounts_->selectRow(selected);
         }
+        registryAccount_ = -1;
     }
     // The account model may be filled before the tab is visible.
     accounts_->resizeColumnToContents(3);
@@ -104,6 +111,7 @@ void Window::setProjects(const QJsonObject &value) {
 }
 
 void Window::updateCounters() {
+    updateRegistryActions();
     const auto selection = projects_->selectionModel()->selectedRows(0);
     int eligible = 0;
     for (const auto &index : selection) {
