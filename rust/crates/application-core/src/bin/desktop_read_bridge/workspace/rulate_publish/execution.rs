@@ -87,11 +87,13 @@ pub(super) fn execute(
             gaps: plan.gaps.clone(),
         };
         let scope = store.sync_scope(one.target.project, one.target.account)?;
-        let preflight = read_toc(&mut page, clock, &scope, now)
-            .and_then(|toc| verify_toc(store, &one, &toc));
+        let preflight =
+            read_toc(&mut page, clock, &scope, now).and_then(|toc| verify_toc(store, &one, &toc));
         if let Err(error) = preflight {
-            results.push(json!({"status":"REVIEW_REQUIRED","chapter_index":one.items[0].index,
-                "error":error.to_string()}));
+            results.push(
+                json!({"status":"REVIEW_REQUIRED","chapter_index":one.items[0].index,
+                "error":error.to_string()}),
+            );
             status = if clock.stopped() {
                 "STOPPED"
             } else {
@@ -126,13 +128,15 @@ mod tests {
 
     #[test]
     fn known_id_is_not_a_new_create() {
-        let rows = vec![json!({"rulate_chapter_id":73,"chapter_number":5,"chapter_title":"Глава 5"})];
+        let rows =
+            vec![json!({"rulate_chapter_id":73,"chapter_number":5,"chapter_title":"Глава 5"})];
         assert!(verify_chapter(&rows, 0, Some(5), "глава 5").is_err());
         assert!(verify_chapter(&rows, 73, Some(5), "глава 5").is_ok());
         assert!(verify_chapter(&rows, 74, Some(5), "глава 5").is_err());
         assert!(verify_chapter(&rows, 73, Some(6), "глава 6").is_err());
         let mut duplicate = rows.clone();
-        duplicate.push(json!({"rulate_chapter_id":74,"chapter_number":5,"chapter_title":"Глава 5"}));
+        duplicate
+            .push(json!({"rulate_chapter_id":74,"chapter_number":5,"chapter_title":"Глава 5"}));
         assert!(verify_chapter(&duplicate, 73, Some(5), "глава 5").is_err());
         assert!(verify_chapter(&rows, 0, Some(6), "глава 6").is_ok());
     }

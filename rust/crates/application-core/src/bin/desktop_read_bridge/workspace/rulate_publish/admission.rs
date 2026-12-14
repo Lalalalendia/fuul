@@ -1,4 +1,5 @@
 //! Exact bounded review admission; no browser or network effects.
+use fuul_application_core::rulate_publishing::PublishPolicy;
 use fuul_storage_core::{
     project_store::{
         publication_review::RulateReviewRequest, publishing::PublicationPlan, ProjectStore,
@@ -14,6 +15,16 @@ pub(super) struct Request {
     pub(super) expected: String,
     pub(super) consent: String,
     pub(super) now: String,
+}
+
+impl Request {
+    pub(super) fn policy(&self) -> PublishPolicy {
+        PublishPolicy {
+            allow_gaps: self.selection.allow_gaps,
+            delay_seconds: self.selection.delay_seconds,
+            spread_seconds: 0.0,
+        }
+    }
 }
 
 pub(super) fn approve(

@@ -8,6 +8,8 @@ mod rulate_auth;
 mod rulate_job;
 #[path = "workspace/rulate_publish.rs"]
 mod rulate_publish;
+#[path = "workspace/rulate_session.rs"]
+mod rulate_session;
 #[path = "workspace/rulate_sync.rs"]
 mod rulate_sync;
 

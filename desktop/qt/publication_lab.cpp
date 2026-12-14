@@ -477,14 +477,25 @@ private:
             && terminal_["production_authority"]==QJsonValue(false)
             && terminal_["worker_closed"]==QJsonValue(true) && terminal_["fingerprint"]==request_["expected"]
             && terminal_["total"].toInteger(-1)==total_ && saved>=0 && saved<=total_
+            && (!live_ || saved==progressCount_)
             && ((state=="CANCELLED" && !admitted_ && stopped_ && saved==0) || (state=="SETTLED" && admitted_));
         summary_->setPlainText(confirmed_?QString::fromUtf8(QJsonDocument(terminal_).toJson(QJsonDocument::Indented)):
             QStringLiteral("HOLD: результат испытания не подтверждён"));
         status_->setProperty("confirmed",confirmed_);
         status_->setProperty("saved",confirmed_?saved:-1);
-        status_->setText(confirmed_?(live_?QString("Подтверждено опубликованных глав: %1 из %2.").arg(saved).arg(total_):
-            QString("Записано на испытательной копии: %1 из %2. Запросов на сайты: 0.").arg(saved).arg(total_)):
-            "HOLD: проверьте локальный журнал и оглавление перед повтором");
+        if (!confirmed_) {
+            status_->setText("HOLD: проверьте локальный журнал и оглавление перед повтором");
+        } else if (live_) {
+            const auto outcome=terminal_["result"].toObject()["status"].toString();
+            const auto prefix=state=="CANCELLED" || outcome=="STOPPED"?"Остановлено. ":
+                outcome=="REVIEW_REQUIRED"?"Требуется сверка. ":
+                outcome=="FINISHED" && saved==total_?"Завершено. ":"Проверьте результат. ";
+            status_->setText(QString(prefix)+QString("Подтверждено опубликованных глав: %1 из %2.")
+                .arg(saved).arg(total_));
+        } else {
+            status_->setText(QString("Записано на испытательной копии: %1 из %2. Запросов на сайты: 0.")
+                .arg(saved).arg(total_));
+        }
         begin_->setEnabled(false);
         stop_->setEnabled(false);
         close_->setEnabled(true);
