@@ -1,5 +1,9 @@
 //! Explicit recorded lab runner; no ordinary workspace export or remote calls.
-use super::{boosty_recorded, now, rulate_recorded, scope, Args, Request};
+use super::{
+    boosty_recorded,
+    cli::{now, scope, Args, Request},
+    rulate_recorded,
+};
 use chrono::NaiveDateTime;
 use fuul_application_core::desktop_job_wire::acknowledge;
 use fuul_storage_core::{

@@ -8,7 +8,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 const WORKER: &str = "desktop-glossary";
 
-pub(super) async fn step(job: &mut Job, plan: &Prepared, session: &Session, claim: &Claim) -> Result<()> {
+pub(super) async fn step(
+    job: &mut Job,
+    plan: &Prepared,
+    session: &Session,
+    claim: &Claim,
+) -> Result<()> {
     let lease = session
         .lease_key_hash(&plan.selection.key_sha256)?
         .ok_or("selected glossary key unavailable")?;

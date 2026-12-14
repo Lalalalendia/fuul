@@ -10,9 +10,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::Path;
 
-mod handoff;
-pub use handoff::{prepare_handoff, Handoff};
-
 const MAX_SELECTED: usize = 256;
 const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
 const MAX_TOTAL_BYTES: usize = 32 * 1024 * 1024;

@@ -10,9 +10,12 @@ import zipfile
 
 def snapshot(db):
     with closing(sqlite3.connect(db)) as conn:
-        return {table: conn.execute(f"SELECT * FROM {table} ORDER BY id").fetchall()
-                for table in ("projects", "source_chapters", "boosty_posts",
-                              "boosty_publish_events", "rulate_chapters")}
+        result = {table: conn.execute(f"SELECT * FROM {table} ORDER BY id").fetchall()
+                  for table in ("projects", "source_chapters", "boosty_posts",
+                                "boosty_publish_events", "rulate_chapters", "boosty_external_posts")}
+        result["boosty_post_chapters"] = conn.execute(
+            "SELECT * FROM boosty_post_chapters ORDER BY boosty_post_id,chapter_index").fetchall()
+        return result
 
 
 def check_archive(path, site, expected_bodies):
@@ -55,18 +58,58 @@ def exercise_publication(program, root, env, target):
         creator = conn.execute("INSERT INTO boosty_accounts(creator_slug) VALUES('preview-fixture')").lastrowid
         level = conn.execute("INSERT INTO boosty_subscription_levels(account_id,name,price_text) "
                              "VALUES(?,'Fixture level','100')", (creator,)).lastrowid
-        posts = []
         for index, body in enumerate(bodies, 1):
             conn.execute("UPDATE source_chapters SET translated_html=?,translated_text=?,"
                          "translated_text_len=?,translation_status='edited' "
                          "WHERE project_source_id=? AND chapter_index=?",
                          (f"<h1>Глава {index}</h1><p>{body}</p>", body, len(body), source, index))
-            posts.append(conn.execute("INSERT INTO boosty_posts(project_id,account_id,project_source_id,"
-                         "part_number,title,first_chapter_index,last_chapter_index,body_text,char_count,"
-                         "scheduled_at,access_mode,subscription_level_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-                         (project,creator,source,index,f"Fixture({index})",index,index,body,len(body),
-                          f"2099-01-0{index+1}T12:00","subscribers",level)).lastrowid)
     before = snapshot(db)
+    scope = [str(target),str(owner),str(project)]
+
+    def invoke(mode, body=None, ok=True, owner_scope=scope):
+        raw = b"" if body is None else (json.dumps(body)+"\n").encode()
+        result = subprocess.run([str(lab),mode,*owner_scope],env=env,input=raw,
+                                capture_output=True,timeout=120)
+        assert (result.returncode == 0) == ok, (mode,result.returncode,result.stderr)
+        return json.loads(result.stdout) if ok else None
+
+    options = invoke("--boosty-plan-options")
+    assert options["next_part"] == 1
+    assert options["accounts"] == [{"id":creator,"creator_slug":"preview-fixture"}]
+    plan = {"creator":creator,"source":source,"first":1,"last":2,"first_part":1,
+            "first_publish_at":"2099-01-02T12:00","interval_days":1,
+            "access_mode":"subscribers","level":level,"char_limit":90000,"chapters_per_part":1}
+    request = {"selection":plan,"now":"2027-01-01T00:00:00"}
+    preview = invoke("--boosty-plan-review",request)
+    expected_bodies = [f"Глава {i}\n\n{body}" for i,body in enumerate(bodies,1)]
+    assert [(r["part"],r["first"],r["last"],r["scheduled_at"]) for r in preview["items"]] == [
+        (1,1,1,"2099-01-02T12:00"),(2,2,2,"2099-01-03T12:00")]
+    for item, body in zip(preview["items"], expected_bodies):
+        assert item["body_sha256"] == hashlib.sha256(body.encode()).hexdigest()
+    approval = {**request,"expected":preview["fingerprint"],"consent":"SAVE_LOCAL_BOOSTY_QUEUE_ONLY"}
+    for changes in ({"last":3},{"source":source+100000},{"level":level+100000},
+                    {"char_limit":1},{"first_publish_at":"2020-01-01T12:00"},
+                    {"access_mode":"once","level":None}):
+        invoke("--boosty-plan-review",{**request,"selection":{**plan,**changes}},False)
+    invoke("--boosty-plan-review",request,False,[str(target),str(owner+100000),str(project)])
+    invoke("--boosty-plan-save",{**approval,"consent":None},False)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE boosty_subscription_levels SET price_text='200' WHERE id=?",(level,))
+    invoke("--boosty-plan-save",approval,False)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE boosty_subscription_levels SET price_text='100' WHERE id=?",(level,))
+        conn.execute("UPDATE source_chapters SET translation_status='stale' WHERE project_source_id=? AND chapter_index=1",(source,))
+    invoke("--boosty-plan-save",approval,False)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE source_chapters SET translation_status='edited' WHERE project_source_id=? AND chapter_index=1",(source,))
+        conn.execute("INSERT INTO boosty_external_posts(project_id,creator_slug,title,part_number,"
+                     "first_chapter_index,last_chapter_index,remote_url) VALUES(?,?,?,?,?,?,?)",
+                     (project,"preview-fixture","Synthetic external",99,2,2,
+                      "https://boosty.to/preview-fixture/posts/fixture"))
+    invoke("--boosty-plan-review",request,False)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("DELETE FROM boosty_external_posts WHERE project_id=? AND part_number=99",(project,))
+    assert snapshot(db) == before
     marker = root / "publication-workspace-test"
     marker.touch()
     result = subprocess.run([str(gui),"--workspace-reference-test",str(root)],env=env,
@@ -76,21 +119,35 @@ def exercise_publication(program, root, env, target):
     rulate = root / "rulate-package.zip"
     boosty = root / "boosty-package.zip"
     check_archive(rulate,"rulate",bodies)
-    boosty_review = check_archive(boosty,"boosty",bodies)
-    assert [row["id"] for row in boosty_review["review"]["summary"]["items"]] == posts
-    assert snapshot(db) == before
+    boosty_review = check_archive(boosty,"boosty",expected_bodies)
+    after = snapshot(db)
+    for table in ("projects","source_chapters","rulate_chapters","boosty_external_posts"):
+        assert after[table] == before[table], table
+    with closing(sqlite3.connect(db)) as conn:
+        posts = conn.execute("SELECT id,part_number,first_chapter_index,last_chapter_index,body_text,"
+            "char_count,scheduled_at,access_mode,subscription_level_id,status,remote_url,confirmation_method "
+            "FROM boosty_posts WHERE project_id=? ORDER BY part_number",(project,)).fetchall()
+        assert len(posts)==2
+        for i, post in enumerate(posts,1):
+            body = expected_bodies[i-1]
+            assert post[1:] == (i,i,i,body,len(body),f"2099-01-0{i+1}T12:00",
+                                "subscribers",level,"ready","","")
+            assert conn.execute("SELECT chapter_index,position FROM boosty_post_chapters WHERE boosty_post_id=?",
+                                (post[0],)).fetchall() == [(i,1)]
+            assert conn.execute("SELECT event FROM boosty_publish_events WHERE boosty_post_id=? ORDER BY id",
+                                (post[0],)).fetchall() == [("planned",)]
+        assert conn.execute("PRAGMA integrity_check").fetchone()==("ok",)
+    assert [row["id"] for row in boosty_review["review"]["summary"]["items"]] == [p[0] for p in posts]
+    invoke("--boosty-plan-save",approval,False)
+    invoke("--boosty-plan-review",{**request,"selection":{**plan,"first_part":20}},False)
+    assert invoke("--boosty-plan-options")["next_part"] == 3
+    assert snapshot(db)==after
     assert not list(root.glob(".fuul-export-*.partial"))
     assert not (target / ".fuul-publication-lab").exists()
-    scope = [str(target),str(owner),str(project)]
     selection = {"site":"rulate","request":{"account":owner,"project":project,"source":source,
         "chapters":[{"index":i,"paid":True,"delayed":False} for i in (1,2)],
         "allow_gaps":False,"delay_seconds":0.5,"spread_seconds":0.0}}
     request = {"selection":selection,"now":"2027-01-01T00:00:00"}
-    def invoke(mode, body, ok=True, owner_scope=scope):
-        result = subprocess.run([str(lab),mode,*owner_scope],env=env,
-                                input=(json.dumps(body)+"\n").encode(),capture_output=True,timeout=90)
-        assert (result.returncode == 0) == ok, (mode,result.returncode,result.stderr)
-        return json.loads(result.stdout) if ok else None
     review = invoke("--review",request)
     assert review["ready"]
     target_path = root / "refused.zip"
@@ -111,3 +168,4 @@ def exercise_publication(program, root, env, target):
     assert snapshot(db) == changed and not target_path.exists()
     assert not list(root.glob(".fuul-export-*.partial"))
     print("PASS ordinary Rulate/Boosty manual packages: exact text, access/schedule, no overwrite or remote claims")
+    print("PASS ordinary Boosty new parts: cancelled preview, exact whole-chapter packing, schedule, append-only queue and duplicate refusal")

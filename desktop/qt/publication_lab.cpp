@@ -1,5 +1,6 @@
 //! Recorded-only publication laboratory; never a live browser controller.
 #include "window.h"
+#include "boosty_plan_dialog.h"
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
@@ -104,6 +105,18 @@ public:
         status_->setObjectName("pub_lab_status");
         root->addWidget(status_);
         if (manual_) {
+            auto *plan=new QPushButton("Сформировать новые части Boosty…");
+            plan->setObjectName("boosty_plan_open");
+            plan->setAutoDefault(false);
+            root->addWidget(plan);
+            connect(plan,&QPushButton::clicked,this,[this]{
+                if (runBoostyPlanDialog(program_,scope_,source_,indexes_,this)) {
+                    loadCatalog();
+                    site_->setCurrentIndex(site_->findData(QString("boosty")));
+                    invalidate();
+                    status_->setText("Новые части сохранены в локальную очередь. Выберите посты для экспорта.");
+                }
+            });
             exportPath_=new QLineEdit;
             exportPath_->setObjectName("publication_export_path");
             exportPath_->setPlaceholderText("Абсолютный путь к новому ZIP");
@@ -181,6 +194,7 @@ private:
     }
     void loadCatalog() {
         catalog_=query(program_,args("--catalog"))["posts"].toArray();
+        owner_->clear();
         for (const auto &entry:catalog_) {
             const auto row=entry.toObject();
             const auto account=row["account_id"].toInteger();

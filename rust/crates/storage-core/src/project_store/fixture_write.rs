@@ -1,4 +1,5 @@
 //! Candidate write authority for explicitly disposable, isolated profiles only.
+mod boosty_plan;
 mod collection;
 pub mod local_file;
 mod project_controls;

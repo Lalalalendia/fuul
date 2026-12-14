@@ -1,6 +1,6 @@
 //! One consistent, read-only snapshot of a reviewed manual publication.
 //! Only the reviewed exact text and public target metadata leave the database.
-use super::{PublicationReview, ReviewRequest};
+use super::publication_review::{PublicationReview, ReviewRequest};
 use crate::{open_read_only, project_store::ProjectStore, Result};
 use serde_json::Value;
 use std::path::Path;
@@ -51,7 +51,9 @@ pub fn prepare_handoff(
 }
 
 fn boosty_documents(store: &ProjectStore, summary: &Value) -> Result<Vec<(String, String)>> {
-    let items = summary["items"].as_array().ok_or("missing reviewed posts")?;
+    let items = summary["items"]
+        .as_array()
+        .ok_or("missing reviewed posts")?;
     let mut documents = Vec::with_capacity(items.len());
     for item in items {
         let id = item["id"].as_i64().ok_or("invalid reviewed post ID")?;

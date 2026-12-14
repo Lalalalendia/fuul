@@ -1,8 +1,8 @@
 //! Ordinary workspaces can export a reviewed package, never recorded receipts.
-use super::{Args, Request};
+use super::cli::{now, Args, Request};
 use fuul_source_core::chapter_context::sha;
 use fuul_storage_core::{
-    project_store::publication_review::{prepare_handoff, Handoff},
+    project_store::publication_handoff::{prepare_handoff, Handoff},
     Result,
 };
 use serde_json::{json, Value};
@@ -91,10 +91,13 @@ pub(super) fn run(args: &Args, request: Request) -> Result<Value> {
         .expected
         .as_deref()
         .ok_or("missing review fingerprint")?;
-    super::now(&request)?;
+    now(&request)?;
     let target = destination(
         &args.root,
-        request.destination.as_deref().ok_or("missing export path")?,
+        request
+            .destination
+            .as_deref()
+            .ok_or("missing export path")?,
     )?;
     let db = args.root.join("projects.sqlite3");
     if !fs::symlink_metadata(&db)?.is_file() || db.canonicalize()? != db {
