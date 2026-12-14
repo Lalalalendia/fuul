@@ -66,7 +66,10 @@ pub(super) fn verify_root(root: &Path) -> Result<()> {
 }
 
 fn text(row: &Value) -> Result<&str> {
-    let field = if row["edited_at"].as_str().is_some_and(|s| !s.trim().is_empty()) {
+    let field = if row["edited_at"]
+        .as_str()
+        .is_some_and(|s| !s.trim().is_empty())
+    {
         "edited_source_text"
     } else if row["normalized_source_text"]
         .as_str()
@@ -130,7 +133,9 @@ impl Prepared {
         let mut total = 0u64;
         for &index in &selection.chapters {
             let (chapter, detail) = chapter(&db, scope, index)?;
-            total += detail["source_bytes"].as_u64().ok_or("invalid source size")?;
+            total += detail["source_bytes"]
+                .as_u64()
+                .ok_or("invalid source size")?;
             if total > 120_000 {
                 return Err("glossary selection exceeds 120000 source bytes".into());
             }

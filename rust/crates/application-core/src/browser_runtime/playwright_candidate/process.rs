@@ -106,7 +106,10 @@ impl PipeProcess {
     pub(super) fn read_for(&self, limit: Duration) -> Result<Value> {
         self.output
             .recv_timeout(limit)
-            .map_err(|_| "browser worker reply unavailable or timed out")?
+            .map_err(|error| match error {
+                mpsc::RecvTimeoutError::Timeout => "browser worker reply timed out",
+                mpsc::RecvTimeoutError::Disconnected => "browser worker output disconnected",
+            })?
     }
 
     fn wait_for_exit(&mut self, limit: Duration) -> Result<Option<ExitStatus>> {

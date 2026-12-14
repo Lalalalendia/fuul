@@ -196,8 +196,9 @@ int runWorkspaceSourceTest(Window &window, const QString &root, bool reopen) {
 
 int exerciseGlossaryExchange(ProjectCard &card, const QString &root, bool reopen);
 int exerciseGlossaryGeneration(ProjectCard &card);
+int exerciseWorkspacePublication(ProjectCard &card,const QString &root);
 
-int runWorkspaceGlossaryTest(Window &window,const QString &root,bool reopen,bool generation) {
+int runWorkspaceGlossaryTest(Window &window,const QString &root,bool reopen,bool generation,bool publication) {
     if (!openAccounts(window)) return 151;
     auto *accounts=window.findChild<QTableView*>("accounts_table");
     auto *projects=window.findChild<QTableView*>("projects_table");
@@ -209,7 +210,13 @@ int runWorkspaceGlossaryTest(Window &window,const QString &root,bool reopen,bool
         card=static_cast<ProjectCard*>(window.findChild<QDialog*>("project_card"));
         return card && card->isVisible() && card->loaded() && card->sourceLoaded();
     })) return 154;
-    const int result=generation?exerciseGlossaryGeneration(*card):exerciseGlossaryExchange(*card,root,reopen);
+    int result=0;
+    if (publication) {
+        auto *sources=card->findChild<QTableWidget*>("card_sources");
+        auto *toc=card->findChild<QTableWidget*>("card_source_toc");
+        if (!sources || !toc || !selectFile(*card,sources,toc,"fixture-original.txt")) result=181;
+        else result=exerciseWorkspacePublication(*card,root);
+    } else result=generation?exerciseGlossaryGeneration(*card):exerciseGlossaryExchange(*card,root,reopen);
     card->reject();
     return result;
 }

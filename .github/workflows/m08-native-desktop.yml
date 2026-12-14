@@ -83,7 +83,7 @@ jobs:
           suffix=""
           gui="$PWD/desktop-build/fuul-desktop"
           if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; gui="$PWD/desktop-build/Release/fuul-desktop.exe"; fi
-          python tools/migration/desktop/workspace_probe.py "$gui" "$PWD/rust/target/debug/desktop_read_bridge$suffix" "$PWD/rust/target/debug/fuul_translate_batch$suffix" "$PWD/native-evidence/workspace" "$PWD/local-preview"
+          python tools/migration/desktop/workspace_probe.py "$gui" "$PWD/rust/target/debug/desktop_read_bridge$suffix" "$PWD/rust/target/debug/fuul_translate_batch$suffix" "$PWD/rust/target/debug/fuul_publication_lab$suffix" "$PWD/native-evidence/workspace" "$PWD/local-preview"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: fuul-local-preview-${{ matrix.os }}

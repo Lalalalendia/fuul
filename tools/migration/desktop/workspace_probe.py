@@ -35,11 +35,12 @@ def hashes(root):
             for path in root.rglob("*") if path.is_file()}
 
 
-def stage(gui, bridge, batch, program, env):
+def stage(gui, bridge, batch, publication, program, env):
     program.mkdir()
     shutil.copy2(gui, program / ("fuul" + SUFFIX))
     shutil.copy2(bridge, program / ("desktop_read_bridge" + SUFFIX))
     shutil.copy2(batch, program / ("fuul_translate_batch" + SUFFIX))
+    shutil.copy2(publication, program / ("fuul_publication_lab" + SUFFIX))
     if os.name == "nt":
         deploy = Path(env["QT_SDK"]) / "bin/windeployqt.exe"
         run([deploy, "--release", "--no-translations", program / "fuul.exe"], env, timeout=240)
@@ -51,7 +52,7 @@ def stage(gui, bridge, batch, program, env):
         "Close the old Python application before selecting its data directory.\n"
         "FUUL makes a separate local copy; it does not edit the original.\n"
         "Local operations and explicitly approved Gemini translation pilot in the copy.\n"
-        "Live network collection, publication, functional parity and updates remain open.\n"
+        "Manual Rulate/Boosty package export is local; live collection, publication, functional parity and updates remain open.\n"
         "Never delete SQLite WAL/SHM/journal files manually.\n",
         encoding="utf-8",
     )
@@ -147,6 +148,8 @@ def exercise(program, root, env):
     exercise_workspace_keys(program, root, env, target)
     exercise_glossary_exchange(program, root, env, target)
     exercise_glossary_generation(program, root, env, target)
+    from workspace_publication_probe import exercise_publication
+    exercise_publication(program, root, env, target)
     assert hashes(source) == before
     print("PASS local account and project creation, duplicate refusal, restart and unchanged original")
     print("PASS local preview import, real Qt write, restart and unchanged original")
@@ -432,7 +435,7 @@ def exercise_workspace_batch(program, root, env):
 
 
 def main():
-    gui, bridge, batch, evidence, output = (Path(arg).resolve() for arg in sys.argv[1:])
+    gui, bridge, batch, publication, evidence, output = (Path(arg).resolve() for arg in sys.argv[1:])
     evidence.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(prefix="fuul-preview-") as directory:
         root = Path(directory).resolve()
@@ -443,7 +446,7 @@ def main():
         if os.name != "nt":
             env["QT_QPA_PLATFORM"] = "offscreen"
         program = root / "FUUL-preview"
-        stage(gui, bridge, batch, program, env)
+        stage(gui, bridge, batch, publication, program, env)
         exercise(program, root, env)
         batch_root = root / "batch-preview"
         batch_root.mkdir()

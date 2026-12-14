@@ -29,6 +29,8 @@ public:
     bool configureUpdateEntry(const QString &backend);
     bool configurePublicationLab(const QString &executor);
     bool publicationLabMode() const { return !publicationLab_.isEmpty(); }
+    bool workspacePublicationMode() const { return !workspacePublication_.isEmpty(); }
+    bool openWorkspacePublication(qint64 account,qint64 project,qint64 source,const QJsonArray &indexes,QWidget *parent);
     bool openPublicationLab(qint64 account,qint64 project,qint64 source,const QJsonArray &indexes,QWidget *parent);
     bool configureCollection(const QString &collector, const QString &worker, const QString &origin);
     bool collectionAvailable(const QJsonObject &source) const;
@@ -97,6 +99,7 @@ private:
     void continueManagedDrain();
     void updateRegistryActions();
     void configureWorkspaceTranslation();
+    void configureWorkspacePublication();
     void openWorkspaceKeys();
     QJsonObject requestWorkspaceKeys(QJsonObject request);
     void registerAccount();
@@ -136,7 +139,7 @@ private:
     QString liveReviewHash_;
     QByteArray liveDraft_;
     bool liveApproved_ = false;
-    QString batchExecutor_, batchHash_, publicationLab_;
+    QString batchExecutor_, batchHash_, publicationLab_, workspacePublication_;
     QJsonObject batchManifest_;
     bool liveBatchPilot_ = false;
     QPointer<QDialog> collectionJob_;

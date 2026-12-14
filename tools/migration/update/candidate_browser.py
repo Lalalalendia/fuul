@@ -24,15 +24,29 @@ def browser_lock_hash():
     return hashlib.sha256(committed).hexdigest()
 
 
+def driver_path(path):
+    resolved = path.resolve()
+    text = str(resolved)
+    prefix = "\\\\?\\"
+    if os.name == "nt" and text.startswith(prefix) and len(text) > 6 and text[5] == ":":
+        normal = text[len(prefix):]
+        if len(normal) < 240:
+            candidate = Path(normal)
+            # Missing-driver refusal deliberately uses a nonexistent path.
+            if not resolved.exists() or candidate.samefile(resolved):
+                return normal
+    return text
+
+
 def driver_env(base, directory=None, cache=None):
     env = dict(base)
     for name in ("PLAYWRIGHT_DRIVER_PATH", "PLAYWRIGHT_NODE_EXE", "PLAYWRIGHT_CLI_JS",
                  "PLAYWRIGHT_BROWSERS_PATH", "NODE_OPTIONS", "NODE_PATH"):
         env.pop(name, None)
     if directory is not None:
-        env["PLAYWRIGHT_DRIVER_PATH"] = str(directory.resolve())
+        env["PLAYWRIGHT_DRIVER_PATH"] = driver_path(directory)
     if cache is not None:
-        env["PLAYWRIGHT_BROWSERS_PATH"] = str(cache.resolve())
+        env["PLAYWRIGHT_BROWSERS_PATH"] = driver_path(cache)
     return env
 
 
@@ -117,6 +131,6 @@ def exercise_browser(stage, platform, gui, bridge, collector, root, env):
     subprocess.run([sys.executable, str(SPIKE / "qt_collection_probe.py"),
                     "--gui", str(gui), "--collector", str(collector),
                     "--desktop-bridge", str(bridge), "--worker", str(worker),
-                    "--output", str(root / "collection")],
+                    "--output", str(root / "collection"), "--verify-worker-startup"],
                    env=selected, cwd=root, timeout=420, check=True)
     print("PASS signed staged browser driver, explicit Chromium provision and real Qt collection")

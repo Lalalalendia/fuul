@@ -70,7 +70,10 @@ pub(super) fn inspect(root: &Path, plan: &Prepared) -> Result<Value> {
         return Ok(json!({"status":"HOLD","settled":null}));
     }
     let job = Job::restore(folder, plan)?;
-    let ready = job.queue.export_project_glossary(&plan.id, "supplement").is_ok();
+    let ready = job
+        .queue
+        .export_project_glossary(&plan.id, "supplement")
+        .is_ok();
     Ok(json!({"status":if ready {"READY"} else {"RESUME"},"settled":job.settled}))
 }
 
@@ -194,7 +197,9 @@ impl Job {
     }
 
     pub(super) fn retain(&self) -> Result<()> {
-        let file = self.folder.join(format!("reply-{}.sqlite", self.settled + 1));
+        let file = self
+            .folder
+            .join(format!("reply-{}.sqlite", self.settled + 1));
         if exists(&file)? {
             return Err("glossary paid reply checkpoint already exists".into());
         }

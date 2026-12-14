@@ -61,11 +61,15 @@ void ProjectCard::updateControls() {
         "Gemini: испытание одной главы с явным подтверждением":"Испытание одной главы на записанном ответе, без Gemini API"):
         "Рабочий перевод пока не допущен"));
     const bool publicationLab=window && window->publicationLabMode();
+    const bool publicationWorkspace=window && window->workspacePublicationMode();
     preview_->setEnabled(loaded_ && sourceLoaded_ && !failed_ && !controlPending_
-        && selectedSource()>0 && account_>0 && (publicationLab?window->collectionIdle():(selected>0 && selected<=256)));
-    preview_->setText(publicationLab?"Rulate / Boosty — испытание":"Проверить план выкладки");
+        && selectedSource()>0 && account_>0
+        && ((publicationLab||publicationWorkspace)?window->collectionIdle():(selected>0 && selected<=256)));
+    preview_->setText(publicationLab?"Rulate / Boosty — испытание":
+        (publicationWorkspace?"Rulate / Boosty — подготовка":"Проверить план выкладки"));
     preview_->setToolTip(publicationLab?"Только изолированное испытание на имитируемых ответах":
-        "Только локальный план для явно выбранных глав; без отправки на Rulate");
+        (publicationWorkspace?"Проверить и экспортировать тексты для ручной выкладки; без отправки":
+         "Только локальный план для явно выбранных глав; без отправки на Rulate"));
     collect_->setEnabled(canCollect);
     collect_->setToolTip(canCollect?"Изолированное испытание сборщика":"Рабочий сбор пока не допущен");
     lifecycle_->setToolTip(writable?"Локальное состояние проекта":"Только чтение");
@@ -169,6 +173,10 @@ void ProjectCard::previewPublication() {
         sourceLoaded_=false;
         updateControls();
         request();
+        return;
+    }
+    if (window && window->workspacePublicationMode()) {
+        window->openWorkspacePublication(account_,project_,selectedSource(),selected,this);
         return;
     }
     if (selected.isEmpty() || selected.size()>256) return;

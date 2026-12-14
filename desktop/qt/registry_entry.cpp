@@ -27,6 +27,7 @@ void buttons(QDialog &dialog, QFormLayout &form) {
 
 void Window::enableWorkspaceRegistry() {
     workspaceRegistry_ = true;
+    configureWorkspacePublication();
     connect(buttons_.value("add_button"), &QPushButton::clicked, this, &Window::registerAccount);
     connect(buttons_.value("add_project_button"), &QPushButton::clicked, this, &Window::registerProject);
     connect(buttons_.value("settings_button"), &QPushButton::clicked, this, &Window::openWorkspaceKeys);

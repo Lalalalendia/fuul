@@ -67,7 +67,7 @@ QString chooseSource() {
         "диагностики останутся в источнике.\n\n"
         "Это предварительная версия. Локальные операции выполняются в копии. "
         "Перевод Gemini требует отдельного утверждения задания и разрешения отправки; "
-        "сетевой сбор, публикация и автообновление пока не подключены.\n\n"
+        "сетевой сбор, автоматическая публикация и автообновление пока не подключены.\n\n"
         "Продолжить?",
         QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
     return answer == QMessageBox::Yes ? folder : QString();
@@ -127,6 +127,8 @@ int runWorkspace(const QString &testRoot) {
     if (test) {
         if (QFileInfo::exists(QDir(base).filePath("batch-test")))
             return runBatchTest(window, QDir(base).filePath("evidence/batch"));
+        if (QFileInfo::exists(QDir(base).filePath("publication-workspace-test")))
+            return runWorkspaceGlossaryTest(window, base, false, false, true);
         if (QFileInfo::exists(QDir(base).filePath("glossary-generation-test")))
             return runWorkspaceGlossaryTest(window, base, false, true);
         if (QFileInfo::exists(QDir(base).filePath("glossary-exchange-test")))

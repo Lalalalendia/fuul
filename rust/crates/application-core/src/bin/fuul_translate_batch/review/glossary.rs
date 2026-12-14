@@ -2,10 +2,14 @@
 //! original prompt templates, SQLite queue and shared RPD admission.
 #[path = "glossary/capture.rs"]
 mod capture;
-#[path = "glossary/job.rs"]
-mod job;
 #[path = "glossary/execute.rs"]
 mod execute;
+#[path = "glossary/job.rs"]
+mod job;
+#[path = "glossary/provider.rs"]
+mod provider;
+#[path = "glossary/request_step.rs"]
+mod request_step;
 
 use fuul_application_core::desktop_key_review::snapshot_disposable;
 use fuul_storage_core::Result;

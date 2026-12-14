@@ -4,10 +4,14 @@
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QDateTime>
+#include <QCoreApplication>
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QFile>
 #include <QFileInfo>
+#include <QFileDialog>
+#include <QHBoxLayout>
+#include <QLineEdit>
 #include <QFormLayout>
 #include <QJsonDocument>
 #include <QListWidget>
@@ -25,7 +29,7 @@ bool marker(const QDir &root,const QString &name,const QByteArray &expected) {
         && file.open(QIODevice::ReadOnly) && file.read(expected.size()+1)==expected;
 }
 
-QJsonObject query(const QString &program,const QStringList &args,const QJsonObject &request={}) {
+QJsonObject query(const QString &program,const QStringList &args,const QJsonObject &request={},int timeout=15000) {
     QProcess reader;
     reader.start(program,args);
     if (!reader.waitForStarted(2000)) return {};
@@ -34,7 +38,7 @@ QJsonObject query(const QString &program,const QStringList &args,const QJsonObje
         if (reader.write(bytes)!=bytes.size()) { reader.kill(); reader.waitForFinished(2000); return {}; }
     }
     reader.closeWriteChannel();
-    if (!reader.waitForFinished(15000)) { reader.kill(); reader.waitForFinished(2000); return {}; }
+    if (!reader.waitForFinished(timeout)) { reader.kill(); reader.waitForFinished(2000); return {}; }
     if (reader.exitStatus()!=QProcess::NormalExit || reader.exitCode()!=0) return {};
     const auto bytes=reader.readAllStandardOutput();
     if (bytes.size()>1024*1024) return {};
@@ -44,15 +48,19 @@ QJsonObject query(const QString &program,const QStringList &args,const QJsonObje
 class LabDialog final : public QDialog {
 public:
     LabDialog(const QString &program,const QStringList &scope,qint64 account,qint64 project,
-              qint64 source,const QJsonArray &indexes,QWidget *parent)
+              qint64 source,const QJsonArray &indexes,QWidget *parent,bool manual=false)
         : QDialog(parent),program_(program),scope_(scope),account_(account),project_(project),
-          source_(source),indexes_(indexes) {
-        setObjectName("publication_lab");
-        setWindowTitle("Rulate / Boosty — записанная публикация");
+          source_(source),indexes_(indexes),manual_(manual) {
+        setObjectName(manual_?"publication_workspace":"publication_lab");
+        setWindowTitle(manual_?"Rulate / Boosty — подготовка публикации":"Rulate / Boosty — записанная публикация");
         setModal(true);
         resize(720,680);
         auto *root=new QVBoxLayout(this);
-        auto *notice=new QLabel("ИСПЫТАТЕЛЬНАЯ КОПИЯ. Запросы на сайты не выполняются. "
+        auto *notice=new QLabel(manual_?
+            "Подготовка пакета для ручной выкладки. Проверяются точные тексты, права доступа и расписание. "
+            "Экспорт не отправляет запросов на сайты и не отмечает главы опубликованными. "
+            "Проверьте фактическое состояние сайта перед выкладкой.":
+            "ИСПЫТАТЕЛЬНАЯ КОПИЯ. Запросы на сайты не выполняются. "
             "Полученные идентификаторы имитируются; не переносить эту базу в рабочий профиль.");
         notice->setWordWrap(true);
         root->addWidget(notice);
@@ -74,7 +82,7 @@ public:
         timing_->setRange(0,31536000);
         timing_->setValue(0.5);
         timing_->setSuffix(" с");
-        form->addRow("Пауза между главами (имитация)",timing_);
+        form->addRow(manual_?"Пауза между главами (план)":"Пауза между главами (имитация)",timing_);
         owner_=new QComboBox;
         owner_->setObjectName("pub_lab_creator");
         form->addRow("Автор Boosty",owner_);
@@ -95,7 +103,23 @@ public:
         status_->setTextFormat(Qt::PlainText);
         status_->setObjectName("pub_lab_status");
         root->addWidget(status_);
-        approve_=new QPushButton("Утвердить локальное испытание");
+        if (manual_) {
+            exportPath_=new QLineEdit;
+            exportPath_->setObjectName("publication_export_path");
+            exportPath_->setPlaceholderText("Абсолютный путь к новому ZIP");
+            auto *browse=new QPushButton("Обзор…");
+            auto *row=new QHBoxLayout;
+            row->addWidget(exportPath_,1);
+            row->addWidget(browse);
+            root->addLayout(row);
+            connect(browse,&QPushButton::clicked,this,[this]{
+                const auto path=QFileDialog::getSaveFileName(this,"Новый пакет публикации",
+                    QDir::home().filePath("FUUL-publication.zip"),"ZIP (*.zip)",
+                    nullptr,QFileDialog::DontConfirmOverwrite);
+                if (!path.isEmpty()) exportPath_->setText(path);
+            });
+        }
+        approve_=new QPushButton(manual_?"Экспорт проверенного пакета":"Утвердить локальное испытание");
         approve_->setObjectName("pub_lab_approve");
         approve_->setAutoDefault(false);
         root->addWidget(approve_);
@@ -108,6 +132,7 @@ public:
         stop_->setObjectName("pub_lab_stop");
         stop_->setEnabled(false);
         root->addWidget(stop_);
+        if (manual_) { begin_->hide(); stop_->hide(); }
         close_=new QPushButton("Закрыть");
         close_->setObjectName("pub_lab_close");
         root->addWidget(close_);
@@ -119,7 +144,10 @@ public:
             connect(option,&QCheckBox::toggled,this,[this]{invalidate();});
         connect(timing_,&QDoubleSpinBox::valueChanged,this,[this]{invalidate();});
         connect(check_,&QPushButton::clicked,this,[this]{review();});
-        connect(approve_,&QPushButton::clicked,this,[this]{approve();});
+        connect(approve_,&QPushButton::clicked,this,[this]{
+            if (manual_) exportReview();
+            else approve();
+        });
         connect(begin_,&QPushButton::clicked,this,[this]{acknowledge(false);});
         connect(stop_,&QPushButton::clicked,this,[this]{cancel();});
         connect(&process_,&QProcess::started,this,[this]{
@@ -204,6 +232,7 @@ private:
         if (started_) return;
         reviewed_=QJsonObject{};
         request_=QJsonObject{};
+        status_->setProperty("exported",false);
         summary_->clear();
         approve_->setEnabled(false);
         check_->setEnabled(!selection().isEmpty());
@@ -253,6 +282,33 @@ private:
         const bool ready=reviewed_["ready"].toBool();
         approve_->setEnabled(ready);
         status_->setText(ready?"План проверен":"План заблокирован");
+    }
+    void exportReview() {
+        if (!manual_ || !approve_->isEnabled() || !reviewed_["ready"].toBool()) return;
+        const auto path=exportPath_->text().trimmed();
+        if (!QFileInfo(path).isAbsolute() || QFileInfo(path).suffix()!="zip") {
+            status_->setText("Выберите абсолютный путь к новому ZIP.");
+            return;
+        }
+        auto request=request_;
+        request["expected"]=reviewed_["fingerprint"];
+        request["now"]=QDateTime::currentDateTime().toString("yyyy-MM-dd'T'HH:mm:ss");
+        request["destination"]=path;
+        request["consent"]="EXPORT_FOR_MANUAL_PUBLICATION_ONLY";
+        const auto result=query(program_,args("--workspace-export"),request,60000);
+        const auto count=reviewed_["summary"].toObject()["items"].toArray().size();
+        if (result["status"]!="MANUAL_PUBLICATION_EXPORTED"
+            || result["fingerprint"]!=request["expected"]
+            || result["documents"].toInteger(-1)!=count
+            || result["remote_requests"]!=QJsonValue(0)
+            || result["production_authority"]!=QJsonValue(false)) {
+            invalidate();
+            status_->setText("Экспорт не подтверждён: проверьте актуальность плана, свободный путь "
+                "и поддержку атомарного создания файла на этом диске.");
+            return;
+        }
+        status_->setProperty("exported",true);
+        status_->setText(QString("Сохранён архив: %1 документов. Ничего не опубликовано.").arg(count));
     }
     void approve() {
         if (started_ || !approve_->isEnabled() || !reviewed_["ready"].toBool()) return;
@@ -351,10 +407,12 @@ private:
     QPushButton *check_=nullptr,*approve_=nullptr,*begin_=nullptr,*stop_=nullptr,*close_=nullptr;
     QPlainTextEdit *summary_=nullptr;
     QLabel *status_=nullptr;
+    QLineEdit *exportPath_=nullptr;
     QJsonObject request_,reviewed_,terminal_;
     QProcess process_;
     QByteArray buffer_;
     qsizetype total_=0;
+    bool manual_=false;
     bool started_=false,running_=false,pending_=false,admitted_=false,stopped_=false,
         faulted_=false,confirmed_=false;
 };
@@ -388,4 +446,35 @@ bool Window::openPublicationLab(qint64 account,qint64 project,qint64 source,cons
     collectionActive_=false;
     collectionUncertain_=dialog.uncertain();
     return dialog.started();
+}
+
+
+void Window::configureWorkspacePublication() {
+#ifdef Q_OS_WIN
+    const auto name=QStringLiteral("fuul_publication_lab.exe");
+#else
+    const auto name=QStringLiteral("fuul_publication_lab");
+#endif
+    const QFileInfo file(QDir(QCoreApplication::applicationDirPath()).filePath(name));
+    if (workspaceRegistry_ && managedProfile_ && file.isFile() && !file.isSymLink())
+        workspacePublication_=file.canonicalFilePath();
+}
+
+bool Window::openWorkspacePublication(qint64 account,qint64 project,qint64 source,
+                                     const QJsonArray &indexes,QWidget *parent) {
+    if (!workspacePublicationMode() || !collectionIdle() || !loaded() || fixtureMode_
+        || account<=0 || project<=0 || source<=0) return false;
+    const auto owners=accounts_->selectionModel()->selectedRows(0);
+    if (owners.size()!=1 || owners.front().data(Qt::UserRole).toLongLong()!=account) return false;
+    const QDir root=QFileInfo(backend_.arguments().front()).dir();
+    if (!marker(root,".fuul-test-profile","disposable\n")
+        || !marker(root,".fuul-workspace-ready","FUUL local workspace v1\n")) return false;
+    const QStringList scope{root.absolutePath(),QString::number(account),QString::number(project)};
+    LabDialog dialog(workspacePublication_,scope,account,project,source,indexes,parent,true);
+    collectionActive_=true;
+    collectionJob_=&dialog;
+    dialog.exec();
+    collectionJob_.clear();
+    collectionActive_=false;
+    return true;
 }

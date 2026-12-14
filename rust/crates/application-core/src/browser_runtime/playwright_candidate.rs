@@ -13,7 +13,7 @@ use self::process::PipeProcess;
 use super::profile::Profile;
 use fuul_storage_core::project_store::{fixture_write::FixtureWriteSession, ProjectStore};
 use serde_json::{json, Value};
-use std::path::Path;
+use std::{path::Path, time::Duration};
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -35,7 +35,12 @@ impl CandidateWorker {
     }
 
     fn from_process(process: PipeProcess, origin: &str) -> Result<Self> {
-        if process.read()? != json!({"protocol":1,"ready":true}) {
+        // Startup can include first-use Chromium and endpoint security scans;
+        // keep individual operation deadlines unchanged.
+        let ready = process
+            .read_for(Duration::from_secs(60))
+            .map_err(|error| format!("browser worker startup: {error}"))?;
+        if ready != json!({"protocol":1,"ready":true}) {
             return Err("browser worker handshake mismatch".into());
         }
         Ok(Self {

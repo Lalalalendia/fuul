@@ -1,5 +1,6 @@
 """Real native Qt -> controlled Rust collector -> browser -> SQLite acceptance."""
 import argparse
+import json
 from contextlib import closing
 import os
 from pathlib import Path
@@ -34,6 +35,16 @@ def exercise(args, root, origin):
     env = {**os.environ, "FULL_CYCLE_DATA_DIR": str(root)}
     if os.name != "nt":
         env["QT_QPA_PLATFORM"] = "offscreen"
+    if args.verify_worker_startup:
+        # Distinguish a signed driver launch failure from Qt/collector IPC.
+        # This is only a disposable loopback browser with no user credentials.
+        startup = subprocess.run([str(args.worker), "worker", origin], input=b"",
+                                 env=env, capture_output=True, timeout=90)
+        assert startup.returncode == 0, (startup.returncode, startup.stdout[-4000:],
+                                         startup.stderr[-8000:])
+        assert [json.loads(line) for line in startup.stdout.splitlines()] == [
+            {"protocol": 1, "ready": True}]
+        print("PASS signed standalone browser startup and EOF shutdown", flush=True)
     command = [str(args.gui), "--backend", str(args.desktop_bridge), "--database", str(db),
                "--collection-executor", str(args.collector), "--collection-worker", str(args.worker),
                "--collection-origin", origin, "--collection-test", str(args.output)]
@@ -57,11 +68,14 @@ def exercise(args, root, origin):
 
 def main():
     parser = argparse.ArgumentParser()
-    for arg in ("gui", "collector", "desktop-bridge", "worker", "output"):
+    paths = ("gui", "collector", "desktop-bridge", "worker", "output")
+    for arg in paths:
         parser.add_argument("--" + arg, required=True, type=Path)
+    parser.add_argument("--verify-worker-startup", action="store_true")
     args = parser.parse_args()
-    for name, path in vars(args).items():
-        setattr(args, name, path.resolve())
+    for name in paths:
+        attr = name.replace("-", "_")
+        setattr(args, attr, getattr(args, attr).resolve())
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="fuul-native-collection-gui-") as directory:
         root = Path(directory).resolve()
