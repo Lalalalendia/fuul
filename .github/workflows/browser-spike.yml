@@ -171,7 +171,7 @@ jobs:
           suffix=""
           gui="../../../desktop-build/fuul-desktop"
           if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; gui="../../../desktop-build/Release/fuul-desktop.exe"; fi
-          python qt_collection_probe.py --gui "$gui" --collector "../../../rust/target/debug/fuul_collect_source$suffix" --desktop-bridge "../../../rust/target/debug/desktop_read_bridge$suffix" --worker "target/debug/fuul-browser-spike$suffix" --output evidence/collection-gui 2>&1 | tee evidence/collection-gui.txt
+          python qt_collection_probe.py --gui "$gui" --collector "../../../rust/target/debug/fuul_collect_source$suffix" --desktop-bridge "../../../rust/target/debug/desktop_read_bridge$suffix" --worker "target/debug/fuul-browser-spike$suffix" --output evidence/collection-gui --verify-worker-startup 2>&1 | tee evidence/collection-gui.txt
           grep -F 'PASS real Qt collection and SQLite readback' evidence/collection-gui.txt
       - name: Compare reader cleanup against the frozen Python parser
         if: always() && steps.core_build.outcome == 'success'

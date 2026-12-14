@@ -24,6 +24,52 @@ class SlowFixture(Fixture):
         super().do_GET()
 
 
+def worker_startup(worker, origin, env, output):
+    """Distinguish process exit from inherited stdout/stderr pipe lifetime.
+
+    Both EOF and an explicit close must succeed using the actual selected
+    worker. Do not retry, fall back to another executable, or relax the gate.
+    Use files for output so a descendant retaining a pipe cannot make Python's
+    communicate() wait after the worker itself has exited.
+    """
+    deadline = time.monotonic() + 90
+    ready = {"protocol": 1, "ready": True}
+    close = {"protocol": 1, "id": 1, "op": "close"}
+    cases = (
+        ("eof", b"", [ready], "stdin_eof"),
+        ("close", (json.dumps(close) + "\n").encode(),
+         [ready, {"id": 1, "result": {"closed": True}}], "close_requested"),
+    )
+    for mode, payload, expected, boundary in cases:
+        out = output / f"worker-{mode}-stdout.jsonl"
+        err = output / f"worker-{mode}-stderr.txt"
+        # Keep the actual stdin pipe for both cases; only output is redirected.
+        with out.open("wb") as stdout, err.open("wb") as stderr:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("standalone worker startup budget exhausted")
+            try:
+                result = subprocess.run([str(worker), "worker", origin], input=payload,
+                                        env=env, stdout=stdout, stderr=stderr,
+                                        timeout=remaining)
+            except subprocess.TimeoutExpired:
+                print(f"FAIL worker {mode}: owned worker exit not confirmed", flush=True)
+                stdout.flush()
+                stderr.flush()
+                print(out.read_text(encoding="utf-8", errors="replace")[-4000:], flush=True)
+                print(err.read_text(encoding="utf-8", errors="replace")[-8000:], flush=True)
+                raise
+        diagnostics = err.read_text(encoding="utf-8", errors="replace")
+        print(f"Worker {mode} exit={result.returncode}:\n{diagnostics[-8000:]}", flush=True)
+        assert result.returncode == 0, (mode, result.returncode, diagnostics[-8000:])
+        assert [json.loads(line) for line in out.read_bytes().splitlines()] == expected
+        for phase in ("driver_ready", "context_ready", "page_ready", boundary,
+                      "context_closed", "protocol_finished"):
+            assert f"FUUL_WORKER_PHASE {phase}" in diagnostics, (mode, phase)
+    print("PASS signed standalone browser startup and EOF shutdown", flush=True)
+    print("PASS standalone worker explicit close and owned process exit", flush=True)
+
+
 def exercise(args, root, origin):
     db = root / "projects.sqlite3"
     ids = make_database(root, db, origin)
@@ -36,15 +82,7 @@ def exercise(args, root, origin):
     if os.name != "nt":
         env["QT_QPA_PLATFORM"] = "offscreen"
     if args.verify_worker_startup:
-        # Distinguish a signed driver launch failure from Qt/collector IPC.
-        # This is only a disposable loopback browser with no user credentials.
-        startup = subprocess.run([str(args.worker), "worker", origin], input=b"",
-                                 env=env, capture_output=True, timeout=90)
-        assert startup.returncode == 0, (startup.returncode, startup.stdout[-4000:],
-                                         startup.stderr[-8000:])
-        assert [json.loads(line) for line in startup.stdout.splitlines()] == [
-            {"protocol": 1, "ready": True}]
-        print("PASS signed standalone browser startup and EOF shutdown", flush=True)
+        worker_startup(args.worker, origin, env, args.output)
     command = [str(args.gui), "--backend", str(args.desktop_bridge), "--database", str(db),
                "--collection-executor", str(args.collector), "--collection-worker", str(args.worker),
                "--collection-origin", origin, "--collection-test", str(args.output)]

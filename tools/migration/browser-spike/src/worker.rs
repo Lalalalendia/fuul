@@ -197,7 +197,10 @@ async fn serve(page: &Page, origin: &str) -> Result<Option<u64>> {
     loop {
         let mut line = Vec::new();
         let n = (&mut input).take(MAX_LINE + 1).read_until(b'\n', &mut line)?;
-        if n == 0 { return Ok(None); }
+        if n == 0 {
+            eprintln!("FUUL_WORKER_PHASE stdin_eof");
+            return Ok(None);
+        }
         if n as u64 > MAX_LINE || line.last() != Some(&b'\n') {
             return Err("invalid worker request framing".into());
         }
@@ -207,7 +210,10 @@ async fn serve(page: &Page, origin: &str) -> Result<Option<u64>> {
             return Err("invalid protocol or repeated request id".into());
         }
         last_id = id;
-        if request["op"] == "close" { return Ok(Some(id)); }
+        if request["op"] == "close" {
+            eprintln!("FUUL_WORKER_PHASE close_requested");
+            return Ok(Some(id));
+        }
         let result = timeout(Duration::from_secs(8), session.action(&request)).await;
         match result {
             Ok(Ok(value)) => reply(&mut output, &json!({"id":id,"result":value}))?,
@@ -246,18 +252,34 @@ pub(super) async fn run_existing_fixture(origin: &str, profile: &Path) -> Result
 }
 
 async fn run_profile(origin: &str, profile: &Path) -> Result<()> {
-    let pw = Playwright::launch().await?;
+    // Diagnostic phases go to stderr, never into the JSON protocol.
+    // The total startup budget matches the client's 60-second handshake.
+    eprintln!("FUUL_WORKER_PHASE driver_start");
+    let pw = timeout(Duration::from_secs(25), Playwright::launch()).await
+        .map_err(|_| "Playwright driver startup timed out")??;
+    eprintln!("FUUL_WORKER_PHASE driver_ready");
     let path = profile.to_str().ok_or("non-UTF-8 profile")?;
     let options = BrowserContextOptions::builder()
         .channel("chrome".to_owned()).headless(true).chromium_sandbox(true).build();
-    let context = pw.chromium().launch_persistent_context_with_options(path, options).await?;
+    eprintln!("FUUL_WORKER_PHASE context_start");
+    let context = timeout(
+        Duration::from_secs(25),
+        pw.chromium().launch_persistent_context_with_options(path, options),
+    ).await.map_err(|_| "Chrome persistent context startup timed out")??;
+    eprintln!("FUUL_WORKER_PHASE context_ready");
     let result = async {
-        let page = context.new_page().await?;
+        let page = timeout(Duration::from_secs(10), context.new_page()).await
+            .map_err(|_| "Chrome page startup timed out")??;
+        eprintln!("FUUL_WORKER_PHASE page_ready");
         serve(&page, origin).await
     }.await;
-    timeout(Duration::from_secs(15), context.close()).await??;
+    eprintln!("FUUL_WORKER_PHASE context_close");
+    timeout(Duration::from_secs(15), context.close()).await
+        .map_err(|_| "Chrome context shutdown timed out")??;
+    eprintln!("FUUL_WORKER_PHASE context_closed");
     if let Some(id) = result? {
         reply(&mut io::stdout().lock(), &json!({"id":id,"result":{"closed":true}}))?;
     }
+    eprintln!("FUUL_WORKER_PHASE protocol_finished");
     Ok(())
 }
