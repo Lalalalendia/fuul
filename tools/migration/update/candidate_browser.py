@@ -109,7 +109,31 @@ def collect_browser(bundle, platform):
     print("PASS copied pinned native browser worker and driver")
 
 
+def native_browser_environment(base, platform, inherited):
+    """Use native OS identity for Chrome, not a synthetic Windows login home.
+
+    Only the loopback collection fixture receives this environment. The
+    database is explicitly disposable, the browser worker supplies a newly
+    created user-data-dir, and the signed driver and browser cache remain
+    separately selected below. The other signed GUI tests keep their fake
+    home. Never alter the user's system environment or load a real profile.
+    """
+    selected = dict(base)
+    if platform == "windows-x64":
+        for name in ("HOME", "USERPROFILE"):
+            if name in inherited:
+                selected[name] = inherited[name]
+            else:
+                selected.pop(name, None)
+        # Local fixture only; log the browser launch failure if it persists.
+        selected["DEBUG"] = "pw:browser"
+        print("Signed Windows browser: inherited OS home identity, "
+              "disposable database and Chrome profile retained", flush=True)
+    return selected
+
+
 def exercise_browser(stage, platform, gui, bridge, collector, root, env):
+    env = native_browser_environment(env, platform, os.environ)
     worker = stage / "browser" / worker_name(platform)
     driver = stage / "browser/driver"
     cache = root / "chromium"

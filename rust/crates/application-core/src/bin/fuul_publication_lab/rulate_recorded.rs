@@ -118,6 +118,24 @@ impl Page {
         Ok(Value::Null)
     }
 
+    fn evaluate(&mut self, script: &str, argument: Value, in_frame: bool) -> PageResult {
+        if in_frame {
+            self.pending = argument;
+            Ok(json!(true))
+        } else if script.contains("tocComplete") && script.contains("chapter_row") {
+            self.snapshot()
+        } else if script.contains("title.value.trim()") {
+            self.rows
+                .get(&self.current)
+                .cloned()
+                .ok_or_else(|| "missing recorded metadata".into())
+        } else if script.contains("el.value = 'a'") {
+            Ok(json!(true))
+        } else {
+            Err("unknown recorded evaluation".into())
+        }
+    }
+
     fn created(&mut self) -> PageResult {
         if !self.imported || self.draft["title"].as_str().is_none_or(str::is_empty) {
             return Err("recorded create has no confirmed form".into());
@@ -169,23 +187,7 @@ impl RulatePage for Page {
                 script,
                 argument,
                 frame,
-            } => {
-                if frame.is_some() {
-                    self.pending = argument;
-                    Ok(json!(true))
-                } else if script.contains("tocComplete") && script.contains("chapter_row") {
-                    self.snapshot()
-                } else if script.contains("title.value.trim()") {
-                    self.rows
-                        .get(&self.current)
-                        .cloned()
-                        .ok_or_else(|| "missing recorded metadata".into())
-                } else if script.contains("el.value = 'a'") {
-                    Ok(json!(true))
-                } else {
-                    Err("unknown recorded evaluation".into())
-                }
-            }
+            } => self.evaluate(script, argument, frame.is_some()),
             Command::WaitFor { argument, .. } => {
                 Ok(json!(self.bodies.get(&self.current) == Some(&argument)))
             }
@@ -228,10 +230,18 @@ pub(super) fn run(
             delay_seconds: request.delay_seconds,
             spread_seconds: 0.0,
         };
-        publish_batch(store, plan, policy, &mut page, &mut clock, now, |done, _| {
-            progress.push(done);
-            Ok(())
-        })?
+        publish_batch(
+            store,
+            plan,
+            policy,
+            &mut page,
+            &mut clock,
+            now,
+            |done, _| {
+                progress.push(done);
+                Ok(())
+            },
+        )?
     };
     result["fixture_progress"] = json!(progress);
     result["fixture_toc_reads"] = json!(page.toc_reads);
