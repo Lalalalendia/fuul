@@ -66,7 +66,11 @@ impl Scope {
         }
         let root = directory(root)?;
         let install = directory(&root.join("install"))?;
-        let data_name = if managed { "fuul-native-profile" } else { "data" };
+        let data_name = if managed {
+            "fuul-native-profile"
+        } else {
+            "data"
+        };
         let data = directory(&root.join(data_name))?;
         if install.parent() != Some(root.as_path())
             || data.parent() != Some(root.as_path())

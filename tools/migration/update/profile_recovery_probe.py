@@ -88,9 +88,21 @@ def sidecar_refusal(launcher, root, data):
 def scenario(launcher, root, operation):
     install, data, names = seed(root)
     old = rows(data)
+    # A fully closed WAL-mode database is not a DELETE-mode database.
+    # A read-only backup handle may leave new empty WAL/SHM behind even
+    # without any user mutation. Offline checkpoint must not do that.
+    with closing(sqlite3.connect(data / DATABASES[0])) as db:
+        assert db.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+    paths = [data / rel for rel in DATABASES]
+    before = {path: record(path) for path in paths}
+    assert not any(Path(str(path) + suffix).exists() for path in paths
+                   for suffix in ("-wal", "-shm", "-journal"))
     saved_files = metadata_hashes(data, names)
     retained_install = record(install / "current/fuul.bin")
     receipt = run(launcher, root, "checkpoint")
+    assert before == {path: record(path) for path in paths}
+    assert not any(Path(str(path) + suffix).exists() for path in paths
+                   for suffix in ("-wal", "-shm", "-journal"))
     assert receipt["outcome"] == "verified_closed_profile_checkpoint"
     assert receipt["metadata"]["metadata_files"] == len(names)
     assert receipt["metadata"]["checkpoint_complete"] is True

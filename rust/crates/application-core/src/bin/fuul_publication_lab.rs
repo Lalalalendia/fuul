@@ -89,7 +89,9 @@ fn scope(args: &Args, request: &Request) -> Result<()> {
                 args.project,
             )?;
             if row.posts.iter().all(|id| {
-                catalog.iter().any(|entry| entry["id"] == *id && entry["account_id"] == row.account)
+                catalog
+                    .iter()
+                    .any(|entry| entry["id"] == *id && entry["account_id"] == row.account)
             }) {
                 Ok(())
             } else {

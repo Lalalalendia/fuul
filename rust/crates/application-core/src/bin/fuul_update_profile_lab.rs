@@ -13,7 +13,7 @@ mod scope;
 
 use scope::Scope;
 
-fn backup(scope: &Scope) -> Result<Value> {
+fn backup(scope: &Scope, closed: bool) -> Result<Value> {
     scope.validate_backup_paths()?;
     let databases = snapshot::discover_databases(&scope.data)?;
     if !databases.iter().any(|(name, _)| name == "projects.sqlite3") {
@@ -23,13 +23,25 @@ fn backup(scope: &Scope) -> Result<Value> {
     let target = scope.data.join("db_backups/db_m10_writable_twin.zip");
     let stage = scope.install.join(".fuul-profile-backup-stage");
     let time = chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now()).to_rfc3339();
-    let report = archive::create_backup(&scope.data, &stage, &target, "startup", &time, &time)?;
-    if report["manifest"]["database_count"].as_u64() != Some(databases.len() as u64)
-        || !report["cleanup_warning"].is_null()
-        || archive::verify_archive(&target)? != report["manifest"]
+    let create = if closed {
+        archive::create_closed_backup
+    } else {
+        archive::create_backup
+    };
+    let report = create(&scope.data, &stage, &target, "startup", &time, &time)?;
+    if report["manifest"]["database_count"].as_u64() != Some(databases.len() as u64) {
+        return Err("HOLD: writable twin database count differs".into());
+    }
+    if !report["cleanup_warning"].is_null() {
+        return Err("HOLD: writable twin backup cleanup failed".into());
+    }
+    if archive::verify_archive(&target)? != report["manifest"] {
+        return Err("HOLD: writable twin backup readback differs".into());
+    }
+    if report["manifest"]["source_signature"] != signature
         || archive::source_signature(&scope.data)? != signature
     {
-        return Err("HOLD: writable twin backup verification failed".into());
+        return Err("HOLD: writable twin source signature changed".into());
     }
     Ok(json!({
         "outcome": "verified_database_backup",
@@ -50,36 +62,42 @@ fn hold() -> Result<()> {
     Ok(())
 }
 
+fn managed_mode(mode: &str, op: &str) -> Result<bool> {
+    match mode {
+        "--disposable-profile-twin" => Ok(false),
+        "--managed-profile-twin" if matches!(op, "hold" | "checkpoint") => Ok(true),
+        "--managed-profile-twin" => {
+            Err("managed twin permits only offline hold and checkpoint".into())
+        }
+        _ => Err("unsupported profile twin mode".into()),
+    }
+}
+
+fn dispatch(scope: &Scope, op: &str) -> Result<Value> {
+    match op {
+        "backup" => backup(scope, false),
+        "checkpoint" => recovery::checkpoint(scope, |scope| backup(scope, true)),
+        "restore-db" => recovery::restore(scope, recovery::Fault::None),
+        "restore-db-fail" => recovery::restore(scope, recovery::Fault::Error),
+        "restore-db-interrupt" => recovery::restore(scope, recovery::Fault::Exit),
+        "recover-db" => recovery::recover(scope),
+        "restore-files-preview" => metadata::restore_preview(scope),
+        _ => Err("unsupported writable twin operation".into()),
+    }
+}
+
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if args.len() != 3 {
         return Err("expected explicit twin mode, absolute ROOT and OPERATION".into());
     }
-    let managed = match args[0].to_str() {
-        Some("--managed-profile-twin") => true,
-        Some("--disposable-profile-twin") => false,
-        _ => return Err("unsupported profile twin mode".into()),
-    };
-    if managed && !matches!(args[2].to_str(), Some("hold" | "checkpoint")) {
-        return Err("managed twin permits only offline hold and checkpoint".into());
+    let op = args[2].to_str().ok_or("invalid writable twin operation")?;
+    let mode = args[0].to_str().ok_or("unsupported profile twin mode")?;
+    let scope = Scope::open(Path::new(&args[1]), managed_mode(mode, op)?)?;
+    if op == "hold" {
+        return hold();
     }
-    let scope = Scope::open(Path::new(&args[1]), managed)?;
-    match args[2].to_str() {
-        Some("hold") => hold(),
-        Some(op) => {
-            let receipt = match op {
-                "backup" => backup(&scope)?,
-                "checkpoint" => recovery::checkpoint(&scope, backup)?,
-                "restore-db" => recovery::restore(&scope, recovery::Fault::None)?,
-                "restore-db-fail" => recovery::restore(&scope, recovery::Fault::Error)?,
-                "restore-db-interrupt" => recovery::restore(&scope, recovery::Fault::Exit)?,
-                "recover-db" => recovery::recover(&scope)?,
-                "restore-files-preview" => metadata::restore_preview(&scope)?,
-                _ => return Err("unsupported writable twin operation".into()),
-            };
-            println!("{}", serde_json::to_string(&receipt)?);
-            Ok(())
-        }
-        None => Err("invalid writable twin operation".into()),
-    }
+    let receipt = dispatch(&scope, op)?;
+    println!("{}", serde_json::to_string(&receipt)?);
+    Ok(())
 }

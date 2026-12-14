@@ -137,6 +137,25 @@ pub(crate) fn copy_pages(src: &Connection, dst: &mut Connection) -> Result<()> {
 
 fn snapshot_one(source: &Path, target: &Path) -> Result<()> {
     let src = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    snapshot_connection(src, target)
+}
+
+// A closed WAL-mode source needs a query-only read-write connection so
+// SQLite removes its own transient WAL/SHM on last close. This is safe only
+// when the caller owns the entire offline profile, not for online backups.
+fn snapshot_closed_one(source: &Path, target: &Path) -> Result<()> {
+    no_sidecars(source)?;
+    let before = sha256_file(source)?;
+    let src = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    let result = snapshot_connection(src, target);
+    no_sidecars(source)?;
+    if sha256_file(source)? != before {
+        return Err("HOLD: offline snapshot changed source database bytes".into());
+    }
+    result
+}
+
+fn snapshot_connection(src: Connection, target: &Path) -> Result<()> {
     src.busy_timeout(Duration::from_secs(2))?;
     src.pragma_update(None, "query_only", true)?;
     // Reserve the new filename before SQLite opens it; never replace a file.
@@ -171,6 +190,18 @@ fn snapshot_one(source: &Path, target: &Path) -> Result<()> {
 /// Ordinary errors remove the stage; process-kill cleanup and durable ZIP
 /// publication are separate work. The caller must not consume incomplete stages.
 pub fn stage_databases(data_dir: &Path, stage: &Path) -> Result<Value> {
+    stage_with(data_dir, stage, snapshot_one)
+}
+
+pub(crate) fn stage_closed_databases(data_dir: &Path, stage: &Path) -> Result<Value> {
+    stage_with(data_dir, stage, snapshot_closed_one)
+}
+
+fn stage_with(
+    data_dir: &Path,
+    stage: &Path,
+    snapshot: impl Fn(&Path, &Path) -> Result<()>,
+) -> Result<Value> {
     let databases = discover_databases(data_dir)?;
     if stage.exists() {
         return Err("snapshot stage already exists".into());
@@ -193,7 +224,7 @@ pub fn stage_databases(data_dir: &Path, stage: &Path) -> Result<Value> {
         for (rel, source) in databases {
             let target = stage.join("files").join(&rel);
             fs::create_dir_all(target.parent().ok_or("invalid snapshot target")?)?;
-            snapshot_one(&source, &target)?;
+            snapshot(&source, &target)?;
             let size = fs::metadata(&target)?.len();
             total = total.checked_add(size).ok_or("snapshot size overflow")?;
             entries.push(

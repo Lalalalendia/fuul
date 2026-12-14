@@ -111,7 +111,15 @@ def main():
         assert "pending profile recovery" in run(command + ["checkpoint"], ok=False)
         journal.unlink()
         assert not target.exists()
+        with closing(sqlite3.connect(database)) as conn:
+            assert conn.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+        before = hashlib.sha256(database.read_bytes()).hexdigest()
+        assert not any(Path(str(database) + suffix).exists()
+                       for suffix in ("-wal", "-shm", "-journal"))
         result = run(command + ["checkpoint"])
+        assert hashlib.sha256(database.read_bytes()).hexdigest() == before
+        assert not any(Path(str(database) + suffix).exists()
+                       for suffix in ("-wal", "-shm", "-journal"))
         assert result["outcome"] == "verified_closed_profile_checkpoint"
         assert result["production_authority"] is False
         assert result["metadata"]["checkpoint_complete"] is True
