@@ -106,3 +106,45 @@ fn known_remote_is_reused_and_stale_plan_is_rejected() {
     assert_eq!(second.gaps[0]["chapter_index"], 1);
     assert!(store.begin_publication(&second, false).is_err());
 }
+
+#[test]
+fn explicit_recovery_retains_only_the_unique_id_and_never_marks_published() {
+    use super::recovery::RecoverySelection;
+    let mut store = fixture();
+    store.conn.execute_batch(
+        "CREATE TABLE rulate_chapters(project_id INTEGER,rulate_chapter_id INTEGER,
+         chapter_number INTEGER,chapter_title TEXT);
+         INSERT INTO rulate_chapters VALUES(2,45,1,'Глава 1');
+         INSERT INTO rulate_chapters VALUES(2,46,2,'Глава 2');",
+    ).unwrap();
+    let first = plan(&store, 1);
+    store.begin_publication(&first, false).unwrap();
+    store.start_remote_create(&first.target, &first.items[0]).unwrap();
+    let selection = RecoverySelection {
+        source: 3, index: 1, remote: 45, paid: false, delayed: false,
+    };
+    assert!(store.prepare_uncertain_recovery(2, 99, selection).is_err());
+    assert!(store.prepare_uncertain_recovery(2, 1, RecoverySelection {
+        remote: 46, ..selection
+    }).is_err());
+    let recovery = store.prepare_uncertain_recovery(2, 1, selection).unwrap();
+    store.conn.execute(
+        "INSERT INTO source_rulate_links VALUES(2,3,2,45)", [],
+    ).unwrap();
+    assert!(store.attach_uncertain_receipt(&recovery, 45).is_err());
+    store.conn.execute("DELETE FROM source_rulate_links", []).unwrap();
+    store.conn.execute(
+        "UPDATE source_chapters SET translated_text='changed' WHERE chapter_index=1", [],
+    ).unwrap();
+    assert!(store.attach_uncertain_receipt(&recovery, 45).is_err());
+    store.conn.execute(
+        "UPDATE source_chapters SET translated_text='Текст' WHERE chapter_index=1", [],
+    ).unwrap();
+    store.attach_uncertain_receipt(&recovery, 45).unwrap();
+    let row = store.get_chapter(3, 1).unwrap();
+    assert_eq!(row["publish_status"], "stopped");
+    assert_eq!(row["rulate_chapter_id"], 45);
+    assert_eq!(row["translated_text"], "Текст");
+    assert!(store.attach_uncertain_receipt(&recovery, 45).is_err());
+    assert_eq!(plan(&store, 1).items[0].remote_id, 45);
+}

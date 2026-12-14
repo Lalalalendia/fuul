@@ -3,6 +3,7 @@ use super::{
     browser::RulatePage,
     runner::{publish, PublishClock, PublishPolicy},
     sync::read_toc,
+    upload,
 };
 use fuul_storage_core::{
     project_store::{publishing::PublicationPlan, ProjectStore},
@@ -11,7 +12,7 @@ use fuul_storage_core::{
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
-fn verify_toc(store: &ProjectStore, plan: &PublicationPlan, toc: &Value) -> Result<()> {
+pub(super) fn verify_toc(store: &ProjectStore, plan: &PublicationPlan, toc: &Value) -> Result<()> {
     let rows = toc["chapters"].as_array().ok_or("missing remote TOC")?;
     let count = store.get_project(plan.target.project)?["rulate_chapter_count"].as_u64();
     let local = store.published_toc(plan.target.project)?;
@@ -86,8 +87,15 @@ pub fn publish_batch(
             gaps: plan.gaps.clone(),
         };
         let scope = store.sync_scope(one.target.project, one.target.account)?;
-        let preflight =
-            read_toc(page, clock, &scope, now).and_then(|toc| verify_toc(store, &one, &toc));
+        let preflight = read_toc(page, clock, &scope, now)
+            .and_then(|toc| verify_toc(store, &one, &toc))
+            .and_then(|()| {
+                let item = &one.items[0];
+                if item.remote_id > 0 {
+                    upload::guard_retained(page, &one.target, item.remote_id, &item.html)?;
+                }
+                Ok(())
+            });
         if let Err(error) = preflight {
             results.push(
                 json!({"status":"REVIEW_REQUIRED","chapter_index":one.items[0].index,

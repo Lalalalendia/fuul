@@ -194,6 +194,12 @@ def exercise_publication(program, root, env, target):
     sync_cancel({**sync_payload,"consent":"wrong"},False)
     sync_cancel({**sync_payload,"now":"invalid"},False)
     sync_cancel(sync_payload,False,owner+100000)
+    recovery = {"source":source,"index":1,"remote":999999,"paid":True,"delayed":False}
+    payload = {**sync_payload,"consent":"RECOVER_RULATE_ID_ONLY","recovery":recovery}
+    sync_cancel(payload,False)  # no uncertain receipt and no remote candidate
+    sync_cancel({**sync_payload,"recovery":recovery},False)
+    sync_cancel({**sync_payload,"consent":"RECOVER_RULATE_ID_ONLY"},False)
+    sync_cancel({**payload,"recovery":{**recovery,"source":source+100000}},False)
     assert snapshot(db) == after
     assert not (root/"fuul-native-rulate-profiles").exists()
     target_path = root / "refused.zip"

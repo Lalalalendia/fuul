@@ -152,6 +152,18 @@ public:
                     status_->setText("Сверка завершена. Проверьте план заново; при ошибке откройте журнал.");
                 }
             });
+            recoveryButton_=new QPushButton("Восстановить потерянный ID главы…");
+            recoveryButton_->setObjectName("rulate_recover_id");
+            recoveryButton_->setAutoDefault(false);
+            root->addWidget(recoveryButton_);
+            connect(recoveryButton_,&QPushButton::clicked,this,[this]{
+                if (indexes_.size()==1 && runRulateReceiptRecovery(liveProgram_,scope_,project_,source_,
+                    indexes_.at(0).toInteger(),paid_->isChecked(),delayed_->isChecked(),this)) {
+                    syncAttempted_=true;
+                    invalidate();
+                    status_->setText("Проверка восстановления завершена. Закройте окно и обновите план.");
+                }
+            });
             liveButton_=new QPushButton("Опубликовать / продолжить выбранные главы на Rulate…");
             liveButton_->setObjectName("rulate_live_approve");
             liveButton_->setAutoDefault(false);
@@ -244,6 +256,8 @@ private:
         for (auto *option:{paid_,delayed_,gaps_}) option->setEnabled(!boosty && !started_);
         timing_->setEnabled(!boosty && !started_);
         if (syncButton_) syncButton_->setEnabled(!boosty && !started_ && !liveProgram_.isEmpty());
+        if (recoveryButton_) recoveryButton_->setEnabled(!boosty && !started_ &&
+            !liveProgram_.isEmpty() && indexes_.size()==1);
         owner_->setEnabled(boosty && !started_);
         posts_->setEnabled(boosty && !started_);
         invalidate();
@@ -383,7 +397,7 @@ private:
         total_=items.size();
         started_=running_=true;
         for (auto *widget:QList<QWidget*>{site_,owner_,posts_,paid_,delayed_,gaps_,timing_,check_,
-                                        approve_,close_,liveButton_,boostyPlan_,exportPath_,syncButton_})
+                                        approve_,close_,liveButton_,boostyPlan_,exportPath_,syncButton_,recoveryButton_})
             if (widget) widget->setEnabled(false);
         begin_->setText("Подтвердить реальную публикацию");
         begin_->show();
@@ -511,7 +525,7 @@ private:
     QCheckBox *paid_=nullptr,*delayed_=nullptr,*gaps_=nullptr;
     QDoubleSpinBox *timing_=nullptr;
     QPushButton *check_=nullptr,*approve_=nullptr,*begin_=nullptr,*stop_=nullptr,*close_=nullptr;
-    QPushButton *liveButton_=nullptr,*boostyPlan_=nullptr,*syncButton_=nullptr;
+    QPushButton *liveButton_=nullptr,*boostyPlan_=nullptr,*syncButton_=nullptr,*recoveryButton_=nullptr;
     QPlainTextEdit *summary_=nullptr;
     QLabel *status_=nullptr;
     QLineEdit *exportPath_=nullptr;
