@@ -95,6 +95,7 @@ private:
     void updateCounters();
     void continueManagedDrain();
     void updateRegistryActions();
+    void configureWorkspaceTranslation();
     void registerAccount();
     void registerProject();
     void submitRegistry(QJsonObject request);

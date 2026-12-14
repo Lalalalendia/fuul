@@ -127,14 +127,7 @@ pub fn project_control(
         return Err("project account is no longer current".into());
     }
     let saved = match input["op"].as_str() {
-        Some("file_import") if source == 0 => writer
-            .import_local_file(
-                (account, id),
-                std::path::Path::new(input["path"].as_str().ok_or("missing source path")?),
-                input["pattern"].as_str().ok_or("missing chapter pattern")?,
-                input["fingerprint"].as_str().ok_or("missing source preview")?,
-            )
-            .is_ok(),
+        Some("file_import") if source == 0 => registry::import_file(writer, (account, id), input)?,
         Some("project_lifecycle") if source == 0 => writer
             .set_project_lifecycle(
                 account,

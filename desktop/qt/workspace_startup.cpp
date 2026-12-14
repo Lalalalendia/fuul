@@ -64,8 +64,9 @@ QString chooseSource() {
         "FUUL создаст отдельную локальную копию книг и настроек. "
         "Исходная папка останется без изменений. Старые бэкапы и история "
         "диагностики останутся в источнике.\n\n"
-        "Это предварительная версия: доступны локальные операции; "
-        "реальные сетевые задания и автообновление пока не подключены.\n\n"
+        "Это предварительная версия. Локальные операции выполняются в копии. "
+        "Перевод Gemini требует отдельного утверждения задания и разрешения отправки; "
+        "сетевой сбор, публикация и автообновление пока не подключены.\n\n"
         "Продолжить?",
         QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
     return answer == QMessageBox::Yes ? folder : QString();
@@ -123,6 +124,8 @@ int runWorkspace(const QString &testRoot) {
     window.setWindowTitle("FUUL — локальная копия (предварительная версия)");
     window.show();
     if (test) {
+        if (QFileInfo::exists(QDir(base).filePath("batch-test")))
+            return runBatchTest(window, QDir(base).filePath("evidence/batch"));
         if (fresh) return runReferenceTest(window, QDir(base).filePath("evidence/initial"));
         if (QFileInfo::exists(QDir(base).filePath("registry-test"))) return runWorkspaceRegistryTest(window);
         if (QFileInfo::exists(QDir(base).filePath("source-test"))) return runWorkspaceSourceTest(window, base, false);

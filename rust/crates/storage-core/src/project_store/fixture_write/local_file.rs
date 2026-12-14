@@ -63,8 +63,12 @@ impl FixtureWriteSession {
             "INSERT INTO project_sources(project_id,source_book_id,source_url,domain,
              external_book_id,toc_count,is_primary,auto_check) VALUES(?,?,?,'file',?,?,?,0)",
             params![
-                project, book, plan.url, plan.external,
-                i64::try_from(plan.chapters.len())?, i64::from(first)
+                project,
+                book,
+                plan.url,
+                plan.external,
+                i64::try_from(plan.chapters.len())?,
+                i64::from(first)
             ],
         )?;
         let source = tx.last_insert_rowid();
@@ -73,8 +77,14 @@ impl FixtureWriteSession {
                 "INSERT INTO source_chapters(project_source_id,chapter_index,chapter_title,
                  chapter_url,source_text,text_len,parse_status,parse_error)
                  VALUES(?,?,?,?,?,?,'saved','')",
-                params![source, chapter.index, chapter.title, chapter.url,
-                    chapter.text, i64::try_from(chapter.text.chars().count())?],
+                params![
+                    source,
+                    chapter.index,
+                    chapter.title,
+                    chapter.url,
+                    chapter.text,
+                    i64::try_from(chapter.text.chars().count())?
+                ],
             )?;
         }
         if first {

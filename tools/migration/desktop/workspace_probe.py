@@ -34,10 +34,11 @@ def hashes(root):
             for path in root.rglob("*") if path.is_file()}
 
 
-def stage(gui, bridge, program, env):
+def stage(gui, bridge, batch, program, env):
     program.mkdir()
     shutil.copy2(gui, program / ("fuul" + SUFFIX))
     shutil.copy2(bridge, program / ("desktop_read_bridge" + SUFFIX))
+    shutil.copy2(batch, program / ("fuul_translate_batch" + SUFFIX))
     if os.name == "nt":
         deploy = Path(env["QT_SDK"]) / "bin/windeployqt.exe"
         run([deploy, "--release", "--no-translations", program / "fuul.exe"], env, timeout=240)
@@ -48,8 +49,8 @@ def stage(gui, bridge, program, env):
         "Linux requires system Qt6 Widgets and the platform plugin.\n"
         "Close the old Python application before selecting its data directory.\n"
         "FUUL makes a separate local copy; it does not edit the original.\n"
-        "Only local operations are admitted. Real providers, collection, publication,\n"
-        "complete functional parity and automatic updates are not accepted yet.\n"
+        "Local operations and explicitly approved Gemini translation pilot in the copy.\n"
+        "Live network collection, publication, functional parity and updates remain open.\n"
         "Never delete SQLite WAL/SHM/journal files manually.\n",
         encoding="utf-8",
     )
@@ -209,8 +210,44 @@ def exercise_source_import(program, root, env, target, registered):
     print("PASS TXT/EPUB preview, confirmed local import, catalog and chapter readback, restart")
 
 
+
+def exercise_workspace_batch(program, root, env):
+    # Reuse the same Python-schema fixture and real live-batch UI oracle.
+    # The source contains only synthetic keys. Never permit the first send.
+    from check_db_translation import seed
+    from check_translation_events import rows
+    from qt_batch_probe import provider_fixture
+    import json
+
+    source = root / "fuul-native-source"
+    source.mkdir()
+    _, before, _ = seed(source)
+    (source / ".fuul-test-profile").unlink()  # synthetic source, never user data
+    keys, _, _, provider_before = provider_fixture(source)
+    source_before = hashes(source)
+    target = root / "fuul-native-workspace"
+    (root / "batch-test").touch()
+    result = run([program / ("fuul" + SUFFIX), "--workspace-reference-test", root],
+                 env, timeout=300)
+    receipt = root / "evidence/batch/result.txt"
+    assert "PASS native live batch approval and cancellation before send" in receipt.read_text(encoding="utf-8")
+    assert (target / ".fuul-workspace-ready").is_file()
+    raw = (target / ".fuul-translation-live-batch.json").read_bytes()
+    manifest = json.loads(raw)
+    assert manifest["consent"] == "SEND_SELECTED_BATCH_TO_GEMINI_ONCE"
+    assert [chapter["chapter_index"] for chapter in manifest["chapters"]] == [1, 2]
+    assert manifest["model_id"] == "gemini-2.5-flash" and manifest["workers"] == 2
+    assert rows(target) == before
+    assert [(target / "gemini" / name).read_bytes()
+            for name in ("settings.json", "rpd_ledger.sqlite3")] == provider_before
+    assert not list(target.glob(".fuul-live-*.json")) and not list(target.glob(".fuul-batch-*"))
+    assert not any(key.encode() in raw + result.stdout + result.stderr for key in keys)
+    assert hashes(source) == source_before
+    print("PASS ordinary workspace Gemini controls, explicit approval, zero sends, unchanged source")
+
+
 def main():
-    gui, bridge, evidence, output = (Path(arg).resolve() for arg in sys.argv[1:])
+    gui, bridge, batch, evidence, output = (Path(arg).resolve() for arg in sys.argv[1:])
     evidence.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(prefix="fuul-preview-") as directory:
         root = Path(directory).resolve()
@@ -221,9 +258,13 @@ def main():
         if os.name != "nt":
             env["QT_QPA_PLATFORM"] = "offscreen"
         program = root / "FUUL-preview"
-        stage(gui, bridge, program, env)
+        stage(gui, bridge, batch, program, env)
         exercise(program, root, env)
+        batch_root = root / "batch-preview"
+        batch_root.mkdir()
+        exercise_workspace_batch(program, batch_root, env)
         shutil.copytree(root / "evidence/initial", evidence / "initial")
+        shutil.copytree(batch_root / "evidence/batch", evidence / "batch")
         (evidence / "result.txt").write_text(
             "PASS local preview import, real Qt write, restart and unchanged original\n",
             encoding="utf-8",

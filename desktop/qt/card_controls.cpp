@@ -56,7 +56,7 @@ void ProjectCard::updateControls() {
     batchRecovery_->setEnabled(liveBatch && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
         && window->batchRecoveryAvailable(account_,project_,selectedSource()));
     batchRecovery_->setToolTip("Только локальные операции с сохранённым заданием; без запросов Gemini");
-    translate_->setToolTip(batch?(liveBatch?"Gemini: проверка и отдельное утверждение задания":
+    translate_->setToolTip(batch?(liveBatch?"Gemini: выбор модели, ключей, проверка и отдельное утверждение задания":
         (canBatch?"Записанный пакет; возобновление по журналу":"Выберите все главы подготовленного пакета")):(canTranslate?(window->liveTranslationPilot()?
         "Gemini: испытание одной главы с явным подтверждением":"Испытание одной главы на записанном ответе, без Gemini API"):
         "Рабочий перевод пока не допущен"));

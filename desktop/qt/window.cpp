@@ -1,6 +1,9 @@
 #include "window.h"
 #include "project_card.h"
 #include <QDate>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QSignalBlocker>
@@ -139,6 +142,9 @@ void Window::reply(const QJsonObject &message) {
     if (operation == "accounts") {
         fixtureWritable_ = (fixtureMode_ || managedProfile_) && value["fixture_writable"].toBool();
         ready_ = true;
+        // The managed bridge has verified the copy and released its startup
+        // writer before this reply. Resolve only the adjacent bundled worker.
+        if (workspaceRegistry_ && fixtureWritable_ && !batchMode()) configureWorkspaceTranslation();
         setAccounts(value);
     } else if (!value.isEmpty()) {
         setProjects(value);
@@ -294,4 +300,21 @@ bool Window::submitFixtureWrite(QJsonObject request,std::function<void(bool)> do
     sourceEditDone_ = std::move(done);
     send(request);
     return true;
+}
+
+
+void Window::configureWorkspaceTranslation() {
+    if (!workspaceRegistry_ || !managedProfile_ || !fixtureWritable_ || batchMode()) return;
+#ifdef Q_OS_WIN
+    const auto name=QStringLiteral("fuul_translate_batch.exe");
+#else
+    const auto name=QStringLiteral("fuul_translate_batch");
+#endif
+    const QDir application(QCoreApplication::applicationDirPath());
+    const QFileInfo program(application.filePath(name));
+    if (!program.isFile() || program.isSymLink() || program.canonicalFilePath().isEmpty()
+        || program.canonicalPath()!=application.canonicalPath()) return;
+    // Enabling the controls does not approve any external request. The
+    // existing batch review and first-send handshake remain mandatory.
+    configureBatch(program.canonicalFilePath(),true);
 }

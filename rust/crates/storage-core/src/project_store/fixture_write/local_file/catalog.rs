@@ -11,14 +11,19 @@ fn existing(conn: &Connection, plan: &Plan) -> Result<Option<i64>> {
     )?;
     let rows = statement
         .query_map(params![plan.url, plan.external], |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?,
-                r.get::<_, String>(2)?, r.get::<_, i64>(3)?))
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, i64>(3)?,
+            ))
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
     match rows.as_slice() {
         [] => Ok(None),
         [(book, url, external, count)]
-            if url == &plan.url && external == &plan.external
+            if url == &plan.url
+                && external == &plan.external
                 && *count == i64::try_from(plan.chapters.len())? =>
         {
             Ok(Some(*book))
@@ -32,13 +37,22 @@ fn verify_toc(conn: &Connection, book: i64, plan: &Plan) -> Result<()> {
         "SELECT chapter_index,chapter_title,chapter_url FROM book_toc_entries
          WHERE book_id=?1 AND source_url=?2 ORDER BY chapter_index",
     )?;
-    let rows = statement.query_map(params![book, plan.url], |r| {
-        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
-    })?.collect::<std::result::Result<Vec<_>, _>>()?;
-    if rows.len() != plan.chapters.len() || rows.iter().zip(&plan.chapters)
-        .any(|((index, title, url), chapter)| {
-            *index != chapter.index || title != &chapter.title || url != &chapter.url
-        })
+    let rows = statement
+        .query_map(params![book, plan.url], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    if rows.len() != plan.chapters.len()
+        || rows
+            .iter()
+            .zip(&plan.chapters)
+            .any(|((index, title, url), chapter)| {
+                *index != chapter.index || title != &chapter.title || url != &chapter.url
+            })
     {
         return Err("catalog table of contents differs; existing data preserved".into());
     }

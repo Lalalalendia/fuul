@@ -120,10 +120,11 @@ fn execute(
             view(loader, input)
         }
         "source_edit" | "translation_edit" => write_candidate::edit_chapter(writer, loader, input),
-        "project_lifecycle" | "chapter_link" | "chapter_unlink" | "glossary_edit" | "file_import" => {
-            write_candidate::project_control(writer, loader, input)
+        "project_lifecycle" | "chapter_link" | "chapter_unlink" | "glossary_edit"
+        | "file_import" => write_candidate::project_control(writer, loader, input),
+        "create_account" | "create_project" => {
+            write_candidate::create_registry(writer, loader, input)
         }
-        "create_account" | "create_project" => write_candidate::create_registry(writer, loader, input),
         "poll" if loader.poll() => view(loader, input),
         "poll" => Ok(Value::Null),
         _ => Err("unsupported desktop command".into()),

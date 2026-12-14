@@ -130,7 +130,7 @@ QByteArray showReview(const QString &program,const QStringList &scope,const QJso
     QByteArray approved;
     QDialog dialog(parent);
     dialog.setObjectName("batch_key_review");
-    dialog.setWindowTitle("Оценка пакетного перевода Gemini");
+    dialog.setWindowTitle("Перевод Gemini — модель, ключи и задание");
     dialog.resize(720,740);
     auto *layout=new QFormLayout(&dialog);
     auto *note=new QLabel("Только расчёт по локальной истории RPD. Один основной запрос на главу; "
@@ -313,7 +313,9 @@ bool Window::reviewBatchKeys(const QJsonArray &chapters,qint64 account,qint64 pr
     const auto ids=chapterIds(chapters);
     const auto review=query(batchExecutor_,args,QJsonDocument(ids));
     if (review["status"]!="LOCAL_KEY_REVIEW") {
-        QMessageBox::warning(parent,"Gemini","Не удалось прочитать локальные ключи и квоты.");
+        QMessageBox::warning(parent,"Gemini","Не удалось прочитать локальные ключи и квоты. "
+            "Нужны сохранённые настройки Gemini и существующий журнал RPD из старого профиля. "
+            "Запросы не отправлены.");
         return false;
     }
     const QFileInfo existing(QDir(scope.front()).filePath(".fuul-translation-live-batch.json"));

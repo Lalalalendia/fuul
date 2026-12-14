@@ -68,3 +68,18 @@ pub(crate) fn preview_file() -> fuul_storage_core::Result<()> {
     println!("{}", serde_json::to_string(&preview)?);
     Ok(())
 }
+
+pub(super) fn import_file(
+    writer: &mut FixtureWriteSession,
+    scope: (i64, i64),
+    input: &Value,
+) -> Result<bool, String> {
+    Ok(writer
+        .import_local_file(
+            scope,
+            std::path::Path::new(field(input, "path")?),
+            field(input, "pattern")?,
+            field(input, "fingerprint")?,
+        )
+        .is_ok())
+}

@@ -48,7 +48,7 @@ bool Window::startApprovedBatch(const QByteArray &approved,qint64 account,qint64
     job.start();
     job.exec();
     collectionActive_=false;
-    collectionUncertain_=!job.confirmed();
+    collectionUncertain_=!job.confirmed() || job.terminalStatus()=="BATCH_HELD";
     collectionJob_.clear();
     return true;
 }
