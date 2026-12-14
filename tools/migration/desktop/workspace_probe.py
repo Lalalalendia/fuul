@@ -1,6 +1,7 @@
 """User-oriented preview smoke: import, real Qt edit, restart, original untouched."""
 from contextlib import closing
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -73,6 +74,9 @@ def exercise(program, root, env):
     glossary = source / "gemini/projects/project_1/project_glossary.json"
     glossary.parent.mkdir(parents=True, exist_ok=True)
     glossary.write_text("[]", encoding="utf-8")
+    (source / "gemini/settings.json").write_text(json.dumps({
+        "api_keys_with_status": [], "custom_prompt": "preserve fixture", "other_setting": 42
+    }), encoding="utf-8")
     (source / "db_backups").mkdir(exist_ok=True)
     (source / "db_backups/history.txt").write_text("keep original history", encoding="utf-8")
     expected = projects(source_db)
@@ -140,6 +144,7 @@ def exercise(program, root, env):
     assert hashes(source) == before
     (root / "registry-reopen").unlink()
     exercise_source_import(program, root, env, target, registered)
+    exercise_workspace_keys(program, root, env, target)
     assert hashes(source) == before
     print("PASS local account and project creation, duplicate refusal, restart and unchanged original")
     print("PASS local preview import, real Qt write, restart and unchanged original")
@@ -209,6 +214,41 @@ def exercise_source_import(program, root, env, target, registered):
     assert {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in originals} == originals
     print("PASS TXT/EPUB preview, confirmed local import, catalog and chapter readback, restart")
 
+
+
+
+def exercise_workspace_keys(program, root, env, target):
+    gui = program / ("fuul" + SUFFIX)
+    marker = root / "keys-test"
+    settings = target / "gemini/settings.json"
+    ledger = target / "gemini/rpd_ledger.sqlite3"
+    before = projects(target / "projects.sqlite3")
+    first = "AIza" + "d" * 35
+    second = "AIza" + "e" * 35
+    assert not ledger.exists()
+    marker.touch()
+    result = run([gui, "--workspace-reference-test", root], env, timeout=240)
+    marker.unlink()
+    data = json.loads(settings.read_text(encoding="utf-8"))
+    assert [row["key"] for row in data["api_keys_with_status"]] == [first, second]
+    assert all(row["auth_status"]["state"] == "unverified" for row in data["api_keys_with_status"])
+    assert data["custom_prompt"] == "preserve fixture" and data["other_setting"] == 42
+    entry = ("historical-fixture", hashlib.sha256(first.encode()).hexdigest(),
+             "gemini", "gemini-2.5-flash", 100.0)
+    with closing(sqlite3.connect(ledger)) as db, db:
+        assert db.execute("SELECT COUNT(*) FROM request_ledger").fetchone() == (0,)
+        db.execute("INSERT INTO request_ledger VALUES(?,?,?,?,?)", entry)
+    (root / "keys-reopen").touch()
+    reopened = run([gui, "--workspace-reference-test", root], env, timeout=240)
+    data = json.loads(settings.read_text(encoding="utf-8"))
+    assert [row["key"] for row in data["api_keys_with_status"]] == [second]
+    assert data["custom_prompt"] == "preserve fixture" and data["other_setting"] == 42
+    with closing(sqlite3.connect(ledger)) as db:
+        assert db.execute("SELECT * FROM request_ledger").fetchall() == [entry]
+    assert projects(target / "projects.sqlite3") == before
+    for secret in (first, second):
+        assert secret.encode() not in result.stdout + result.stderr + reopened.stdout + reopened.stderr
+    print("PASS local Gemini key creation, duplicate refusal, restart, removal and preserved RPD history")
 
 
 def exercise_workspace_batch(program, root, env):

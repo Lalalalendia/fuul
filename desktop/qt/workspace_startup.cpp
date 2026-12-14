@@ -1,5 +1,6 @@
 #include "workspace_startup.h"
 #include "workspace_registry_test.h"
+#include "workspace_keys_dialog.h"
 #include "window.h"
 #include <QApplication>
 #include <QDir>
@@ -126,6 +127,10 @@ int runWorkspace(const QString &testRoot) {
     if (test) {
         if (QFileInfo::exists(QDir(base).filePath("batch-test")))
             return runBatchTest(window, QDir(base).filePath("evidence/batch"));
+        if (QFileInfo::exists(QDir(base).filePath("keys-test")))
+            return runWorkspaceKeysTest(window, false);
+        if (QFileInfo::exists(QDir(base).filePath("keys-reopen")))
+            return runWorkspaceKeysTest(window, true);
         if (fresh) return runReferenceTest(window, QDir(base).filePath("evidence/initial"));
         if (QFileInfo::exists(QDir(base).filePath("registry-test"))) return runWorkspaceRegistryTest(window);
         if (QFileInfo::exists(QDir(base).filePath("source-test"))) return runWorkspaceSourceTest(window, base, false);

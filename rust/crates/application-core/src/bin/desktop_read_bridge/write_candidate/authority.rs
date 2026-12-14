@@ -74,6 +74,7 @@ fn mutation(input: &Value) -> bool {
                 | "create_account"
                 | "create_project"
                 | "file_import"
+                | "workspace_keys"
         )
     )
 }

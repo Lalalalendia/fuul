@@ -128,31 +128,47 @@ pub fn project_control(
     }
     let saved = match input["op"].as_str() {
         Some("file_import") if source == 0 => registry::import_file(writer, (account, id), input)?,
-        Some("project_lifecycle") if source == 0 => writer
-            .set_project_lifecycle(
-                account,
-                id,
-                input["expected"]
-                    .as_str()
-                    .ok_or("missing lifecycle snapshot")?,
-                input["state"].as_str().ok_or("missing lifecycle state")?,
-            )
-            .is_ok(),
-        Some("glossary_edit") if source == 0 => writer
-            .edit_glossary(
-                account,
-                id,
-                input["revision"]
-                    .as_str()
-                    .ok_or("missing glossary revision")?,
-                input["changes"]
-                    .as_array()
-                    .ok_or("missing glossary patch")?,
-            )
-            .is_ok(),
+        Some("project_lifecycle") if source == 0 => lifecycle_control(writer, input, account, id)?,
+        Some("glossary_edit") if source == 0 => glossary_control(writer, input, account, id)?,
         Some("chapter_link") => link_control(writer, input, account, id, source, true)?,
         Some("chapter_unlink") => link_control(writer, input, account, id, source, false)?,
         _ => return Err("unsupported project control".into()),
     };
     Ok(json!({"saved":saved,"project_id":id,"source":source}))
+}
+
+fn lifecycle_control(
+    writer: &mut FixtureWriteSession,
+    input: &Value,
+    account: i64,
+    id: i64,
+) -> Result<bool, String> {
+    Ok(writer
+        .set_project_lifecycle(
+            account,
+            id,
+            input["expected"]
+                .as_str()
+                .ok_or("missing lifecycle snapshot")?,
+            input["state"].as_str().ok_or("missing lifecycle state")?,
+        )
+        .is_ok())
+}
+
+fn glossary_control(
+    writer: &mut FixtureWriteSession,
+    input: &Value,
+    account: i64,
+    id: i64,
+) -> Result<bool, String> {
+    Ok(writer
+        .edit_glossary(
+            account,
+            id,
+            input["revision"]
+                .as_str()
+                .ok_or("missing glossary revision")?,
+            input["changes"].as_array().ok_or("missing glossary patch")?,
+        )
+        .is_ok())
 }

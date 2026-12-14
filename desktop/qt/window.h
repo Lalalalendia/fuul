@@ -96,6 +96,8 @@ private:
     void continueManagedDrain();
     void updateRegistryActions();
     void configureWorkspaceTranslation();
+    void openWorkspaceKeys();
+    QJsonObject requestWorkspaceKeys(QJsonObject request);
     void registerAccount();
     void registerProject();
     void submitRegistry(QJsonObject request);
@@ -125,6 +127,7 @@ private:
     bool fixtureWritable_ = false, pinPending_ = false;
     bool workspaceRegistry_ = false;
     QString registryOperation_;
+    QJsonObject workspaceKeysReply_;
     qint64 registryAccount_ = -1;
     QString collector_, collectionWorker_, collectionOrigin_, translator_;
     qint64 replayChapter_ = 0;

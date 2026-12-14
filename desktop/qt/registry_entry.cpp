@@ -29,6 +29,7 @@ void Window::enableWorkspaceRegistry() {
     workspaceRegistry_ = true;
     connect(buttons_.value("add_button"), &QPushButton::clicked, this, &Window::registerAccount);
     connect(buttons_.value("add_project_button"), &QPushButton::clicked, this, &Window::registerProject);
+    connect(buttons_.value("settings_button"), &QPushButton::clicked, this, &Window::openWorkspaceKeys);
     updateRegistryActions();
 }
 
@@ -36,6 +37,8 @@ void Window::updateRegistryActions() {
     if (!workspaceRegistry_) return;
     const bool ready = loaded() && fixtureWritable() && projects_->isEnabled();
     const auto owners = accounts_->selectionModel()->selectedRows(0);
+    buttons_.value("settings_button")->setEnabled(ready);
+    buttons_.value("settings_button")->setToolTip("Настройки Gemini: сохранённые API-ключи и локальный журнал квот");
     buttons_.value("add_button")->setEnabled(ready);
     buttons_.value("add_button")->setToolTip("Добавить локальную запись аккаунта Rulate");
     buttons_.value("add_project_button")->setEnabled(ready && owners.size() == 1
@@ -107,6 +110,16 @@ void Window::submitRegistry(QJsonObject request) {
 
 bool Window::registryReply(const QJsonObject &message) {
     const auto op = message["op"].toString();
+    if (op == "workspace_keys") {
+        if (registryOperation_ != op || message["epoch"].toInt(-1) != epoch_) {
+            failure();
+            return true;
+        }
+        workspaceKeysReply_ = message["ok"].toBool() ? message["value"].toObject() : QJsonObject{};
+        registryOperation_.clear();
+        updateRegistryActions();
+        return true;
+    }
     if (op != "create_account" && op != "create_project") return false;
     if (registryOperation_ != op || message["epoch"].toInt(-1) != epoch_) {
         failure();

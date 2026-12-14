@@ -38,6 +38,11 @@ pub(crate) fn create(
     if loader.busy() || !writer.writes_available() {
         return Err("profile unavailable for registration".into());
     }
+    if input["op"] == "workspace_keys" {
+        return writer
+            .manage_workspace_keys(input)
+            .map_err(|_| "local Gemini settings unavailable");
+    }
     let (account, id) = match input["op"].as_str() {
         Some("create_account") => {
             let account = writer

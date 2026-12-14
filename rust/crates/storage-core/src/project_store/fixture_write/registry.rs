@@ -30,6 +30,13 @@ fn bounded(value: &str, limit: usize, empty: bool) -> Result<&str> {
 }
 
 impl FixtureWriteSession {
+    pub fn manage_workspace_keys(&self, input: &serde_json::Value) -> Result<serde_json::Value> {
+        if !self.writes_available() {
+            return Err("profile recovery required".into());
+        }
+        crate::workspace_keys::manage(&self.root, input)
+    }
+
     pub fn create_local_account(&mut self, url: &str, login: &str, agent: &str) -> Result<i64> {
         let site_id = public_id(url, "users")?;
         let login = bounded(login, 100, false)?;
