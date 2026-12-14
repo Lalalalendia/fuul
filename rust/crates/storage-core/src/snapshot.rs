@@ -24,6 +24,10 @@ const FIXED: &[&str] = &[
     "source_parser/china_projects.db",
     "gemini/rpd_ledger.sqlite3",
 ];
+#[path = "snapshot/session_close.rs"]
+mod session_close;
+pub use session_close::settle_closed_session;
+
 const PAGE_BATCH: i32 = 2048;
 const RETRY_DELAY: Duration = Duration::from_millis(20);
 const STEP_BUDGET: Duration = Duration::from_secs(30);
@@ -266,7 +270,9 @@ fn no_sidecars(path: &Path) -> Result<()> {
         match fs::symlink_metadata(PathBuf::from(name)) {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(error.into()),
-            Ok(_) => return Err("HOLD: SQLite sidecar present; close/checkpoint profile".into()),
+            Ok(_) => {
+                return Err(format!("HOLD: SQLite sidecar {suffix} present; close/checkpoint profile").into())
+            }
         }
     }
     Ok(())

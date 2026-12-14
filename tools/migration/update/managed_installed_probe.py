@@ -222,6 +222,11 @@ def exercise_writable_session(root, database, env):
     result = json.loads(run(command(root, "checkpoint-card-test", "0.2.0"), env=env, timeout=300))
     assert result["outcome"] == "managed_session_closed" and result["writable_fixture"]
     assert result["version"] == "0.2.0" and not guard.exists()
+    # Inspect before opening any Python connection (which could hide the
+    # last-reader WAL/SHM regression by cleaning it on close).
+    for db in (database, data / "diagnostics.sqlite3"):
+        assert not any(Path(str(db) + suffix).exists()
+                       for suffix in ("-wal", "-shm", "-journal")), db
     after = chapter_rows(database)
     observed = next(row for row in after if row["id"] == target["id"])
     assert observed["edited_source_text"] == "手动修订 — сохранённая копия"

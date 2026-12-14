@@ -132,14 +132,17 @@ pub(super) fn run_session(
     op: &str,
 ) -> Result<Value> {
     scope.validate_backup_paths()?;
-    metadata::database_records(scope)?;
+    metadata::database_records(scope)
+        .map_err(|error| format!("HOLD: before managed session: {error}"))?;
     let plan = session::prepare(scope, op)?;
     let install = scope.install.clone();
     run_confirmed_fixture_session(&install, version, |directory| {
         scope
             .desktop_session(|scope| session::desktop(scope, directory, &plan))
             .map_err(|error| error.to_string())?;
-        metadata::database_records(scope).map_err(|error| error.to_string())?;
+        // desktop_session has joined the child and reacquired both source
+        // leases. Only now may SQLite settle an ordinary WAL left by readers.
+        metadata::settle_session(scope).map_err(|error| error.to_string())?;
         Ok(())
     })?;
     Ok(json!({

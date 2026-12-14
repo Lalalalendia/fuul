@@ -260,10 +260,21 @@ pub(super) fn verify_live(scope: &Scope) -> Result<()> {
 pub(super) fn database_records(scope: &Scope) -> Result<BTreeMap<String, Record>> {
     let mut records = BTreeMap::new();
     for (name, path) in snapshot::discover_databases(&scope.data)? {
-        snapshot::verify_closed_database(&path)?;
+        snapshot::verify_closed_database(&path)
+            .map_err(|error| format!("closed database {name}: {error}"))?;
         records.insert(name, digest(&path, MAX_ARCHIVE)?);
     }
     Ok(records)
+}
+
+// Only the confirmed session return path may settle a WAL. The ordinary
+// checkpoint, release reconciliation and preflight remain strictly sidecar-free.
+pub(super) fn settle_session(scope: &Scope) -> Result<()> {
+    for (name, path) in snapshot::discover_databases(&scope.data)? {
+        snapshot::settle_closed_session(&path)
+            .map_err(|error| format!("joined session database {name}: {error}"))?;
+    }
+    Ok(())
 }
 
 pub(super) fn restore_preview(scope: &Scope) -> Result<Value> {
