@@ -2,6 +2,7 @@
 #include "window.h"
 #include "boosty_plan_dialog.h"
 #include "rulate_sync_dialog.h"
+#include "rulate_driver_choice.h"
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
@@ -373,8 +374,8 @@ private:
         consent.setTextFormat(Qt::PlainText);
         consent.setDefaultButton(QMessageBox::No);
         if (consent.exec()!=QMessageBox::Yes) return;
-        const auto driver=QFileDialog::getOpenFileName(this,"Выберите доверенный ChromeDriver");
-        if (!QFileInfo(driver).isAbsolute() || !QFileInfo(driver).isFile()) return;
+        const auto driver=chooseRulateDriver(scope_.front(),this);
+        if (driver.isEmpty()) return;
         request_={{"selection",request_["selection"].toObject()["request"]},
                   {"expected",reviewed_["fingerprint"]},{"consent","PUBLISH_RULATE_BATCH"},
                   {"now",QDateTime::currentDateTime().toString("yyyy-MM-dd'T'HH:mm:ss")}};

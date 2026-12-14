@@ -1,5 +1,6 @@
 //! Ordinary manual login only; never submit a publication.
 #include "window.h"
+#include "rulate_driver_choice.h"
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFileDialog>
@@ -21,7 +22,7 @@ public:
         resize(620,260);
         auto *layout=new QVBoxLayout(this);
         auto *hint=new QLabel("Аккаунт: "+login+
-            "\nВыберите доверенный ChromeDriver, совместимый с установленным Chrome. "
+             "\nПри первом входе выберите доверенный ChromeDriver, совместимый с установленным Chrome. "
             "Откроется отдельный профиль. Введите пароль только на сайте Rulate. "
             "FUUL проверит ID вошедшего пользователя и закроет Chrome после входа. "
             "Максимальное ожидание — 15 минут.");
@@ -32,6 +33,7 @@ public:
         driver_=new QLineEdit;
         driver_->setObjectName("rulate_auth_driver");
         driver_->setPlaceholderText("Абсолютный путь к ChromeDriver");
+        driver_->setText(approvedRulateDriver(root_));
         auto *browse=new QPushButton("Обзор…");
         row->addWidget(driver_,1);
         row->addWidget(browse);
@@ -50,9 +52,14 @@ public:
             if (!path.isEmpty()) driver_->setText(path);
         });
         connect(begin_,&QPushButton::clicked,this,[this,browse]{
-            const QFileInfo file(driver_->text());
-            if (!file.isAbsolute() || !file.isFile()) {
-                status_->setText("Укажите существующий абсолютный путь к ChromeDriver.");
+            const auto selected=driver_->text().trimmed();
+            if (!rememberRulateDriver(root_,selected)) {
+                status_->setText("Укажите доверенный исполняемый ChromeDriver.");
+                return;
+            }
+            const auto approved=approvedRulateDriver(root_);
+            if (approved.isEmpty()) {
+                status_->setText("Файл драйвера изменился или недоступен.");
                 return;
             }
             begin_->setEnabled(false);
@@ -60,7 +67,7 @@ public:
             driver_->setEnabled(false);
             running_=true;
             status_->setText("Запуск Chrome. Войдите в выбранный аккаунт.");
-            process_.start(program_,{"--rulate-auth",root_,QString::number(account_),file.absoluteFilePath()});
+            process_.start(program_,{"--rulate-auth",root_,QString::number(account_),approved});
         });
         connect(cancel,&QPushButton::clicked,this,&AuthDialog::reject);
         connect(&process_,&QProcess::readyReadStandardOutput,this,[this]{consume();});

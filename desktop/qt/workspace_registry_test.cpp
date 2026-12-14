@@ -1,4 +1,8 @@
 #include "workspace_registry_test.h"
+#include "rulate_driver_choice.h"
+#include <QTemporaryDir>
+#include <QFile>
+#include <QFileInfo>
 #include "window.h"
 #include "project_card.h"
 #include <QDir>
@@ -51,6 +55,32 @@ bool fill(Window &window, const QString &button, const QString &dialogName,
     return entered;
 }
 
+bool driverApprovalContract() {
+    // Never launch this test executable. Test only the actual settings helper.
+    QTemporaryDir directory;
+    if (!directory.isValid()) return false;
+    const auto root=QDir(directory.path()).filePath("fuul-native-workspace");
+    if (!QDir().mkdir(root)) return false;
+#ifdef Q_OS_WIN
+    const auto driver=QDir(directory.path()).filePath("fixture-driver.exe");
+#else
+    const auto driver=QDir(directory.path()).filePath("fixture-driver");
+#endif
+    QFile file(driver);
+    if (!file.open(QIODevice::WriteOnly) || file.write("first")!=5) return false;
+    file.close();
+    if (!file.setPermissions(QFileDevice::ReadOwner|QFileDevice::WriteOwner|QFileDevice::ExeOwner)) return false;
+    if (!approvedRulateDriver(root).isEmpty()
+        || rememberRulateDriver(root,"relative-driver")
+        || !rememberRulateDriver(root,driver)
+        || approvedRulateDriver(root)!=QFileInfo(driver).canonicalFilePath()) return false;
+    if (!file.open(QIODevice::WriteOnly|QIODevice::Append) || file.write("changed")!=7) return false;
+    file.close();
+    if (!approvedRulateDriver(root).isEmpty() || !rememberRulateDriver(root,driver)
+        || approvedRulateDriver(root).isEmpty()) return false;
+    return file.remove() && approvedRulateDriver(root).isEmpty();
+}
+
 bool openAccounts(Window &window) {
     auto *tabs=window.findChild<QTabWidget*>("main_tabs");
     if (!tabs) return false;
@@ -69,6 +99,7 @@ bool selectNewAccount(Window &window,QTableView *accounts,QTableView *projects,i
 }
 
 int runWorkspaceRegistryTest(Window &window) {
+    if (!driverApprovalContract()) return 115;
     if (!openAccounts(window)) return 101;
     auto *accounts=window.findChild<QTableView*>("accounts_table");
     auto *projects=window.findChild<QTableView*>("projects_table");

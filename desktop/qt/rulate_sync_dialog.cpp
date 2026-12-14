@@ -1,5 +1,6 @@
 //! Account-scoped read-only remote TOC synchronization.
 #include "rulate_sync_dialog.h"
+#include "rulate_driver_choice.h"
 #include <QCloseEvent>
 #include <QDateTime>
 #include <QDialog>
@@ -112,8 +113,8 @@ bool runRulateTocSync(const QString &program,const QStringList &scope,qint64 pro
         "Прочитать оглавление выбранной книги через сохранённый аккаунт и обновить локальный список? "
         "Главы на сайте не изменяются. Удаление локальных записей запрещено.",
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return false;
-    const auto driver=QFileDialog::getOpenFileName(parent,"Выберите доверенный ChromeDriver");
-    if (!QFileInfo(driver).isAbsolute() || !QFileInfo(driver).isFile()) return false;
+    const auto driver=chooseRulateDriver(scope.front(),parent);
+    if (driver.isEmpty()) return false;
     auto args=scope;
     args.prepend("--rulate-sync-toc");
     args.append(driver);
