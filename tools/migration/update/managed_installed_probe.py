@@ -28,10 +28,11 @@ def bridge_refusal(database, mode, env):
     assert result.returncode != 0 and not result.stdout, (result.stdout, result.stderr)
 
 
-def live_update(root, database, env, version, expected, await_session):
+def live_update(root, database, env, version, expected, await_session, interrupt=False):
     pending = root / "install/.fuul-boot-pending"
     with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
-        child = subprocess.Popen(command(root, "checkpoint-update", version),
+        operation = "checkpoint-update-interrupt-release" if interrupt else "checkpoint-update"
+        child = subprocess.Popen(command(root, operation, version),
                                  env=env, stdout=stdout, stderr=stderr)
         try:
             token = await_session(child, pending, expected)
@@ -41,12 +42,16 @@ def live_update(root, database, env, version, expected, await_session):
             # owner nor direct writer can reopen the managed source.
             bridge_refusal(database, "--managed-disposable-profile", env)
             bridge_refusal(database, "--fixture-write", env)
+            assert (database.parent / ".fuul-managed-update-pending/plan.json").is_file()
             assert child.poll() is None
             (pending / "test-close").write_bytes(token)
             child.wait(timeout=45)
             stdout.seek(0)
             stderr.seek(0)
             output, errors = stdout.read(), stderr.read()
+            if interrupt:
+                assert child.returncode == 74, (output, errors)
+                return None
             assert child.returncode == 0, (output, errors)
             return json.loads(output)
         finally:
@@ -59,7 +64,7 @@ def live_update(root, database, env, version, expected, await_session):
                 except subprocess.TimeoutExpired:
                     child.kill()
                     child.wait()
-            if child.returncode:
+            if child.returncode and not (interrupt and child.returncode == 74):
                 stderr.seek(0)
                 print(stderr.read().decode("utf-8", "replace")[-8000:])
 
@@ -112,6 +117,10 @@ def exercise_managed(root, previous_install, env, seed, await_session):
     result = json.loads(run(command(root, "checkpoint-install", "0.1.0"), env=env, timeout=300))
     assert result["outcome"] == "installed" and result["source_unchanged"]
     first = assert_checkpoint(root, "0.1.0", title, before)
+    fence = data / ".fuul-managed-update-pending"
+    assert not fence.exists()
+    assert (data / "db_backups/m10-source-release-0.1.0/completed.json").is_file()
+    bridge_refusal(install / "fuul-native-profile/projects.sqlite3", "--fixture-write", env)
     # A new committed fixture value must be in the next startup projection,
     # not a stale copy of the initial installation.
     title = "Committed managed checkpoint title"
@@ -122,8 +131,24 @@ def exercise_managed(root, previous_install, env, seed, await_session):
     result = live_update(root, database, env, "0.2.0", "0.2.0", await_session)
     assert result["outcome"] == "Confirmed" and result["source_unchanged"]
     second = assert_checkpoint(root, "0.2.0", title, before)
-    result = live_update(root, database, env, "0.3.0", "0.2.0", await_session)
-    assert result["outcome"] == "RolledBack" and result["source_unchanged"]
+    # The supervisor exits after the joined rollback session and durable
+    # completion receipt but before archiving the source fence.
+    live_update(root, database, env, "0.3.0", "0.2.0", await_session, interrupt=True)
+    completion = fence / "completed.json"
+    assert completion.is_file()
+    assert json.loads(completion.read_bytes())["outcome"] == "RolledBack"
+    bridge_refusal(database, "--managed-disposable-profile", env)
+    bridge_refusal(database, "--fixture-write", env)
+    run(command(root, "checkpoint-release", "0.2.0"), env=env, ok=False)
+    original = completion.read_bytes()
+    completion.write_bytes(b"{}")
+    run(command(root, "checkpoint-release", "0.3.0"), env=env, ok=False)
+    assert fence.is_dir()
+    completion.write_bytes(original)
+    result = json.loads(run(command(root, "checkpoint-release", "0.3.0"), env=env))
+    assert result["outcome"] == "released" and result["version"] == "0.2.0"
+    assert not fence.exists()
+    assert (data / "db_backups/m10-source-release-0.3.0/completed.json").is_file()
     assert_checkpoint(root, "0.3.0", title, before)
     run(command(root, "checkpoint-update", "0.1.0"), env=env, ok=False)
     assert digest(data / "db_backups/db_m10_writable_twin-0.1.0.zip") == first

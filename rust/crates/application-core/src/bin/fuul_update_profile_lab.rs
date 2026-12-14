@@ -5,6 +5,8 @@ use serde_json::{json, Value};
 use std::io::{self, Write};
 use std::path::Path;
 
+#[path = "fuul_update_profile_lab/fence.rs"]
+mod fence;
 #[path = "fuul_update_profile_lab/managed_update.rs"]
 mod managed_update;
 #[path = "fuul_update_profile_lab/metadata.rs"]
@@ -94,7 +96,12 @@ fn versioned(args: &[std::ffi::OsString]) -> Result<Value> {
     let version = Version::parse(args[3].to_str().ok_or("invalid version")?)?;
     let mut scope = Scope::open(Path::new(&args[1]), true)?;
     scope.select_version(version);
-    managed_update::run(&scope, op, version, |scope| {
+    if op == "checkpoint-release" {
+        return fence::resume(&scope, version);
+    }
+    let interrupt = op == "checkpoint-update-interrupt-release";
+    let operation = if interrupt { "checkpoint-update" } else { op };
+    managed_update::run(&scope, operation, version, interrupt, |scope| {
         recovery::checkpoint(scope, |scope| backup(scope, true))
     })
 }

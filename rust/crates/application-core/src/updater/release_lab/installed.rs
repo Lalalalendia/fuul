@@ -207,6 +207,9 @@ fn apply_live(
 pub fn run_installed_lab(root: &Path, op: &str, version: Option<Version>) -> Result<Value> {
     let install = FixtureInstall::open(root)?;
     let root = root.canonicalize().map_err(io)?;
+    if ordinary(&root.join(".fuul-writable-install"))?.is_some() {
+        return Err("HOLD: managed fixture requires checkpointed supervisor".into());
+    }
     if ordinary(&root.join(".fuul-boot-pending"))?.is_some() {
         return Err("HOLD: previous startup did not prove process quiescence".into());
     }
@@ -240,7 +243,6 @@ pub fn run_installed_lab(root: &Path, op: &str, version: Option<Version>) -> Res
     }
 }
 
- 
 /// Compose an already-held, disposable managed-profile checkpoint with the
 /// native fixture installation lease. The callback may materialize only a
 /// read-only startup copy, not a writable GUI or production profile. The
@@ -250,6 +252,7 @@ pub fn run_checkpointed_fixture(
     op: &str,
     version: Version,
     checkpoint: impl FnOnce() -> Result<()>,
+    complete: impl FnOnce(&Value) -> Result<()>,
 ) -> Result<Value> {
     let install = FixtureInstall::open(root)?;
     let root = root.canonicalize().map_err(io)?;
@@ -272,9 +275,31 @@ pub fn run_checkpointed_fixture(
     let package = release(&root, version, current)?;
     checkpoint()?;
     let profile = Profile::open(&root)?;
-    if op == "checkpoint-install" {
-        initial(&root, &install, &profile, &package)
+    let outcome = if op == "checkpoint-install" {
+        initial(&root, &install, &profile, &package)?
     } else {
-        apply_live(&root, &install, &profile, current, &package)
+        apply_live(&root, &install, &profile, current, &package)?
+    };
+    complete(&outcome)?;
+    Ok(outcome)
+}
+
+/// Reconcile only an already completed fixture. Never resume or roll back
+/// an unresolved native process or installation here.
+pub fn finalize_checkpointed_fixture(
+    root: &Path,
+    expected: Version,
+    finalize: impl FnOnce() -> Result<()>,
+) -> Result<()> {
+    let install = FixtureInstall::open(root)?;
+    let root = root.canonicalize().map_err(io)?;
+    for marker in [".fuul-boot-pending", ".fuul-update"] {
+        if ordinary(&root.join(marker))?.is_some() {
+            return Err("HOLD: unresolved fixture installation".into());
+        }
     }
+    if verified_current(&root, &install)? != expected {
+        return Err("HOLD: completed generation differs from release receipt".into());
+    }
+    finalize()
 }

@@ -147,12 +147,13 @@ fn copy_new(source: &Path, target: &Path, limit: u64) -> Result<Record> {
 }
 
 pub(super) fn archive(scope: &Scope) -> PathBuf {
-    scope
-        .data
-        .join(format!("db_backups/db_m10_writable_twin{}.zip", scope.suffix()))
+    scope.data.join(format!(
+        "db_backups/db_m10_writable_twin{}.zip",
+        scope.suffix()
+    ))
 }
 
-fn checkpoint_dir(scope: &Scope) -> PathBuf {
+pub(super) fn checkpoint_dir(scope: &Scope) -> PathBuf {
     scope
         .data
         .join(format!("db_backups/m10-profile-files{}", scope.suffix()))

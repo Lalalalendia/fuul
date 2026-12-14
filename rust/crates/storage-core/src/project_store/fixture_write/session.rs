@@ -47,6 +47,10 @@ fn acquire_lease(root: &Path) -> Result<File> {
 }
 
 fn prepare_snapshot(root: &Path, timestamp: &str) -> Result<()> {
+    // The common writer lease is already held. A dead updater releases
+    // its OS locks but must not silently release a pending source fence.
+    absent(&root.join(".fuul-managed-update-pending"))?;
+    absent(&root.join(".fuul-checkpoint-projection"))?;
     absent(&root.join(".fuul_restore_txn"))?;
     let backup_dir = root.join("db_backups");
     if !backup_dir.exists() {

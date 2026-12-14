@@ -106,6 +106,16 @@ def main():
             run(managed, ok=False)
             run(writer, ok=False)
             assert set((data / "db_backups").iterdir()) == before
+        # A partial durable fence must survive loss of all OS leases.
+        fence = data / ".fuul-managed-update-pending"
+        fence.mkdir()
+        backups = set((data / "db_backups").iterdir())
+        assert "write startup blocked" in run(managed, ok=False)
+        assert "write startup blocked" in run(writer, ok=False)
+        assert "pending profile recovery" in run(command + ["checkpoint"], ok=False)
+        run(command + ["checkpoint-release", "0.1.0"], ok=False)
+        assert fence.is_dir() and set((data / "db_backups").iterdir()) == backups
+        fence.rmdir()
         journal = data / ".fuul_glossary_txn.json"
         journal.write_bytes(b"{}")
         assert "pending profile recovery" in run(command + ["checkpoint"], ok=False)

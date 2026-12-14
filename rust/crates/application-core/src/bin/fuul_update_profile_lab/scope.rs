@@ -110,14 +110,18 @@ impl Scope {
     }
 
     pub fn validate_backup_paths(&self) -> Result<()> {
-        self.validate_paths(false)
+        self.validate_paths(false, false)
     }
 
     pub fn validate_recovery_paths(&self) -> Result<()> {
-        self.validate_paths(true)
+        self.validate_paths(true, false)
     }
 
-    fn validate_paths(&self, allow_restore_journal: bool) -> Result<()> {
+    pub(super) fn validate_release_paths(&self) -> Result<()> {
+        self.validate_paths(false, true)
+    }
+
+    fn validate_paths(&self, allow_restore_journal: bool, allow_update_fence: bool) -> Result<()> {
         let backups = directory(&self.data.join("db_backups"))?;
         if backups.parent() != Some(self.data.as_path()) {
             return Err("HOLD: redirected backups directory".into());
@@ -127,6 +131,9 @@ impl Scope {
             self.data.join(".legacy_import_pending.json"),
             self.data.join(".fuul_glossary_txn.json"),
         ];
+        if !allow_update_fence {
+            pending.push(self.data.join(".fuul-managed-update-pending"));
+        }
         if !allow_restore_journal {
             pending.push(self.data.join(".fuul_restore_txn"));
         }

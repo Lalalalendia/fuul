@@ -1,6 +1,6 @@
 //! One closed managed source lease across a signed native fixture transaction.
 //! The candidate GUI receives a verified standalone projection, never the source.
-use super::{metadata, scope};
+use super::{fence, metadata, scope};
 use fuul_application_core::updater::{run_checkpointed_fixture, Version};
 use fuul_storage_core::{archive, snapshot, Result};
 use serde_json::{json, Value};
@@ -69,7 +69,9 @@ fn retain_projection(root: &Path, target: &Path, version: Version) -> Result<()>
 
 fn project(scope: &scope::Scope, version: Version) -> Result<()> {
     metadata::verify_live(scope)?;
-    let stage = scope.install.join(format!(".fuul-next-projection-{version}"));
+    let stage = scope
+        .install
+        .join(format!(".fuul-next-projection-{version}"));
     let target = scope.install.join("fuul-native-profile");
     fs::create_dir(&stage)?;
     extract_projects(scope, &stage.join("projects.sqlite3"))?;
@@ -86,15 +88,26 @@ pub(super) fn run(
     scope: &scope::Scope,
     op: &str,
     version: Version,
+    interrupt_release: bool,
     checkpoint: impl FnOnce(&scope::Scope) -> Result<Value>,
 ) -> Result<Value> {
     scope.validate_backup_paths()?;
     let before = metadata::database_records(scope)?;
     let mut receipt = Value::Null;
-    let outcome = run_checkpointed_fixture(&scope.install, op, version, || {
-        receipt = checkpoint(scope).map_err(|error| error.to_string())?;
-        project(scope, version).map_err(|error| error.to_string())
-    });
+    let outcome = run_checkpointed_fixture(
+        &scope.install,
+        op,
+        version,
+        || {
+            receipt = checkpoint(scope).map_err(|error| error.to_string())?;
+            fence::begin(scope, version, &before).map_err(|error| error.to_string())?;
+            project(scope, version).map_err(|error| error.to_string())
+        },
+        |outcome| {
+            fence::complete(scope, version, outcome, interrupt_release)
+                .map_err(|error| error.to_string())
+        },
+    );
     if metadata::database_records(scope)? != before {
         return Err("HOLD: managed source database bytes changed".into());
     }
