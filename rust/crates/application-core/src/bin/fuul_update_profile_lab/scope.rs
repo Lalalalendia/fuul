@@ -1,4 +1,5 @@
 //! Fixed sibling roots and cooperative ownership for a disposable writable twin.
+use fuul_application_core::updater::Version;
 use fuul_storage_core::Result;
 use std::fs::{self, File, Metadata, OpenOptions};
 use std::io::Read;
@@ -18,7 +19,7 @@ fn linked(meta: &Metadata) -> bool {
     meta.file_type().is_symlink()
 }
 
-fn ordinary(path: &Path) -> Result<Metadata> {
+pub(super) fn ordinary(path: &Path) -> Result<Metadata> {
     let meta = fs::symlink_metadata(path)?;
     if linked(&meta) || !(meta.is_dir() || meta.is_file()) {
         return Err("HOLD: linked or special profile path".into());
@@ -57,6 +58,7 @@ pub struct Scope {
     _install: File,
     _data: File,
     _managed: Option<(File, File)>,
+    suffix: String,
 }
 
 impl Scope {
@@ -95,7 +97,16 @@ impl Scope {
             _install: install_lease,
             _data: data_lease,
             _managed: managed_leases,
+            suffix: String::new(),
         })
+    }
+
+    pub(super) fn select_version(&mut self, version: Version) {
+        self.suffix = format!("-{version}");
+    }
+
+    pub(super) fn suffix(&self) -> &str {
+        &self.suffix
     }
 
     pub fn validate_backup_paths(&self) -> Result<()> {

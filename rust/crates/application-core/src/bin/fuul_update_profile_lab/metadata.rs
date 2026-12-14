@@ -29,9 +29,9 @@ const MAX_FILES: usize = 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Record {
-    size: u64,
-    sha256: String,
+pub(super) struct Record {
+    pub(super) size: u64,
+    pub(super) sha256: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -127,7 +127,7 @@ fn transfer(path: &Path, mut output: impl Write, limit: u64) -> Result<Record> {
     })
 }
 
-fn digest(path: &Path, limit: u64) -> Result<Record> {
+pub(super) fn digest(path: &Path, limit: u64) -> Result<Record> {
     transfer(path, std::io::sink(), limit)
 }
 
@@ -147,11 +147,15 @@ fn copy_new(source: &Path, target: &Path, limit: u64) -> Result<Record> {
 }
 
 pub(super) fn archive(scope: &Scope) -> PathBuf {
-    scope.data.join("db_backups/db_m10_writable_twin.zip")
+    scope
+        .data
+        .join(format!("db_backups/db_m10_writable_twin{}.zip", scope.suffix()))
 }
 
 fn checkpoint_dir(scope: &Scope) -> PathBuf {
-    scope.data.join("db_backups/m10-profile-files")
+    scope
+        .data
+        .join(format!("db_backups/m10-profile-files{}", scope.suffix()))
 }
 
 fn check_queue(path: &Path) -> Result<()> {
@@ -242,6 +246,23 @@ fn verified(scope: &Scope) -> Result<Manifest> {
 
 pub(super) fn verify(scope: &Scope) -> Result<()> {
     verified(scope).map(|_| ())
+}
+
+pub(super) fn verify_live(scope: &Scope) -> Result<()> {
+    let manifest = verified(scope)?;
+    if source_records(&scope.data, &inventory(&scope.data)?)? != manifest.files {
+        return Err("HOLD: live metadata differs from checkpoint".into());
+    }
+    Ok(())
+}
+
+pub(super) fn database_records(scope: &Scope) -> Result<BTreeMap<String, Record>> {
+    let mut records = BTreeMap::new();
+    for (name, path) in snapshot::discover_databases(&scope.data)? {
+        snapshot::verify_closed_database(&path)?;
+        records.insert(name, digest(&path, MAX_ARCHIVE)?);
+    }
+    Ok(records)
 }
 
 pub(super) fn restore_preview(scope: &Scope) -> Result<Value> {

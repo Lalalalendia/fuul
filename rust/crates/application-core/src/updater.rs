@@ -15,7 +15,7 @@ pub use archive::{stage, StagedUpdate};
 pub use bridge::run_desktop_bridge;
 pub use controller::{UpdateController, UpdateStatus};
 pub use manifest::{Platform, Version};
-pub use release_lab::{run_installed_lab, verify_offline_release};
+pub use release_lab::{run_checkpointed_fixture, run_installed_lab, verify_offline_release};
 pub use transaction::{FixtureInstall, Recovery};
 pub use transport::{check, download};
 pub use trust::{VerifiedOffer, VerifiedPackage};

@@ -1,9 +1,12 @@
 //! R4a isolated writable-profile backup and offline recovery. No production install.
+use fuul_application_core::updater::Version;
 use fuul_storage_core::{archive, snapshot, Result};
 use serde_json::{json, Value};
 use std::io::{self, Write};
 use std::path::Path;
 
+#[path = "fuul_update_profile_lab/managed_update.rs"]
+mod managed_update;
 #[path = "fuul_update_profile_lab/metadata.rs"]
 mod metadata;
 #[path = "fuul_update_profile_lab/recovery.rs"]
@@ -20,7 +23,7 @@ fn backup(scope: &Scope, closed: bool) -> Result<Value> {
         return Err("HOLD: twin projects database absent".into());
     }
     let signature = archive::source_signature(&scope.data)?;
-    let target = scope.data.join("db_backups/db_m10_writable_twin.zip");
+    let target = metadata::archive(scope);
     let stage = scope.install.join(".fuul-profile-backup-stage");
     let time = chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now()).to_rfc3339();
     let create = if closed {
@@ -88,6 +91,17 @@ fn dispatch(scope: &Scope, op: &str) -> Result<Value> {
 
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if args.len() == 4 && args[0] == "--managed-profile-twin" {
+        let op = args[2].to_str().ok_or("invalid managed update operation")?;
+        let version = Version::parse(args[3].to_str().ok_or("invalid version")?)?;
+        let mut scope = Scope::open(Path::new(&args[1]), true)?;
+        scope.select_version(version);
+        let receipt = managed_update::run(&scope, op, version, |scope| {
+            recovery::checkpoint(scope, |scope| backup(scope, true))
+        })?;
+        println!("{}", serde_json::to_string(&receipt)?);
+        return Ok(());
+    }
     if args.len() != 3 {
         return Err("expected explicit twin mode, absolute ROOT and OPERATION".into());
     }

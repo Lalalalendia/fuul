@@ -135,6 +135,7 @@ fn start_gui(
         .arg("--update-health-nonce")
         .arg(token)
         .current_dir(directory)
+        .env("FULL_CYCLE_DATA_DIR", database.parent().ok_or("missing profile root")?)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::inherit())

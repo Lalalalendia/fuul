@@ -43,12 +43,7 @@ fn verified_current(root: &Path, install: &FixtureInstall) -> Result<Version> {
     Ok(version)
 }
 
-fn initial(
-    root: &Path,
-    install: &FixtureInstall,
-    profile: &Profile,
-    version: Version,
-) -> Result<Value> {
+fn empty_install(root: &Path) -> Result<()> {
     for name in [
         "current",
         "initial.json",
@@ -59,9 +54,19 @@ fn initial(
             return Err("fixture installation already exists or is incomplete".into());
         }
     }
-    let package = release(root, version, zero())?;
+    Ok(())
+}
+
+fn initial(
+    root: &Path,
+    install: &FixtureInstall,
+    profile: &Profile,
+    package: &VerifiedPackage,
+) -> Result<Value> {
+    empty_install(root)?;
+    let version = package.offer().version();
     profile.backup(root, version)?;
-    let staged = stage(&package, root)?;
+    let staged = stage(package, root)?;
     let current = install.current();
     fs::rename(staged.directory(), &current).map_err(io)?;
     sync_dir(root)?;
@@ -210,7 +215,10 @@ pub fn run_installed_lab(root: &Path, op: &str, version: Option<Version>) -> Res
         install.recover()?;
     }
     match (op, version) {
-        ("install", Some(version)) => initial(&root, &install, &profile, version),
+        ("install", Some(version)) => {
+            let package = release(&root, version, zero())?;
+            initial(&root, &install, &profile, &package)
+        }
         ("update", Some(version)) => update(&root, &install, &profile, version),
         ("run", None) => run_session(&root, &install, &profile),
         ("run-update", Some(version)) => run_prepared(&root, &install, &profile, version),
@@ -229,5 +237,44 @@ pub fn run_installed_lab(root: &Path, op: &str, version: Option<Version>) -> Res
             )
         }
         _ => Err("unsupported disposable installation operation".into()),
+    }
+}
+
+ 
+/// Compose an already-held, disposable managed-profile checkpoint with the
+/// native fixture installation lease. The callback may materialize only a
+/// read-only startup copy, not a writable GUI or production profile. The
+/// caller retains its source leases until this function returns.
+pub fn run_checkpointed_fixture(
+    root: &Path,
+    op: &str,
+    version: Version,
+    checkpoint: impl FnOnce() -> Result<()>,
+) -> Result<Value> {
+    let install = FixtureInstall::open(root)?;
+    let root = root.canonicalize().map_err(io)?;
+    for marker in [".fuul-boot-pending", ".fuul-update"] {
+        if ordinary(&root.join(marker))?.is_some() {
+            return Err("HOLD: unresolved fixture installation".into());
+        }
+    }
+    let current = match op {
+        "checkpoint-install" => {
+            empty_install(&root)?;
+            zero()
+        }
+        "checkpoint-update" => verified_current(&root, &install)?,
+        _ => return Err("unsupported checkpointed fixture operation".into()),
+    };
+    if version <= current {
+        return Err("candidate is not newer than the confirmed local version floor".into());
+    }
+    let package = release(&root, version, current)?;
+    checkpoint()?;
+    let profile = Profile::open(&root)?;
+    if op == "checkpoint-install" {
+        initial(&root, &install, &profile, &package)
+    } else {
+        apply_live(&root, &install, &profile, current, &package)
     }
 }

@@ -16,6 +16,7 @@ import time
 
 from prepare_release import ROOT, digest, public_der
 from release_probe import run
+from managed_installed_probe import exercise_managed
 
 SUFFIX = ".exe" if os.name == "nt" else ""
 PLATFORM = "windows-x64" if os.name == "nt" else "linux-x64"
@@ -272,6 +273,7 @@ def main():
         assert digest(database) == before
         pending.rmdir()
         print("PASS signed native Qt v1/v2 install, version-bound render, verified SQLite backup, rollback, live supervised handoff and persisted floor")
+        exercise_managed(temp / "managed", root, env, seed, await_session)
 
 
 if __name__ == "__main__":
