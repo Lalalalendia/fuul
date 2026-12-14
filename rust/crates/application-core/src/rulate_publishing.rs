@@ -14,7 +14,7 @@ pub use browser::{Command, RulatePage};
 pub use reupload::{reupload, ReuploadPolicy};
 pub use review::publish_reviewed;
 pub use runner::{publish, PublishClock, PublishPolicy};
-pub use webdriver::RulateBrowser;
+pub use webdriver::{authenticated_account, RulateBrowser};
 
 #[cfg(test)]
 mod tests;

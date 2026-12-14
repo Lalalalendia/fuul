@@ -1,5 +1,8 @@
 //! Import an explicitly selected, closed legacy data directory into a private
 //! local preview workspace. Never open the source database through SQLite.
+#[path = "workspace/rulate_auth.rs"]
+mod rulate_auth;
+
 use fuul_storage_core::{project_store::ProjectStore, snapshot, Result};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -284,6 +287,9 @@ pub(super) fn run(mode: &str) -> Result<()> {
     match (mode, args.as_slice()) {
         ("--import-workspace", [source, target]) => import(Path::new(source), Path::new(target))?,
         ("--check-workspace", [target]) => check(Path::new(target))?,
+        ("--rulate-auth", [root, account, driver]) => {
+            return rulate_auth::run(Path::new(root), account, Path::new(driver));
+        }
         _ => return Err("Invalid local workspace operation".into()),
     }
     println!("workspace ready");

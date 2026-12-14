@@ -37,6 +37,23 @@ impl FixtureWriteSession {
         crate::workspace_keys::manage(&self.root, input)
     }
 
+    /// Persist only a confirmed browser identity after a clean session close.
+    pub fn confirm_rulate_login(&mut self, account: i64, login: &str, site_id: i64) -> Result<()> {
+        if account <= 0 || site_id <= 0 || !self.writes_available() {
+            return Err("invalid or blocked Rulate account".into());
+        }
+        let changed = self.store.conn.execute(
+            "UPDATE rulate_accounts SET auth_status='authorized',
+             last_auth=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP
+             WHERE id=?1 AND login=?2 AND site_user_id=?3",
+            params![account, login, site_id],
+        )?;
+        if changed != 1 {
+            return Err("Rulate account identity changed".into());
+        }
+        Ok(())
+    }
+
     pub fn create_local_account(&mut self, url: &str, login: &str, agent: &str) -> Result<i64> {
         let site_id = public_id(url, "users")?;
         let login = bounded(login, 100, false)?;

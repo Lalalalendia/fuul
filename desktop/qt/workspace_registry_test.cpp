@@ -87,6 +87,17 @@ int runWorkspaceRegistryTest(Window &window) {
     if (owner<0 || accounts->selectionModel()->selectedRows(0).size()!=1
         || accounts->selectionModel()->selectedRows(0).front().row()!=owner
         || accounts->model()->index(owner,3).data().toString()!="Не входили") return 106;
+    auto *authorize=window.findChild<QPushButton*>("authorize_button");
+    if (!authorize || !authorize->isEnabled()) return 110;
+    bool cancelled=false;
+    QTimer::singleShot(100,&window,[&]{
+        auto *dialog=window.findChild<QDialog*>("rulate_auth_dialog");
+        if (!dialog) return;
+        cancelled=true;
+        dialog->reject();
+    });
+    QTest::mouseClick(authorize,Qt::LeftButton);
+    if (!cancelled || accounts->model()->index(owner,3).data().toString()!="Не входили") return 114;
     const auto projectButton="add_project_button", projectDialog="local_project_dialog";
     if (!fill(window,projectButton,projectDialog,"https://tl.rulate.ru/book/900001","Duplicate",false)
         || !waitFor(rejected) || projects->model()->rowCount()!=0) return 107;

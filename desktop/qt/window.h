@@ -103,6 +103,7 @@ private:
     void openWorkspaceKeys();
     QJsonObject requestWorkspaceKeys(QJsonObject request);
     void registerAccount();
+    void authorizeRulate();
     void registerProject();
     void submitRegistry(QJsonObject request);
     bool registryReply(const QJsonObject &message);

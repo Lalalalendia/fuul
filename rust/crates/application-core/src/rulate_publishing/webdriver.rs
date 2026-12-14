@@ -3,6 +3,8 @@ mod controls;
 mod dom;
 mod evaluate;
 
+pub use dom::authenticated_account;
+
 use super::browser::{chapter_id, Command, RulatePage};
 use crate::browser_runtime::WebDriver;
 use serde_json::{json, Value};

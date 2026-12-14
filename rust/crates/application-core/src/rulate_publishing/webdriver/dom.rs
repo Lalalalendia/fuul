@@ -1,5 +1,6 @@
 //! Read-only element discovery and conservative authenticated account proof.
 use super::{Result, RulateBrowser};
+use crate::browser_runtime::WebDriver;
 use serde_json::{json, Value};
 
 // A deliberately small selector extension for the original Playwright
@@ -22,6 +23,7 @@ return null;
 // acceptable. A public author/profile link elsewhere on a book page
 // cannot establish the signed-in identity. Unknown layouts fail closed.
 const ACCOUNT: &str = r#"
+if(location.origin!=='https://tl.rulate.ru') return null;
 const logout=Array.from(document.querySelectorAll('a[href]')).filter(a=>
     a.href.includes('logout') || (a.textContent||'').trim()==='Выйти');
 if(logout.length!==1) return null;
@@ -39,6 +41,22 @@ const id=Array.from(ids)[0];
 return Number.isSafeInteger(id) && id>0 ? id : null;
 "#;
 
+/// Inspect the real authenticated menu, never a public profile link.
+pub fn authenticated_account(page: &WebDriver) -> Result<Option<i64>> {
+    if !page.url()?.starts_with("https://tl.rulate.ru/") {
+        return Ok(None);
+    }
+    let value = page.script(ACCOUNT, Vec::new())?;
+    if value.is_null() {
+        return Ok(None);
+    }
+    value
+        .as_i64()
+        .filter(|n| *n > 0)
+        .map(Some)
+        .ok_or("invalid authenticated identity".into())
+}
+
 impl RulateBrowser<'_> {
     pub(super) fn find(&self, selectors: &[&str], visible: bool) -> Result<Option<Value>> {
         let value = self
@@ -48,15 +66,7 @@ impl RulateBrowser<'_> {
     }
 
     pub(super) fn observed_account(&self) -> Result<Option<i64>> {
-        let value = self.page.script(ACCOUNT, Vec::new())?;
-        if value.is_null() {
-            return Ok(None);
-        }
-        value
-            .as_i64()
-            .filter(|n| *n > 0)
-            .map(Some)
-            .ok_or("invalid authenticated identity".into())
+        authenticated_account(self.page)
     }
 
     pub(super) fn account_id(&self) -> Result<Value> {

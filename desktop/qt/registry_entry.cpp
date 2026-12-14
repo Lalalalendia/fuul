@@ -29,6 +29,7 @@ void Window::enableWorkspaceRegistry() {
     workspaceRegistry_ = true;
     configureWorkspacePublication();
     connect(buttons_.value("add_button"), &QPushButton::clicked, this, &Window::registerAccount);
+    connect(buttons_.value("authorize_button"), &QPushButton::clicked, this, &Window::authorizeRulate);
     connect(buttons_.value("add_project_button"), &QPushButton::clicked, this, &Window::registerProject);
     connect(buttons_.value("settings_button"), &QPushButton::clicked, this, &Window::openWorkspaceKeys);
     updateRegistryActions();
@@ -42,6 +43,9 @@ void Window::updateRegistryActions() {
     buttons_.value("settings_button")->setToolTip("Настройки Gemini: сохранённые API-ключи и локальный журнал квот");
     buttons_.value("add_button")->setEnabled(ready);
     buttons_.value("add_button")->setToolTip("Добавить локальную запись аккаунта Rulate");
+    buttons_.value("authorize_button")->setEnabled(ready && owners.size() == 1
+        && owners.front().data(Qt::UserRole).toLongLong() > 0);
+    buttons_.value("authorize_button")->setToolTip("Вход в выбранный аккаунт Rulate через отдельный Chrome-профиль");
     buttons_.value("add_project_button")->setEnabled(ready && owners.size() == 1
         && owners.front().data(Qt::UserRole).toLongLong() > 0);
     buttons_.value("add_project_button")->setToolTip("Добавить книгу вручную в выбранный аккаунт");
@@ -58,7 +62,7 @@ void Window::registerAccount() {
                       "https://tl.rulate.ru/users/6578");
     auto *login = field(form, "Ник:", "registry_login", 100);
     auto *agent = field(form, "User-Agent (необязательно):", "registry_agent", 1024);
-    auto *hint = new QLabel("Создаётся локальная запись. Вход на сайт пока не подключён; пароль не запрашивается.");
+    auto *hint = new QLabel("Создаётся локальная запись. Для входа используйте кнопку браузера; пароль в FUUL не вводится.");
     hint->setWordWrap(true);
     form.addRow(hint);
     buttons(dialog, form);
