@@ -19,16 +19,13 @@ from prepare_release import (
     safe_name, version,
 )
 from release_probe import run
+from candidate_runtime import WORKERS, exercise_workers, stable_names
 
 PLATFORMS = ("windows-x64", "linux-x64")
 NATIVE = PLATFORMS[0] if os.name == "nt" else PLATFORMS[1]
 SUFFIX = ".exe" if os.name == "nt" else ""
 BUILD = ROOT / "desktop-build"
 RUST = ROOT / "rust/target/release"
-
-
-def launcher_name(platform):
-    return "fuul_update_install" + (".exe" if platform == "windows-x64" else "")
 
 
 def bridge_status(executable, expected):
@@ -48,7 +45,7 @@ def collect_bundle(bundle, expected):
     gui = BUILD / ("Release" if os.name == "nt" else "") / f"fuul-desktop{SUFFIX}"
     target = bundle / f"fuul{SUFFIX}"
     shutil.copy2(gui, target)
-    for name in ("desktop_read_bridge", "fuul_update_bridge"):
+    for name in ("desktop_read_bridge", "fuul_update_bridge", *WORKERS):
         shutil.copy2(RUST / f"{name}{SUFFIX}", bundle / f"{name}{SUFFIX}")
     bridge_status(bundle / f"fuul_update_bridge{SUFFIX}", expected)
     if os.name == "nt":
@@ -59,7 +56,7 @@ def collect_bundle(bundle, expected):
             if not (bundle / runtime).is_file():
                 raise ValueError("missing Windows Qt runtime: " + runtime)
     else:
-        for name in ("fuul", "desktop_read_bridge", "fuul_update_bridge"):
+        for name in ("fuul", "desktop_read_bridge", "fuul_update_bridge", *WORKERS):
             if not (bundle / name).stat().st_mode & 0o111:
                 raise ValueError("missing native executable permission")
 
@@ -89,13 +86,15 @@ def collect(args):
         count = archive_bundle(bundle, output / "bundle.tar")
     verifier = output / f"fuul_update_verify{SUFFIX}"
     shutil.copy2(RUST / verifier.name, verifier)
-    launcher = output / launcher_name(args.platform)
-    shutil.copy2(RUST / launcher.name, launcher)
-    receipt = {"schema": 2, "platform": args.platform, "version": args.version,
+    stable = {}
+    for name in stable_names(args.platform):
+        shutil.copy2(RUST / name, output / name)
+        stable[name] = digest(output / name)
+    receipt = {"schema": 3, "platform": args.platform, "version": args.version,
                "commit": commit, "cargo_lock_sha256": lock_hash, "files": count,
                "bundle_sha256": digest(output / "bundle.tar"),
                "verifier_sha256": digest(verifier),
-               "launcher_sha256": digest(launcher),
+               "stable_sha256": stable,
                "production_authority": False}
     (output / "receipt.json").write_text(json.dumps(receipt), encoding="utf-8")
     print(json.dumps(receipt))
@@ -108,7 +107,7 @@ def checked_input(args):
     if not stat.S_ISREG(ordinary(receipt_file).st_mode) or receipt_file.stat().st_size > 4096:
         raise ValueError("invalid native candidate receipt")
     receipt = json.loads(receipt_file.read_bytes())
-    if (receipt["schema"] != 2 or receipt["platform"] != args.platform
+    if (receipt["schema"] != 3 or receipt["platform"] != args.platform
             or receipt["version"] != args.version or receipt["commit"] != commit
             or receipt["cargo_lock_sha256"] != lock_hash
             or receipt["production_authority"] is not False):
@@ -118,10 +117,14 @@ def checked_input(args):
     if (not stat.S_ISREG(meta.st_mode) or not 0 < meta.st_size <= MAX_INSTALLED + 16 * 1024 * 1024
             or digest(archive) != receipt["bundle_sha256"]):
         raise ValueError("candidate transport archive differs")
-    launcher = root / launcher_name(args.platform)
-    if (not stat.S_ISREG(ordinary(launcher).st_mode)
-            or digest(launcher) != receipt["launcher_sha256"]):
-        raise ValueError("stable launcher differs from build receipt")
+    expected = stable_names(args.platform)
+    if set(receipt["stable_sha256"]) != set(expected):
+        raise ValueError("stable executable inventory differs")
+    for name in expected:
+        path = root / name
+        if (not stat.S_ISREG(ordinary(path).st_mode)
+                or digest(path) != receipt["stable_sha256"][name]):
+            raise ValueError("stable executable differs from build receipt: " + name)
     return root, receipt
 
 
@@ -132,13 +135,14 @@ def unpack(args):
         raise ValueError("transport and extracted bundle must be separate")
     destination.mkdir(parents=False, exist_ok=False)
     names = set()
+    reserved = {name.lower() for name in stable_names(args.platform)}
     total = 0
     with tarfile.open(root / "bundle.tar", "r:") as archive:
         for entry in archive:
             folded = entry.name.lower()
             total += entry.size
             if (not entry.isfile() or not safe_name(entry.name) or folded in names
-                    or folded == launcher_name(args.platform).lower()
+                    or folded in reserved
                     or entry.size < 0 or entry.mode not in (0o644, 0o755)
                     or len(names) >= MAX_FILES or total > MAX_INSTALLED):
                 raise ValueError("unsafe transport archive entry")
@@ -149,12 +153,13 @@ def unpack(args):
     print(f"PASS unpacked {args.platform} candidate: {len(names)} files")
 
 
-def verify_launcher(root, platform):
+def verify_launchers(root, platform):
     # The transported launcher is separate from the replaceable signed tree.
     # Smoke-test the actual executable in a new, unadmitted install root.
     with tempfile.TemporaryDirectory(prefix="fuul-launcher-check-") as temp:
         location = Path(temp)
-        launcher = location / launcher_name(platform)
+        launcher_name, supervisor_name = stable_names(platform)
+        launcher = location / launcher_name
         shutil.copy2(root / launcher.name, launcher)
         if os.name != "nt":
             launcher.chmod(0o755)
@@ -164,7 +169,21 @@ def verify_launcher(root, platform):
                 or b"only disposable" not in result.stderr
                 or (location / ".fuul-install.lock").exists()):
             raise ValueError("stable launcher failed unadmitted-root refusal")
-    print("PASS transported stable launcher refuses unadmitted installation")
+        supervisor = location / supervisor_name
+        shutil.copy2(root / supervisor.name, supervisor)
+        if os.name != "nt":
+            supervisor.chmod(0o755)
+        twin = location / "unadmitted"
+        twin.mkdir()
+        (twin / "install").mkdir()
+        (twin / "fuul-native-profile").mkdir()
+        refusal = subprocess.run([str(supervisor), "--managed-profile-twin", str(twin), "hold"],
+                                 cwd=root, input=b"", capture_output=True, timeout=30)
+        if (refusal.returncode == 0 or refusal.stdout.strip() or not refusal.stderr.strip()
+                or list((twin / "install").iterdir())
+                or list((twin / "fuul-native-profile").iterdir())):
+            raise ValueError("stable supervisor failed unadmitted-profile refusal")
+    print("PASS transported stable launcher and supervisor refuse unadmitted roots")
 
 
 def verify(args):
@@ -176,7 +195,7 @@ def verify(args):
         raise ValueError("native verifier differs from build receipt")
     if os.name != "nt":
         verifier.chmod(0o755)
-    verify_launcher(root, args.platform)
+    verify_launchers(root, args.platform)
     release = args.release.resolve(strict=True)
     manifest = json.loads((release / "latest.json").read_bytes())
     if (manifest["source_commit"] != args.commit or manifest["version"] != args.version
@@ -192,7 +211,9 @@ def verify(args):
                 or result["version"] != args.version or result["files"] != receipt["files"]
                 or result["production_authority"] is not False):
             raise ValueError("native verification receipt differs")
-        bridge_status(Path(result["verified_stage"]) / f"fuul_update_bridge{SUFFIX}", args.version)
+        stage = Path(result["verified_stage"])
+        bridge_status(stage / f"fuul_update_bridge{SUFFIX}", args.version)
+        exercise_workers(stage, args.platform)
         print(json.dumps(result))
     print(f"PASS actual {args.platform} candidate selected and verified from shared manifest")
 

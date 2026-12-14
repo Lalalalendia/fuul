@@ -37,7 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           rustup toolchain install 1.100.1 --profile minimal
-          cargo +1.100.1 build --manifest-path rust/Cargo.toml --locked --release -p fuul-application-core --bin desktop_read_bridge --bin fuul_update_bridge --bin fuul_update_verify --bin fuul_update_install
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml --locked --release -p fuul-application-core --bin desktop_read_bridge --bin fuul_update_bridge --bin fuul_update_verify --bin fuul_update_install --bin fuul_update_profile_lab --bin fuul_collect_source --bin fuul_translate_source --bin fuul_translate_batch --bin fuul_publication_lab
       - name: Install Windows Qt SDK
         if: runner.os == 'Windows'
         shell: pwsh
@@ -131,7 +131,7 @@ jobs:
           - os: ubuntu-24.04
             platform: linux-x64
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -147,8 +147,17 @@ jobs:
         with:
           name: m10j1-signed-disposable
           path: candidate-signed
-      - name: Actual Rust verifier and staged native bridge
+      - name: Install Linux Qt runtime for staged GUI execution
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qt6-base-dev qt6-base-dev-tools
+      - name: Install Python fixture oracle dependencies
+        run: python -m pip install -r tools/migration/requirements-reviewed.txt
+      - name: Actual Rust verifier and staged native application with workers
         shell: bash
         run: |
           set -euo pipefail
+          export PYTHONPATH="$PWD/src"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
           python tools/migration/update/native_candidate.py verify --platform "${{ matrix.platform }}" --version "$FUUL_DESKTOP_BUILD_VERSION" --commit "$(git rev-parse HEAD)" --input candidate-native --release candidate-signed/release --public-key candidate-signed/publisher.raw
