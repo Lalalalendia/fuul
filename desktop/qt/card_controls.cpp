@@ -29,6 +29,8 @@ void ProjectCard::updateControls() {
     auto *window=dynamic_cast<Window*>(parentWidget());
     const bool writable=window && window->fixtureWritable() && loaded_ && !failed_ && !controlPending_;
     lifecycle_->setEnabled(writable && states.contains(lifecycleState_));
+    importFile_->setEnabled(writable && window->workspaceRegistry() && account_ > 0);
+    importFile_->setToolTip("TXT/EPUB: новый локальный источник с предпросмотром, без перезаписи глав");
     const bool source=writable && sourceLoaded_ && selectedSource()>0;
     const bool remote=source && !rulate_->selectionModel()->selectedRows(0).isEmpty();
     link_->setEnabled(remote && !toc_->selectionModel()->selectedRows(0).isEmpty());

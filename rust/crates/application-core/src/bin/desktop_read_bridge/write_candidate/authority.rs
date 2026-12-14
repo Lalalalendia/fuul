@@ -73,6 +73,7 @@ fn mutation(input: &Value) -> bool {
                 | "glossary_edit"
                 | "create_account"
                 | "create_project"
+                | "file_import"
         )
     )
 }

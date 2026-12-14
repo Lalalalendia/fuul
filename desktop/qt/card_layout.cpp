@@ -170,8 +170,12 @@ QWidget *ProjectCard::buildOverview() {
     auto *sourceGroup = new QGroupBox;
     auto *sourcesLayout = new QVBoxLayout(sourceGroup);
     auto *sourceActions = new QHBoxLayout;
-    for (const QString &title : QStringList{"➕ Добавить источник", "📂 Загрузить из файла",
-          "📥 Загрузить перевод", "🔎 Из свойств книги", "Собрать оглавление"}) pending(sourceActions, title);
+    pending(sourceActions, "➕ Добавить источник");
+    importFile_ = pending(sourceActions, "📂 Загрузить из файла");
+    importFile_->setObjectName("card_import_source_file");
+    connect(importFile_, &QPushButton::clicked, this, &ProjectCard::importFile);
+    for (const QString &title : QStringList{"📥 Загрузить перевод", "🔎 Из свойств книги",
+          "Собрать оглавление"}) pending(sourceActions, title);
     sourceActions->addStretch();
     sourcesLayout->addLayout(sourceActions);
     sources_ = table("card_sources", {"Источник", "TOC", "Авто", "Source ID", "External ID"}, true, {0});

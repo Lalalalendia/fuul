@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[3]
 SUFFIX = ".exe" if os.name == "nt" else ""
@@ -62,6 +63,12 @@ def exercise(program, root, env):
     run([sys.executable, ROOT / "tools/migration/desktop/seed_gui_fixture.py", source_db], source_env)
     with closing(sqlite3.connect(source_db)) as db:
         db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+    # The original application creates its catalog with the frozen schema.
+    # Do that only in the synthetic source before its immutable hash oracle.
+    from full_cycle_app.sources.china.repository import ChineseProjectsDatabase
+    catalog_path = source / "source_parser/china_projects.db"
+    catalog_path.parent.mkdir(exist_ok=True)
+    ChineseProjectsDatabase(catalog_path).close()
     glossary = source / "gemini/projects/project_1/project_glossary.json"
     glossary.parent.mkdir(parents=True, exist_ok=True)
     glossary.write_text("[]", encoding="utf-8")
@@ -130,8 +137,76 @@ def exercise(program, root, env):
     run([gui, "--workspace-reference-test", root], env, timeout=180)
     assert projects(target / "projects.sqlite3") == registered
     assert hashes(source) == before
+    (root / "registry-reopen").unlink()
+    exercise_source_import(program, root, env, target, registered)
+    assert hashes(source) == before
     print("PASS local account and project creation, duplicate refusal, restart and unchanged original")
     print("PASS local preview import, real Qt write, restart and unchanged original")
+
+
+
+def epub_fixture(path):
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("mimetype", "application/epub+zip")
+        archive.writestr("META-INF/container.xml", """
+<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0">
+<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>""")
+        archive.writestr("OEBPS/content.opf", """
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">fixture</dc:identifier><dc:title>Fixture</dc:title><dc:language>en</dc:language></metadata>
+<manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="c2.xhtml" media-type="application/xhtml+xml"/></manifest>
+<spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>""")
+        for i in (1, 2):
+            archive.writestr(f"OEBPS/c{i}.xhtml", f"""
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter {i}</title></head>
+<body><h1>Chapter {i}</h1><p>EPUB original text for chapter {i}. This is a substantive original chapter containing enough words for inspection.</p></body></html>""")
+
+
+def exercise_source_import(program, root, env, target, registered):
+    txt = root / "fixture-original.txt"
+    epub = root / "fixture-original.epub"
+    txt.write_text("Chapter 1\n原文一。 First original.\n\nChapter 2\n原文二。 Second original.\n",
+                   encoding="utf-8")
+    epub_fixture(epub)
+    originals = {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in (txt, epub)}
+    gui = program / ("fuul" + SUFFIX)
+    marker = root / "source-test"
+    marker.touch()
+    run([gui, "--workspace-reference-test", root], env, timeout=300)
+    marker.unlink()
+    with closing(sqlite3.connect(target / "projects.sqlite3")) as db:
+        project = db.execute("SELECT id FROM projects WHERE rulate_book_id=900005").fetchone()[0]
+        sources = db.execute(
+            "SELECT id,source_book_id,source_url,toc_count,auto_check FROM project_sources "
+            "WHERE project_id=? ORDER BY id", (project,)
+        ).fetchall()
+        assert len(sources) == 2 and all(row[1] > 0 and row[3:] == (2, 0) for row in sources)
+        for i, row in enumerate(sources):
+            chapters = db.execute(
+                "SELECT chapter_index,chapter_title,source_text,parse_status,translated_text "
+                "FROM source_chapters WHERE project_source_id=? ORDER BY chapter_index", (row[0],)
+            ).fetchall()
+            assert [chapter[0] for chapter in chapters] == [1, 2]
+            assert all(chapter[3:] == ("saved", "") for chapter in chapters)
+            assert all(f"Chapter {n}" in chapter[1] for n, chapter in enumerate(chapters, 1))
+            if i == 0:
+                assert chapters[0][2].strip() == "原文一。 First original."
+                assert chapters[1][2].strip() == "原文二。 Second original."
+            else:
+                assert all("EPUB original text" in chapter[2] for chapter in chapters)
+        assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    with closing(sqlite3.connect(target / "source_parser/china_projects.db")) as db:
+        assert db.execute("SELECT COUNT(*) FROM books").fetchone() == (2,)
+        assert db.execute("SELECT COUNT(*) FROM book_toc_entries").fetchone() == (4,)
+    current = projects(target / "projects.sqlite3")
+    assert [row for row in current if row["rulate_book_id"] != 900005] == [
+        row for row in registered if row["rulate_book_id"] != 900005]
+    (root / "source-reopen").touch()
+    run([gui, "--workspace-reference-test", root], env, timeout=180)
+    assert projects(target / "projects.sqlite3") == current
+    assert {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in originals} == originals
+    print("PASS TXT/EPUB preview, confirmed local import, catalog and chapter readback, restart")
 
 
 def main():

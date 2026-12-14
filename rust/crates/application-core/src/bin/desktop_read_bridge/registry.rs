@@ -4,7 +4,9 @@ use fuul_storage_core::project_store::fixture_write::FixtureWriteSession;
 use serde_json::{json, Value};
 
 fn field<'a>(input: &'a Value, name: &str) -> Result<&'a str, String> {
-    input[name].as_str().ok_or_else(|| format!("missing {name}"))
+    input[name]
+        .as_str()
+        .ok_or_else(|| format!("missing {name}"))
 }
 
 fn project(
@@ -27,7 +29,7 @@ fn project(
     Ok((account, id))
 }
 
-pub(super) fn create(
+pub(crate) fn create(
     writer: Option<&mut FixtureWriteSession>,
     loader: &AccountProjectLoader,
     input: &Value,
@@ -51,4 +53,18 @@ pub(super) fn create(
         _ => return Err("unsupported registration".into()),
     };
     Ok(json!({"saved":true,"account":account,"id":id}))
+}
+
+pub(crate) fn preview_file() -> fuul_storage_core::Result<()> {
+    let args: Vec<_> = std::env::args_os().skip(2).collect();
+    let [path, pattern] = args.as_slice() else {
+        return Err("expected source path and chapter pattern".into());
+    };
+    let pattern = pattern.to_str().ok_or("invalid chapter pattern")?;
+    let preview = fuul_storage_core::project_store::fixture_write::local_file::preview(
+        std::path::Path::new(path),
+        pattern,
+    )?;
+    println!("{}", serde_json::to_string(&preview)?);
+    Ok(())
 }

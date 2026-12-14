@@ -125,6 +125,8 @@ int runWorkspace(const QString &testRoot) {
     if (test) {
         if (fresh) return runReferenceTest(window, QDir(base).filePath("evidence/initial"));
         if (QFileInfo::exists(QDir(base).filePath("registry-test"))) return runWorkspaceRegistryTest(window);
+        if (QFileInfo::exists(QDir(base).filePath("source-test"))) return runWorkspaceSourceTest(window, base, false);
+        if (QFileInfo::exists(QDir(base).filePath("source-reopen"))) return runWorkspaceSourceTest(window, base, true);
         if (QFileInfo::exists(QDir(base).filePath("registry-reopen"))) return runWorkspaceRegistryReopen(window);
         return reopenTest(window);
     }

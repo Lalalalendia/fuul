@@ -3,8 +3,6 @@
 mod card_once;
 #[path = "desktop_read_bridge/display.rs"]
 mod display;
-#[path = "desktop_read_bridge/registry.rs"]
-mod registry;
 #[path = "desktop_read_bridge/publication_once.rs"]
 mod publication_once;
 #[path = "desktop_read_bridge/workspace.rs"]
@@ -122,10 +120,10 @@ fn execute(
             view(loader, input)
         }
         "source_edit" | "translation_edit" => write_candidate::edit_chapter(writer, loader, input),
-        "project_lifecycle" | "chapter_link" | "chapter_unlink" | "glossary_edit" => {
+        "project_lifecycle" | "chapter_link" | "chapter_unlink" | "glossary_edit" | "file_import" => {
             write_candidate::project_control(writer, loader, input)
         }
-        "create_account" | "create_project" => registry::create(writer, loader, input),
+        "create_account" | "create_project" => write_candidate::create_registry(writer, loader, input),
         "poll" if loader.poll() => view(loader, input),
         "poll" => Ok(Value::Null),
         _ => Err("unsupported desktop command".into()),
@@ -154,6 +152,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         mode.as_deref().and_then(std::ffi::OsStr::to_str)
     {
         return workspace::run(option);
+    }
+    if mode.as_deref().and_then(std::ffi::OsStr::to_str) == Some("--preview-source-file") {
+        return write_candidate::preview_file();
     }
     if mode.as_deref().and_then(std::ffi::OsStr::to_str) == Some("--card-publication") {
         return publication_once::run();

@@ -5,6 +5,9 @@ use serde_json::{json, Value};
 #[path = "write_candidate/authority.rs"]
 mod authority;
 pub use authority::{Authority, Mode};
+#[path = "registry.rs"]
+mod registry;
+pub(crate) use registry::{create as create_registry, preview_file};
 
 pub fn pin(
     writer: Option<&mut FixtureWriteSession>,
@@ -124,6 +127,14 @@ pub fn project_control(
         return Err("project account is no longer current".into());
     }
     let saved = match input["op"].as_str() {
+        Some("file_import") if source == 0 => writer
+            .import_local_file(
+                (account, id),
+                std::path::Path::new(input["path"].as_str().ok_or("missing source path")?),
+                input["pattern"].as_str().ok_or("missing chapter pattern")?,
+                input["fingerprint"].as_str().ok_or("missing source preview")?,
+            )
+            .is_ok(),
         Some("project_lifecycle") if source == 0 => writer
             .set_project_lifecycle(
                 account,

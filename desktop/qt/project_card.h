@@ -49,6 +49,7 @@ private:
     void changeLifecycle(int index);
     void changeLinks(bool add);
     void collectText();
+    void importFile();
     void translateSelected();
     void translateBatchSelected(Window &window);
     void reviewBatchSelected();
@@ -77,6 +78,7 @@ private:
     bool controlPending_ = false;
     QPushButton *link_ = nullptr, *unlink_ = nullptr, *collect_ = nullptr, *preview_ = nullptr;
     QPushButton *translate_ = nullptr, *batchReview_ = nullptr, *batchRecovery_ = nullptr;
+    QPushButton *importFile_ = nullptr;
     QTableWidget *sources_ = nullptr, *rulate_ = nullptr, *toc_ = nullptr;
     QTabWidget *tabs_ = nullptr, *workspace_ = nullptr;
     GlossaryPage *glossary_ = nullptr;

@@ -25,6 +25,7 @@ public:
            bool managedProfile = false);
     ~Window() override;
     void enableWorkspaceRegistry();
+    bool workspaceRegistry() const { return workspaceRegistry_; }
     bool configureUpdateEntry(const QString &backend);
     bool configurePublicationLab(const QString &executor);
     bool publicationLabMode() const { return !publicationLab_.isEmpty(); }

@@ -110,7 +110,7 @@ void Window::reply(const QJsonObject &message) {
         pollPending_ = false;
     }
     const bool projectControl = operation == "project_lifecycle" ||
-        operation == "chapter_link" || operation == "chapter_unlink" || operation == "glossary_edit";
+        operation == "chapter_link" || operation == "chapter_unlink" || operation == "glossary_edit" || operation == "file_import";
     if (operation == "source_edit" || operation == "translation_edit" || projectControl) {
         if (!sourceEditDone_) return;
         auto done = std::move(sourceEditDone_);
@@ -124,7 +124,7 @@ void Window::reply(const QJsonObject &message) {
         sourceEditRequest_ = {};
         done(saved);
         // Keep the main table authoritative when lifecycle filters move a row.
-        if (saved && operation == "project_lifecycle") choose();
+        if (saved && (operation == "project_lifecycle" || operation == "file_import")) choose();
         return;
     }
     if (message["epoch"].toInt(-1) != epoch_) {
@@ -275,7 +275,8 @@ bool Window::saveChapterEdit(const QString &operation,qint64 account,qint64 proj
 
 bool Window::saveProjectControl(QJsonObject request,std::function<void(bool)> done) {
     const auto op=request["op"].toString();
-    if (op!="project_lifecycle" && op!="chapter_link" && op!="chapter_unlink" && op!="glossary_edit") return false;
+    if (op!="project_lifecycle" && op!="chapter_link" && op!="chapter_unlink" && op!="glossary_edit" && op!="file_import") return false;
+    if (op=="file_import" && !workspaceRegistry_) return false;
     return submitFixtureWrite(request,std::move(done));
 }
 

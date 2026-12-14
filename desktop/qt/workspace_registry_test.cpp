@@ -1,5 +1,8 @@
 #include "workspace_registry_test.h"
 #include "window.h"
+#include "project_card.h"
+#include <QDir>
+#include <QPointer>
 #include <QDialogButtonBox>
 #include <QElapsedTimer>
 #include <QLineEdit>
@@ -102,4 +105,90 @@ int runWorkspaceRegistryReopen(Window &window) {
     if (!accounts || !projects || !selectNewAccount(window,accounts,projects,1)) return 112;
     return projects->model()->index(0,4).data().toInt()==900005
         && projects->model()->index(0,1).data().toString()=="Новый проект" ? 0 : 113;
+}
+
+
+namespace {
+bool fillImport(ProjectCard &card, const QString &path, bool confirm) {
+    auto *launch=card.findChild<QPushButton*>("card_import_source_file");
+    if (!launch || !launch->isEnabled()) return false;
+    bool entered=false, reviewed=false;
+    // Both dialogs are the actual product forms, with scripted input only.
+    QTimer::singleShot(100,&card,[&] {
+        auto *dialog=card.findChild<QDialog*>("source_file_options");
+        if (!dialog) return;
+        auto *file=dialog->findChild<QLineEdit*>("source_file_path");
+        auto *buttons=dialog->findChild<QDialogButtonBox*>("source_file_buttons");
+        if (!file || !buttons) { dialog->reject(); return; }
+        file->setText(path);
+        entered=true;
+        QTest::mouseClick(buttons->button(QDialogButtonBox::Ok),Qt::LeftButton);
+    });
+    QTimer review;
+    review.setInterval(50);
+    QObject::connect(&review,&QTimer::timeout,&card,[&] {
+        auto *dialog=card.findChild<QDialog*>("source_file_preview");
+        if (!dialog) return;
+        auto *table=dialog->findChild<QTableWidget*>("source_preview_toc");
+        auto *buttons=dialog->findChild<QDialogButtonBox*>("source_preview_buttons");
+        if (!table || !buttons || table->rowCount()!=2) { dialog->reject(); return; }
+        reviewed=true;
+        review.stop();
+        QTest::mouseClick(buttons->button(confirm?QDialogButtonBox::Ok:QDialogButtonBox::Cancel),Qt::LeftButton);
+    });
+    review.start();
+    QTest::mouseClick(launch,Qt::LeftButton);
+    review.stop();
+    return entered && reviewed;
+}
+
+bool selectFile(ProjectCard &card, QTableWidget *sources, QTableWidget *toc, const QString &ending) {
+    for (int row=0; row<sources->rowCount(); ++row) {
+        if (sources->item(row,0)->text().endsWith(ending)) {
+            sources->selectRow(row);
+            return waitFor([&] { return card.sourceLoaded() && toc->rowCount()==2; });
+        }
+    }
+    return false;
+}
+}
+
+int runWorkspaceSourceTest(Window &window, const QString &root, bool reopen) {
+    if (!openAccounts(window)) return 121;
+    auto *accounts=window.findChild<QTableView*>("accounts_table");
+    auto *projects=window.findChild<QTableView*>("projects_table");
+    if (!accounts || !projects || !selectNewAccount(window,accounts,projects,1)) return 122;
+    const auto index=projects->model()->index(0,1);
+    if (!QMetaObject::invokeMethod(projects,"doubleClicked",Qt::DirectConnection,Q_ARG(QModelIndex,index))) return 123;
+    ProjectCard *card=nullptr;
+    if (!waitFor([&] {
+        card=static_cast<ProjectCard*>(window.findChild<QDialog*>("project_card"));
+        return card && card->isVisible() && card->loaded();
+    })) return 124;
+    auto *sources=card->findChild<QTableWidget*>("card_sources");
+    auto *toc=card->findChild<QTableWidget*>("card_source_toc");
+    auto *tabs=card->findChild<QTabWidget*>("workspace_tabs");
+    auto *launch=card->findChild<QPushButton*>("card_import_source_file");
+    if (!sources || !toc || !tabs || !launch) return 125;
+    tabs->setCurrentIndex(1);
+    if (!reopen) {
+        if (sources->rowCount()!=0 || !waitFor([&]{return launch->isEnabled();})) return 126;
+        const auto txt=QDir(root).filePath("fixture-original.txt");
+        const auto epub=QDir(root).filePath("fixture-original.epub");
+        if (!fillImport(*card,txt,false) || sources->rowCount()!=0) return 127;
+        if (!fillImport(*card,txt,true) ||
+            !waitFor([&]{return card->loaded() && card->sourceLoaded() && sources->rowCount()==1 && toc->rowCount()==2;})) return 128;
+        if (!waitFor([&]{return window.loaded() && launch->isEnabled();})) return 129;
+        if (!fillImport(*card,txt,true) ||
+            !waitFor([&]{return card->loaded() && launch->isEnabled();}) ||
+            sources->rowCount()!=1 || toc->rowCount()!=2) return 136;
+        if (!fillImport(*card,epub,true) ||
+            !waitFor([&]{return card->loaded() && card->sourceLoaded() && sources->rowCount()==2;})) return 130;
+    }
+    if (sources->rowCount()!=2 || !selectFile(*card,sources,toc,"fixture-original.txt")) return 131;
+    if (!toc->item(0,1)->text().contains("Chapter 1")) return 132;
+    if (!selectFile(*card,sources,toc,"fixture-original.epub")) return 133;
+    if (!toc->item(1,1)->text().contains("Chapter 2")) return 134;
+    card->reject();
+    return waitFor([&]{return !window.findChild<QDialog*>("project_card");})?0:135;
 }
