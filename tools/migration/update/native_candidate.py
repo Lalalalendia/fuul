@@ -20,6 +20,7 @@ from prepare_release import (
 )
 from release_probe import run
 from candidate_runtime import WORKERS, exercise_workers, stable_names
+from candidate_browser import collect_browser, browser_lock_hash
 
 PLATFORMS = ("windows-x64", "linux-x64")
 NATIVE = PLATFORMS[0] if os.name == "nt" else PLATFORMS[1]
@@ -47,6 +48,7 @@ def collect_bundle(bundle, expected):
     shutil.copy2(gui, target)
     for name in ("desktop_read_bridge", "fuul_update_bridge", *WORKERS):
         shutil.copy2(RUST / f"{name}{SUFFIX}", bundle / f"{name}{SUFFIX}")
+    collect_browser(bundle, NATIVE)
     bridge_status(bundle / f"fuul_update_bridge{SUFFIX}", expected)
     if os.name == "nt":
         deploy = Path(os.environ["QT_SDK"]) / "bin/windeployqt.exe"
@@ -90,8 +92,9 @@ def collect(args):
     for name in stable_names(args.platform):
         shutil.copy2(RUST / name, output / name)
         stable[name] = digest(output / name)
-    receipt = {"schema": 3, "platform": args.platform, "version": args.version,
+    receipt = {"schema": 4, "platform": args.platform, "version": args.version,
                "commit": commit, "cargo_lock_sha256": lock_hash, "files": count,
+               "browser_lock_sha256": browser_lock_hash(),
                "bundle_sha256": digest(output / "bundle.tar"),
                "verifier_sha256": digest(verifier),
                "stable_sha256": stable,
@@ -107,9 +110,10 @@ def checked_input(args):
     if not stat.S_ISREG(ordinary(receipt_file).st_mode) or receipt_file.stat().st_size > 4096:
         raise ValueError("invalid native candidate receipt")
     receipt = json.loads(receipt_file.read_bytes())
-    if (receipt["schema"] != 3 or receipt["platform"] != args.platform
+    if (receipt["schema"] != 4 or receipt["platform"] != args.platform
             or receipt["version"] != args.version or receipt["commit"] != commit
             or receipt["cargo_lock_sha256"] != lock_hash
+            or receipt["browser_lock_sha256"] != browser_lock_hash()
             or receipt["production_authority"] is not False):
         raise ValueError("candidate receipt identity differs")
     archive = root / "bundle.tar"

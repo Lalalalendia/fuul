@@ -7,6 +7,7 @@ import sys
 import tempfile
 
 from prepare_release import ROOT, digest, inventory, ordinary
+from candidate_browser import exercise_browser
 
 
 WORKERS = (
@@ -73,14 +74,16 @@ def exercise_workers(stage, platform):
         if list(empty.iterdir()):
             raise ValueError("worker refusal modified unadmitted directory")
         print("PASS signed generation contains all four explicitly gated Rust workers", flush=True)
-        for script, worker, label in (
-            ("qt_translation_probe.py", "fuul_translate_source", "translation"),
-            ("qt_publication_lab_probe.py", "fuul_publication_lab", "publication"),
+        for script, worker, label, extra in (
+            ("qt_translation_probe.py", "fuul_translate_source", "translation", []),
+            ("qt_batch_probe.py", "fuul_translate_batch", "batch", ["--recorded-only"]),
+            ("qt_publication_lab_probe.py", "fuul_publication_lab", "publication", []),
         ):
             output = root / label
             subprocess.run([sys.executable, str(ROOT / "tools/migration/desktop" / script),
-                            str(gui), str(bridge), str(workers[worker]), str(output)],
+                            str(gui), str(bridge), str(workers[worker]), str(output), *extra],
                            env=env, cwd=ROOT, timeout=480, check=True)
+        exercise_browser(stage, platform, gui, bridge, workers["fuul_collect_source"], root, env)
         if file_hashes(stage) != before:
             raise ValueError("runtime execution changed signed generation")
-    print("PASS verified signed Qt staged translation and recorded publication; unchanged payload")
+    print("PASS verified signed Qt staged collection, translation, batch and recorded publication; unchanged payload")

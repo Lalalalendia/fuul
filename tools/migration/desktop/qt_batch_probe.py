@@ -219,7 +219,9 @@ def recovery_probe(gui,bridge,batch,output,root,scope,before,manifest,raw,settin
 
 
 def main():
-    gui, bridge, batch, output = (Path(arg).resolve() for arg in sys.argv[1:])
+    if len(sys.argv) not in (5, 6) or (len(sys.argv) == 6 and sys.argv[5] != "--recorded-only"):
+        raise SystemExit("expected GUI BRIDGE BATCH OUTPUT [--recorded-only]")
+    gui, bridge, batch, output = (Path(arg).resolve() for arg in sys.argv[1:5])
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="fuul-native-batch-gui-") as directory:
         root=Path(directory).resolve()
@@ -259,7 +261,8 @@ def main():
         assert not list(root.glob(".fuul-live-*.json"))
         assert not any(key.encode() in result.stdout+result.stderr for key in keys)
         print("PASS Qt batch queue, protected selection, partial stop and verified resume")
-    live_probe(gui,bridge,batch,output/"live-approval")
+    if len(sys.argv) == 5:
+        live_probe(gui,bridge,batch,output/"live-approval")
 
 
 if __name__=="__main__":
