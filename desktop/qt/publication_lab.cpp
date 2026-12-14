@@ -59,7 +59,7 @@ public:
         resize(720,680);
         auto *root=new QVBoxLayout(this);
         auto *notice=new QLabel(manual_?
-            "Rulate: проверка и пробная публикация одной новой главы. "
+            "Rulate: проверка и пакетная публикация до 32 новых глав. "
             "Экспорт не отправляет запросов на сайты. Реальная выкладка требует отдельного подтверждения. "
             "Boosty — пока только локальное планирование и экспорт.":
             "ИСПЫТАТЕЛЬНАЯ КОПИЯ. Запросы на сайты не выполняются. "
@@ -139,7 +139,7 @@ public:
         approve_->setAutoDefault(false);
         root->addWidget(approve_);
         if (manual_) {
-            liveButton_=new QPushButton("Опубликовать одну главу на Rulate…");
+            liveButton_=new QPushButton("Опубликовать выбранные главы на Rulate…");
             liveButton_->setObjectName("rulate_live_approve");
             liveButton_->setAutoDefault(false);
             liveButton_->setEnabled(false);
@@ -308,8 +308,11 @@ private:
         approve_->setEnabled(ready);
         if (liveButton_) {
             const auto items=reviewed_["summary"].toObject()["items"].toArray();
+            bool unlinked=!items.isEmpty() && items.size()<=32;
+            for (const auto &row:items)
+                unlinked=unlinked && row.toObject()["remote_id"].toInteger(-1)==0;
             liveButton_->setEnabled(ready && !liveProgram_.isEmpty() && selected["site"]=="rulate"
-                && items.size()==1 && items.at(0).toObject()["remote_id"].toInteger(-1)==0);
+                && unlinked && timing_->value()<=3600);
         }
         status_->setText(ready?"План проверен":"План заблокирован");
     }
@@ -343,14 +346,16 @@ private:
     void approveLive() {
         if (started_ || !liveButton_ || !liveButton_->isEnabled()) return;
         const auto summary=reviewed_["summary"].toObject();
-        const auto item=summary["items"].toArray().at(0).toObject();
+        const auto items=summary["items"].toArray();
+        const auto first=items.first().toObject();
+        const auto last=items.last().toObject();
         QMessageBox consent(QMessageBox::Warning,"Реальная публикация Rulate",
-            QString("Книга #%1, пользователь #%2, глава #%3: %4\nДоступ: %5.\n"
-                    "Будет выполнена настоящая публикация. Проверьте оглавление на сайте.\n"
-                    "Не запускайте другую выкладку одновременно.")
+            QString("Книга #%1, пользователь #%2. Глав: %3 (#%4–#%5).\n"
+                    "Доступ: %6. Проверьте весь утверждённый план.\n"
+                    "Будет выполнена настоящая публикация. Не запускайте другую выкладку одновременно.")
                 .arg(summary["book"].toInteger()).arg(summary["site_user"].toInteger())
-                .arg(item["index"].toInteger()).arg(item["title"].toString())
-                .arg(item["paid"].toBool()?"Подписка":"Бесплатно"),
+                .arg(items.size()).arg(first["index"].toInteger()).arg(last["index"].toInteger())
+                .arg(first["paid"].toBool()?"Подписка":"Бесплатно"),
             QMessageBox::Yes|QMessageBox::No,this);
         consent.setObjectName("rulate_live_consent");
         consent.setTextFormat(Qt::PlainText);
@@ -359,9 +364,10 @@ private:
         const auto driver=QFileDialog::getOpenFileName(this,"Выберите доверенный ChromeDriver");
         if (!QFileInfo(driver).isAbsolute() || !QFileInfo(driver).isFile()) return;
         request_={{"selection",request_["selection"].toObject()["request"]},
-                  {"expected",reviewed_["fingerprint"]},{"consent","PUBLISH_ONE_RULATE_CHAPTER"}};
+                  {"expected",reviewed_["fingerprint"]},{"consent","PUBLISH_RULATE_BATCH"},
+                  {"now",QDateTime::currentDateTime().toString("yyyy-MM-dd'T'HH:mm:ss")}};
         live_=true;
-        total_=1;
+        total_=items.size();
         started_=running_=true;
         for (auto *widget:QList<QWidget*>{site_,owner_,posts_,paid_,delayed_,gaps_,timing_,check_,
                                         approve_,close_,liveButton_,boostyPlan_,exportPath_})
@@ -435,6 +441,12 @@ private:
                 if (stopped_) acknowledge(true);
                 else { begin_->setEnabled(true); status_->setText(live_?"План подтверждён. Разрешить реальную публикацию?":
                     "План подтверждён. Начните или остановите испытание."); }
+            } else if (live_ && message["event"]=="progress" && admitted_ && terminal_.isEmpty()
+                && message["total"].toInteger(-1)==total_
+                && message["done"].toInteger(-1)==progressCount_+1 && progressCount_<total_) {
+                ++progressCount_;
+                status_->setText(QString("Подтверждено опубликованных глав: %1 из %2.")
+                    .arg(progressCount_).arg(total_));
             } else if (message["event"]=="finished" && !pending_ && terminal_.isEmpty()) {
                 terminal_=message;
             } else fault();
@@ -482,7 +494,7 @@ private:
     QJsonObject request_,reviewed_,terminal_;
     QProcess process_;
     QByteArray buffer_;
-    qsizetype total_=0;
+    qsizetype total_=0,progressCount_=0;
     bool manual_=false,live_=false;
     bool started_=false,running_=false,pending_=false,admitted_=false,stopped_=false,
         faulted_=false,confirmed_=false;

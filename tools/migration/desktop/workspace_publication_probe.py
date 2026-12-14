@@ -156,7 +156,7 @@ def exercise_publication(program, root, env, target):
     single_review = invoke("--review", {**request, "selection": single})
     assert single_review["ready"]
     live = {"selection": single["request"], "expected": single_review["fingerprint"],
-            "consent": "PUBLISH_ONE_RULATE_CHAPTER"}
+            "consent": "PUBLISH_RULATE_BATCH", "now": "2027-01-01T00:00:00"}
     def live_cancel(payload, ok=True, owner_id=owner):
         result = subprocess.run([str(bridge), "--rulate-publish", str(target), str(owner_id),
                                  str(project), str(root/"nonexistent-driver")],
@@ -165,13 +165,18 @@ def exercise_publication(program, root, env, target):
         assert (result.returncode == 0) == ok, (result.returncode,result.stderr)
         if ok:
             events = [json.loads(line) for line in result.stdout.splitlines()]
-            assert events[0] == {"event":"publish","done":0,"total":1}
+            assert events[0] == {"event":"publish","done":0,
+                                 "total":len(payload["selection"]["chapters"])}
             assert events[-1]["status"] == "CANCELLED" and events[-1]["saved"] == 0
             assert events[-1]["transport"] == "live-rulate"
     live_cancel(live)
     live_cancel({**live,"consent":"wrong"},False)
     live_cancel({**live,"expected":"0"*64},False)
     live_cancel({**live,"selection":selection["request"]},False)
+    live_cancel({**live,"selection":selection["request"],"expected":review["fingerprint"]})
+    oversized = {**selection["request"],"chapters":[
+        {"index":i,"paid":True,"delayed":False} for i in range(1,34)]}
+    live_cancel({**live,"selection":oversized},False)
     live_cancel(live,False,owner+100000)
     assert snapshot(db) == after
     assert not (root/"fuul-native-rulate-profiles").exists()

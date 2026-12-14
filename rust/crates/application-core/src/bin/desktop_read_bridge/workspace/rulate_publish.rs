@@ -1,4 +1,6 @@
-//! Explicit one-chapter live publication pilot; no implicit network launch.
+//! Explicit bounded live publication pilot; no implicit network launch.
+#[path = "rulate_publish/execution.rs"]
+mod execution;
 use super::{
     paths::check,
     rulate_auth::{account_identity, cancellation, config},
@@ -6,7 +8,7 @@ use super::{
 use fuul_application_core::{
     browser_runtime::BrowserSession,
     desktop_job_wire::{acknowledge, emit},
-    rulate_publishing::{publish_reviewed, sync::read_toc, PublishClock, RulateBrowser},
+    rulate_publishing::{PublishClock, PublishPolicy},
 };
 use fuul_storage_core::{
     project_store::{
@@ -35,6 +37,7 @@ struct Request {
     selection: RulateReviewRequest,
     expected: String,
     consent: String,
+    now: chrono::NaiveDateTime,
 }
 
 struct Clock {
@@ -81,75 +84,35 @@ fn identity(value: &OsStr) -> Result<i64> {
     Ok(value)
 }
 
-fn approve(store: &ProjectStore, req: &Request, owner: i64, project: i64) -> Result<PublicationPlan> {
+fn approve(
+    store: &ProjectStore,
+    req: &Request,
+    owner: i64,
+    project: i64,
+) -> Result<PublicationPlan> {
     if req.selection.account != owner
         || req.selection.project != project
-        || req.selection.chapters.len() != 1
+        || !(1..=32).contains(&req.selection.chapters.len())
         || req.selection.delay_seconds > 3600.0
         || req.selection.spread_seconds != 0.0
-        || req.consent != "PUBLISH_ONE_RULATE_CHAPTER"
+        || req.consent != "PUBLISH_RULATE_BATCH"
     {
-        return Err("explicit single-chapter publication consent required".into());
+        return Err("explicit bounded Rulate batch consent required".into());
     }
     let (plan, review) = store.review_rulate(&req.selection)?;
     review.require(&req.expected)?;
-    if plan.items.len() != 1 || plan.items[0].remote_id != 0 {
-        return Err("pilot requires one new unlinked chapter".into());
+    if plan.items.len() != req.selection.chapters.len()
+        || plan.items.iter().any(|item| item.remote_id != 0)
+    {
+        return Err("pilot requires new unlinked chapters".into());
     }
     Ok(plan)
-}
-
-fn verify_toc(store: &ProjectStore, plan: &PublicationPlan, toc: &Value) -> Result<()> {
-    let rows = toc["chapters"].as_array().ok_or("missing remote TOC")?;
-    let count = store.get_project(plan.target.project)?["rulate_chapter_count"].as_u64();
-    if count != Some(rows.len() as u64) {
-        return Err("remote TOC differs from cached count; synchronize first".into());
-    }
-    let item = &plan.items[0];
-    let number = fuul_source_core::rulate_snapshot::chapter_number(&item.title)?;
-    if number != Some(item.index) {
-        return Err("pilot requires a canonical chapter number".into());
-    }
-    let title = item.title.trim().to_lowercase();
-    if rows.iter().any(|row| {
-        row["chapter_number"].as_i64() == number
-            || row["chapter_title"]
-                .as_str()
-                .is_some_and(|s| s.trim().to_lowercase() == title)
-    }) {
-        return Err("remote TOC already contains this chapter; reconcile first".into());
-    }
-    Ok(())
-}
-
-fn execute(
-    store: &mut ProjectStore,
-    plan: &PublicationPlan,
-    req: &Request,
-    browser: &mut BrowserSession,
-    stop: Arc<AtomicBool>,
-) -> Result<Value> {
-    let stop_check = || stop.load(Ordering::Acquire);
-    let mut clock = Clock {
-        start: Instant::now(),
-        stop: Arc::clone(&stop),
-    };
-    let mut page = RulateBrowser::new(
-        browser.page()?,
-        plan.target.book,
-        plan.target.site_user,
-        &stop_check,
-    )?;
-    let scope = store.sync_scope(plan.target.project, plan.target.account)?;
-    let toc = read_toc(&mut page, &mut clock, &scope, chrono::Local::now().naive_local())?;
-    verify_toc(store, plan, &toc)?;
-    publish_reviewed(store, &mut page, &mut clock, &req.selection, &req.expected)
 }
 
 fn terminal(req: &Request, status: &str, result: Value) -> Result<()> {
     let saved = result["published"].as_u64().unwrap_or(0);
     emit(&json!({"event":"finished","job_kind":"publication","status":status,
-        "fingerprint":req.expected,"total":1,"saved":saved,"result":result,
+        "fingerprint":req.expected,"total":req.selection.chapters.len(),"saved":saved,"result":result,
         "transport":"live-rulate","production_authority":false,"worker_closed":true}))
 }
 
@@ -166,12 +129,24 @@ pub(super) fn run(root: &Path, owner: &OsStr, project: &OsStr, driver: &Path) ->
     if site_id != plan.target.site_user {
         return Err("account binding changed".into());
     }
-    if !acknowledge("publish", 0, 1)? {
+    if !acknowledge("publish", 0, plan.items.len())? {
         return terminal(&req, "CANCELLED", Value::Null);
     }
     let stop = cancellation();
     let mut browser = BrowserSession::launch(config(&root, owner, &login, driver, false)?)?;
-    let result = execute(store, &plan, &req, &mut browser, stop);
+    let stop_check = || stop.load(Ordering::Acquire);
+    let mut clock = Clock {
+        start: Instant::now(),
+        stop: Arc::clone(&stop),
+    };
+    let policy = PublishPolicy {
+        allow_gaps: req.selection.allow_gaps,
+        delay_seconds: req.selection.delay_seconds,
+        spread_seconds: 0.0,
+    };
+    let result = execution::execute(
+        store, plan, policy, &mut browser, &mut clock, &stop_check, req.now,
+    );
     browser.close()?;
     terminal(&req, "SETTLED", result?)
 }
