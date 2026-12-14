@@ -104,3 +104,7 @@ Ordinary publication dialog now creates new local Boosty parts from exactly one 
 - Далее P07 — автоматический полный цикл, P08 — остаток оригинальных функций, P09 — выпуск.
 
 Сохранить существующие критерии P06 и release gates, использовать frozen Python как эталон и уже перенесённые Rust-компоненты. Не заменять внешнюю публикацию ручным ZIP или recorded transport. CI использует локальные fixtures; любые настоящие сетевые публикации — только после отдельного явного разрешения на конкретный аккаунт, книгу и объём. Изменение приоритета не является разрешением на внешнюю отправку, слияние или релиз.
+
+### P06C — устранение регрессий P06B
+
+34f8b807: 10/13 workflows SUCCESS; native Qt desktop Windows/Linux SUCCESS. Repository rules: zero cycles/fan-out; two function complexity regressions (22, 21 at limit 20), two rustfmt files. Extract workspace database validation and packing limits, apply exact rustfmt hunks, preserve existing admission and review fingerprint. Combined Windows staged browser startup timed out before GUI trial (90 seconds); historical frozen Python Windows baseline remains a separate WinError 5 restore failure. Neither blocker is resolved by this patch. Fresh CI required. Proceed with Rulate-first product path; no expansion of Boosty.

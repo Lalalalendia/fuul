@@ -80,13 +80,7 @@ pub fn options(db: &Path, owner: i64, project: i64) -> Result<Value> {
     Ok(result)
 }
 
-fn settings(
-    conn: &Connection,
-    owner: i64,
-    project: i64,
-    request: &WorkspacePlan,
-    now: &str,
-) -> Result<(PlanSettings, Value)> {
+fn validate_limits(request: &WorkspacePlan) -> Result<()> {
     if request.first <= 0
         || request.last < request.first
         || request.last - request.first >= 256
@@ -97,6 +91,17 @@ fn settings(
     {
         return Err("invalid Boosty chapter range or packing limits".into());
     }
+    Ok(())
+}
+
+fn settings(
+    conn: &Connection,
+    owner: i64,
+    project: i64,
+    request: &WorkspacePlan,
+    now: &str,
+) -> Result<(PlanSettings, Value)> {
+    validate_limits(request)?;
     let title = project_title(conn, owner, project)?;
     let source = one(
         conn,
@@ -215,10 +220,16 @@ fn prepare(
                 "body_sha256":sha(&p.body_text)})
         })
         .collect();
-    let fingerprint = sha(
-        &json!(["FUUL_BOOSTY_WORKSPACE_PLAN_V1",owner,project,request,identity,rows,items])
-            .to_string(),
-    );
+    let fingerprint = sha(&json!([
+        "FUUL_BOOSTY_WORKSPACE_PLAN_V1",
+        owner,
+        project,
+        request,
+        identity,
+        rows,
+        items
+    ])
+    .to_string());
     let review = json!({"status":"BOOSTY_PLAN_REVIEW","fingerprint":fingerprint,
         "owner":owner,"project":project,"selection":request,
         "creator":identity["creator"],"level_name":identity["level"]["name"],
@@ -259,7 +270,9 @@ impl ProjectStore {
         }
         merge_plan(&tx, project, &posts, request.creator)?;
         tx.commit()?;
-        Ok(json!({"status":"BOOSTY_PLAN_SAVED","fingerprint":expected,"saved":posts.len(),
-            "remote_requests":0,"production_authority":false}))
+        Ok(
+            json!({"status":"BOOSTY_PLAN_SAVED","fingerprint":expected,"saved":posts.len(),
+            "remote_requests":0,"production_authority":false}),
+        )
     }
 }

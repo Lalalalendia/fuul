@@ -17,7 +17,7 @@ struct PlanRequest {
     consent: Option<String>,
 }
 
-pub(super) fn run(args: &Args) -> Result<Value> {
+fn workspace_database(args: &Args) -> Result<std::path::PathBuf> {
     let marker = args.root.join(".fuul-workspace-ready");
     if !fs::symlink_metadata(&marker)?.is_file()
         || marker.canonicalize()? != marker
@@ -30,6 +30,11 @@ pub(super) fn run(args: &Args) -> Result<Value> {
     if !fs::symlink_metadata(&db)?.is_file() || db.canonicalize()? != db {
         return Err("invalid Boosty workspace database".into());
     }
+    Ok(db)
+}
+
+pub(super) fn run(args: &Args) -> Result<Value> {
+    let db = workspace_database(args)?;
     if args.mode == "--boosty-plan-options" {
         return workspace_plan::options(&db, args.owner, args.project);
     }
@@ -38,7 +43,9 @@ pub(super) fn run(args: &Args) -> Result<Value> {
         "--boosty-plan-review" if input.expected.is_none() && input.consent.is_none() => {
             workspace_plan::preview(&db, args.owner, args.project, &input.selection, &input.now)
         }
-        "--boosty-plan-save" if input.consent.as_deref() == Some("SAVE_LOCAL_BOOSTY_QUEUE_ONLY") => {
+        "--boosty-plan-save"
+            if input.consent.as_deref() == Some("SAVE_LOCAL_BOOSTY_QUEUE_ONLY") =>
+        {
             let expected = input.expected.as_deref().ok_or("missing approved plan")?;
             let timestamp = chrono::DateTime::<chrono::Utc>::from(SystemTime::now()).to_rfc3339();
             let mut writer = FixtureWriteSession::open(&args.root, &timestamp)?;
