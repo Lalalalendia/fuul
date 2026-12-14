@@ -145,6 +145,7 @@ def exercise(program, root, env):
     (root / "registry-reopen").unlink()
     exercise_source_import(program, root, env, target, registered)
     exercise_workspace_keys(program, root, env, target)
+    exercise_glossary_exchange(program, root, env, target)
     assert hashes(source) == before
     print("PASS local account and project creation, duplicate refusal, restart and unchanged original")
     print("PASS local preview import, real Qt write, restart and unchanged original")
@@ -249,6 +250,70 @@ def exercise_workspace_keys(program, root, env, target):
     for secret in (first, second):
         assert secret.encode() not in result.stdout + result.stderr + reopened.stdout + reopened.stderr
     print("PASS local Gemini key creation, duplicate refusal, restart, removal and preserved RPD history")
+
+
+
+def exercise_glossary_exchange(program, root, env, target):
+    # Seed one existing term with metadata and a generation map. The actual
+    # additions and edits must be made through the ordinary Qt card.
+    gui = program / ("fuul" + SUFFIX)
+    database = target / "projects.sqlite3"
+    with closing(sqlite3.connect(database)) as db, db:
+        pid = db.execute("SELECT id FROM projects WHERE rulate_book_id=900005").fetchone()[0]
+        db.execute("INSERT INTO project_glossary(project_id,original,rus,note) VALUES(?,?,?,?)",
+                   (pid, "林月", "Линь Юэ", "персонаж"))
+    folder = target / "gemini/projects" / f"project_{pid}"
+    folder.mkdir(parents=True, exist_ok=True)
+    glossary = folder / "project_glossary.json"
+    initial = {"original": "林月", "rus": "Линь Юэ", "note": "персонаж",
+               "timestamp": 1000.0, "custom": "keep"}
+    glossary.write_text(json.dumps([initial], ensure_ascii=False), encoding="utf-8")
+    generation = folder / "glossary_generation_map.json"
+    generation.write_text('["chapter_0001.xhtml"]', encoding="utf-8")
+    before_generation = generation.read_bytes()
+    versions = folder / "glossary_versions.json"
+    versions.write_text("{}", encoding="utf-8")
+    before_versions = versions.read_bytes()
+    incoming = root / "terms.json"
+    incoming.write_text(json.dumps({
+        "林月": {"rus": "Не заменять при дополнении", "note": "other"},
+        "青城": {"translation": "Цинчэн", "note": "город"}
+    }, ensure_ascii=False), encoding="utf-8")
+    incoming_hash = hashlib.sha256(incoming.read_bytes()).hexdigest()
+    (root / "terms.txt").write_text(
+        "林月\tЛинь Юэ (уточн.)\tперсонаж\n剑\tмеч\tоружие\n", encoding="utf-8")
+    (root / "duplicate-terms.json").write_text(json.dumps([
+        {"original": "青城", "rus": "A"}, {"original": "青城", "rus": "B"}
+    ], ensure_ascii=False), encoding="utf-8")
+    before_projects = projects(database)
+    marker = root / "glossary-exchange-test"
+    marker.touch()
+    run([gui, "--workspace-reference-test", root], env, timeout=240)
+    marker.unlink()
+    rows = json.loads(glossary.read_text(encoding="utf-8"))
+    by_term = {row["original"]: row for row in rows}
+    assert len(rows) == len(by_term) == 3
+    assert by_term["林月"] == {**initial, "rus": "Линь Юэ (уточн.)"}
+    assert by_term["青城"]["rus"] == "Цинчэн" and by_term["剑"]["rus"] == "меч"
+    expected = {(row["original"], row["rus"], row["note"]) for row in rows}
+    with closing(sqlite3.connect(database)) as db:
+        assert set(db.execute("SELECT original,rus,note FROM project_glossary WHERE project_id=?",
+                              (pid,))) == expected
+        assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    exported = json.loads((root / "export-terms.json").read_text(encoding="utf-8"))
+    assert {(row["original"], row["rus"], row["note"]) for row in exported} == expected
+    assert {tuple(line.split("\t")) for line in
+            (root / "export-terms.txt").read_text(encoding="utf-8").splitlines()} == expected
+    assert hashlib.sha256(incoming.read_bytes()).hexdigest() == incoming_hash
+    assert generation.read_bytes() == before_generation and versions.read_bytes() == before_versions
+    assert not (target / ".fuul_glossary_txn.json").exists()
+    assert projects(database) == before_projects
+    before_bytes = glossary.read_bytes()
+    (root / "glossary-exchange-reopen").touch()
+    run([gui, "--workspace-reference-test", root], env, timeout=180)
+    assert glossary.read_bytes() == before_bytes
+    assert projects(database) == before_projects
+    print("PASS ordinary glossary import supplement/merge, cancel/duplicate refusal, JSON/TXT export, restart, original history preserved")
 
 
 def exercise_workspace_batch(program, root, env):

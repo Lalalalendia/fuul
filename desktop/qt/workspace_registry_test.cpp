@@ -192,3 +192,23 @@ int runWorkspaceSourceTest(Window &window, const QString &root, bool reopen) {
     card->reject();
     return waitFor([&]{return !window.findChild<QDialog*>("project_card");})?0:135;
 }
+
+
+int exerciseGlossaryExchange(ProjectCard &card, const QString &root, bool reopen);
+
+int runWorkspaceGlossaryTest(Window &window,const QString &root,bool reopen) {
+    if (!openAccounts(window)) return 151;
+    auto *accounts=window.findChild<QTableView*>("accounts_table");
+    auto *projects=window.findChild<QTableView*>("projects_table");
+    if (!accounts || !projects || !selectNewAccount(window,accounts,projects,1)) return 152;
+    const auto index=projects->model()->index(0,1);
+    if (!QMetaObject::invokeMethod(projects,"doubleClicked",Qt::DirectConnection,Q_ARG(QModelIndex,index))) return 153;
+    ProjectCard *card=nullptr;
+    if (!waitFor([&]{
+        card=static_cast<ProjectCard*>(window.findChild<QDialog*>("project_card"));
+        return card && card->isVisible() && card->loaded() && card->sourceLoaded();
+    })) return 154;
+    const int result=exerciseGlossaryExchange(*card,root,reopen);
+    card->reject();
+    return result;
+}

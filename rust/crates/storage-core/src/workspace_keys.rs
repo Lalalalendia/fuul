@@ -17,7 +17,9 @@ const MAX_SETTINGS: u64 = 8 * 1024 * 1024;
 
 fn ordinary(path: &Path) -> Result<Option<fs::Metadata>> {
     match fs::symlink_metadata(path) {
-        Ok(meta) if !meta.file_type().is_symlink() && path.canonicalize()? == path => Ok(Some(meta)),
+        Ok(meta) if !meta.file_type().is_symlink() && path.canonicalize()? == path => {
+            Ok(Some(meta))
+        }
         Ok(_) => Err("redirected Gemini settings path".into()),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error.into()),

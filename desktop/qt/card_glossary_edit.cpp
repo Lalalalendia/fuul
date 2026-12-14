@@ -36,6 +36,11 @@ void GlossaryPage::updateEditing() {
     remove_->setEnabled(edit && !table_->selectionModel()->selectedRows(0).isEmpty());
     save_->setEnabled(edit && dirty_);
     reloadButton_->setEnabled(!saving_&&!awaiting_);
+    const bool exchange=host_ && host_->workspaceRegistry();
+    import_->setEnabled(exchange && edit && !dirty_);
+    export_->setEnabled(exchange && ready_ && !dirty_ && !saving_ && !awaiting_ && !conflict_ && revision_.size()==64);
+    import_->setToolTip("Импорт терминов JSON/TXT с предпросмотром; затем сохраните изменения");
+    export_->setToolTip("Экспорт сохранённых терминов, не резервная копия истории");
     int terms=0;
     for (const auto &row:rows_) terms+=!row.toObject()["original"].toString().trimmed().isEmpty();
     status_->setText(QString("Глоссарий проекта: %1 терминов").arg(terms));

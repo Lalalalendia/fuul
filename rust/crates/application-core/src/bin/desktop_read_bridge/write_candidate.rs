@@ -126,6 +126,17 @@ pub fn project_control(
     if loader.busy() || loader.view().account() != Some(account) {
         return Err("project account is no longer current".into());
     }
+    let saved = project_action(writer, input, account, id, source)?;
+    Ok(json!({"saved":saved,"project_id":id,"source":source}))
+}
+
+fn project_action(
+    writer: &mut FixtureWriteSession,
+    input: &Value,
+    account: i64,
+    id: i64,
+    source: i64,
+) -> Result<bool, String> {
     let saved = match input["op"].as_str() {
         Some("file_import") if source == 0 => registry::import_file(writer, (account, id), input)?,
         Some("project_lifecycle") if source == 0 => lifecycle_control(writer, input, account, id)?,
@@ -134,7 +145,7 @@ pub fn project_control(
         Some("chapter_unlink") => link_control(writer, input, account, id, source, false)?,
         _ => return Err("unsupported project control".into()),
     };
-    Ok(json!({"saved":saved,"project_id":id,"source":source}))
+    Ok(saved)
 }
 
 fn lifecycle_control(
@@ -168,7 +179,9 @@ fn glossary_control(
             input["revision"]
                 .as_str()
                 .ok_or("missing glossary revision")?,
-            input["changes"].as_array().ok_or("missing glossary patch")?,
+            input["changes"]
+                .as_array()
+                .ok_or("missing glossary patch")?,
         )
         .is_ok())
 }

@@ -41,7 +41,7 @@ pub(crate) fn create(
     if input["op"] == "workspace_keys" {
         return writer
             .manage_workspace_keys(input)
-            .map_err(|_| "local Gemini settings unavailable");
+            .map_err(|_| "local Gemini settings unavailable".to_owned());
     }
     let (account, id) = match input["op"].as_str() {
         Some("create_account") => {

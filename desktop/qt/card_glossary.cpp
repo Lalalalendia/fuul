@@ -86,7 +86,11 @@ GlossaryPage::GlossaryPage(Window *host,qint64 account,qint64 project,std::funct
     connect(table_,&QTableWidget::itemChanged,this,&GlossaryPage::onCellChanged);
     connect(table_,&QTableWidget::itemSelectionChanged,this,&GlossaryPage::updateEditing);
     actions->addStretch();
-    for (const QString &title : QStringList{"Импорт…","Экспорт…","🛠️ Менеджер…","✨ Обновить по новым главам","✨ Генерация AI…","❌ Прервать"})
+    import_ = button(actions,"Импорт…","glossary_import");
+    export_ = button(actions,"Экспорт…","glossary_export");
+    connect(import_,&QPushButton::clicked,this,&GlossaryPage::importTerms);
+    connect(export_,&QPushButton::clicked,this,&GlossaryPage::exportTerms);
+    for (const QString &title : QStringList{"🛠️ Менеджер…","✨ Обновить по новым главам","✨ Генерация AI…","❌ Прервать"})
         pending(actions,title);
     root->addLayout(actions);
     render();

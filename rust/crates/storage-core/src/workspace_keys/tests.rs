@@ -1,5 +1,14 @@
-use super::*;
-use std::time::{SystemTime, UNIX_EPOCH};
+use super::manage;
+use crate::{
+    rpd_ledger::{key_hash, RpdLedger},
+    settings_io,
+};
+use serde_json::json;
+use std::{
+    fs,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 struct Scratch(PathBuf);
 
@@ -9,10 +18,7 @@ impl Scratch {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let path = std::env::temp_dir().join(format!(
-            "fuul-keys-{}-{nonce}",
-            std::process::id()
-        ));
+        let path = std::env::temp_dir().join(format!("fuul-keys-{}-{nonce}", std::process::id()));
         fs::create_dir(&path).unwrap();
         let path = path.canonicalize().unwrap();
         fs::write(

@@ -25,6 +25,8 @@ private:
     void removeRows();
     void save();
     void reload();
+    void importTerms();
+    void exportTerms();
     QJsonArray changes() const;
     bool writable() const;
     bool discard();
@@ -43,4 +45,5 @@ private:
     QLabel *status_ = nullptr, *warning_ = nullptr, *pageInfo_ = nullptr;
     QTableWidget *table_ = nullptr;
     QPushButton *first_ = nullptr, *prev_ = nullptr, *next_ = nullptr, *last_ = nullptr;
+    QPushButton *import_ = nullptr, *export_ = nullptr;
 };
