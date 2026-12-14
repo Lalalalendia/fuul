@@ -190,6 +190,25 @@ def exercise_writable_session(root, database, env):
     target = next(row for row in before if row["chapter_index"] == 2)
     with closing(sqlite3.connect(database)) as db:
         project = db.execute("SELECT id FROM projects WHERE rulate_book_id=900001").fetchone()[0]
+    # Malformed session plans are rejected before the GUI admission guard or
+    # any source mutation. The test profile deliberately has no browser cache.
+    worker_plan = data / ".fuul-managed-worker-session.json"
+    for plan in (
+        None,
+        {"schema": 1, "translation": "none", "publication": False},
+        {"schema": 1, "translation": "live", "publication": False},
+        {"schema": 1, "translation": "none", "publication": False,
+         "collection_origin": "https://example.invalid"},
+        {"schema": 1, "translation": "none", "publication": True},
+        {"schema": 1, "translation": "none", "publication": False,
+         "collection_origin": "http://127.0.0.1:12345"},
+        {"schema": 1, "translation": "batch", "publication": False},
+    ):
+        if plan is not None:
+            worker_plan.write_text(json.dumps(plan), encoding="utf-8")
+        run(command(root, "checkpoint-run-workers", "0.2.0"), env=env, ok=False)
+        assert not guard.exists() and chapter_rows(database) == before
+    worker_plan.unlink()
     # The supervisor must never open the stale signed v1 generation for writing.
     run(command(root, "checkpoint-card-test", "0.1.0"), env=env, ok=False)
     assert not guard.exists()

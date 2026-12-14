@@ -8,9 +8,11 @@ use fuul_storage_core::{archive, snapshot, Result};
 use serde_json::{json, Value};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read};
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::path::Path;
 use zip::ZipArchive;
+
+#[path = "managed_update/session.rs"]
+mod session;
 
 const PROJECTION: &[u8] = b"FUUL read-only checkpoint projection v1\n";
 const MAX_DB: u64 = 1024 * 1024 * 1024;
@@ -124,57 +126,18 @@ pub(super) fn run(
     }))
 }
 
-fn installed_executable(directory: &Path, name: &str) -> Result<PathBuf> {
-    let filename = if cfg!(windows) {
-        format!("{name}.exe")
-    } else {
-        name.to_owned()
-    };
-    let path = directory.join(filename);
-    if !scope::ordinary(&path)?.is_file() {
-        return Err("HOLD: missing installed session executable".into());
-    }
-    Ok(path)
-}
-
-fn desktop(scope: &scope::Scope, directory: &Path, card_test: bool) -> Result<()> {
-    let gui = installed_executable(directory, "fuul")?;
-    let bridge = installed_executable(directory, "desktop_read_bridge")?;
-    let database = scope.data.join("projects.sqlite3");
-    let mut command = Command::new(gui);
-    command
-        .arg("--backend")
-        .arg(bridge)
-        .arg("--database")
-        .arg(&database)
-        .arg("--managed-disposable-profile")
-        .env("FULL_CYCLE_DATA_DIR", &scope.data)
-        .current_dir(directory)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::inherit());
-    if card_test {
-        let evidence = scope.install.join("managed-card-evidence");
-        fs::create_dir(&evidence)?;
-        command.arg("--card-write-test").arg(evidence);
-    }
-    if !command.status()?.success() {
-        return Err("HOLD: installed managed desktop did not exit normally".into());
-    }
-    Ok(())
-}
-
 pub(super) fn run_session(
     scope: &mut scope::Scope,
     version: Version,
-    card_test: bool,
+    op: &str,
 ) -> Result<Value> {
     scope.validate_backup_paths()?;
     metadata::database_records(scope)?;
+    let plan = session::prepare(scope, op)?;
     let install = scope.install.clone();
     run_confirmed_fixture_session(&install, version, |directory| {
         scope
-            .desktop_session(|scope| desktop(scope, directory, card_test))
+            .desktop_session(|scope| session::desktop(scope, directory, &plan))
             .map_err(|error| error.to_string())?;
         metadata::database_records(scope).map_err(|error| error.to_string())?;
         Ok(())

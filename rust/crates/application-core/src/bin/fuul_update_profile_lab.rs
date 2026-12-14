@@ -60,8 +60,11 @@ fn versioned(args: &[std::ffi::OsString]) -> Result<Value> {
     if op == "checkpoint-release" {
         return fence::resume(&scope, version);
     }
-    if matches!(op, "checkpoint-run" | "checkpoint-card-test") {
-        return managed_update::run_session(&mut scope, version, op == "checkpoint-card-test");
+    if matches!(
+        op,
+        "checkpoint-run" | "checkpoint-card-test" | "checkpoint-run-workers"
+    ) {
+        return managed_update::run_session(&mut scope, version, op);
     }
     let interrupt = op == "checkpoint-update-interrupt-release";
     let operation = if interrupt { "checkpoint-update" } else { op };
