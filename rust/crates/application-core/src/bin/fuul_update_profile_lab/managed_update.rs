@@ -1,7 +1,9 @@
 //! One closed managed source lease across a signed native fixture transaction.
 //! The candidate GUI receives a verified standalone projection, never the source.
 use super::{fence, metadata, scope};
-use fuul_application_core::updater::{run_checkpointed_fixture, run_confirmed_fixture_session, Version};
+use fuul_application_core::updater::{
+    run_checkpointed_fixture, run_confirmed_fixture_session, Version,
+};
 use fuul_storage_core::{archive, snapshot, Result};
 use serde_json::{json, Value};
 use std::fs::{self, File, OpenOptions};
