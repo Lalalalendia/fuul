@@ -111,6 +111,9 @@ def await_session(process, pending, expected, previous=None):
                 return token
         except FileNotFoundError:
             pass
+        except PermissionError as error:
+            if os.name != "nt" or error.winerror not in (32, 33):
+                raise
         time.sleep(0.1)
     raise AssertionError("live admission timeout")
 
@@ -126,6 +129,19 @@ def exercise_card(process, pending, token):
     report = json.loads(proof.read_bytes())
     assert report["schema"] == 1 and report["nonce"].encode() == token
     assert report["successful_readers"] >= 2 and report["blocked_while_card_open"] is True
+
+
+def close_with_observer(pending, token):
+    # Windows readers can deny delete even after the child has joined.
+    # A status observer deliberately retains the admission handle while
+    # asking the real GUI to close. The bounded cleanup must tolerate it.
+    if os.name == "nt":
+        with (pending / "admission").open("rb") as observer:
+            assert observer.read() == token
+            (pending / "test-close").write_bytes(token)
+            time.sleep(0.4)
+    else:
+        (pending / "test-close").write_bytes(token)
 
 
 def installed_live_update(launcher, root, env, version, expected, current=None, apply=True):
@@ -167,7 +183,7 @@ def drive_live_update(process, launcher, root, env, version, expected, current, 
                 assert not (pending / "confirmed-live").exists()
             time.sleep(0.5)
             assert process.poll() is None and not (pending / "receipt.json").exists()
-        (pending / "test-close").write_bytes(token)
+        close_with_observer(pending, token)
         process.wait(timeout=30)
         assert process.returncode == 0, "supervisor failed after closing"
         assert not pending.exists()

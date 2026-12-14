@@ -135,7 +135,10 @@ fn start_gui(
         .arg("--update-health-nonce")
         .arg(token)
         .current_dir(directory)
-        .env("FULL_CYCLE_DATA_DIR", database.parent().ok_or("missing profile root")?)
+        .env(
+            "FULL_CYCLE_DATA_DIR",
+            database.parent().ok_or("missing profile root")?,
+        )
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::inherit())
@@ -228,6 +231,22 @@ fn requested(pending: &Path, token: &str, offered: bool) -> Result<bool> {
     Ok(true)
 }
 
+// A cooperative status observer may briefly hold a Windows file handle
+// without FILE_SHARE_DELETE. Retry only sharing violations, only after the
+// native GUI has proved clean exit. Never ignore a failed cleanup.
+fn remove_closed(mut remove: impl FnMut() -> std::io::Result<()>) -> Result<()> {
+    for attempt in 0..=40 {
+        match remove() {
+            Ok(()) => return Ok(()),
+            Err(error) if cfg!(windows) && error.raw_os_error() == Some(32) && attempt < 40 => {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(error) => return Err(format!("HOLD: closed boot cleanup: {error}")),
+        }
+    }
+    Err("HOLD: closed boot cleanup exhausted".into())
+}
+
 fn clean_session(pending: &Path, root: &Path) -> Result<()> {
     for name in [
         "admission",
@@ -244,10 +263,10 @@ fn clean_session(pending: &Path, root: &Path) -> Result<()> {
     ] {
         let path = pending.join(name);
         if ordinary(&path)?.is_some() {
-            fs::remove_file(path).map_err(io)?;
+            remove_closed(|| fs::remove_file(&path))?;
         }
     }
-    fs::remove_dir(pending).map_err(io)?;
+    remove_closed(|| fs::remove_dir(pending))?;
     sync_dir(root)
 }
 
@@ -281,11 +300,14 @@ fn reject_session(
         create_ticket(pending, "reject", token)?;
         wait(&mut child)?;
     }
-    let receipt = read_receipt(&pending.join("receipt.json"), token, true)?;
+    let receipt = read_receipt(&pending.join("receipt.json"), token, true)
+        .map_err(|error| format!("HOLD: negative startup receipt: {error}"))?;
     if receipt.ready || requested(pending, token, false)? {
         return Err("HOLD: missing clean negative startup receipt".into());
     }
-    profile.unchanged()
+    profile
+        .unchanged()
+        .map_err(|error| format!("HOLD: rejected startup profile verification: {error}"))
 }
 
 /// Keep the stable install and profile leases until the same GUI and all

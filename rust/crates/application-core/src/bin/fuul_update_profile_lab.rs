@@ -89,17 +89,20 @@ fn dispatch(scope: &Scope, op: &str) -> Result<Value> {
     }
 }
 
+fn versioned(args: &[std::ffi::OsString]) -> Result<Value> {
+    let op = args[2].to_str().ok_or("invalid managed update operation")?;
+    let version = Version::parse(args[3].to_str().ok_or("invalid version")?)?;
+    let mut scope = Scope::open(Path::new(&args[1]), true)?;
+    scope.select_version(version);
+    managed_update::run(&scope, op, version, |scope| {
+        recovery::checkpoint(scope, |scope| backup(scope, true))
+    })
+}
+
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if args.len() == 4 && args[0] == "--managed-profile-twin" {
-        let op = args[2].to_str().ok_or("invalid managed update operation")?;
-        let version = Version::parse(args[3].to_str().ok_or("invalid version")?)?;
-        let mut scope = Scope::open(Path::new(&args[1]), true)?;
-        scope.select_version(version);
-        let receipt = managed_update::run(&scope, op, version, |scope| {
-            recovery::checkpoint(scope, |scope| backup(scope, true))
-        })?;
-        println!("{}", serde_json::to_string(&receipt)?);
+        println!("{}", serde_json::to_string(&versioned(&args)?)?);
         return Ok(());
     }
     if args.len() != 3 {

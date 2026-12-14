@@ -99,7 +99,7 @@ def exercise_managed(root, previous_install, env, seed, await_session):
            "HOME": str(root / "home"), "USERPROFILE": str(root / "home")}
     (data / ".fuul-writable-data").write_bytes(b"FUUL writable twin data v1\n")
     (data / ".fuul-managed-profile").write_bytes(b"managed-disposable\n")
-    (data / "db_backups").mkdir()
+    (data / "db_backups").mkdir(exist_ok=True)
     (data / "ui_preferences.json").write_bytes(b'{"theme":"dark"}')
     with closing(sqlite3.connect(data / "diagnostics.sqlite3")) as db, db:
         db.execute("CREATE TABLE fixture(value TEXT)")
