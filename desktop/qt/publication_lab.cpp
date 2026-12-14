@@ -1,6 +1,7 @@
 //! Recorded publication and explicitly approved ordinary Rulate pilot.
 #include "window.h"
 #include "boosty_plan_dialog.h"
+#include "rulate_sync_dialog.h"
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
@@ -59,7 +60,7 @@ public:
         resize(720,680);
         auto *root=new QVBoxLayout(this);
         auto *notice=new QLabel(manual_?
-            "Rulate: проверка и пакетная публикация до 32 новых глав. "
+            "Rulate: синхронизация оглавления, публикация или продолжение до 32 глав. "
             "Экспорт не отправляет запросов на сайты. Реальная выкладка требует отдельного подтверждения. "
             "Boosty — пока только локальное планирование и экспорт.":
             "ИСПЫТАТЕЛЬНАЯ КОПИЯ. Запросы на сайты не выполняются. "
@@ -139,7 +140,18 @@ public:
         approve_->setAutoDefault(false);
         root->addWidget(approve_);
         if (manual_) {
-            liveButton_=new QPushButton("Опубликовать выбранные главы на Rulate…");
+            syncButton_=new QPushButton("Синхронизировать оглавление Rulate…");
+            syncButton_->setObjectName("rulate_sync_toc");
+            syncButton_->setAutoDefault(false);
+            root->addWidget(syncButton_);
+            connect(syncButton_,&QPushButton::clicked,this,[this]{
+                if (runRulateTocSync(liveProgram_,scope_,project_,this)) {
+                    syncAttempted_=true;
+                    invalidate();
+                    status_->setText("Сверка завершена. Проверьте план заново; при ошибке откройте журнал.");
+                }
+            });
+            liveButton_=new QPushButton("Опубликовать / продолжить выбранные главы на Rulate…");
             liveButton_->setObjectName("rulate_live_approve");
             liveButton_->setAutoDefault(false);
             liveButton_->setEnabled(false);
@@ -188,7 +200,7 @@ public:
         loadCatalog();
         setSite();
     }
-    bool started() const { return started_; }
+    bool started() const { return started_ || syncAttempted_; }
     bool uncertain() const { return started_ && !confirmed_; }
     void reject() override { if (running_) cancel(); else QDialog::reject(); }
 protected:
@@ -230,6 +242,7 @@ private:
         const bool boosty=site_->currentData().toString()=="boosty";
         for (auto *option:{paid_,delayed_,gaps_}) option->setEnabled(!boosty && !started_);
         timing_->setEnabled(!boosty && !started_);
+        if (syncButton_) syncButton_->setEnabled(!boosty && !started_ && !liveProgram_.isEmpty());
         owner_->setEnabled(boosty && !started_);
         posts_->setEnabled(boosty && !started_);
         invalidate();
@@ -308,11 +321,8 @@ private:
         approve_->setEnabled(ready);
         if (liveButton_) {
             const auto items=reviewed_["summary"].toObject()["items"].toArray();
-            bool unlinked=!items.isEmpty() && items.size()<=32;
-            for (const auto &row:items)
-                unlinked=unlinked && row.toObject()["remote_id"].toInteger(-1)==0;
             liveButton_->setEnabled(ready && !liveProgram_.isEmpty() && selected["site"]=="rulate"
-                && unlinked && timing_->value()<=3600);
+                && !items.isEmpty() && items.size()<=32 && timing_->value()<=3600);
         }
         status_->setText(ready?"План проверен":"План заблокирован");
     }
@@ -352,7 +362,9 @@ private:
         QMessageBox consent(QMessageBox::Warning,"Реальная публикация Rulate",
             QString("Книга #%1, пользователь #%2. Глав: %3 (#%4–#%5).\n"
                     "Доступ: %6. Проверьте весь утверждённый план.\n"
-                    "Будет выполнена настоящая публикация. Не запускайте другую выкладку одновременно.")
+                    "Будет выполнена настоящая публикация, в том числе повторная загрузка "
+                    "текста в незавершённые главы с подтверждённым ID. "
+                    "Не запускайте другую выкладку одновременно.")
                 .arg(summary["book"].toInteger()).arg(summary["site_user"].toInteger())
                 .arg(items.size()).arg(first["index"].toInteger()).arg(last["index"].toInteger())
                 .arg(first["paid"].toBool()?"Подписка":"Бесплатно"),
@@ -370,7 +382,7 @@ private:
         total_=items.size();
         started_=running_=true;
         for (auto *widget:QList<QWidget*>{site_,owner_,posts_,paid_,delayed_,gaps_,timing_,check_,
-                                        approve_,close_,liveButton_,boostyPlan_,exportPath_})
+                                        approve_,close_,liveButton_,boostyPlan_,exportPath_,syncButton_})
             if (widget) widget->setEnabled(false);
         begin_->setText("Подтвердить реальную публикацию");
         begin_->show();
@@ -487,7 +499,7 @@ private:
     QCheckBox *paid_=nullptr,*delayed_=nullptr,*gaps_=nullptr;
     QDoubleSpinBox *timing_=nullptr;
     QPushButton *check_=nullptr,*approve_=nullptr,*begin_=nullptr,*stop_=nullptr,*close_=nullptr;
-    QPushButton *liveButton_=nullptr,*boostyPlan_=nullptr;
+    QPushButton *liveButton_=nullptr,*boostyPlan_=nullptr,*syncButton_=nullptr;
     QPlainTextEdit *summary_=nullptr;
     QLabel *status_=nullptr;
     QLineEdit *exportPath_=nullptr;
@@ -495,7 +507,7 @@ private:
     QProcess process_;
     QByteArray buffer_;
     qsizetype total_=0,progressCount_=0;
-    bool manual_=false,live_=false;
+    bool manual_=false,live_=false,syncAttempted_=false;
     bool started_=false,running_=false,pending_=false,admitted_=false,stopped_=false,
         faulted_=false,confirmed_=false;
 };

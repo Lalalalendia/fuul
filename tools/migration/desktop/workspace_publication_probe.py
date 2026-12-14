@@ -171,6 +171,7 @@ def exercise_publication(program, root, env, target):
             assert events[-1]["transport"] == "live-rulate"
     live_cancel(live)
     live_cancel({**live,"consent":"wrong"},False)
+    live_cancel({**live,"now":"invalid date"},False)
     live_cancel({**live,"expected":"0"*64},False)
     live_cancel({**live,"selection":selection["request"]},False)
     live_cancel({**live,"selection":selection["request"],"expected":review["fingerprint"]})
@@ -178,6 +179,21 @@ def exercise_publication(program, root, env, target):
         {"index":i,"paid":True,"delayed":False} for i in range(1,34)]}
     live_cancel({**live,"selection":oversized},False)
     live_cancel(live,False,owner+100000)
+    def sync_cancel(payload, ok=True, owner_id=owner):
+        result = subprocess.run([str(bridge), "--rulate-sync-toc", str(target), str(owner_id),
+                                 str(project), str(root/"nonexistent-driver")],
+                                env=env,input=(json.dumps(payload)+"\ncancel\n").encode(),
+                                capture_output=True,timeout=120)
+        assert (result.returncode == 0) == ok, (result.returncode,result.stderr)
+        if ok:
+            events = [json.loads(line) for line in result.stdout.splitlines()]
+            assert events[0] == {"event":"sync_toc","done":0,"total":1}
+            assert events[-1] == {"event":"sync_finished","status":"CANCELLED","project":project}
+    sync_payload = {"consent":"SYNC_RULATE_TOC_ONLY","now":"2027-01-01T00:00:00"}
+    sync_cancel(sync_payload)
+    sync_cancel({**sync_payload,"consent":"wrong"},False)
+    sync_cancel({**sync_payload,"now":"invalid"},False)
+    sync_cancel(sync_payload,False,owner+100000)
     assert snapshot(db) == after
     assert not (root/"fuul-native-rulate-profiles").exists()
     target_path = root / "refused.zip"

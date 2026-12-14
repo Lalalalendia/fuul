@@ -1,0 +1,51 @@
+//! Exact bounded review admission; no browser or network effects.
+use fuul_storage_core::{
+    project_store::{
+        publication_review::RulateReviewRequest, publishing::PublicationPlan, ProjectStore,
+    },
+    Result,
+};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Request {
+    pub(super) selection: RulateReviewRequest,
+    pub(super) expected: String,
+    pub(super) consent: String,
+    pub(super) now: String,
+}
+
+pub(super) fn approve(
+    store: &ProjectStore,
+    req: &Request,
+    owner: i64,
+    project: i64,
+) -> Result<PublicationPlan> {
+    if req.selection.account != owner
+        || req.selection.project != project
+        || !(1..=32).contains(&req.selection.chapters.len())
+        || req.selection.delay_seconds > 3600.0
+        || req.selection.spread_seconds != 0.0
+        || req.consent != "PUBLISH_RULATE_BATCH"
+    {
+        return Err("explicit bounded Rulate batch consent required".into());
+    }
+    let (plan, review) = store.review_rulate(&req.selection)?;
+    review.require(&req.expected)?;
+    if plan.items.len() != req.selection.chapters.len() {
+        return Err("selection no longer complete".into());
+    }
+    for item in &plan.items {
+        if item.remote_id > 0 {
+            let row = store.get_chapter(plan.target.source, item.index)?;
+            if !matches!(
+                row["publish_status"].as_str(),
+                Some("failed" | "stopped" | "publishing")
+            ) {
+                return Err("only a retained interrupted publication may reuse an ID".into());
+            }
+        }
+    }
+    Ok(plan)
+}

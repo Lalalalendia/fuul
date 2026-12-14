@@ -4,8 +4,12 @@
 mod paths;
 #[path = "workspace/rulate_auth.rs"]
 mod rulate_auth;
+#[path = "workspace/rulate_job.rs"]
+mod rulate_job;
 #[path = "workspace/rulate_publish.rs"]
 mod rulate_publish;
+#[path = "workspace/rulate_sync.rs"]
+mod rulate_sync;
 
 use paths::{check, directory, ordinary, private_directory, NAME, READY, READY_BYTES};
 
@@ -233,6 +237,9 @@ pub(super) fn run(mode: &str) -> Result<()> {
         }
         ("--rulate-publish", [root, account, project, driver]) => {
             return rulate_publish::run(Path::new(root), account, project, Path::new(driver));
+        }
+        ("--rulate-sync-toc", [root, account, project, driver]) => {
+            return rulate_sync::run(Path::new(root), account, project, Path::new(driver));
         }
         _ => return Err("Invalid local workspace operation".into()),
     }
