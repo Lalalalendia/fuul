@@ -1,0 +1,140 @@
+//! Review and save the original per-account advertising policy without network calls.
+#include "window.h"
+#include <QApplication>
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QFileInfo>
+#include <QFormLayout>
+#include <QHeaderView>
+#include <QJsonDocument>
+#include <QMessageBox>
+#include <QProgressDialog>
+#include <QSpinBox>
+#include <QTableWidget>
+#include <QVBoxLayout>
+
+namespace {
+QJsonObject exchange(QWidget *parent,const QString &program,const QStringList &args,const QJsonObject &request) {
+    QProgressDialog wait("Локальная обработка рекламного пула…",QString(),0,0,parent);
+    wait.setCancelButton(nullptr);
+    wait.setWindowModality(Qt::ApplicationModal);
+    wait.setMinimumDuration(0);
+    wait.show();
+    QProcess process;
+    process.start(program,args);
+    if (!process.waitForStarted(5000)) return {};
+    const auto payload=QJsonDocument(request).toJson(QJsonDocument::Compact)+'\n';
+    if (process.write(payload)!=payload.size()) { process.closeWriteChannel(); process.waitForFinished(-1); return {}; }
+    process.closeWriteChannel();
+    while (process.state()!=QProcess::NotRunning) {
+        process.waitForFinished(100);
+        QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+    }
+    const auto bytes=process.readAllStandardOutput();
+    if (process.exitStatus()!=QProcess::NormalExit || process.exitCode()!=0 || bytes.size()>8*1024*1024) return {};
+    return QJsonDocument::fromJson(bytes).object();
+}
+
+bool flag(const QJsonValue &value) { return value.isBool()?value.toBool():value.toInteger()!=0; }
+
+QJsonObject edit(QWidget *parent,const QJsonObject &snapshot) {
+    const auto settings=snapshot["settings"].toObject();
+    const auto rows=snapshot["projects"].toArray();
+    QDialog dialog(parent);
+    dialog.setObjectName("rulate_ad_settings");
+    dialog.setWindowTitle("Рекламный пул аккаунта Rulate");
+    dialog.resize(970,610);
+    auto *layout=new QVBoxLayout(&dialog);
+    auto *form=new QFormLayout;
+    auto *mode=new QComboBox;
+    mode->setObjectName("ad_pool_mode");
+    mode->addItem("Все подходящие книги","all");
+    mode->addItem("Только новые книги","new");
+    mode->setCurrentIndex(mode->findData(settings["ads_pool_mode"].toString()));
+    auto *minimum=new QSpinBox;
+    minimum->setObjectName("ad_pool_minimum");
+    minimum->setRange(0,2147483647);
+    minimum->setValue(settings["ads_new_min_book_id"].toInteger());
+    form->addRow("Режим:",mode);
+    form->addRow("Минимальный ID новой книги:",minimum);
+    minimum->setEnabled(mode->currentData()=="new");
+    QObject::connect(mode,&QComboBox::currentIndexChanged,&dialog,[=]{minimum->setEnabled(mode->currentData()=="new");});
+    layout->addLayout(form);
+    auto *table=new QTableWidget(rows.size(),6);
+    table->setObjectName("ad_pool_projects");
+    table->setHorizontalHeaderLabels({"ID книги","Название","Рекламное название","Исключена","Новая","Искл. из новых"});
+    table->horizontalHeader()->setSectionResizeMode(1,QHeaderView::Stretch);
+    table->horizontalHeader()->setSectionResizeMode(2,QHeaderView::Stretch);
+    const QStringList keys{"ads_excluded","ads_is_new","ads_new_excluded"};
+    for (int i=0;i<rows.size();++i) {
+        const auto row=rows.at(i).toObject();
+        auto *id=new QTableWidgetItem(QString::number(row["rulate_book_id"].toInteger()));
+        id->setFlags(Qt::ItemIsEnabled|Qt::ItemIsSelectable);
+        auto *title=new QTableWidgetItem(row["title_ru"].toString());
+        title->setFlags(Qt::ItemIsEnabled|Qt::ItemIsSelectable);
+        table->setItem(i,0,id);
+        table->setItem(i,1,title);
+        table->setItem(i,2,new QTableWidgetItem(row["ad_title"].toString()));
+        for (int j=0;j<keys.size();++j) {
+            auto *item=new QTableWidgetItem;
+            item->setFlags(Qt::ItemIsEnabled|Qt::ItemIsUserCheckable|Qt::ItemIsSelectable);
+            item->setCheckState(flag(row[keys[j]])?Qt::Checked:Qt::Unchecked);
+            table->setItem(i,3+j,item);
+        }
+    }
+    layout->addWidget(table,1);
+    auto *hint=new QLabel("Изменения сохраняются только локально. Устаревшие рекламные размещения помечаются для обновления. Сами главы на сайте не изменяются.");
+    hint->setWordWrap(true);
+    layout->addWidget(hint);
+    auto *buttons=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel);
+    buttons->button(QDialogButtonBox::Save)->setAutoDefault(false);
+    buttons->button(QDialogButtonBox::Cancel)->setDefault(true);
+    layout->addWidget(buttons);
+    QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+    QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    if (dialog.exec()!=QDialog::Accepted || mode->currentIndex()<0) return {};
+    QJsonArray changes;
+    for (int i=0;i<rows.size();++i) {
+        const auto old=rows.at(i).toObject();
+        QJsonObject patch{{"id",old["id"]}};
+        const auto title=table->item(i,2)->text().trimmed();
+        if (title!=old["ad_title"].toString()) patch["ad_title"]=title;
+        for (int j=0;j<keys.size();++j) {
+            const bool checked=table->item(i,3+j)->checkState()==Qt::Checked;
+            if (checked!=flag(old[keys[j]])) patch[keys[j]]=checked;
+        }
+        if (patch.size()>1) changes.append(patch);
+    }
+    return {{"mode",mode->currentData().toString()},{"minimum",minimum->value()},{"projects",changes}};
+}
+}
+
+void Window::openWorkspaceAdSettings() {
+    if (!workspaceRegistry_ || !loaded() || !fixtureWritable()) return;
+    const auto owners=accounts_->selectionModel()->selectedRows(0);
+    if (owners.size()!=1) return;
+    const auto account=owners.front().data(Qt::UserRole).toLongLong();
+    if (account<=0) return;
+    const QDir root=QFileInfo(backend_.arguments().front()).dir();
+    const QStringList args{"--rulate-ad-settings",root.absolutePath(),QString::number(account)};
+    const auto snapshot=exchange(this,backend_.program(),args,{{"action","read"}});
+    if (snapshot["fingerprint"].toString().size()!=64 || snapshot["account"].toInteger()!=account) {
+        QMessageBox::warning(this,"Реклама","Не удалось прочитать настройки аккаунта.");
+        return;
+    }
+    const auto patch=edit(this,snapshot);
+    if (patch.isEmpty()) return;
+    registryOperation_="ad_settings";
+    updateRegistryActions();
+    const auto result=exchange(this,backend_.program(),args,{{"action","save"},{"consent","SAVE_LOCAL_AD_SETTINGS"},
+        {"expected",snapshot["fingerprint"]},{"patch",patch}});
+    registryOperation_.clear();
+    updateRegistryActions();
+    if (result["status"]!="SAVED" || result["account"].toInteger()!=account) {
+        status_->setText("Настройки рекламы не подтверждены. Перечитайте текущий пул.");
+        return;
+    }
+    const auto changes=result["result"].toObject();
+    status_->setText(QString("Рекламный пул сохранён. Изменено книг: %1. К обновлению: %2.")
+        .arg(changes["changed_projects"].toInteger()).arg(changes["marked_regen"].toInteger()));
+}

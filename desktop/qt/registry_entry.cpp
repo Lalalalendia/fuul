@@ -30,6 +30,8 @@ void Window::enableWorkspaceRegistry() {
     configureWorkspacePublication();
     connect(buttons_.value("add_button"), &QPushButton::clicked, this, &Window::registerAccount);
     connect(buttons_.value("authorize_button"), &QPushButton::clicked, this, &Window::authorizeRulate);
+    buttons_.value("ads_settings_button")->show();
+    connect(buttons_.value("ads_settings_button"), &QPushButton::clicked, this, &Window::openWorkspaceAdSettings);
     connect(buttons_.value("add_project_button"), &QPushButton::clicked, this, &Window::registerProject);
     connect(buttons_.value("settings_button"), &QPushButton::clicked, this, &Window::openWorkspaceKeys);
     updateRegistryActions();
@@ -46,6 +48,9 @@ void Window::updateRegistryActions() {
     buttons_.value("authorize_button")->setEnabled(ready && owners.size() == 1
         && owners.front().data(Qt::UserRole).toLongLong() > 0);
     buttons_.value("authorize_button")->setToolTip("Вход в выбранный аккаунт Rulate через отдельный Chrome-профиль");
+    buttons_.value("ads_settings_button")->setEnabled(ready && owners.size()==1
+        && owners.front().data(Qt::UserRole).toLongLong()>0);
+    buttons_.value("ads_settings_button")->setToolTip("Пул рекламы, новые книги и исключения выбранного аккаунта");
     buttons_.value("add_project_button")->setEnabled(ready && owners.size() == 1
         && owners.front().data(Qt::UserRole).toLongLong() > 0);
     buttons_.value("add_project_button")->setToolTip("Добавить книгу вручную в выбранный аккаунт");

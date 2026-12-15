@@ -94,6 +94,7 @@ QWidget *Window::buildAccounts() {
     auto *actions = new QHBoxLayout;
     button("add_button", "➕", actions);
     button("authorize_button", "🌐", actions);
+    button("ads_settings_button", "Реклама", actions)->hide();
     button("sync_button", "🔄", actions);
     button("books_button", "📚", actions);
     button("sources_button", "🔗", actions);
