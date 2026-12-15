@@ -217,9 +217,61 @@ def exercise_source_import(program, root, env, target, registered):
     run([gui, "--workspace-reference-test", root], env, timeout=180)
     assert projects(target / "projects.sqlite3") == current
     assert {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in originals} == originals
+    with zipfile.ZipFile(root / "fixture-source-export.zip") as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        assert manifest["kind"] == "source" and manifest["chapter_count"] == 2
+        assert archive.read("original/000001.txt").decode().strip() == "原文一。 First original."
+        assert archive.read("chapters/000002.txt").decode().strip() == "原文二。 Second original."
+        assert not any(info.flag_bits & 1 for info in archive.infolist())
+    exercise_chapter_exchange(program, root, env, target, project, sources[1][0])
     print("PASS TXT/EPUB preview, confirmed local import, catalog and chapter readback, restart")
 
 
+
+
+def exercise_chapter_exchange(program, root, env, target, project, source):
+    bridge = program / ("desktop_read_bridge" + SUFFIX)
+    database = target / "projects.sqlite3"
+    with closing(sqlite3.connect(database)) as conn, conn:
+        account = conn.execute("SELECT account_id FROM projects WHERE id=?", (project,)).fetchone()[0]
+        conn.execute("UPDATE source_chapters SET translated_text='Fixture translation',"
+                     "translated_html='<p>Fixture translation</p>',translated_text_len=19,"
+                     "translation_status='edited' WHERE project_source_id=? AND chapter_index=1", (source,))
+        original = conn.execute("SELECT source_text FROM source_chapters WHERE project_source_id=? "
+                                "AND chapter_index=1", (source,)).fetchone()[0]
+    def invoke(action, path, consent, expected="", ok=True, owner=account, sid=source):
+        result = run([bridge, "--workspace-chapter-exchange", target, owner, project, sid,
+                      action, path, "2027-01-01T00:00:00", expected, consent], env, ok=ok, timeout=180)
+        return json.loads(result.stdout) if ok else None
+    archive = root / "translation-exchange.zip"
+    assert invoke("translation", archive, "EXPORT_EXCHANGE")["status"] == "EXPORTED"
+    archive_bytes = archive.read_bytes()
+    invoke("translation", archive, "EXPORT_EXCHANGE", ok=False)
+    assert archive.read_bytes() == archive_bytes
+    invoke("source", target / "refused.zip", "EXPORT_EXCHANGE", ok=False)
+    invoke("source", root / "foreign.zip", "EXPORT_EXCHANGE", ok=False, owner=account+100000)
+    assert not (target / "refused.zip").exists() and not (root / "foreign.zip").exists()
+    docx = root / "translation-exchange.docx"
+    assert invoke("translation", docx, "EXPORT_EXCHANGE")["status"] == "EXPORTED"
+    assert invoke("preview", docx, "READ_EXCHANGE")["chapter_count"] == 1
+    edited = root / "translation-edited.zip"
+    with zipfile.ZipFile(archive) as inp, zipfile.ZipFile(edited, "w", zipfile.ZIP_DEFLATED) as out:
+        for name in inp.namelist():
+            out.writestr(name, "Revised translation".encode() if name == "chapters/000001.txt" else inp.read(name))
+    preview = invoke("preview", edited, "READ_EXCHANGE")
+    assert preview["same_source"] and preview["chapter_count"] == preview["existing"] == 1
+    invoke("import", edited, "IMPORT_SAME_SOURCE", "0"*64, ok=False)
+    invoke("import", edited, "IMPORT_SAME_SOURCE", preview["fingerprint"], ok=False, sid=source+100000)
+    assert invoke("import", edited, "IMPORT_SAME_SOURCE", preview["fingerprint"])["status"] == "IMPORTED"
+    invoke("import", edited, "IMPORT_SAME_SOURCE", preview["fingerprint"], ok=False)
+    with closing(sqlite3.connect(database)) as conn:
+        assert conn.execute("SELECT source_text,translated_text,translation_status FROM source_chapters "
+                            "WHERE project_source_id=? AND chapter_index=1", (source,)).fetchone() == (
+                                original,"Revised translation","edited")
+        assert conn.execute("SELECT COUNT(*) FROM source_chapters WHERE project_source_id=?", (source,)).fetchone()==(2,)
+        assert conn.execute("PRAGMA integrity_check").fetchone()==("ok",)
+    assert archive.read_bytes() == archive_bytes
+    print("PASS ordinary GUI source ZIP export, translation ZIP/DOCX, reviewed reimport, stale/foreign/no-clobber guards")
 
 
 def exercise_workspace_keys(program, root, env, target):

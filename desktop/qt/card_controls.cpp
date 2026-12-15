@@ -32,6 +32,11 @@ void ProjectCard::updateControls() {
     importFile_->setEnabled(writable && window->workspaceRegistry() && account_ > 0);
     importFile_->setToolTip("TXT/EPUB: новый локальный источник с предпросмотром, без перезаписи глав");
     const bool source=writable && sourceLoaded_ && selectedSource()>0;
+    const bool exchange=source && window->workspaceRegistry() && account_>0;
+    for (auto *button:{exportSource_,exportTranslation_,reimport_}) {
+        button->setEnabled(exchange);
+        button->setToolTip("Совместимый ZIP/DOCX выбранного источника, без запросов к сайтам");
+    }
     const bool remote=source && !rulate_->selectionModel()->selectedRows(0).isEmpty();
     link_->setEnabled(remote && !toc_->selectionModel()->selectedRows(0).isEmpty());
     unlink_->setEnabled(remote);

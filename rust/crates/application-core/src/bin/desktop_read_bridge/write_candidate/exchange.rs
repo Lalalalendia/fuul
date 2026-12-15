@@ -1,0 +1,50 @@
+//! File exchange has no remote requests; import uses explicit approved revision.
+use fuul_storage_core::{
+    project_store::{
+        fixture_write::FixtureWriteSession,
+        workspace_exchange::{self, Scope},
+    },
+    Result,
+};
+use std::{ffi::OsStr, path::Path};
+
+fn text(value: &OsStr) -> Result<&str> {
+    value.to_str().ok_or_else(|| "invalid exchange argument".into())
+}
+
+pub(crate) fn run() -> Result<()> {
+    let args: Vec<_> = std::env::args_os().skip(2).collect();
+    let [root, account, project, source, action, path, now, expected, consent] = args.as_slice()
+    else {
+        return Err("expected scoped exchange operation".into());
+    };
+    let root = Path::new(root);
+    let path = Path::new(path);
+    let scope = Scope {
+        account: text(account)?.parse()?,
+        project: text(project)?.parse()?,
+        source: text(source)?.parse()?,
+    };
+    let now = text(now)?;
+    chrono::NaiveDateTime::parse_from_str(now, "%Y-%m-%dT%H:%M:%S")?;
+    let result = match (text(action)?, text(consent)?) {
+        ("preview", "READ_EXCHANGE") => workspace_exchange::preview(root, scope, path, now)?,
+        (kind @ ("source" | "translation"), "EXPORT_EXCHANGE") => {
+            workspace_exchange::export(root, scope, path, kind, now)?
+        }
+        ("import", approval @ ("IMPORT_SAME_SOURCE" | "IMPORT_OTHER_SOURCE")) => {
+            let root = workspace_exchange::check_workspace(root)?;
+            let mut writer = FixtureWriteSession::open(&root, now)?;
+            writer.import_workspace_exchange(
+                scope,
+                path,
+                now,
+                text(expected)?,
+                approval == "IMPORT_OTHER_SOURCE",
+            )?
+        }
+        _ => return Err("explicit exchange consent required".into()),
+    };
+    println!("{}", serde_json::to_string(&result)?);
+    Ok(())
+}

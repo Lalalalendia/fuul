@@ -156,6 +156,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         return workspace::run(option);
     }
+    if mode.as_deref().and_then(std::ffi::OsStr::to_str) == Some("--workspace-chapter-exchange") {
+        return write_candidate::chapter_exchange();
+    }
     if mode.as_deref().and_then(std::ffi::OsStr::to_str) == Some("--preview-source-file") {
         return write_candidate::preview_file();
     }
