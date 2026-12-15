@@ -3,15 +3,10 @@ use super::{
     ads::publication::after_publish,
     browser::RulatePage,
     preflight,
-    runner::{publish, PublishClock, PublishPolicy},
+    runner::{publish, wait_slot, PublishClock, PublishPolicy},
 };
-use fuul_source_core::publish_text::spread_publish_deadline;
 use fuul_storage_core::{
-    project_store::{
-        advertising::AdApproval,
-        publishing::PublicationPlan,
-        ProjectStore,
-    },
+    project_store::{advertising::AdApproval, publishing::PublicationPlan, ProjectStore},
     Result,
 };
 use serde_json::{json, Value};
@@ -19,31 +14,6 @@ use serde_json::{json, Value};
 pub struct BatchOptions {
     pub timing: PublishPolicy,
     pub ads: AdApproval,
-}
-
-fn wait_slot(
-    clock: &mut impl PublishClock,
-    policy: PublishPolicy,
-    started: f64,
-    slot: usize,
-    total: usize,
-) -> Result<bool> {
-    if clock.stopped() {
-        return Ok(false);
-    }
-    let seconds = if policy.spread_seconds > 0.0 {
-        let due = spread_publish_deadline(started, slot, total, policy.spread_seconds)?;
-        let now = clock.now();
-        if !now.is_finite() {
-            return Err("invalid publication clock".into());
-        }
-        (due - now).max(0.0)
-    } else if slot > 0 {
-        policy.delay_seconds
-    } else {
-        0.0
-    };
-    Ok(clock.wait(seconds) && !clock.stopped())
 }
 
 /// Caller owns the approved plan, write lease and browser lifetime.
