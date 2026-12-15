@@ -18,7 +18,7 @@ pub fn prepare_saved_form(
     selection: &BoostyQueueSelection,
     control: &dyn Control,
     mut config: BoostyBrowserConfig,
-    evidence: BoostyDomEvidence,
+    evidence: BoostyDomEvidence<'_>,
 ) -> Result<PreparedBoostyForm> {
     let ids = store.select_boosty_queue(
         selection.project_id,

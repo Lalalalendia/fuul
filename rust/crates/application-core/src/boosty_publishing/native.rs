@@ -26,11 +26,11 @@ pub enum TagResult {
 /// default is provided because the frozen Python client does not prove
 /// signed-in creator identity or the exact persisted scheduled date.
 #[derive(Clone, Copy)]
-pub struct BoostyDomEvidence {
-    pub owner_link: &'static str,
-    pub post_root: &'static str,
-    pub post_title: &'static str,
-    pub post_schedule: &'static str,
+pub struct BoostyDomEvidence<'a> {
+    pub owner_link: &'a str,
+    pub post_root: &'a str,
+    pub post_title: &'a str,
+    pub post_schedule: &'a str,
 }
 
 /// One browser instance per attempted post. Unknown DOM evidence fails closed.
@@ -38,7 +38,7 @@ pub struct BoostyBrowser<'a> {
     page: &'a WebDriver,
     control: &'a dyn Control,
     creator: String,
-    evidence: BoostyDomEvidence,
+    evidence: BoostyDomEvidence<'a>,
     form: Option<BoostyForm<'a>>,
     verified: Option<FormSnapshot>,
     attempted: bool,
