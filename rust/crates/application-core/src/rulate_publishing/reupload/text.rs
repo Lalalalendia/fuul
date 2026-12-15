@@ -35,6 +35,40 @@ fn saved(
     value.as_bool().ok_or("invalid replacement proof")
 }
 
+const OLD_BODY: &str = r#"(html)=>{
+    if(document.readyState!=='complete'||document.querySelector('div.chic-pages')) return false;
+    const blocks=document.querySelectorAll('td.t > div > div.text');
+    const editors=document.querySelectorAll('div.tools > a.edit[title*="Редактировать перевод"]');
+    if(blocks.length!==1||editors.length!==1) return false;
+    const expected=new DOMParser().parseFromString(html,'text/html').body.innerHTML.trim();
+    return !!expected && expected!=='a' && blocks[0].innerHTML.trim()===expected;
+}"#;
+
+pub(super) fn guard_old(
+    page: &mut impl RulatePage,
+    scope: &PublicationTarget,
+    id: i64,
+    html: &str,
+) -> Result<()> {
+    upload::open(page, scope, id)?;
+    if b::call(page, Command::AccountId, "replacement account unavailable")?.as_i64()
+        != Some(scope.site_user)
+        || b::call(
+            page,
+            Command::Evaluate {
+                script: OLD_BODY,
+                argument: json!(html),
+                frame: None,
+            },
+            "old chapter layout unavailable",
+        )? != true
+        || b::chapter_id(&b::current_url(page)?, scope.book) != Some(id)
+    {
+        return Err("old chapter body changed or has multiple fragments; reconcile first");
+    }
+    Ok(())
+}
+
 pub(super) fn confirm(
     page: &mut impl RulatePage,
     scope: &PublicationTarget,

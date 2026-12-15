@@ -65,6 +65,11 @@ void ProjectCard::updateControls() {
     const bool rulateRead=writable && publicationWorkspace && account_>0 && project_>0;
     rulateToc_->setEnabled(rulateRead);
     rulateTexts_->setEnabled(rulateRead);
+    const auto selectedRemote=rulate_->selectionModel()->selectedRows(0).size();
+    for (auto *button:{reuploadFile_,reuploadLinked_}) {
+        button->setEnabled(rulateRead && selectedRemote>0 && selectedRemote<=32);
+        button->setToolTip("Заменить только выбранные существующие главы после проверки старого текста и резервной копии");
+    }
     rulateToc_->setToolTip("Сверить оглавление, без удаления и изменения глав на сайте");
     rulateTexts_->setToolTip("Собрать только отсутствующие тексты; остановка в окне сбора");
     preview_->setEnabled(loaded_ && sourceLoaded_ && !failed_ && !controlPending_
@@ -202,6 +207,19 @@ void ProjectCard::syncRulate(bool texts) {
     if (!window || !(texts?rulateTexts_:rulateToc_)->isEnabled()) return;
     const auto source=selectedSource();
     if (!window->syncWorkspaceRulate(account_,project_,texts,this)) return;
+    refreshSource_=source;
+    loaded_=false;
+    sourceLoaded_=false;
+    updateControls();
+    request();
+}
+
+void ProjectCard::reuploadSelected(bool file) {
+    auto *window=dynamic_cast<Window*>(parentWidget());
+    if (!window || !(file?reuploadFile_:reuploadLinked_)->isEnabled()) return;
+    const auto ids=selectedIds(rulate_,rulateRows_,"rulate_chapter_id");
+    const auto source=selectedSource();
+    if (ids.isEmpty() || !window->reuploadWorkspaceRulate(account_,project_,ids,file,this)) return;
     refreshSource_=source;
     loaded_=false;
     sourceLoaded_=false;
