@@ -228,5 +228,7 @@ def exercise_publication(program, root, env, target):
     invoke("--workspace-export",approval,False)
     assert snapshot(db) == changed and not target_path.exists()
     assert not list(root.glob(".fuul-export-*.partial"))
+    from workspace_ad_probe import exercise_ads
+    exercise_ads(bridge, root, env, target, owner, project)
     print("PASS ordinary Rulate/Boosty manual packages: exact text, access/schedule, no overwrite or remote claims")
     print("PASS ordinary Boosty new parts: cancelled preview, exact whole-chapter packing, schedule, append-only queue and duplicate refusal")

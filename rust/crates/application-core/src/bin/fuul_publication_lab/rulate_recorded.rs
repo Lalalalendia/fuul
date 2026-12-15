@@ -1,6 +1,10 @@
 //! Stateful, network-free Rulate page for disposable publication acceptance.
+#[path = "rulate_recorded/ads.rs"]
+mod ads;
+
 use fuul_application_core::rulate_publishing::{
-    batch::publish_batch, Command, PublishClock, PublishPolicy, RulatePage,
+    batch::{publish_batch, BatchOptions},
+    Command, PublishClock, PublishPolicy, RulatePage,
 };
 use fuul_storage_core::{
     project_store::{publication_review::RulateReviewRequest, ProjectStore},
@@ -48,6 +52,7 @@ struct Page {
     rows: BTreeMap<i64, Value>,
     bodies: BTreeMap<i64, Value>,
     toc_reads: usize,
+    ads: ads::Fixture,
 }
 
 impl Page {
@@ -64,6 +69,7 @@ impl Page {
             rows: BTreeMap::new(),
             bodies: BTreeMap::new(),
             toc_reads: 0,
+            ads: ads::Fixture::default(),
         }
     }
 
@@ -122,6 +128,13 @@ impl Page {
         if in_frame {
             self.pending = argument;
             Ok(json!(true))
+        } else if let Some(result) = self.ads.evaluate(
+            script,
+            &argument,
+            self.current,
+            self.bodies.get(&self.current),
+        ) {
+            result
         } else if script.contains("tocComplete") && script.contains("chapter_row") {
             self.snapshot()
         } else if script.contains("title.value.trim()") {
@@ -154,7 +167,9 @@ impl RulatePage for Page {
             Command::Navigate { url, .. } => self.navigate(url),
             Command::CurrentUrl => Ok(json!(self.url)),
             Command::AccountId => Ok(json!(self.account)),
-            Command::Visible { selectors } => Ok(json!(selectors[0].contains("logout"))),
+            Command::Visible { selectors } => Ok(json!(
+                selectors[0].contains("logout") || self.ads.visible(selectors[0])
+            )),
             Command::Fill {
                 selector: "#Chapter_title",
                 value,
@@ -188,9 +203,14 @@ impl RulatePage for Page {
                 argument,
                 frame,
             } => self.evaluate(script, argument, frame.is_some()),
-            Command::WaitFor { argument, .. } => {
-                Ok(json!(self.bodies.get(&self.current) == Some(&argument)))
-            }
+            Command::WaitFor {
+                script, argument, ..
+            } => Ok(json!(self
+                .ads
+                .wait(script, &argument, self.current)
+                .unwrap_or_else(
+                    || self.bodies.get(&self.current) == Some(&argument)
+                ))),
             _ => Err("unknown recorded command".into()),
         }
     }
@@ -225,10 +245,14 @@ pub(super) fn run(
         delay_seconds: request.delay_seconds,
         spread_seconds: request.spread_seconds,
     };
+    let options = BatchOptions {
+        timing: policy,
+        ads: store.review_publication_ads(request.account, request.project, request.ads)?,
+    };
     let mut result = publish_batch(
         store,
         plan,
-        policy,
+        options,
         &mut page,
         &mut clock,
         now,
@@ -237,6 +261,7 @@ pub(super) fn run(
             Ok(())
         },
     )?;
+    result["fixture_ads"] = json!(page.ads.saved());
     result["fixture_elapsed"] = json!(clock.seconds);
     result["fixture_progress"] = json!(progress);
     result["fixture_toc_reads"] = json!(page.toc_reads);

@@ -208,6 +208,9 @@ QWidget *ProjectCard::buildRulate() {
     root->addLayout(actions);
     auto *file = new QHBoxLayout;
     pending(file, "♻ Перевыкладка из файла");
+    rulateAds_=pending(file,"Реклама в главах…");
+    rulateAds_->setObjectName("card_rulate_ads");
+    connect(rulateAds_,&QPushButton::clicked,this,[this]{maintainAds();});
     file->addStretch();
     root->addLayout(file);
     numbering_ = new QLabel("Нумерация Rulate: —");
