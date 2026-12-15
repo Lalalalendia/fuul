@@ -9,7 +9,9 @@ use fuul_storage_core::{
 use std::{ffi::OsStr, path::Path};
 
 fn text(value: &OsStr) -> Result<&str> {
-    value.to_str().ok_or_else(|| "invalid exchange argument".into())
+    value
+        .to_str()
+        .ok_or_else(|| "invalid exchange argument".into())
 }
 
 pub(crate) fn run() -> Result<()> {

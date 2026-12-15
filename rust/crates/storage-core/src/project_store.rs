@@ -246,12 +246,12 @@ pub mod boosty;
 pub mod desktop_read;
 
 mod exchange_ops;
-pub mod workspace_exchange;
 mod glossary_ops;
 mod prepared_import;
 pub mod publication_handoff;
 pub mod publication_review;
 pub mod publishing;
+pub mod workspace_exchange;
 pub use glossary_ops::{GlossaryProject, ProjectGlossary};
 
 mod catalog_export;

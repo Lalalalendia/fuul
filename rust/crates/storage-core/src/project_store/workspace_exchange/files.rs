@@ -23,7 +23,10 @@ pub fn check_workspace(root: &Path) -> Result<PathBuf> {
         return Err("ordinary workspace required".into());
     }
     for (name, bytes) in [
-        (".fuul-workspace-ready", b"FUUL local workspace v1\n".as_slice()),
+        (
+            ".fuul-workspace-ready",
+            b"FUUL local workspace v1\n".as_slice(),
+        ),
         (".fuul-test-profile", b"disposable\n".as_slice()),
         (".fuul-managed-profile", b"managed-disposable\n".as_slice()),
     ] {
@@ -65,7 +68,10 @@ pub(super) fn destination(root: &Path, path: &Path) -> Result<PathBuf> {
     if !path.is_absolute() {
         return Err("absolute export path required".into());
     }
-    let parent = path.parent().ok_or("missing export parent")?.canonicalize()?;
+    let parent = path
+        .parent()
+        .ok_or("missing export parent")?
+        .canonicalize()?;
     if !parent.is_dir() || parent.starts_with(root) {
         return Err("export outside the ordinary workspace".into());
     }

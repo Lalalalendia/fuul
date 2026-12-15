@@ -36,12 +36,7 @@ struct Prepared {
     review: Value,
 }
 
-fn prepare(
-    store: &ProjectStore,
-    scope: Scope,
-    path: &Path,
-    now: &str,
-) -> Result<Prepared> {
+fn prepare(store: &ProjectStore, scope: Scope, path: &Path, now: &str) -> Result<Prepared> {
     let source = scoped(store, scope)?;
     let docx = files::input_format(path)?;
     let rows = store.list_chapters(scope.source)?;
@@ -124,13 +119,7 @@ pub(super) fn apply(
     Ok(json!({"status":"IMPORTED","fingerprint":expected,"result":result}))
 }
 
-pub fn export(
-    root: &Path,
-    scope: Scope,
-    requested: &Path,
-    kind: &str,
-    now: &str,
-) -> Result<Value> {
+pub fn export(root: &Path, scope: Scope, requested: &Path, kind: &str, now: &str) -> Result<Value> {
     let root = files::check_workspace(root)?;
     let store = ProjectStore {
         conn: open_read_only(&root.join("projects.sqlite3"))?,
