@@ -1,5 +1,6 @@
 //! Scoped original ZIP/DOCX exchange on an isolated ordinary workspace.
 mod files;
+pub mod ready;
 
 use super::base::ProjectStore;
 use crate::{open_read_only, Result};

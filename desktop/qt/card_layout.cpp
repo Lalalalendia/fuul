@@ -238,6 +238,9 @@ QWidget *ProjectCard::buildSource() {
     connect(exportSource_,&QPushButton::clicked,this,[this]{exchangeChapters("source");});
     connect(exportTranslation_,&QPushButton::clicked,this,[this]{exchangeChapters("translation");});
     connect(reimport_,&QPushButton::clicked,this,[this]{exchangeChapters("import");});
+    readyImport_=pending(exchange,"Готовый перевод");
+    readyImport_->setObjectName("card_import_ready");
+    connect(readyImport_,&QPushButton::clicked,this,[this]{exchangeChapters("ready");});
     exchange->addStretch();
     layout->addLayout(exchange);
     toc_ = table("card_source_toc", {"#", "Глава", "Источник", "Симв.", "Перевод", "Рус. симв.", "Выкладка", "URL"}, false, {1, 7});

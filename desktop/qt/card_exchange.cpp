@@ -9,6 +9,8 @@
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QHeaderView>
+#include <QVBoxLayout>
 #include <QJsonDocument>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -16,10 +18,10 @@
 #include <QPushButton>
 
 namespace {
-QString choosePath(QWidget *parent,bool importing) {
+QString choosePath(QWidget *parent,bool importing,bool ready=false) {
     QDialog dialog(parent);
     dialog.setObjectName("chapter_exchange_options");
-    dialog.setWindowTitle(importing?"Реимпорт глав":"Экспорт глав");
+    dialog.setWindowTitle(ready?"Импорт готового перевода":importing?"Реимпорт глав":"Экспорт глав");
     dialog.resize(640,170);
     QFormLayout form(&dialog);
     auto *path=new QLineEdit;
@@ -28,8 +30,9 @@ QString choosePath(QWidget *parent,bool importing) {
     auto *row=new QHBoxLayout;
     row->addWidget(path,1);
     row->addWidget(browse);
-    form.addRow("ZIP или DOCX:",row);
-    auto *hint=new QLabel(importing?
+    form.addRow(ready?"TXT, DOCX или EPUB:":"ZIP или DOCX:",row);
+    auto *hint=new QLabel(ready?
+        "Выберите готовый перевод. TXT/DOCX разбирается по заголовкам «Глава N» или «Chapter N». EPUB — по его оглавлению. Сверьте номера до записи.":importing?
         "Будет показан список изменений перед записью. Реимпорт не отправляет текст на сайты.":
         "Все собранные главы выбранного источника в исходном совместимом формате. Существующий файл не заменяется.");
     hint->setWordWrap(true);
@@ -38,7 +41,8 @@ QString choosePath(QWidget *parent,bool importing) {
     buttons->setObjectName("chapter_exchange_buttons");
     form.addRow(buttons);
     QObject::connect(browse,&QPushButton::clicked,&dialog,[&]{
-        const auto filters=QString("Архив ZIP (*.zip);;Документ Word (*.docx)");
+        const auto filters=ready?QString("Готовый перевод (*.txt *.docx *.epub)"):
+            QString("Архив ZIP (*.zip);;Документ Word (*.docx)");
         const auto file=importing?QFileDialog::getOpenFileName(&dialog,"Файл глав",QString(),filters):
             QFileDialog::getSaveFileName(&dialog,"Новый файл глав",QString(),filters,nullptr,
                 QFileDialog::DontConfirmOverwrite);
@@ -48,9 +52,48 @@ QString choosePath(QWidget *parent,bool importing) {
     QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     if (dialog.exec()!=QDialog::Accepted) return {};
     const QFileInfo info(path->text().trimmed());
-    if (!info.isAbsolute() || (info.suffix().compare("zip",Qt::CaseInsensitive)!=0
-        && info.suffix().compare("docx",Qt::CaseInsensitive)!=0)) return {};
+    const auto suffix=info.suffix().toLower();
+    const QStringList extensions=ready?QStringList{"txt","docx","epub"}:QStringList{"zip","docx"};
+    if (!info.isAbsolute() || !extensions.contains(suffix)) return {};
     return info.absoluteFilePath();
+}
+
+bool approveReady(QWidget *parent,const QJsonObject &review) {
+    const auto rows=review["chapters"].toArray();
+    const auto count=review["will_import"].toInteger(-1);
+    if (count<=0 || rows.isEmpty()) return false;
+    QDialog dialog(parent);
+    dialog.setWindowTitle("Проверить готовые переводы");
+    dialog.setObjectName("ready_import_review");
+    dialog.resize(780,480);
+    auto *layout=new QVBoxLayout(&dialog);
+    auto *hint=new QLabel(QString("Будет записано %1 из %2 глав. Связанные с Rulate главы защищены. Сверьте номера и заголовки.")
+        .arg(count).arg(rows.size()));
+    hint->setWordWrap(true);
+    layout->addWidget(hint);
+    auto *table=new QTableWidget(rows.size(),4);
+    table->setObjectName("ready_import_rows");
+    table->setHorizontalHeaderLabels({"Номер","Название","Символов","Действие"});
+    table->horizontalHeader()->setSectionResizeMode(1,QHeaderView::Stretch);
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    for (int i=0;i<rows.size();++i) {
+        const auto row=rows.at(i).toObject();
+        const auto action=row["action"].toString();
+        const auto label=action=="import"?"Импорт":action=="replace"?"Заменить":
+            action=="protected"?"Защищена":action=="unchanged"?"Без изменений":"Пропустить";
+        const QStringList values{QString::number(row["index"].toInteger()),row["title"].toString(),
+            QString::number(row["chars"].toInteger()),QString::fromUtf8(label)};
+        for (int j=0;j<values.size();++j) table->setItem(i,j,new QTableWidgetItem(values[j]));
+    }
+    layout->addWidget(table,1);
+    auto *buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
+    buttons->button(QDialogButtonBox::Ok)->setText("Записать переводы");
+    buttons->button(QDialogButtonBox::Ok)->setAutoDefault(false);
+    buttons->button(QDialogButtonBox::Cancel)->setDefault(true);
+    layout->addWidget(buttons);
+    QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+    QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    return dialog.exec()==QDialog::Accepted;
 }
 
 QJsonObject run(QWidget *parent,const QString &backend,const QStringList &args) {
@@ -79,8 +122,9 @@ void ProjectCard::exchangeChapters(const QString &kind) {
     auto *window=dynamic_cast<Window*>(parentWidget());
     if (!window || !window->workspaceRegistry() || !window->fixtureWritable()
         || !loaded_ || !sourceLoaded_ || controlPending_ || selectedSource()<=0) return;
-    const bool importing=kind=="import";
-    const auto path=choosePath(this,importing);
+    const bool ready=kind=="ready";
+    const bool importing=kind=="import" || ready;
+    const auto path=choosePath(this,importing,ready);
     if (path.isEmpty()) return;
     const auto source=selectedSource();
     const auto now=QDateTime::currentDateTime().toString("yyyy-MM-dd'T'HH:mm:ss");
@@ -100,6 +144,30 @@ void ProjectCard::exchangeChapters(const QString &kind) {
         const auto result=invoke(kind,QString(),"EXPORT_EXCHANGE");
         status_->setText(result["status"]=="EXPORTED" && result["kind"]==kind?
             "Файл глав сохранён. Локальная база не изменена.":"Экспорт не подтверждён: проверьте формат и новый путь.");
+        return;
+    }
+    if (ready) {
+        const bool replace=QMessageBox::question(this,"Конфликты перевода",
+            "Заменять существующие несвязанные с Rulate переводы? Нет — пропускать конфликты. "
+            "Опубликованные, связанные и неопределённые главы не заменяются.",
+            QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes;
+        const auto preview=invoke("ready-preview",QString(),replace?"READ_READY_REPLACE":"READ_READY_SKIP");
+        const auto fingerprint=preview["fingerprint"].toString();
+        if (fingerprint.size()!=64 || preview["will_import"].toInteger(-1)<=0) {
+            status_->setText("Нет доступных глав для импорта либо разбор файла не подтверждён.");
+            return;
+        }
+        if (!approveReady(this,preview)) return;
+        const auto result=invoke("ready-import",fingerprint,replace?"IMPORT_READY_REPLACE":"IMPORT_READY_SKIP");
+        if (result["status"]!="READY_IMPORTED" || result["fingerprint"]!=fingerprint) {
+            status_->setText("Импорт готового перевода не подтверждён.");
+            return;
+        }
+        refreshSource_=source;
+        loaded_=false;
+        sourceLoaded_=false;
+        updateControls();
+        request();
         return;
     }
     const auto preview=invoke("preview",QString(),"READ_EXCHANGE");

@@ -8,6 +8,20 @@ use serde_json::Value;
 use std::path::Path;
 
 impl FixtureWriteSession {
+    pub fn import_ready_workspace(
+        &mut self,
+        scope: Scope,
+        path: &Path,
+        expected: &str,
+        replace: bool,
+    ) -> Result<Value> {
+        workspace_exchange::check_workspace(&self.root)?;
+        if !self.writes_available() {
+            return Err("workspace recovery required before ready import".into());
+        }
+        workspace_exchange::ready::apply(&mut self.store, scope, path, replace, expected)
+    }
+
     pub fn import_workspace_exchange(
         &mut self,
         scope: Scope,

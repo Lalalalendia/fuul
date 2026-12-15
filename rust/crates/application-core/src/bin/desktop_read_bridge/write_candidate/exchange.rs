@@ -31,6 +31,19 @@ pub(crate) fn run() -> Result<()> {
     chrono::NaiveDateTime::parse_from_str(now, "%Y-%m-%dT%H:%M:%S")?;
     let result = match (text(action)?, text(consent)?) {
         ("preview", "READ_EXCHANGE") => workspace_exchange::preview(root, scope, path, now)?,
+        ("ready-preview", approval @ ("READ_READY_SKIP" | "READ_READY_REPLACE")) => {
+            workspace_exchange::ready::preview(root, scope, path, approval == "READ_READY_REPLACE")?
+        }
+        ("ready-import", approval @ ("IMPORT_READY_SKIP" | "IMPORT_READY_REPLACE")) => {
+            let root = workspace_exchange::check_workspace(root)?;
+            let mut writer = FixtureWriteSession::open(&root, now)?;
+            writer.import_ready_workspace(
+                scope,
+                path,
+                text(expected)?,
+                approval == "IMPORT_READY_REPLACE",
+            )?
+        }
         (kind @ ("source" | "translation"), "EXPORT_EXCHANGE") => {
             workspace_exchange::export(root, scope, path, kind, now)?
         }

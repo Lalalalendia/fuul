@@ -271,6 +271,28 @@ def exercise_chapter_exchange(program, root, env, target, project, source):
         assert conn.execute("SELECT COUNT(*) FROM source_chapters WHERE project_source_id=?", (source,)).fetchone()==(2,)
         assert conn.execute("PRAGMA integrity_check").fetchone()==("ok",)
     assert archive.read_bytes() == archive_bytes
+    ready = root / "ready-translation.txt"
+    ready.write_text("Глава 1\nНовая редакция первой главы.\n\nГлава 2\nГотовый перевод второй главы.\n", encoding="utf-8")
+    draft = invoke("ready-preview", ready, "READ_READY_SKIP")
+    assert [row["action"] for row in draft["chapters"]] == ["conflict", "import"], draft
+    assert draft["will_import"] == 1
+    invoke("ready-import", ready, "IMPORT_READY_REPLACE", draft["fingerprint"], ok=False)
+    assert invoke("ready-import", ready, "IMPORT_READY_SKIP", draft["fingerprint"])["result"]["imported"] == 1
+    with closing(sqlite3.connect(database)) as conn, conn:
+        conn.execute("UPDATE source_chapters SET publish_error='RULATE_CREATE_UNCERTAIN: fixture' "
+                     "WHERE project_source_id=? AND chapter_index=2", (source,))
+    ready.write_text("Глава 1\nУточнённая первая глава.\n\nГлава 2\nНе заменять вторую главу.\n", encoding="utf-8")
+    draft = invoke("ready-preview", ready, "READ_READY_REPLACE")
+    assert [row["action"] for row in draft["chapters"]] == ["replace", "protected"], draft
+    assert invoke("ready-import", ready, "IMPORT_READY_REPLACE", draft["fingerprint"])["result"]["imported"] == 1
+    with closing(sqlite3.connect(database)) as conn, conn:
+        rows = conn.execute("SELECT translated_text,publish_error FROM source_chapters "
+                            "WHERE project_source_id=? ORDER BY chapter_index", (source,)).fetchall()
+        assert rows[0][0] == "Уточнённая первая глава."
+        assert rows[1] == ("Готовый перевод второй главы.", "RULATE_CREATE_UNCERTAIN: fixture")
+        # Clear only the synthetic test fault; never release a real uncertain receipt.
+        conn.execute("UPDATE source_chapters SET publish_error='' WHERE project_source_id=? AND chapter_index=2",(source,))
+    print("PASS ready TXT import, reviewed replacement, unresolved Rulate receipt preservation")
     print("PASS ordinary GUI source ZIP export, translation ZIP/DOCX, reviewed reimport, stale/foreign/no-clobber guards")
 
 
