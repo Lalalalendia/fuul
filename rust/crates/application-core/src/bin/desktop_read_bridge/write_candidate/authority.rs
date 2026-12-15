@@ -3,7 +3,7 @@ use fuul_storage_core::project_store::fixture_write::FixtureWriteSession;
 use serde_json::Value;
 use std::{
     fs::{self, File, OpenOptions},
-    io::Read,
+    io::{self, Read},
     path::Path,
     time::SystemTime,
 };
@@ -23,12 +23,44 @@ fn open_writer(db: &Path) -> Result<FixtureWriteSession, Box<dyn std::error::Err
     FixtureWriteSession::open(db.parent().ok_or("missing profile root")?, &timestamp)
 }
 
-pub struct Authority {
-    persistent: Option<FixtureWriteSession>,
-    _owner: Option<File>,
+struct ManagedOwner {
+    // Drop the exclusive session lock before releasing the legacy marker fence.
+    _session: File,
+    _marker: File,
 }
 
-fn managed_owner(db: &Path) -> Result<File, Box<dyn std::error::Error>> {
+pub struct Authority {
+    persistent: Option<FixtureWriteSession>,
+    _owner: Option<ManagedOwner>,
+}
+
+fn session_lock(root: &Path) -> Result<File, Box<dyn std::error::Error>> {
+    let path = root.join(".fuul-managed-owner.lock");
+    let file = match OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(&path)
+    {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            let meta = fs::symlink_metadata(&path)?;
+            if !meta.is_file() || meta.file_type().is_symlink() || path.canonicalize()? != path {
+                return Err("ordinary managed owner lock required".into());
+            }
+            OpenOptions::new().read(true).write(true).open(&path)?
+        }
+        Err(error) => return Err(error.into()),
+    };
+    file.try_lock()?;
+    if file.metadata()?.len() != 0 {
+        return Err("invalid managed owner lock".into());
+    }
+    // Never unlink the lock file: another process may already have it open.
+    Ok(file)
+}
+
+fn managed_owner(db: &Path) -> Result<ManagedOwner, Box<dyn std::error::Error>> {
     let root = db.parent().ok_or("missing managed profile")?;
     if !root
         .file_name()
@@ -43,12 +75,16 @@ fn managed_owner(db: &Path) -> Result<File, Box<dyn std::error::Error>> {
         return Err("ordinary managed profile marker required".into());
     }
     let mut lease = OpenOptions::new().read(true).write(true).open(marker)?;
-    lease.try_lock()?;
+    // A Windows exclusive file lock also denies readers. Keep the existing
+    // updater/older-GUI exclusion protocol with a shared marker fence; a
+    // separate exclusive session lock prevents two new GUIs from coexisting.
+    lease.try_lock_shared()?;
     let mut bytes = Vec::new();
     (&mut lease).take(32).read_to_end(&mut bytes)?;
     if bytes != b"managed-disposable\n" {
         return Err("invalid managed disposable profile marker".into());
     }
+    let session = session_lock(root)?;
     // Ensure an independent writer is not already active, and perform the
     // existing verified startup snapshot/recovery. Release the writer before
     // admitting any child job. Retain the distinct GUI owner lease.
@@ -57,7 +93,10 @@ fn managed_owner(db: &Path) -> Result<File, Box<dyn std::error::Error>> {
         return Err("managed profile requires completed startup recovery".into());
     }
     drop(writer);
-    Ok(lease)
+    Ok(ManagedOwner {
+        _session: session,
+        _marker: lease,
+    })
 }
 
 fn mutation(input: &Value) -> bool {
