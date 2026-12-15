@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 
 const SUBMIT: &str = r#"[data-test-id="COMMON_BLOGPOST_BLOGPOSTFORM:PUBLISH_BUTTON"]"#;
 
-impl BoostyDomEvidence {
-    pub(in crate::boosty_publishing) fn validate(&self) -> BrowserResult<()> {
+impl BoostyDomEvidence<'_> {
+    pub fn validate(&self) -> BrowserResult<()> {
         for selector in [
             self.owner_link,
             self.post_root,
@@ -26,6 +26,42 @@ impl BoostyDomEvidence {
             return Err("Boosty receipt fields must be distinct".into());
         }
         Ok(())
+    }
+
+    /// Check independently observed owner and receipt fields on a known,
+    /// already existing scheduled post. Never mutate the reference post.
+    pub fn verify_reference(
+        &self,
+        page: &crate::browser_runtime::WebDriver,
+        creator: &str,
+        reference: &Receipt,
+    ) -> BrowserResult<()> {
+        self.validate()?;
+        let form = BoostyForm::open(page, creator)?;
+        form.observe_identity(creator, self.owner_link)?;
+        let url = canonical_url(&reference.url, creator)
+            .map_err(|_| "reference post outside selected creator")?;
+        page.navigate(&url, 25_000)?;
+        let start = Instant::now();
+        loop {
+            let value = page.script(
+                dom::POST,
+                vec![json!(self.post_root), json!(self.post_title), json!(self.post_schedule)],
+            )?;
+            if let Some(observed) = decode::receipt(&value, &url, creator)? {
+                if observed.title != reference.title
+                    || observed.scheduled_at != reference.scheduled_at
+                    || observed.url != url
+                {
+                    return Err("reference post differs from reviewed evidence".into());
+                }
+                return Ok(());
+            }
+            if start.elapsed() >= Duration::from_secs(12) {
+                return Err("reference receipt not verified".into());
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
     }
 }
 

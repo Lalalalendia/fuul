@@ -4,7 +4,8 @@ use crate::{
     Result,
 };
 use rusqlite::{params, TransactionBehavior};
-use serde_json::Value;
+use serde_json::{json, Value};
+use fuul_source_core::chapter_context::sha;
 use std::{collections::HashSet, path::Path};
 
 fn valid_slug(slug: &str) -> bool {
@@ -14,7 +15,69 @@ fn valid_slug(slug: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
 }
 
+fn revision(row: &Value) -> String {
+    sha(&json!(["FUUL_BOOSTY_ACCOUNT_V1", row]).to_string())
+}
+
+pub fn workspace_accounts(db: &Path, root: &Path) -> Result<Value> {
+    let store = ProjectStore {
+        conn: crate::open_read_only(db)?,
+    };
+    let tx = store.conn.unchecked_transaction()?;
+    let accounts = store.boosty_accounts()?;
+    if accounts.len() > 256 {
+        return Err("too many Boosty accounts for workspace manager".into());
+    }
+    let mut rows = Vec::new();
+    for row in accounts {
+        let id = row["id"].as_i64().ok_or("invalid account ID")?;
+        let slug = row["creator_slug"].as_str().ok_or("missing creator")?;
+        let native = valid_slug(slug)
+            && row["profile_dir"].as_str().is_some_and(|path| {
+                Path::new(path) == root.join(format!("boosty_{slug}"))
+            });
+        let levels = store.boosty_levels(id, true)?;
+        if levels.len() > 256 {
+            return Err("too many Boosty subscription levels".into());
+        }
+        rows.push(json!({"id":id,"creator":slug,"native_profile":native,
+            "auth_status":row["auth_status"],"revision":revision(&row),
+            "levels":levels.iter().map(|level| json!({"id":level["id"],
+                "name":level["name"],"price":level["price_text"]})).collect::<Vec<_>>()}));
+    }
+    tx.commit()?;
+    Ok(json!({"accounts":rows}))
+}
+
 impl ProjectStore {
+    pub fn rebind_boosty_profile(
+        &mut self,
+        id: i64,
+        creator: &str,
+        expected: &str,
+        profile: &str,
+        initialize: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
+        if id <= 0 || !valid_slug(creator) || !Path::new(profile).is_absolute() {
+            return Err("invalid Boosty profile replacement".into());
+        }
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let old = one(&tx,"SELECT * FROM boosty_accounts WHERE id=?", [id])?;
+        if old["creator_slug"] != creator || revision(&old) != expected
+            || old["profile_dir"] == profile
+            || !one(&tx, "SELECT id FROM boosty_accounts WHERE id<>?1 AND profile_dir=?2 COLLATE NOCASE",
+                params![id,profile])?.is_null()
+        {
+            return Err("Boosty account changed or target profile already bound".into());
+        }
+        initialize()?;
+        changed(tx.execute("UPDATE boosty_accounts SET profile_dir=?1,auth_status='new',
+            updated_at=CURRENT_TIMESTAMP WHERE id=?2", params![profile,id])?,
+            "Boosty profile replacement lost")?;
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn boosty_accounts(&self) -> Result<Vec<Value>> {
         query(
             &self.conn,

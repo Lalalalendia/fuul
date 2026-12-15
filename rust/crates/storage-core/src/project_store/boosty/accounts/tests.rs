@@ -70,3 +70,29 @@ fn failed_initializer_rolls_back_without_creating_account() {
         .is_err());
     assert!(store.boosty_accounts().unwrap().is_empty());
 }
+
+#[test]
+fn existing_workspace_profile_replacement_requires_exact_revision_and_preserves_identity() {
+    let mut store = fixture();
+    let root = std::env::temp_dir();
+    let legacy = root.join("legacy_boosty_owner");
+    let native = root.join("native_boosty_owner");
+    let row = store
+        .register_new_boosty_account("owner", legacy.to_str().unwrap(), |_| Ok(()))
+        .unwrap();
+    let id = row["id"].as_i64().unwrap();
+    store.boosty_auth_status(id, "authorized").unwrap();
+    let before = store.boosty_account(id).unwrap();
+    let expected = super::revision(&before);
+    assert!(store.rebind_boosty_profile(id, "owner", "stale", native.to_str().unwrap(),
+        || panic!("stale revision must not create profile")).is_err());
+    assert!(store.rebind_boosty_profile(id, "owner", &expected, native.to_str().unwrap(),
+        || Err("profile unavailable".into())).is_err());
+    assert_eq!(store.boosty_account(id).unwrap(), before);
+    store.rebind_boosty_profile(id, "owner", &expected, native.to_str().unwrap(), || Ok(())).unwrap();
+    let after = store.boosty_account(id).unwrap();
+    assert_eq!(after["id"], id);
+    assert_eq!(after["creator_slug"], "owner");
+    assert_eq!(after["profile_dir"], native.to_str().unwrap());
+    assert_eq!(after["auth_status"], "new");
+}
