@@ -12,6 +12,7 @@
 #include <QLineEdit>
 #include <QSpinBox>
 #include <QTest>
+#include <cstdio>
 #include <functional>
 
 namespace {
@@ -245,7 +246,13 @@ int runWorkspaceSourceTest(Window &window, const QString &root, bool reopen) {
             buttons->button(QDialogButtonBox::Ok)->click();
         });
         exportButton->click();
-        if (!entered || !QFileInfo(output).isFile()) return 138;
+        if (!entered || !QFileInfo(output).isFile()) {
+            const auto *status=card->findChild<QLabel*>("card_status");
+            const auto message=status?status->text().toUtf8():QByteArray("missing card status");
+            std::fprintf(stderr,"source export: entered=%d exists=%d status=%s\n",
+                         int(entered),int(QFileInfo(output).isFile()),message.constData());
+            return 138;
+        }
     }
     if (!selectFile(*card,sources,toc,"fixture-original.epub")) return 133;
     if (!toc->item(1,1)->text().contains("Chapter 2")) return 134;

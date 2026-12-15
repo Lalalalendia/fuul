@@ -16,6 +16,7 @@
 #include <QMessageBox>
 #include <QProgressDialog>
 #include <QPushButton>
+#include <QDebug>
 
 namespace {
 QString choosePath(QWidget *parent,bool importing,bool ready=false) {
@@ -104,14 +105,20 @@ QJsonObject run(QWidget *parent,const QString &backend,const QStringList &args) 
     progress.show();
     QProcess process;
     process.start(backend,args);
-    if (!process.waitForStarted(5000)) return {};
+    if (!process.waitForStarted(5000)) {
+        qWarning() << "Chapter exchange bridge failed to start:" << process.error();
+        return {};
+    }
     // Never kill a writer while it owns a transaction. The common profile
     // lease and modal card prevent another cooperating mutation.
     while (process.state()!=QProcess::NotRunning) {
         process.waitForFinished(100);
         QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
     }
-    if (process.exitStatus()!=QProcess::NormalExit || process.exitCode()!=0) return {};
+    if (process.exitStatus()!=QProcess::NormalExit || process.exitCode()!=0) {
+        qWarning() << "Chapter exchange bridge failed:" << process.exitStatus() << process.exitCode();
+        return {};
+    }
     const auto bytes=process.readAllStandardOutput();
     if (bytes.size()>8*1024*1024) return {};
     return QJsonDocument::fromJson(bytes).object();
@@ -132,7 +139,9 @@ void ProjectCard::exchangeChapters(const QString &kind) {
         QString::number(account_),QString::number(project_),QString::number(source)};
     auto invoke=[&](const QString &action,const QString &expected,const QString &consent) {
         auto args=scope;
-        args.append({action,path,now,expected,consent});
+        // Keep the positional argument present even in a Windows command line.
+        // Read/export actions ignore it; a write still requires the exact fingerprint.
+        args.append({action,path,now,expected.isEmpty()?QStringLiteral("-"):expected,consent});
         controlPending_=true;
         updateControls();
         const auto result=run(this,backend_,args);
