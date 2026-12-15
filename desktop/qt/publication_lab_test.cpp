@@ -5,6 +5,8 @@
 #include <QAbstractItemView>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QTableWidget>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -67,6 +69,14 @@ bool review(QDialog *dialog,bool boosty) {
         if (approve->isEnabled() || !summary->toPlainText().contains("gaps")) return false;
         gaps->setChecked(true);
         if (!summary->toPlainText().isEmpty()) return false;
+        auto *options=dialog->findChild<QTableWidget*>("pub_lab_chapter_options");
+        auto *schedule=dialog->findChild<QComboBox*>("pub_lab_schedule");
+        auto *spread=dialog->findChild<QDoubleSpinBox*>("pub_lab_spread");
+        if (!options || options->rowCount()!=2 || !schedule || !spread) return false;
+        options->item(1,1)->setCheckState(Qt::Unchecked);
+        options->item(1,2)->setCheckState(Qt::Checked);
+        schedule->setCurrentIndex(schedule->findData(QString("spread")));
+        spread->setValue(0.02);
     }
     if (!check->isEnabled()) return false;
     check->click();
@@ -125,7 +135,9 @@ bool exercise(Window &window,ProjectCard *card,QPushButton *button,const QString
                         .object()["result"].toObject();
                     done=result["status"]=="FINISHED"
                         && result["fixture_progress"].toArray()==QJsonArray{1,2}
-                        && result["fixture_toc_reads"].toInt(-1)==4;
+                        && result["fixture_toc_reads"].toInt(-1)==6
+                        && result["fixture_elapsed"].toDouble()>=36.0
+                        && result["post_sync"].toObject()["chapters"].toInt(-1)==2;
                 }
             }
             if (done) done=dialog->grab().save(QDir(output).filePath(
@@ -160,7 +172,7 @@ int runPublicationLabExercise(Window &window,ProjectCard *card,QTableWidget *toc
     QFile result(QDir(output).filePath("result.txt"));
     if (!result.open(QIODevice::WriteOnly)) return 203;
     result.write("PASS native recorded Rulate and Boosty publication, cancellation and scoped settlement\n");
-    result.write("PASS shared Rulate queue: two durable receipts and four TOC observations\n");
+    result.write("PASS shared Rulate queue: mixed access, spread pacing, two durable receipts and six TOC observations\n");
     if (window.managedProfile()) result.write("PASS managed owner, manual lifecycle between jobs, drained close\n");
     return 0;
 }

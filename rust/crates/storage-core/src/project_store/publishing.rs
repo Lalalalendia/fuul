@@ -1,6 +1,7 @@
 //! Local publication journal on the original project schema.
 mod commit;
 mod plan;
+pub mod recovery;
 mod reupload;
 mod state;
 pub mod sync;

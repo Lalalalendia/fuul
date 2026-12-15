@@ -18,6 +18,10 @@
 #include <QFormLayout>
 #include <QJsonDocument>
 #include <QListWidget>
+#include <QTableWidget>
+#include <QHeaderView>
+#include <QSignalBlocker>
+#include <QHash>
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QRegularExpression>
@@ -86,7 +90,39 @@ public:
         timing_->setRange(0,31536000);
         timing_->setValue(0.5);
         timing_->setSuffix(" с");
-        form->addRow(manual_?"Пауза между главами (план)":"Пауза между главами (имитация)",timing_);
+        schedule_=new QComboBox;
+        schedule_->setObjectName("pub_lab_schedule");
+        schedule_->addItem("Фиксированная пауза","fixed");
+        schedule_->addItem("Равномерно за период","spread");
+        form->addRow("Ритм выкладки",schedule_);
+        timing_->setObjectName("pub_lab_timing");
+        timing_->setRange(0,3600);
+        form->addRow("Пауза, секунд",timing_);
+        spread_=new QDoubleSpinBox;
+        spread_->setObjectName("pub_lab_spread");
+        spread_->setDecimals(2);
+        spread_->setRange(0.01,8760);
+        spread_->setValue(1);
+        spread_->setSuffix(" ч");
+        form->addRow("Период",spread_);
+        chapterOptions_=new QTableWidget(indexes_.size(),3);
+        chapterOptions_->setObjectName("pub_lab_chapter_options");
+        chapterOptions_->setHorizontalHeaderLabels({"Глава","Подписка","Отложенная"});
+        chapterOptions_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+        chapterOptions_->verticalHeader()->hide();
+        chapterOptions_->setMaximumHeight(155);
+        for (int i=0;i<indexes_.size();++i) {
+            auto *number=new QTableWidgetItem(QString::number(indexes_.at(i).toInteger()));
+            number->setFlags(Qt::ItemIsEnabled);
+            chapterOptions_->setItem(i,0,number);
+            for (int column=1;column<=2;++column) {
+                auto *flag=new QTableWidgetItem;
+                flag->setFlags(Qt::ItemIsEnabled|Qt::ItemIsUserCheckable);
+                flag->setCheckState(column==1 && paid_->isChecked()?Qt::Checked:Qt::Unchecked);
+                chapterOptions_->setItem(i,column,flag);
+            }
+        }
+        form->addRow("Выбранные главы",chapterOptions_);
         owner_=new QComboBox;
         owner_->setObjectName("pub_lab_creator");
         form->addRow("Автор Boosty",owner_);
@@ -152,6 +188,18 @@ public:
                     status_->setText("Сверка завершена. Проверьте план заново; при ошибке откройте журнал.");
                 }
             });
+            recoveryButton_=new QPushButton("Восстановить потерянный ID главы…");
+            recoveryButton_->setObjectName("rulate_recover_id");
+            recoveryButton_->setAutoDefault(false);
+            root->addWidget(recoveryButton_);
+            connect(recoveryButton_,&QPushButton::clicked,this,[this]{
+                if (indexes_.size()==1 && runRulateReceiptRecovery(liveProgram_,scope_,project_,source_,
+                    indexes_.at(0).toInteger(),chapterFlag(0,1),chapterFlag(0,2),this)) {
+                    syncAttempted_=true;
+                    invalidate();
+                    status_->setText("Проверка восстановления завершена. Закройте окно и обновите план.");
+                }
+            });
             liveButton_=new QPushButton("Опубликовать / продолжить выбранные главы на Rulate…");
             liveButton_->setObjectName("rulate_live_approve");
             liveButton_->setAutoDefault(false);
@@ -176,9 +224,13 @@ public:
         connect(site_,&QComboBox::currentIndexChanged,this,[this]{setSite();});
         connect(owner_,&QComboBox::currentIndexChanged,this,[this]{fillPosts();invalidate();});
         connect(posts_,&QListWidget::itemChanged,this,[this]{invalidate();});
-        for (auto *option:{paid_,delayed_,gaps_})
-            connect(option,&QCheckBox::toggled,this,[this]{invalidate();});
+        connect(paid_,&QCheckBox::toggled,this,[this](bool on){setChapterFlags(1,on);});
+        connect(delayed_,&QCheckBox::toggled,this,[this](bool on){setChapterFlags(2,on);});
+        connect(gaps_,&QCheckBox::toggled,this,[this]{invalidate();});
+        connect(chapterOptions_,&QTableWidget::itemChanged,this,[this]{invalidate();});
+        connect(schedule_,&QComboBox::currentIndexChanged,this,[this]{setSite();});
         connect(timing_,&QDoubleSpinBox::valueChanged,this,[this]{invalidate();});
+        connect(spread_,&QDoubleSpinBox::valueChanged,this,[this]{invalidate();});
         connect(check_,&QPushButton::clicked,this,[this]{review();});
         connect(approve_,&QPushButton::clicked,this,[this]{
             if (manual_) exportReview();
@@ -239,11 +291,26 @@ private:
             item->setCheckState(Qt::Unchecked);
         }
     }
+    void setChapterFlags(int column,bool checked) {
+        const QSignalBlocker block(chapterOptions_);
+        for (int i=0;i<chapterOptions_->rowCount();++i)
+            chapterOptions_->item(i,column)->setCheckState(checked?Qt::Checked:Qt::Unchecked);
+        invalidate();
+    }
+    bool chapterFlag(int row,int column) const {
+        return chapterOptions_->item(row,column)->checkState()==Qt::Checked;
+    }
     void setSite() {
         const bool boosty=site_->currentData().toString()=="boosty";
         for (auto *option:{paid_,delayed_,gaps_}) option->setEnabled(!boosty && !started_);
-        timing_->setEnabled(!boosty && !started_);
+        const bool spread=schedule_->currentData()=="spread";
+        schedule_->setEnabled(!boosty && !started_);
+        timing_->setEnabled(!boosty && !started_ && !spread);
+        spread_->setEnabled(!boosty && !started_ && spread);
+        chapterOptions_->setEnabled(!boosty && !started_);
         if (syncButton_) syncButton_->setEnabled(!boosty && !started_ && !liveProgram_.isEmpty());
+        if (recoveryButton_) recoveryButton_->setEnabled(!boosty && !started_ &&
+            !liveProgram_.isEmpty() && indexes_.size()==1);
         owner_->setEnabled(boosty && !started_);
         posts_->setEnabled(boosty && !started_);
         invalidate();
@@ -260,11 +327,13 @@ private:
         }
         if (indexes_.isEmpty() || indexes_.size()>256) return {};
         QJsonArray chapters;
-        for (const auto &index:indexes_) chapters.append(QJsonObject{{"index",index},
-            {"paid",paid_->isChecked()},{"delayed",delayed_->isChecked()}});
+        for (int i=0;i<indexes_.size();++i)
+            chapters.append(QJsonObject{{"index",indexes_.at(i)},
+                {"paid",chapterFlag(i,1)},{"delayed",chapterFlag(i,2)}});
+        const bool spread=schedule_->currentData()=="spread";
         return {{"site","rulate"},{"request",QJsonObject{{"account",account_},{"project",project_},
             {"source",source_},{"chapters",chapters},{"allow_gaps",gaps_->isChecked()},
-            {"delay_seconds",timing_->value()},{"spread_seconds",0.0}}}};
+            {"delay_seconds",spread?0.0:timing_->value()},{"spread_seconds",spread?spread_->value()*3600.0:0.0}}}};
     }
     void invalidate() {
         if (started_) return;
@@ -292,11 +361,20 @@ private:
             if (detail["source"]!=request["source"] || detail["allow_gaps"]!=request["allow_gaps"]
                 || detail["delay_seconds"]!=request["delay_seconds"]
                 || detail["spread_seconds"]!=request["spread_seconds"]) return false;
-            for (const auto &row:request["chapters"].toArray()) expected.insert(row.toObject()["index"].toInteger());
+            QHash<qint64,QJsonObject> options;
+            for (const auto &row:request["chapters"].toArray()) {
+                const auto chapter=row.toObject();
+                const auto id=chapter["index"].toInteger();
+                if (id<=0 || options.contains(id)) return false;
+                options.insert(id,chapter);
+                expected.insert(id);
+            }
             for (const auto &row:items) {
                 const auto item=row.toObject();
-                if (!expected.remove(item["index"].toInteger()) || item["paid"]!=QJsonValue(paid_->isChecked())
-                    || item["delayed"]!=QJsonValue(delayed_->isChecked())) return false;
+                const auto id=item["index"].toInteger();
+                const auto approved=options.value(id);
+                if (!expected.remove(id) || item["paid"]!=approved["paid"]
+                    || item["delayed"]!=approved["delayed"]) return false;
             }
         } else {
             for (const auto &id:request["posts"].toArray()) expected.insert(id.toInteger());
@@ -360,15 +438,23 @@ private:
         const auto items=summary["items"].toArray();
         const auto first=items.first().toObject();
         const auto last=items.last().toObject();
+        qsizetype paid=0,delayed=0;
+        for (const auto &row:items) {
+            paid+=row.toObject()["paid"].toBool();
+            delayed+=row.toObject()["delayed"].toBool();
+        }
+        const auto rhythm=summary["spread_seconds"].toDouble()>0
+            ?QString("равномерно за %1 ч").arg(summary["spread_seconds"].toDouble()/3600.0)
+            :QString("пауза %1 с").arg(summary["delay_seconds"].toDouble());
         QMessageBox consent(QMessageBox::Warning,"Реальная публикация Rulate",
             QString("Книга #%1, пользователь #%2. Глав: %3 (#%4–#%5).\n"
-                    "Доступ: %6. Проверьте весь утверждённый план.\n"
+                    "Подписка: %6; отложенные: %7; %8. Проверьте весь утверждённый план.\n"
                     "Будет выполнена настоящая публикация, в том числе повторная загрузка "
                     "текста в незавершённые главы с подтверждённым ID. "
                     "Не запускайте другую выкладку одновременно.")
                 .arg(summary["book"].toInteger()).arg(summary["site_user"].toInteger())
                 .arg(items.size()).arg(first["index"].toInteger()).arg(last["index"].toInteger())
-                .arg(first["paid"].toBool()?"Подписка":"Бесплатно"),
+                .arg(paid).arg(delayed).arg(rhythm),
             QMessageBox::Yes|QMessageBox::No,this);
         consent.setObjectName("rulate_live_consent");
         consent.setTextFormat(Qt::PlainText);
@@ -383,7 +469,8 @@ private:
         total_=items.size();
         started_=running_=true;
         for (auto *widget:QList<QWidget*>{site_,owner_,posts_,paid_,delayed_,gaps_,timing_,check_,
-                                        approve_,close_,liveButton_,boostyPlan_,exportPath_,syncButton_})
+                                        approve_,close_,liveButton_,boostyPlan_,exportPath_,syncButton_,recoveryButton_,
+                                        schedule_,spread_,chapterOptions_})
             if (widget) widget->setEnabled(false);
         begin_->setText("Подтвердить реальную публикацию");
         begin_->show();
@@ -410,7 +497,8 @@ private:
         request_["consent"]="RUN_RECORDED_PUBLICATION_ONLY";
         total_=reviewed_["summary"].toObject()["items"].toArray().size();
         started_=running_=true;
-        for (auto *widget:QList<QWidget*>{site_,owner_,posts_,paid_,delayed_,gaps_,timing_,check_,approve_,close_})
+        for (auto *widget:QList<QWidget*>{site_,owner_,posts_,paid_,delayed_,gaps_,timing_,check_,approve_,close_,
+                                        schedule_,spread_,chapterOptions_})
             widget->setEnabled(false);
         stop_->setEnabled(true);
         status_->setText("Повторная проверка плана и захват локальной записи…");
@@ -509,9 +597,11 @@ private:
     QComboBox *site_=nullptr,*owner_=nullptr;
     QListWidget *posts_=nullptr;
     QCheckBox *paid_=nullptr,*delayed_=nullptr,*gaps_=nullptr;
-    QDoubleSpinBox *timing_=nullptr;
+    QDoubleSpinBox *timing_=nullptr,*spread_=nullptr;
+    QComboBox *schedule_=nullptr;
+    QTableWidget *chapterOptions_=nullptr;
     QPushButton *check_=nullptr,*approve_=nullptr,*begin_=nullptr,*stop_=nullptr,*close_=nullptr;
-    QPushButton *liveButton_=nullptr,*boostyPlan_=nullptr,*syncButton_=nullptr;
+    QPushButton *liveButton_=nullptr,*boostyPlan_=nullptr,*syncButton_=nullptr,*recoveryButton_=nullptr;
     QPlainTextEdit *summary_=nullptr;
     QLabel *status_=nullptr;
     QLineEdit *exportPath_=nullptr;

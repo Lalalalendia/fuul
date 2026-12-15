@@ -22,7 +22,7 @@ impl Request {
         PublishPolicy {
             allow_gaps: self.selection.allow_gaps,
             delay_seconds: self.selection.delay_seconds,
-            spread_seconds: 0.0,
+            spread_seconds: self.selection.spread_seconds,
         }
     }
 }
@@ -37,7 +37,8 @@ pub(super) fn approve(
         || req.selection.project != project
         || !(1..=32).contains(&req.selection.chapters.len())
         || req.selection.delay_seconds > 3600.0
-        || req.selection.spread_seconds != 0.0
+        || req.selection.spread_seconds > 31_536_000.0
+        || (req.selection.spread_seconds > 0.0 && req.selection.delay_seconds != 0.0)
         || req.consent != "PUBLISH_RULATE_BATCH"
     {
         return Err("explicit bounded Rulate batch consent required".into());

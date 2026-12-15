@@ -1,6 +1,6 @@
 //! Stateful, network-free Rulate page for disposable publication acceptance.
 use fuul_application_core::rulate_publishing::{
-    batch::publish_batch, publish_reviewed, Command, PublishClock, PublishPolicy, RulatePage,
+    batch::publish_batch, Command, PublishClock, PublishPolicy, RulatePage,
 };
 use fuul_storage_core::{
     project_store::{publication_review::RulateReviewRequest, ProjectStore},
@@ -219,30 +219,25 @@ pub(super) fn run(
         .collect::<std::result::Result<std::collections::VecDeque<_>, _>>()?;
     let mut page = Page::new(plan.target.book, plan.target.site_user, ids);
     let mut clock = Clock { stop, seconds: 0.0 };
-    // Preserve the separate recorded spread-policy experiment. The ordinary
-    // GUI permits only interval pacing; its exact shared queue is used here.
     let mut progress = Vec::new();
-    let mut result = if request.spread_seconds > 0.0 {
-        publish_reviewed(store, &mut page, &mut clock, request, expected)?
-    } else {
-        let policy = PublishPolicy {
-            allow_gaps: request.allow_gaps,
-            delay_seconds: request.delay_seconds,
-            spread_seconds: 0.0,
-        };
-        publish_batch(
-            store,
-            plan,
-            policy,
-            &mut page,
-            &mut clock,
-            now,
-            |done, _| {
-                progress.push(done);
-                Ok(())
-            },
-        )?
+    let policy = PublishPolicy {
+        allow_gaps: request.allow_gaps,
+        delay_seconds: request.delay_seconds,
+        spread_seconds: request.spread_seconds,
     };
+    let mut result = publish_batch(
+        store,
+        plan,
+        policy,
+        &mut page,
+        &mut clock,
+        now,
+        |done, _| {
+            progress.push(done);
+            Ok(())
+        },
+    )?;
+    result["fixture_elapsed"] = json!(clock.seconds);
     result["fixture_progress"] = json!(progress);
     result["fixture_toc_reads"] = json!(page.toc_reads);
     let saved = result["published"].as_u64().unwrap_or(0) as usize;

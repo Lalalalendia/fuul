@@ -58,6 +58,7 @@ private:
     void recoverBatchSelected();
     QJsonArray selectedBatchRows() const;
     void previewPublication();
+    void syncRulate(bool texts);
     void submitControl(QJsonObject request, qint64 source);
     qint64 selectedSource() const;
     void openRulateChapter(int row, int column);
@@ -81,6 +82,7 @@ private:
     QPushButton *link_ = nullptr, *unlink_ = nullptr, *collect_ = nullptr, *preview_ = nullptr;
     QPushButton *translate_ = nullptr, *batchReview_ = nullptr, *batchRecovery_ = nullptr;
     QPushButton *importFile_ = nullptr;
+    QPushButton *rulateToc_ = nullptr, *rulateTexts_ = nullptr;
     QPushButton *exportSource_ = nullptr, *exportTranslation_ = nullptr, *reimport_ = nullptr;
     QPushButton *readyImport_ = nullptr;
     QTableWidget *sources_ = nullptr, *rulate_ = nullptr, *toc_ = nullptr;

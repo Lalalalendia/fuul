@@ -175,6 +175,13 @@ def exercise_publication(program, root, env, target):
     live_cancel({**live,"expected":"0"*64},False)
     live_cancel({**live,"selection":selection["request"]},False)
     live_cancel({**live,"selection":selection["request"],"expected":review["fingerprint"]})
+    mixed = {**selection["request"],"delay_seconds":0.0,"spread_seconds":72.0,
+             "chapters":[{"index":1,"paid":True,"delayed":False},
+                         {"index":2,"paid":False,"delayed":True}]}
+    mixed_review = invoke("--review",{**request,"selection":{"site":"rulate","request":mixed}})
+    assert mixed_review["ready"]
+    live_cancel({**live,"selection":mixed,"expected":mixed_review["fingerprint"]})
+    live_cancel({**live,"selection":{**mixed,"delay_seconds":1.0},"expected":mixed_review["fingerprint"]},False)
     oversized = {**selection["request"],"chapters":[
         {"index":i,"paid":True,"delayed":False} for i in range(1,34)]}
     live_cancel({**live,"selection":oversized},False)
@@ -191,9 +198,17 @@ def exercise_publication(program, root, env, target):
             assert events[-1] == {"event":"sync_finished","status":"CANCELLED","project":project}
     sync_payload = {"consent":"SYNC_RULATE_TOC_ONLY","now":"2027-01-01T00:00:00"}
     sync_cancel(sync_payload)
+    sync_cancel({**sync_payload,"consent":"SYNC_RULATE_TEXT_ONLY"})
+    sync_cancel({**sync_payload,"consent":"SYNC_RULATE_TEXT_ONLY"},False,owner+100000)
     sync_cancel({**sync_payload,"consent":"wrong"},False)
     sync_cancel({**sync_payload,"now":"invalid"},False)
     sync_cancel(sync_payload,False,owner+100000)
+    recovery = {"source":source,"index":1,"remote":999999,"paid":True,"delayed":False}
+    payload = {**sync_payload,"consent":"RECOVER_RULATE_ID_ONLY","recovery":recovery}
+    sync_cancel(payload,False)  # no uncertain receipt and no remote candidate
+    sync_cancel({**sync_payload,"recovery":recovery},False)
+    sync_cancel({**sync_payload,"consent":"RECOVER_RULATE_ID_ONLY"},False)
+    sync_cancel({**payload,"recovery":{**recovery,"source":source+100000}},False)
     assert snapshot(db) == after
     assert not (root/"fuul-native-rulate-profiles").exists()
     target_path = root / "refused.zip"

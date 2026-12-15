@@ -192,8 +192,14 @@ QWidget *ProjectCard::buildRulate() {
     auto *page = new QWidget;
     auto *root = column(page, 6, 6);
     auto *actions = new QHBoxLayout;
-    for (const QString &title : QStringList{"🔄 Собрать оглавление", "📥 Собрать тексты",
-                                            "📦 Экспорт книги", "⏹ Стоп Rulate"}) pending(actions, title);
+    rulateToc_=pending(actions,"🔄 Собрать оглавление");
+    rulateToc_->setObjectName("card_rulate_sync_toc");
+    rulateTexts_=pending(actions,"📥 Собрать тексты");
+    rulateTexts_->setObjectName("card_rulate_sync_texts");
+    connect(rulateToc_,&QPushButton::clicked,this,[this]{syncRulate(false);});
+    connect(rulateTexts_,&QPushButton::clicked,this,[this]{syncRulate(true);});
+    pending(actions,"📦 Экспорт книги");
+    pending(actions,"⏹ Стоп Rulate");
     actions->addStretch();
     link_ = pending(actions, "🔗 Связать с выбранными в «Источник»");
     link_->setObjectName("card_link_chapters");
