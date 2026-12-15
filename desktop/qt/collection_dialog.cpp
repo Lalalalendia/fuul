@@ -7,20 +7,29 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QVBoxLayout>
+#include <algorithm>
 
 CollectionDialog::CollectionDialog(const QString &program,const QStringList &arguments,
                                    int total,QWidget *parent,qint64 translationChapter,
                                    const QByteArray &initialInput)
     : QDialog(parent),total_(total),translationChapter_(translationChapter),
       liveTranslation_(arguments.value(0)=="--disposable-live-reviewed-translation-events" ||
-                       arguments.value(0)=="--disposable-live-draft-translation-events") {
+                       arguments.value(0)=="--disposable-live-draft-translation-events"),
+      publicSource_(arguments.value(0)=="--workspace-source-collect" ||
+                    arguments.value(0)=="--workspace-auto-source-collect"),
+      sourceId_(publicSource_?arguments.value(4).toLongLong():0) {
+    if (publicSource_) {
+        const auto request=QJsonDocument::fromJson(initialInput).object();
+        for (const auto &index:request["indexes"].toArray()) sourceIndexes_.append(index.toInteger());
+        std::sort(sourceIndexes_.begin(),sourceIndexes_.end());
+    }
     setObjectName(translationChapter_?"translation_job":"collection_job");
     setWindowTitle(translationChapter_?(liveTranslation_?"Перевод главы — Gemini, испытание":
-        "Перевод главы — записанный ответ"):"Сбор глав — испытательный профиль");
+        "Перевод главы — записанный ответ"):(publicSource_?"Сбор оригиналов":"Сбор глав — испытательный профиль"));
     setModal(true);
     setMinimumWidth(440);
     auto *layout=new QVBoxLayout(this);
-    status_=new QLabel(translationChapter_?"Резервирование и подготовка EPUB…":"Резервирование и запуск браузера…");
+    status_=new QLabel(translationChapter_?"Резервирование и подготовка EPUB…":publicSource_?"Резервирование и проверка оглавления…":"Резервирование и запуск браузера…");
     status_->setObjectName("collection_status");
     status_->setWordWrap(true);
     status_->setTextFormat(Qt::PlainText);
@@ -118,6 +127,7 @@ void CollectionDialog::consume() {
 
 void CollectionDialog::event(const QJsonObject &message) {
     if (!terminal_.isEmpty()) { fault(); return; }
+    if (publicSource_) { publicEvent(message); return; }
     const auto stage=message["event"].toString();
     if (stage=="finished") { terminal_=message; return; }
     const auto done=message["done"].toInteger(-1);
@@ -157,7 +167,9 @@ void CollectionDialog::complete(int code,QProcess::ExitStatus exit) {
     const bool saved=receipt && commitAdmitted_ && !stopSent_ && terminal_.value("cancelled").isUndefined()
         && inserted.isArray() && preserved.isArray() && unavailable.isArray()
         && inserted.toArray().size()+preserved.toArray().size()+unavailable.toArray().size()==total_;
-    confirmed_=translationChapter_?translationReceipt(receipt):cancelled_ || saved;
+    confirmed_=publicSource_?publicReceipt(exit==QProcess::NormalExit && code==0
+        && !faulted_ && buffer_.isEmpty() && terminal_["worker_closed"]==QJsonValue(true)):
+        translationChapter_?translationReceipt(receipt):cancelled_ || saved;
     renderTerminal();
     stop_->setEnabled(false);
     close_->setEnabled(true);
@@ -176,6 +188,7 @@ bool CollectionDialog::translationReceipt(bool receipt) {
 }
 
 void CollectionDialog::renderTerminal() {
+    if (publicSource_) { renderPublicTerminal(); return; }
     if (translationChapter_ && cancelled_) status_->setText("Отменено: очередь сохранена, перевод не записан");
     else if (translationChapter_ && confirmed_) status_->setText("Готово: перевод сохранён в SQLite");
     else if (cancelled_) status_->setText("Отменено: браузер закрыт, главы не записаны");

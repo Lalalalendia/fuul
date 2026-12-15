@@ -158,6 +158,9 @@ def main():
         subprocess.run([sys.executable,str(Path(__file__).with_name("seed_gui_fixture.py")),str(db)],
                        env=env,check=True,timeout=60)
         project,owner,source,creator,level,posts=seed(db)
+        with closing(sqlite3.connect(db)) as conn, conn:
+            conn.execute("UPDATE projects SET cover_url='/i/book/90/0/900002.jpg' WHERE rulate_book_id=900002")
+            ad_project=conn.execute("SELECT id FROM projects WHERE rulate_book_id=900002 AND account_id=?",(owner,)).fetchone()[0]
         before=snapshot(db,source,project)
         dbhash=hashlib.sha256(db.read_bytes()).hexdigest()
         (root/".fuul-test-profile").write_bytes(b"disposable\n")
@@ -190,6 +193,7 @@ def main():
         assert "PASS native recorded Rulate and Boosty publication" in evidence
         assert "PASS shared Rulate queue: mixed access, spread pacing, two durable receipts and six TOC observations" in evidence
         assert "PASS managed owner, manual lifecycle between jobs, drained close" in evidence
+        assert "PASS advertising on free chapter only, separate verified fragment" in evidence
         reopened=subprocess.run([str(bridge),str(db),"--managed-disposable-profile"],
             input="",text=True,capture_output=True,timeout=60)
         assert reopened.returncode==0,reopened.stderr
@@ -215,6 +219,10 @@ def main():
             assert conn.execute("SELECT source_chapter_index,rulate_chapter_id FROM source_rulate_links "
                                 "WHERE project_id=? AND project_source_id=? ORDER BY source_chapter_index",
                                 (project,source)).fetchall()==[(1,8000000001),(3,8000000003)]
+            ads=conn.execute("SELECT id,rulate_chapter_id,ad_html,needs_regen,last_action,last_error FROM chapter_ads WHERE owner_project_id=?",(project,)).fetchall()
+            assert len(ads)==1 and ads[0][1]==8000000003 and "FULL_CYCLE_PROJECT_ADS_V1" in ads[0][2],ads
+            assert ads[0][3:]==(0,"create",""),ads
+            assert conn.execute("SELECT advertised_project_id,position FROM chapter_ad_projects WHERE chapter_ad_id=?",(ads[0][0],)).fetchall()==[(ad_project,0)]
             for post in posts:
                 events=conn.execute("SELECT event FROM boosty_publish_events WHERE boosty_post_id=? ORDER BY id",(post,)).fetchall()
                 assert events[0]==("uploading",) and events[-1]==("scheduled",),events

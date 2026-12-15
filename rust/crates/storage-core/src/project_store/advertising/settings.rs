@@ -6,7 +6,8 @@ use rusqlite::{params, Connection, TransactionBehavior};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
-#[derive(Default)]
+#[derive(Default, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct AdSettingsPatch {
     pub mode: Option<String>,
     pub minimum: Option<i64>,

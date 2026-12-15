@@ -108,6 +108,12 @@ pub trait Control {
     fn local_now(&self) -> NaiveDateTime;
 
     fn trace(&self, _event: BoostyTrace) {}
+
+    /// Real workspace controls verify the browser's local clock and offset.
+    /// Recorded adapters intentionally keep their synthetic calendar.
+    fn verify_browser_clock(&self, _epoch_ms: i64, _offset_minutes: i64) -> BrowserResult<()> {
+        Ok(())
+    }
 }
 
 /// Instrument the exact result boundary, without changing its error, retry,
