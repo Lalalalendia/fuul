@@ -1,7 +1,8 @@
 //! Existing ordinary workspace, bounded input and no-clobber export.
 use crate::Result;
 use std::{
-    fs::{self, OpenOptions},
+    fs::{self, File, OpenOptions},
+    io::{Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -14,7 +15,30 @@ fn regular(path: &Path) -> Result<fs::Metadata> {
     Ok(info)
 }
 
+fn marker_bytes(path: &Path, lease: Option<&File>) -> Result<Vec<u8>> {
+    if let Some(mut file) = lease {
+        // The writer owns this exact handle. Opening the locked marker again
+        // fails on Windows, even in the same process (ERROR_LOCK_VIOLATION).
+        file.seek(SeekFrom::Start(0))?;
+        let mut bytes = Vec::new();
+        file.take(32).read_to_end(&mut bytes)?;
+        return Ok(bytes);
+    }
+    Ok(fs::read(path)?)
+}
+
 pub fn check_workspace(root: &Path) -> Result<PathBuf> {
+    checked(root, None)
+}
+
+pub(in crate::project_store) fn check_workspace_with_writer(
+    root: &Path,
+    lease: &File,
+) -> Result<PathBuf> {
+    checked(root, Some(lease))
+}
+
+fn checked(root: &Path, lease: Option<&File>) -> Result<PathBuf> {
     if !root.is_absolute() || fs::symlink_metadata(root)?.file_type().is_symlink() {
         return Err("ordinary absolute workspace required".into());
     }
@@ -31,7 +55,12 @@ pub fn check_workspace(root: &Path) -> Result<PathBuf> {
         (".fuul-managed-profile", b"managed-disposable\n".as_slice()),
     ] {
         let path = root.join(name);
-        if regular(&path)?.len() != bytes.len() as u64 || fs::read(path)? != bytes {
+        let locked = if name == ".fuul-test-profile" {
+            lease
+        } else {
+            None
+        };
+        if regular(&path)?.len() != bytes.len() as u64 || marker_bytes(&path, locked)? != bytes {
             return Err("invalid workspace marker".into());
         }
     }
@@ -114,5 +143,49 @@ impl Drop for Stage {
     fn drop(&mut self) {
         let _ = fs::remove_file(&self.path);
         let _ = fs::remove_dir(&self.dir);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{check_workspace, check_workspace_with_writer};
+    use std::{fs, time::SystemTime};
+
+    #[test]
+    fn validate_workspace_using_the_held_writer_handle() {
+        let nonce = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let base = std::env::temp_dir().join(format!(
+            "fuul-exchange-lease-{}-{nonce}",
+            std::process::id()
+        ));
+        let root = base.join("fuul-native-workspace");
+        fs::create_dir_all(&root).unwrap();
+        for (name, bytes) in [
+            (".fuul-workspace-ready", "FUUL local workspace v1\n"),
+            (".fuul-test-profile", "disposable\n"),
+            (".fuul-managed-profile", "managed-disposable\n"),
+            ("projects.sqlite3", ""),
+        ] {
+            fs::write(root.join(name), bytes).unwrap();
+        }
+        let marker = root.join(".fuul-test-profile");
+        let lease = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&marker)
+            .unwrap();
+        check_workspace(&root).unwrap();
+        lease.try_lock().unwrap();
+        assert_eq!(
+            check_workspace_with_writer(&root, &lease).unwrap(),
+            root.canonicalize().unwrap()
+        );
+        fs::write(root.join(".fuul-workspace-ready"), "invalid").unwrap();
+        assert!(check_workspace_with_writer(&root, &lease).is_err());
+        drop(lease);
+        fs::remove_dir_all(base).unwrap();
     }
 }

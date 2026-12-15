@@ -78,7 +78,7 @@ fn prepare_snapshot(root: &Path, timestamp: &str) -> Result<()> {
 pub struct FixtureWriteSession {
     pub(super) store: ProjectStore,
     pub(super) root: PathBuf,
-    _lease: File,
+    pub(super) _lease: File,
 }
 
 impl FixtureWriteSession {
