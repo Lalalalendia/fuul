@@ -159,7 +159,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         | "--rulate-ads-review"
         | "--rulate-ads"
         | "--rulate-reupload-review"
-        | "--rulate-reupload"),
+        | "--rulate-reupload"
+        | "--workspace-auto"
+        | "--workspace-auto-run"),
     ) = mode.as_deref().and_then(std::ffi::OsStr::to_str)
     {
         return workspace::run(option);

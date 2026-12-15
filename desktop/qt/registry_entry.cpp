@@ -34,6 +34,8 @@ void Window::enableWorkspaceRegistry() {
     connect(buttons_.value("ads_settings_button"), &QPushButton::clicked, this, &Window::openWorkspaceAdSettings);
     connect(buttons_.value("add_project_button"), &QPushButton::clicked, this, &Window::registerProject);
     connect(buttons_.value("settings_button"), &QPushButton::clicked, this, &Window::openWorkspaceKeys);
+    connect(buttons_.value("auto_mode_button"), &QPushButton::clicked, this, &Window::openWorkspaceAutomation);
+    connect(buttons_.value("auto_log_button"), &QPushButton::clicked, this, &Window::openWorkspaceAutomationLog);
     updateRegistryActions();
 }
 
@@ -41,6 +43,9 @@ void Window::updateRegistryActions() {
     if (!workspaceRegistry_) return;
     const bool ready = loaded() && fixtureWritable() && projects_->isEnabled();
     const auto owners = accounts_->selectionModel()->selectedRows(0);
+    const bool owner = owners.size() == 1 && owners.front().data(Qt::UserRole).toLongLong() > 0;
+    buttons_.value("auto_mode_button")->setEnabled(ready && owner);
+    buttons_.value("auto_log_button")->setEnabled(loaded() && owner && !collectionActive_ && !draining_);
     buttons_.value("settings_button")->setEnabled(ready);
     buttons_.value("settings_button")->setToolTip("Настройки Gemini: сохранённые API-ключи и локальный журнал квот");
     buttons_.value("add_button")->setEnabled(ready);

@@ -5,6 +5,8 @@ mod maintenance;
 mod reupload;
 #[path = "rulate_administration/settings.rs"]
 mod settings;
+#[path = "rulate_sync.rs"]
+mod sync;
 
 use fuul_storage_core::Result;
 use std::{ffi::OsString, path::Path};
@@ -23,6 +25,9 @@ pub(super) fn run(mode: &str, args: &[OsString]) -> Result<()> {
         }
         ("--rulate-reupload", [root, owner, project, driver]) => {
             reupload::run(Path::new(root), owner, project, Path::new(driver))
+        }
+        ("--rulate-sync-toc", [root, owner, project, driver]) => {
+            sync::run(Path::new(root), owner, project, Path::new(driver))
         }
         _ => Err("invalid Rulate administration operation scope".into()),
     }

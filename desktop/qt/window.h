@@ -104,6 +104,8 @@ private:
     void configureWorkspaceTranslation();
     void configureWorkspacePublication();
     void openWorkspaceKeys();
+    void openWorkspaceAutomation();
+    void openWorkspaceAutomationLog();
     QJsonObject requestWorkspaceKeys(QJsonObject request);
     void registerAccount();
     void openWorkspaceAdSettings();
