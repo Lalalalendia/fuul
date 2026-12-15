@@ -1,5 +1,8 @@
 //! Local pool editing never starts a browser or writes to Rulate.
-use super::super::{paths::check, rulate_job::{identity, request}};
+use super::super::{
+    paths::check,
+    rulate_job::{identity, request},
+};
 use fuul_application_core::desktop_job_wire::emit;
 use fuul_storage_core::{
     project_store::{
@@ -28,7 +31,11 @@ pub(super) fn run(root: &Path, owner: &OsStr) -> Result<()> {
     let owner = identity(owner)?;
     match request::<Request>()? {
         Request::Read => emit(&preview_ad_settings(&root.join("projects.sqlite3"), owner)?),
-        Request::Save { expected, consent, patch } => {
+        Request::Save {
+            expected,
+            consent,
+            patch,
+        } => {
             if consent != "SAVE_LOCAL_AD_SETTINGS" {
                 return Err("local advertisement settings consent required".into());
             }

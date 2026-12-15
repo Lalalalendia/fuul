@@ -1,5 +1,5 @@
 //! Query-only account-local pool snapshot and exact revision approval.
-use super::{pool, AdSettingsPatch};
+use super::{pool, settings::AdSettingsPatch};
 use crate::{open_read_only, project_store::ProjectStore, Result};
 use fuul_source_core::chapter_context::sha;
 use serde_json::{json, Value};

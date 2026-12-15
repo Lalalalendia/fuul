@@ -1,6 +1,7 @@
 //! Review and save the original per-account advertising policy without network calls.
 #include "window.h"
 #include <QApplication>
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFileInfo>

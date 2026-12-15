@@ -15,7 +15,11 @@ pub fn maintain(
     delay: f64,
     mut progress: impl FnMut(usize) -> Result<()>,
 ) -> Result<Value> {
-    if tasks.is_empty() || tasks.len() > 32 || !delay.is_finite() || !(0.0..=3600.0).contains(&delay) {
+    if tasks.is_empty()
+        || tasks.len() > 32
+        || !delay.is_finite()
+        || !(0.0..=3600.0).contains(&delay)
+    {
         return Err("invalid advertisement maintenance batch".into());
     }
     let mut results = Vec::new();
@@ -34,7 +38,11 @@ pub fn maintain(
             }
             Err(error) => {
                 results.push(json!({"rulate_chapter_id":task.chapter(),"error":error.to_string()}));
-                status = if clock.stopped() { "STOPPED" } else { "REVIEW_REQUIRED" };
+                status = if clock.stopped() {
+                    "STOPPED"
+                } else {
+                    "REVIEW_REQUIRED"
+                };
                 break;
             }
         }

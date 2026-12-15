@@ -1,5 +1,5 @@
 //! Review exact existing chapter targets and selected advertising cards.
-use super::AdTask;
+use super::plan::AdTask;
 use crate::{
     open_read_only,
     project_store::{base::one, ProjectStore},
@@ -35,10 +35,7 @@ fn targets(
         return Err("invalid existing advertisement selection".into());
     }
     let rows = store.ad_targets(project, &request.mode, &request.ids)?;
-    if rows.is_empty()
-        || rows.len() > 32
-        || request.mode == "selected" && rows.len() != ids.len()
-    {
+    if rows.is_empty() || rows.len() > 32 || request.mode == "selected" && rows.len() != ids.len() {
         return Err("select 1 to 32 existing chapter targets in this book".into());
     }
     Ok(rows)
@@ -57,12 +54,17 @@ fn task_review(store: &ProjectStore, task: &AdTask) -> Result<Value> {
     {
         return Err("previous advertisement mutation requires reconciliation".into());
     }
-    let revision = sha(&json!([task.target,task.chosen,task.html,task.revision,prior]).to_string());
-    let titles = task.chosen.iter().map(|row| {
-        json!({"id":row["id"],"title":fuul_source_core::advertising::title(row)})
-    }).collect::<Vec<_>>();
-    Ok(json!({"id":task.chapter,"title":task.target["chapter_title"],
-        "paid":task.target["is_paid"],"cards":titles,"revision":revision}))
+    let revision =
+        sha(&json!([task.target, task.chosen, task.html, task.revision, prior]).to_string());
+    let titles = task
+        .chosen
+        .iter()
+        .map(|row| json!({"id":row["id"],"title":fuul_source_core::advertising::title(row)}))
+        .collect::<Vec<_>>();
+    Ok(
+        json!({"id":task.chapter,"title":task.target["chapter_title"],
+        "paid":task.target["is_paid"],"cards":titles,"revision":revision}),
+    )
 }
 
 impl ProjectStore {
@@ -77,15 +79,29 @@ impl ProjectStore {
         let mut tasks = Vec::new();
         let mut items = Vec::new();
         for row in rows {
-            let id = row["rulate_chapter_id"].as_i64().ok_or("missing chapter ID")?;
+            let id = row["rulate_chapter_id"]
+                .as_i64()
+                .ok_or("missing chapter ID")?;
             let task = self.plan_chapter_ad(account, project, id)?;
             items.push(task_review(self, &task)?);
             tasks.push(task);
         }
-        let fingerprint = sha(&json!(["FUUL_AD_MAINTENANCE_V1",account,project,
-            scope.site_user,scope.book,request.mode,request.delay_seconds,items]).to_string());
-        Ok((tasks,json!({"fingerprint":fingerprint,"ready":true,"account":account,
-            "project":project,"book":scope.book,"site_user":scope.site_user,"items":items})))
+        let fingerprint = sha(&json!([
+            "FUUL_AD_MAINTENANCE_V1",
+            account,
+            project,
+            scope.site_user,
+            scope.book,
+            request.mode,
+            request.delay_seconds,
+            items
+        ])
+        .to_string());
+        Ok((
+            tasks,
+            json!({"fingerprint":fingerprint,"ready":true,"account":account,
+            "project":project,"book":scope.book,"site_user":scope.site_user,"items":items}),
+        ))
     }
 }
 

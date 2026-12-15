@@ -150,8 +150,17 @@ fn settings_review_is_account_local_and_rejects_stale_revision() {
         minimum: Some(250),
         ..Default::default()
     };
-    assert!(store.save_reviewed_ad_settings(2, expected, &patch).is_err());
-    store.save_reviewed_ad_settings(1, expected, &patch).unwrap();
-    assert!(store.save_reviewed_ad_settings(1, expected, &patch).is_err());
-    assert_eq!(store.account_ad_settings(2).unwrap()["ads_pool_mode"], "all");
+    assert!(store
+        .save_reviewed_ad_settings(2, expected, &patch)
+        .is_err());
+    store
+        .save_reviewed_ad_settings(1, expected, &patch)
+        .unwrap();
+    assert!(store
+        .save_reviewed_ad_settings(1, expected, &patch)
+        .is_err());
+    assert_eq!(
+        store.account_ad_settings(2).unwrap()["ads_pool_mode"],
+        "all"
+    );
 }

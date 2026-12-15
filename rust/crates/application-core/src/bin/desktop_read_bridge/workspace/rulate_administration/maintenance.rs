@@ -36,8 +36,10 @@ pub(super) fn review(root: &Path, owner: &OsStr, project: &OsStr) -> Result<()> 
 }
 
 fn terminal(project: i64, req: &Request, status: &str, total: usize, result: Value) -> Result<()> {
-    emit(&json!({"event":"ads_finished","project":project,"fingerprint":req.expected,
-        "status":status,"total":total,"result":result,"worker_closed":true}))
+    emit(
+        &json!({"event":"ads_finished","project":project,"fingerprint":req.expected,
+        "status":status,"total":total,"result":result,"worker_closed":true}),
+    )
 }
 
 pub(super) fn run(root: &Path, owner: &OsStr, project: &OsStr, driver: &Path) -> Result<()> {
@@ -47,7 +49,8 @@ pub(super) fn run(root: &Path, owner: &OsStr, project: &OsStr, driver: &Path) ->
     }
     let (session, mut writer) = Session::open(root, owner, project)?;
     let store = writer.workspace_publication_store()?;
-    let (tasks, preview) = store.review_ad_maintenance(session.owner, session.project, &req.selection)?;
+    let (tasks, preview) =
+        store.review_ad_maintenance(session.owner, session.project, &req.selection)?;
     if preview["fingerprint"] != req.expected || preview["site_user"] != session.site_id {
         return Err("advertisement review changed".into());
     }
@@ -58,8 +61,14 @@ pub(super) fn run(root: &Path, owner: &OsStr, project: &OsStr, driver: &Path) ->
     }
     let result = session.with_browser(driver, |browser, clock, stop| {
         let mut page = RulateBrowser::new(browser.page()?, book, session.site_id, stop)?;
-        maintain(store, &mut page, clock, &tasks, req.selection.delay_seconds,
-            |done| emit(&json!({"event":"progress","done":done,"total":total})))
+        maintain(
+            store,
+            &mut page,
+            clock,
+            &tasks,
+            req.selection.delay_seconds,
+            |done| emit(&json!({"event":"progress","done":done,"total":total})),
+        )
     })?;
     terminal(session.project, &req, "SETTLED", total, result)
 }

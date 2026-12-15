@@ -1,7 +1,5 @@
 //! Patch account pool settings atomically, retaining unrelated remote metadata.
 mod patch;
-mod review;
-pub use review::preview_ad_settings;
 use super::pool;
 use crate::{project_store::base::ProjectStore, Result};
 use rusqlite::{params, Connection, TransactionBehavior};
