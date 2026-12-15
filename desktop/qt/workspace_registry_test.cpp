@@ -249,8 +249,9 @@ int runWorkspaceSourceTest(Window &window, const QString &root, bool reopen) {
         if (!entered || !QFileInfo(output).isFile()) {
             const auto *status=card->findChild<QLabel*>("card_status");
             const auto message=status?status->text().toUtf8():QByteArray("missing card status");
-            std::fprintf(stderr,"source export: entered=%d exists=%d status=%s\n",
-                         int(entered),int(QFileInfo(output).isFile()),message.constData());
+            const auto diagnostic=status?status->property("exchange_diagnostic").toString().toUtf8():QByteArray();
+            std::fprintf(stderr,"source export: entered=%d exists=%d status=%s bridge=%s\n",
+                         int(entered),int(QFileInfo(output).isFile()),message.constData(),diagnostic.constData());
             return 138;
         }
     }

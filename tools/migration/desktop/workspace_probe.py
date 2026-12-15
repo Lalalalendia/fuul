@@ -213,6 +213,24 @@ def exercise_source_import(program, root, env, target, registered):
     current = projects(target / "projects.sqlite3")
     assert [row for row in current if row["rulate_book_id"] != 900005] == [
         row for row in registered if row["rulate_book_id"] != 900005]
+    # Prove the same source archive via the actual bridge before exercising Qt.
+    # A failure here reports the OS/backend error instead of hiding it in a GUI exit code.
+    bridge = program / ("desktop_read_bridge" + SUFFIX)
+    with closing(sqlite3.connect(target / "projects.sqlite3")) as conn:
+        account = conn.execute("SELECT account_id FROM projects WHERE id=?", (project,)).fetchone()[0]
+    direct = root / "fixture-source-direct.zip"
+    command = [bridge, "--workspace-chapter-exchange", target, account, project,
+               sources[0][0], "source", direct, "2027-01-01T00:00:00", "-", "EXPORT_EXCHANGE"]
+    result = run(command, env)
+    assert json.loads(result.stdout)["status"] == "EXPORTED" and direct.is_file()
+    direct_bytes = direct.read_bytes()
+    run(command, env, ok=False)
+    assert direct.read_bytes() == direct_bytes
+    with zipfile.ZipFile(direct) as archive:
+        assert archive.testzip() is None
+        assert archive.read("original/000001.txt").decode().strip() == "原文一。 First original."
+        assert archive.read("chapters/000002.txt").decode().strip() == "原文二。 Second original."
+        assert not any(info.flag_bits & 1 for info in archive.infolist())
     (root / "source-reopen").touch()
     run([gui, "--workspace-reference-test", root], env, timeout=180)
     assert projects(target / "projects.sqlite3") == current

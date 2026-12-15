@@ -16,7 +16,6 @@
 #include <QMessageBox>
 #include <QProgressDialog>
 #include <QPushButton>
-#include <QDebug>
 
 namespace {
 QString choosePath(QWidget *parent,bool importing,bool ready=false) {
@@ -106,8 +105,7 @@ QJsonObject run(QWidget *parent,const QString &backend,const QStringList &args) 
     QProcess process;
     process.start(backend,args);
     if (!process.waitForStarted(5000)) {
-        qWarning() << "Chapter exchange bridge failed to start:" << process.error();
-        return {};
+        return {{"bridge_error",QString("Bridge start failed: %1").arg(process.errorString())}};
     }
     // Never kill a writer while it owns a transaction. The common profile
     // lease and modal card prevent another cooperating mutation.
@@ -116,12 +114,17 @@ QJsonObject run(QWidget *parent,const QString &backend,const QStringList &args) 
         QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
     }
     if (process.exitStatus()!=QProcess::NormalExit || process.exitCode()!=0) {
-        qWarning() << "Chapter exchange bridge failed:" << process.exitStatus() << process.exitCode();
-        return {};
+        const auto detail=QString::fromUtf8(process.readAllStandardError()).simplified().left(500);
+        return {{"bridge_error",QString("Bridge exit %1/%2: %3").arg(int(process.exitStatus()))
+            .arg(process.exitCode()).arg(detail)}};
     }
     const auto bytes=process.readAllStandardOutput();
-    if (bytes.size()>8*1024*1024) return {};
-    return QJsonDocument::fromJson(bytes).object();
+    if (bytes.size()>8*1024*1024) return {{"bridge_error","Oversized bridge response"}};
+    QJsonParseError error;
+    const auto doc=QJsonDocument::fromJson(bytes,&error);
+    if (error.error!=QJsonParseError::NoError || !doc.isObject())
+        return {{"bridge_error",QString("Invalid bridge JSON: %1").arg(error.errorString())}};
+    return doc.object();
 }
 }
 
@@ -151,8 +154,13 @@ void ProjectCard::exchangeChapters(const QString &kind) {
     };
     if (!importing) {
         const auto result=invoke(kind,QString(),"EXPORT_EXCHANGE");
-        status_->setText(result["status"]=="EXPORTED" && result["kind"]==kind?
-            "Файл глав сохранён. Локальная база не изменена.":"Экспорт не подтверждён: проверьте формат и новый путь.");
+        const auto diagnostic=result["bridge_error"].toString();
+        status_->setProperty("exchange_diagnostic",diagnostic);
+        status_->setTextFormat(Qt::PlainText);
+        if (result["status"]=="EXPORTED" && result["kind"]==kind)
+            status_->setText("Файл глав сохранён. Локальная база не изменена.");
+        else
+            status_->setText("Экспорт не подтверждён: проверьте формат и новый путь. "+diagnostic);
         return;
     }
     if (ready) {

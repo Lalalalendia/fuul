@@ -122,16 +122,22 @@ pub(super) fn apply(
 }
 
 pub fn export(root: &Path, scope: Scope, requested: &Path, kind: &str, now: &str) -> Result<Value> {
-    let root = files::check_workspace(root)?;
+    let root = files::check_workspace(root).map_err(|e| format!("workspace validation: {e}"))?;
     let store = ProjectStore {
-        conn: open_read_only(&root.join("projects.sqlite3"))?,
+        conn: open_read_only(&root.join("projects.sqlite3"))
+            .map_err(|e| format!("read-only database: {e}"))?,
     };
     let tx = store.conn.unchecked_transaction()?;
-    scoped(&store, scope)?;
-    let target = files::destination(&root, requested)?;
-    let stage = files::Stage::new(&target)?;
-    let result = store.export_chapters(scope.source, &stage.path, kind, stage.docx, now)?;
-    tx.commit()?;
-    stage.publish(&target)?;
+    scoped(&store, scope).map_err(|e| format!("source ownership: {e}"))?;
+    let target = files::destination(&root, requested)
+        .map_err(|e| format!("export destination: {e}"))?;
+    let stage = files::Stage::new(&target).map_err(|e| format!("export staging: {e}"))?;
+    let result = store
+        .export_chapters(scope.source, &stage.path, kind, stage.docx, now)
+        .map_err(|e| format!("archive creation: {e}"))?;
+    tx.commit().map_err(|e| format!("read snapshot completion: {e}"))?;
+    stage
+        .publish(&target)
+        .map_err(|e| format!("no-clobber archive publication: {e}"))?;
     Ok(json!({"status":"EXPORTED","kind":kind,"result":result}))
 }
