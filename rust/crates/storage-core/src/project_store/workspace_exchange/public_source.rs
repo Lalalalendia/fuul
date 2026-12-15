@@ -66,14 +66,18 @@ fn validate_toc(before: &Value, toc: &[Value]) -> Result<BTreeSet<i64>> {
             return Err("invalid or duplicate catalog entry".into());
         }
     }
-    let rows = before["existing"].as_array().ok_or("missing local catalog")?;
+    let rows = before["existing"]
+        .as_array()
+        .ok_or("missing local catalog")?;
     let mut preserved = BTreeSet::new();
     for row in rows {
         let index = row["chapter_index"]
             .as_i64()
             .filter(|i| *i > 0)
             .ok_or("invalid cached index")?;
-        let remote = toc.get(index as usize - 1).ok_or("cached chapter missing")?;
+        let remote = toc
+            .get(index as usize - 1)
+            .ok_or("cached chapter missing")?;
         if remote["url"] != row["chapter_url"] || !preserved.insert(index) {
             return Err("cached chapter URL/index differs; no automatic renumbering".into());
         }
@@ -103,7 +107,9 @@ fn insert(
             .as_i64()
             .filter(|i| *i > 0)
             .ok_or("invalid captured index")?;
-        let entry = toc.get(index as usize - 1).ok_or("capture outside approved catalog")?;
+        let entry = toc
+            .get(index as usize - 1)
+            .ok_or("capture outside approved catalog")?;
         let text = clean_for_domain(domain, row["text"].as_str().unwrap_or(""));
         if preserved.contains(&index)
             || !seen.insert(index)
@@ -141,7 +147,9 @@ impl ProjectStore {
         if captured.is_empty() || captured.len() > 32 {
             return Err("invalid confirmed collection batch".into());
         }
-        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
         if snapshot(&tx, scope)? != *before {
             return Err("source changed after collection review".into());
         }
@@ -150,10 +158,13 @@ impl ProjectStore {
             .as_str()
             .ok_or("missing domain")?;
         let inserted = insert(&tx, scope.source, domain, toc, captured, &preserved)?;
-        changed(tx.execute(
-            "UPDATE project_sources SET toc_count=?1,updated_at=CURRENT_TIMESTAMP WHERE id=?2",
-            params![toc.len() as i64, scope.source],
-        )?, "source catalog update lost")?;
+        changed(
+            tx.execute(
+                "UPDATE project_sources SET toc_count=?1,updated_at=CURRENT_TIMESTAMP WHERE id=?2",
+                params![toc.len() as i64, scope.source],
+            )?,
+            "source catalog update lost",
+        )?;
         tx.commit()?;
         Ok(json!({"inserted":inserted,"toc_count":toc.len()}))
     }
@@ -201,28 +212,45 @@ mod tests {
             .append_public_source(scope, &before, &toc, &[good.clone(), bad])
             .is_err());
         assert_eq!(store.public_source_snapshot(scope).unwrap(), before);
-        assert_eq!(query(&store.conn, "SELECT * FROM source_chapters", []).unwrap(), original);
+        assert_eq!(
+            query(&store.conn, "SELECT * FROM source_chapters", []).unwrap(),
+            original
+        );
         let receipt = store
             .append_public_source(scope, &before, &toc, &[good])
             .unwrap();
         assert_eq!(receipt, json!({"inserted":[2],"toc_count":3}));
         assert_eq!(
-            query(&store.conn, "SELECT * FROM source_chapters WHERE chapter_index=1", [])
-                .unwrap(),
+            query(
+                &store.conn,
+                "SELECT * FROM source_chapters WHERE chapter_index=1",
+                []
+            )
+            .unwrap(),
             original
         );
-        assert!(store.append_public_source(scope, &before, &toc, &[
-            json!({"index":3,"url":toc[2]["url"],"text":"Another chapter."})
-        ]).is_err());
-        let foreign = Scope { account: 8, ..scope };
+        assert!(store
+            .append_public_source(
+                scope,
+                &before,
+                &toc,
+                &[json!({"index":3,"url":toc[2]["url"],"text":"Another chapter."})]
+            )
+            .is_err());
+        let foreign = Scope {
+            account: 8,
+            ..scope
+        };
         assert!(store.public_source_snapshot(foreign).is_err());
     }
 
     #[test]
     fn exact_existing_indices_and_no_shrink() {
         let before = json!({"source":{"toc_count":2},"existing":[{"chapter_index":1,"chapter_url":"https://example.test/1"}]});
-        let rows = vec![json!({"index":1,"url":"https://example.test/1","title":"A"}),
-            json!({"index":2,"url":"https://example.test/2","title":"B"})];
+        let rows = vec![
+            json!({"index":1,"url":"https://example.test/1","title":"A"}),
+            json!({"index":2,"url":"https://example.test/2","title":"B"}),
+        ];
         assert_eq!(reviewed_missing(&before, &rows).unwrap(), vec![2]);
         assert!(reviewed_missing(&before, &rows[..1]).is_err());
         let mut changed = rows.clone();

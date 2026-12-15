@@ -236,7 +236,10 @@ pub(super) fn run(mode: &str) -> Result<()> {
     match (mode, args.as_slice()) {
         ("--import-workspace", [source, target]) => import(Path::new(source), Path::new(target))?,
         ("--check-workspace", [target]) => check(Path::new(target))?,
-        ("--workspace-source-review" | "--workspace-source-collect", [root, owner, project, source]) => {
+        (
+            "--workspace-source-review" | "--workspace-source-collect",
+            [root, owner, project, source],
+        ) => {
             return public_source::run(mode, Path::new(root), owner, project, source);
         }
         ("--rulate-auth", [root, account, driver]) => {

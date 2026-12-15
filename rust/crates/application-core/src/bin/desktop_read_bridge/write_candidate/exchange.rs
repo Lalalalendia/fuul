@@ -56,10 +56,32 @@ pub(crate) fn run() -> Result<()> {
     };
     let now = text(now)?;
     chrono::NaiveDateTime::parse_from_str(now, "%Y-%m-%dT%H:%M:%S")?;
-    let result = match (text(action)?, text(consent)?) {
+    let result = dispatch(
+        root,
+        scope,
+        path,
+        now,
+        text(expected)?,
+        text(action)?,
+        text(consent)?,
+    )?;
+    println!("{}", serde_json::to_string(&result)?);
+    Ok(())
+}
+
+fn dispatch(
+    root: &Path,
+    scope: Scope,
+    path: &Path,
+    now: &str,
+    expected: &str,
+    action: &str,
+    consent: &str,
+) -> Result<serde_json::Value> {
+    Ok(match (action, consent) {
         ("preview", "READ_EXCHANGE") => workspace_exchange::preview(root, scope, path, now)?,
         (action @ ("ready-preview" | "ready-import"), consent) => {
-            ready(root, scope, path, now, text(expected)?, action, consent)?
+            ready(root, scope, path, now, expected, action, consent)?
         }
         (kind @ ("source" | "translation"), "EXPORT_EXCHANGE") => {
             workspace_exchange::export(root, scope, path, kind, now)?
@@ -71,12 +93,10 @@ pub(crate) fn run() -> Result<()> {
                 scope,
                 path,
                 now,
-                text(expected)?,
+                expected,
                 approval == "IMPORT_OTHER_SOURCE",
             )?
         }
         _ => return Err("explicit exchange consent required".into()),
-    };
-    println!("{}", serde_json::to_string(&result)?);
-    Ok(())
+    })
 }

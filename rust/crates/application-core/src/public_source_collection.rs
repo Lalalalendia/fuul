@@ -2,8 +2,8 @@
 mod http;
 mod identity;
 
-pub use identity::Book;
 use fuul_source_core::reader_page::{assemble, next_physical_page, parse, parse_toc, ReaderPage};
+pub use identity::Book;
 use serde_json::{json, Value};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -25,9 +25,11 @@ impl Reader {
         let html = self.client.read(&self.book.toc_url()).await?;
         let rows = parse_toc(self.book.layout(), self.book.id(), &html, 5000)
             .map_err(|error| format!("catalog refused: {error:?}"))?;
-        Ok(rows.into_iter().enumerate().map(|(i, row)| {
-            json!({"index":i+1,"title":row.title,"url":row.url})
-        }).collect())
+        Ok(rows
+            .into_iter()
+            .enumerate()
+            .map(|(i, row)| json!({"index":i+1,"title":row.title,"url":row.url}))
+            .collect())
     }
 
     pub async fn chapter(&mut self, entry: &Value) -> Result<ReaderPage> {

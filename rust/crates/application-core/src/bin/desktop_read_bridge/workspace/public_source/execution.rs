@@ -1,12 +1,15 @@
 //! Stop on denied/ambiguous reads; never retry or skip to another website.
-use super::{reviewed, Request};
+use super::review::{book, reviewed, Request};
 use fuul_application_core::{
-    desktop_job_wire::acknowledge,
+    desktop_job_wire::{acknowledge, emit},
     public_source_collection::{Book, Reader},
 };
-use fuul_storage_core::Result;
+use fuul_storage_core::{
+    project_store::{fixture_write::FixtureWriteSession, workspace_exchange::Scope},
+    Result,
+};
 use serde_json::{json, Value};
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, path::Path, time::SystemTime};
 
 pub(super) fn validate(req: &Request) -> Result<()> {
     let indexes = req.indexes.iter().copied().collect::<BTreeSet<_>>();
@@ -44,7 +47,9 @@ pub(super) async fn capture(
         Ok(review) => review,
         Err(error) => return Ok((toc, vec![], false, diagnostic(&error.to_string()))),
     };
-    let missing = review["missing"].as_array().ok_or("missing catalog review")?;
+    let missing = review["missing"]
+        .as_array()
+        .ok_or("missing catalog review")?;
     if review["fingerprint"] != req.expected
         || req.indexes.iter().any(|i| !missing.contains(&json!(i)))
     {
@@ -59,7 +64,9 @@ pub(super) async fn capture(
     let mut indexes = req.indexes.clone();
     indexes.sort_unstable();
     for index in indexes {
-        let entry = toc.get(index as usize - 1).ok_or("missing approved chapter")?;
+        let entry = toc
+            .get(index as usize - 1)
+            .ok_or("missing approved chapter")?;
         let page = match reader.chapter(entry).await {
             Ok(page) => page,
             Err(error) => return Ok((toc, captured, false, diagnostic(&error.to_string()))),
@@ -73,4 +80,56 @@ pub(super) async fn capture(
         }
     }
     Ok((toc, captured, false, String::new()))
+}
+
+fn terminal(scope: Scope, status: &str, total: usize, result: Value) -> Result<()> {
+    emit(
+        &json!({"event":"source_finished","status":status,"source":scope.source,
+        "total":total,"result":result,"worker_closed":true}),
+    )
+}
+
+pub(super) fn collect(root: &Path, scope: Scope, req: Request) -> Result<()> {
+    validate(&req)?;
+    let now = chrono::DateTime::<chrono::Utc>::from(SystemTime::now()).to_rfc3339();
+    let mut writer = FixtureWriteSession::open(root, &now)?;
+    let store = writer.workspace_publication_store()?;
+    let before = store.public_source_snapshot(scope)?;
+    let book = book(&before)?;
+    let total = req.indexes.len();
+    if !acknowledge("source_collection", 0, total)? {
+        return terminal(scope, "CANCELLED", total, Value::Null);
+    }
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let (toc, captured, stopped, failure) =
+        runtime.block_on(capture(book, &before, &req))?;
+    if stopped || captured.is_empty() {
+        return terminal(
+            scope,
+            if stopped {
+                "CANCELLED"
+            } else {
+                "REVIEW_REQUIRED"
+            },
+            total,
+            json!({"inserted":[],"attempted":captured.len(),"error":failure}),
+        );
+    }
+    if !acknowledge("source_commit", captured.len(), total)? {
+        return terminal(scope, "CANCELLED", total, json!({"inserted":[]}));
+    }
+    let result = store.append_public_source(scope, &before, &toc, &captured)?;
+    drop(writer);
+    terminal(
+        scope,
+        if failure.is_empty() {
+            "FINISHED"
+        } else {
+            "REVIEW_REQUIRED"
+        },
+        total,
+        json!({"inserted":result["inserted"],"toc_count":result["toc_count"],"error":failure}),
+    )
 }

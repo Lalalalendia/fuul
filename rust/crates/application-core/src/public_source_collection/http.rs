@@ -1,5 +1,5 @@
 //! Bounded honest HTTP access. No cookies, proxy fallback, retries or redirects.
-use super::Result;
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 use reqwest::{header, redirect, Client as Http};
 use std::time::Duration;
 
@@ -30,10 +30,13 @@ impl Client {
         self.sent = true;
         let mut response = self.inner.get(url).send().await?;
         if response.status() != reqwest::StatusCode::OK || response.url().as_str() != url {
-            return Err(format!("public source access refused: HTTP {}",response.status()).into());
+            return Err(format!("public source access refused: HTTP {}", response.status()).into());
         }
-        let kind = response.headers().get(header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok()).unwrap_or("");
+        let kind = response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
         if !(kind.starts_with("text/html") || kind.starts_with("application/xhtml+xml")) {
             return Err("non-HTML public source response".into());
         }
