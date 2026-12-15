@@ -10,7 +10,7 @@ mod local;
 #[path = "automation/worker.rs"]
 mod worker;
 
-use super::super::{paths::check, rulate_job::identity};
+use crate::workspace::{paths::check, rulate_job::identity};
 use fuul_storage_core::Result;
 use std::{ffi::OsStr, path::Path};
 

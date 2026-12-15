@@ -6,7 +6,7 @@ mod queue;
 #[path = "public_source/review.rs"]
 mod review;
 
-use super::super::{
+use crate::workspace::{
     paths::check,
     rulate_job::{identity, request},
 };

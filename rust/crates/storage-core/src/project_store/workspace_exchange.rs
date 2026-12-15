@@ -129,13 +129,14 @@ pub fn export(root: &Path, scope: Scope, requested: &Path, kind: &str, now: &str
     };
     let tx = store.conn.unchecked_transaction()?;
     scoped(&store, scope).map_err(|e| format!("source ownership: {e}"))?;
-    let target = files::destination(&root, requested)
-        .map_err(|e| format!("export destination: {e}"))?;
+    let target =
+        files::destination(&root, requested).map_err(|e| format!("export destination: {e}"))?;
     let stage = files::Stage::new(&target).map_err(|e| format!("export staging: {e}"))?;
     let result = store
         .export_chapters(scope.source, &stage.path, kind, stage.docx, now)
         .map_err(|e| format!("archive creation: {e}"))?;
-    tx.commit().map_err(|e| format!("read snapshot completion: {e}"))?;
+    tx.commit()
+        .map_err(|e| format!("read snapshot completion: {e}"))?;
     stage
         .publish(&target)
         .map_err(|e| format!("no-clobber archive publication: {e}"))?;
