@@ -102,6 +102,7 @@ private:
     void configureWorkspaceTranslation();
     void configureWorkspacePublication();
     void openWorkspaceKeys();
+    void openWorkspaceBoosty();
     QJsonObject requestWorkspaceKeys(QJsonObject request);
     void registerAccount();
     void authorizeRulate();
