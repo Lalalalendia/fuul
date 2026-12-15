@@ -1,6 +1,8 @@
-//! Explicitly scoped local pool settings and existing advertisement maintenance.
+//! Explicitly scoped administration of existing Rulate chapters.
 #[path = "rulate_administration/maintenance.rs"]
 mod maintenance;
+#[path = "rulate_reupload.rs"]
+mod reupload;
 #[path = "rulate_administration/settings.rs"]
 mod settings;
 
@@ -16,6 +18,12 @@ pub(super) fn run(mode: &str, args: &[OsString]) -> Result<()> {
         ("--rulate-ads", [root, owner, project, driver]) => {
             maintenance::run(Path::new(root), owner, project, Path::new(driver))
         }
-        _ => Err("invalid advertisement operation scope".into()),
+        ("--rulate-reupload-review", [root, owner, project]) => {
+            reupload::review(Path::new(root), owner, project)
+        }
+        ("--rulate-reupload", [root, owner, project, driver]) => {
+            reupload::run(Path::new(root), owner, project, Path::new(driver))
+        }
+        _ => Err("invalid Rulate administration operation scope".into()),
     }
 }

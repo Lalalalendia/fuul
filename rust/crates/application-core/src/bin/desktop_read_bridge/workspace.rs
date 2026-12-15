@@ -10,8 +10,6 @@ mod rulate_auth;
 mod rulate_job;
 #[path = "workspace/rulate_publish.rs"]
 mod rulate_publish;
-#[path = "workspace/rulate_reupload.rs"]
-mod rulate_reupload;
 #[path = "workspace/rulate_session.rs"]
 mod rulate_session;
 #[path = "workspace/rulate_sync.rs"]
@@ -244,14 +242,12 @@ pub(super) fn run(mode: &str) -> Result<()> {
         ("--rulate-publish", [root, account, project, driver]) => {
             return rulate_publish::run(Path::new(root), account, project, Path::new(driver));
         }
-        ("--rulate-ad-settings" | "--rulate-ads-review" | "--rulate-ads", _) => {
+        (
+            "--rulate-ad-settings" | "--rulate-ads-review" | "--rulate-ads"
+            | "--rulate-reupload-review" | "--rulate-reupload",
+            _,
+        ) => {
             return rulate_administration::run(mode, &args);
-        }
-        ("--rulate-reupload-review", [root, account, project]) => {
-            return rulate_reupload::review(Path::new(root), account, project);
-        }
-        ("--rulate-reupload", [root, account, project, driver]) => {
-            return rulate_reupload::run(Path::new(root), account, project, Path::new(driver));
         }
         ("--rulate-sync-toc", [root, account, project, driver]) => {
             return rulate_sync::run(Path::new(root), account, project, Path::new(driver));
