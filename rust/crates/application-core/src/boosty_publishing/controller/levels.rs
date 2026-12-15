@@ -15,7 +15,7 @@ pub fn sync_boosty_levels(
     account: i64,
     control: &dyn Control,
     config: BoostyBrowserConfig,
-    evidence: BoostyDomEvidence,
+    evidence: BoostyDomEvidence<'_>,
 ) -> Result<Vec<Value>> {
     if control.stopped() {
         return Err("Boosty level synchronization stopped".into());

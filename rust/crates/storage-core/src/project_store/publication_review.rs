@@ -1,6 +1,7 @@
 //! Read-only publication review and same-selection admission. A review hash
 //! detects changes; it is not authentication or authority to submit.
 use super::{
+    advertising::AdOptions,
     base::{one, query, ProjectStore},
     publishing::{ChapterSelection, PublicationPlan},
 };
@@ -24,6 +25,8 @@ pub struct RulateReviewRequest {
     pub allow_gaps: bool,
     pub delay_seconds: f64,
     pub spread_seconds: f64,
+    #[serde(default)]
+    pub ads: AdOptions,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -107,13 +110,14 @@ impl ProjectStore {
         let ready = !plan.items.is_empty()
             && plan.skipped.is_empty()
             && (plan.gaps.is_empty() || request.allow_gaps);
+        let ads = self.review_publication_ads(request.account, request.project, request.ads)?;
         let review = PublicationReview::new(
             json!({
                 "site":"rulate","account":request.account,"project":request.project,
                 "source":request.source,"site_user":plan.target.site_user,
                 "book":plan.target.book,"book_url":plan.target.book_url,
                 "allow_gaps":request.allow_gaps,"delay_seconds":request.delay_seconds,
-                "spread_seconds":request.spread_seconds,
+                "spread_seconds":request.spread_seconds,"ads":ads,
                 "items":plan.review_items(),"skipped":plan.skipped,"gaps":plan.gaps
             }),
             ready,

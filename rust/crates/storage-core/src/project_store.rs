@@ -242,6 +242,7 @@ mod source_ops;
 pub use source_ops::{normalize_source_url, source_url_identity, SourceBinding};
 pub mod advertising;
 mod automation_ops;
+pub mod automation_queue;
 pub mod boosty;
 pub mod desktop_read;
 

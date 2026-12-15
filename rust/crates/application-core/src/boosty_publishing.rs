@@ -15,7 +15,7 @@ pub use controller::{
 };
 pub use form::prepare_only;
 pub use native::{BoostyBrowser, BoostyDomEvidence, BoostyForm, TagResult};
-pub use onboarding::create_boosty_profile;
+pub use onboarding::{create_boosty_profile, replace_boosty_profile};
 pub use page::{
     Access, BoostyPage, BoostyStage, BoostyStagePhase, BoostyTrace, Control, FormIdentity,
     FormSnapshot, Receipt,

@@ -3,9 +3,9 @@ use crate::{
     project_store::base::{clean, query},
     Result,
 };
-use fuul_source_core::publish_text;
+use fuul_source_core::{chapter_context::sha, publish_text};
 use rusqlite::{params, Connection};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 pub(super) fn parts(conn: &Connection, project: i64, remote: i64) -> Result<Vec<Value>> {
     let rows = query(conn,
@@ -50,4 +50,11 @@ pub(super) fn linked(parts: &[Value]) -> Result<(String, String)> {
         return Err("no ready linked translation".into());
     }
     Ok((title, body.join("\n\n")))
+}
+
+pub(super) fn intent(remote: &Value, parts: &[Value], title: &str, html: &str) -> String {
+    format!(
+        "RULATE_REUPLOAD_UNCERTAIN:{}",
+        sha(&json!([remote, parts, title, html]).to_string())
+    )
 }

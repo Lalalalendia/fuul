@@ -1,10 +1,18 @@
 //! Shared complete TOC and retained body checks before any chapter mutation.
-use super::{browser::RulatePage, runner::PublishClock, sync::read_toc, upload};
+use super::{
+    browser::RulatePage,
+    runner::PublishClock,
+    sync::{read_toc, sync_toc},
+    upload,
+};
 use fuul_storage_core::{
-    project_store::{publishing::PublicationPlan, ProjectStore},
+    project_store::{
+        publishing::{PublicationPlan, PublicationTarget},
+        ProjectStore,
+    },
     Result,
 };
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
 fn verify_toc(store: &ProjectStore, plan: &PublicationPlan, toc: &Value) -> Result<()> {
@@ -67,6 +75,33 @@ pub(super) fn check(
         upload::guard_retained(page, &plan.target, item.remote_id, &item.html)?;
     }
     Ok(())
+}
+
+pub(super) fn refresh_after(
+    store: &mut ProjectStore,
+    page: &mut impl RulatePage,
+    clock: &mut impl PublishClock,
+    target: &PublicationTarget,
+    now: chrono::NaiveDateTime,
+    result: &mut Value,
+) {
+    if result["published"].as_u64().unwrap_or(0) == 0 || clock.stopped() {
+        return;
+    }
+    let snapshot = store
+        .sync_scope(target.project, target.account)
+        .and_then(|scope| sync_toc(store, page, clock, &scope, now, false));
+    match snapshot {
+        Ok(value) => result["post_sync"] = value,
+        Err(error) => {
+            result["post_sync_error"] = json!(error.to_string());
+            result["status"] = json!(if clock.stopped() {
+                "STOPPED"
+            } else {
+                "REVIEW_REQUIRED"
+            });
+        }
+    }
 }
 
 #[cfg(test)]

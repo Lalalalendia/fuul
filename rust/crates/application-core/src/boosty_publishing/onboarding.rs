@@ -37,5 +37,22 @@ pub fn create_boosty_profile(store: &mut ProjectStore, root: &Path, creator: &st
         .ok_or_else(|| "missing registered Boosty account ID".into())
 }
 
+/// Rebind only the isolated workspace's existing account to a fresh native
+/// profile. The previous profile directory is not opened, copied or removed.
+pub fn replace_boosty_profile(
+    store: &mut ProjectStore,
+    root: &Path,
+    account: i64,
+    creator: &str,
+    expected: &str,
+) -> Result<()> {
+    let path = new_path(root, creator)?;
+    let path_text = path.to_str().ok_or("non-Unicode Boosty profile path")?;
+    store.rebind_boosty_profile(account, creator, expected, path_text, || {
+        initialize_new_profile(&path, owner_id(account)?)?;
+        Ok(())
+    })
+}
+
 #[cfg(test)]
 mod tests;
