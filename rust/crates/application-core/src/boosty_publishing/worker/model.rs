@@ -11,15 +11,15 @@ use std::path::PathBuf;
 pub enum BoostyOperation {
     Publish {
         selection: BoostyQueueSelection,
-        evidence: BoostyDomEvidence,
+        evidence: BoostyDomEvidence<'static>,
     },
     SyncLevels {
         account_id: i64,
-        evidence: BoostyDomEvidence,
+        evidence: BoostyDomEvidence<'static>,
     },
     InspectForm {
         selection: BoostyQueueSelection,
-        evidence: BoostyDomEvidence,
+        evidence: BoostyDomEvidence<'static>,
     },
     ManualProfile {
         account_id: i64,

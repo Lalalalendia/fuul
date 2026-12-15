@@ -138,6 +138,8 @@ def exercise_publication(program, root, env, target):
                                 (post[0],)).fetchall() == [("planned",)]
         assert conn.execute("PRAGMA integrity_check").fetchone()==("ok",)
     assert [row["id"] for row in boosty_review["review"]["summary"]["items"]] == [p[0] for p in posts]
+    from workspace_boosty_probe import exercise_boosty
+    exercise_boosty(program, root, env, target, owner, project, creator, boosty_review["review"])
     invoke("--boosty-plan-save",approval,False)
     invoke("--boosty-plan-review",{**request,"selection":{**plan,"first_part":20}},False)
     assert invoke("--boosty-plan-options")["next_part"] == 3

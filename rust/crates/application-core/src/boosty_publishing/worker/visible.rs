@@ -38,7 +38,7 @@ pub(super) fn inspect(
     selection: &BoostyQueueSelection,
     control: &dyn Control,
     config: BoostyBrowserConfig,
-    evidence: BoostyDomEvidence,
+    evidence: BoostyDomEvidence<'_>,
     emit: &mut impl FnMut(BoostyWorkerEvent),
 ) -> Result<BoostyWorkerOutcome, String> {
     let prepared = prepare_saved_form(store, selection, control, config, evidence)

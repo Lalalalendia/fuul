@@ -13,7 +13,7 @@ impl<'a> BoostyBrowser<'a> {
         page: &'a WebDriver,
         control: &'a dyn Control,
         creator: &str,
-        evidence: BoostyDomEvidence,
+        evidence: BoostyDomEvidence<'a>,
     ) -> BrowserResult<Self> {
         evidence.validate()?;
         if creator.is_empty()
@@ -47,9 +47,21 @@ impl<'a> BoostyBrowser<'a> {
         Ok(form)
     }
 
+    fn verify_clock(&self) -> BrowserResult<()> {
+        let value = self.page.script(
+            "return {epoch:Date.now(),offset:new Date().getTimezoneOffset()};",
+            Vec::new(),
+        )?;
+        self.control.verify_browser_clock(
+            value["epoch"].as_i64().ok_or("missing browser clock")?,
+            value["offset"].as_i64().ok_or("missing browser offset")?,
+        )
+    }
+
     fn read_snapshot(&self) -> BrowserResult<FormSnapshot> {
         let form = self.form()?;
         let identity = form.observe_identity(&self.creator, self.evidence.owner_link)?;
+        self.verify_clock()?;
         let access = form.read_access()?;
         if access.requires_one_time_price() {
             return Err("Boosty one-time price not verified; submit blocked".into());

@@ -1,6 +1,8 @@
-//! Explicitly scoped administration of existing Rulate chapters.
+//! Explicitly scoped Rulate publication, maintenance and synchronization.
 #[path = "rulate_administration/maintenance.rs"]
 mod maintenance;
+#[path = "rulate_publish.rs"]
+mod publish;
 #[path = "rulate_reupload.rs"]
 mod reupload;
 #[path = "rulate_administration/settings.rs"]
@@ -25,6 +27,9 @@ pub(super) fn run(mode: &str, args: &[OsString]) -> Result<()> {
         }
         ("--rulate-reupload", [root, owner, project, driver]) => {
             reupload::run(Path::new(root), owner, project, Path::new(driver))
+        }
+        ("--rulate-publish", [root, owner, project, driver]) => {
+            publish::run(Path::new(root), owner, project, Path::new(driver))
         }
         ("--rulate-sync-toc", [root, owner, project, driver]) => {
             sync::run(Path::new(root), owner, project, Path::new(driver))

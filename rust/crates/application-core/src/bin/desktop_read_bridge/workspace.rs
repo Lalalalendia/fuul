@@ -2,6 +2,8 @@
 //! local preview workspace. Never open the source database through SQLite.
 #[path = "workspace/automation.rs"]
 mod automation;
+#[path = "workspace/boosty.rs"]
+mod boosty;
 #[path = "workspace/copy_workspace.rs"]
 mod copy_workspace;
 #[path = "workspace/paths.rs"]
@@ -10,8 +12,6 @@ mod paths;
 mod rulate_auth;
 #[path = "workspace/rulate_job.rs"]
 mod rulate_job;
-#[path = "workspace/rulate_publish.rs"]
-mod rulate_publish;
 #[path = "workspace/rulate_session.rs"]
 mod rulate_session;
 #[path = "workspace/rulate_administration.rs"]
@@ -29,6 +29,15 @@ pub(super) fn run(mode: &str) -> Result<()> {
             copy_workspace::run(Path::new(source), Path::new(target))?
         }
         ("--check-workspace", [target]) => check(Path::new(target))?,
+        ("--workspace-boosty-accounts", [root]) => {
+            return boosty::accounts(Path::new(root));
+        }
+        ("--workspace-boosty-profile" | "--workspace-boosty-check", [root, account, driver]) => {
+            return boosty::account_job(mode, Path::new(root), account, Path::new(driver));
+        }
+        ("--workspace-boosty-publish", [root, owner, project, driver]) => {
+            return boosty::publish(Path::new(root), owner, project, Path::new(driver));
+        }
         ("--workspace-auto", [root, account]) => {
             return automation::local(Path::new(root), account);
         }
@@ -38,11 +47,9 @@ pub(super) fn run(mode: &str) -> Result<()> {
         ("--rulate-auth", [root, account, driver]) => {
             return rulate_auth::run(Path::new(root), account, Path::new(driver));
         }
-        ("--rulate-publish", [root, account, project, driver]) => {
-            return rulate_publish::run(Path::new(root), account, project, Path::new(driver));
-        }
         (
-            "--rulate-sync-toc"
+            "--rulate-publish"
+            | "--rulate-sync-toc"
             | "--rulate-ad-settings"
             | "--rulate-ads-review"
             | "--rulate-ads"

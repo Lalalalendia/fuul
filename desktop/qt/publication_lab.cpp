@@ -1,6 +1,8 @@
 //! Recorded publication and explicitly approved ordinary Rulate pilot.
 #include "window.h"
 #include "boosty_plan_dialog.h"
+#include "boosty_workspace_dialog.h"
+#include <QPointer>
 #include "rulate_sync_dialog.h"
 #include "rulate_driver_choice.h"
 #include <QCheckBox>
@@ -67,7 +69,7 @@ public:
         auto *notice=new QLabel(manual_?
             "Rulate: синхронизация оглавления, публикация или продолжение до 32 глав. "
             "Экспорт не отправляет запросов на сайты. Реальная выкладка требует отдельного подтверждения. "
-            "Boosty — пока только локальное планирование и экспорт.":
+            "Boosty: локальный план, экспорт и выкладка только после проверки реального контрольного поста.":
             "ИСПЫТАТЕЛЬНАЯ КОПИЯ. Запросы на сайты не выполняются. "
             "Полученные идентификаторы имитируются; не переносить эту базу в рабочий профиль.");
         notice->setWordWrap(true);
@@ -212,6 +214,12 @@ public:
             liveButton_->setEnabled(false);
             root->addWidget(liveButton_);
             connect(liveButton_,&QPushButton::clicked,this,[this]{approveLive();});
+            boostyLive_=new QPushButton("Поставить выбранные части в отложку Boosty…");
+            boostyLive_->setObjectName("boosty_live_approve");
+            boostyLive_->setAutoDefault(false);
+            boostyLive_->setEnabled(false);
+            root->addWidget(boostyLive_);
+            connect(boostyLive_,&QPushButton::clicked,this,[this]{approveBoosty();});
         }
         begin_=new QPushButton("Начать испытание");
         begin_->setObjectName("pub_lab_begin");
@@ -262,11 +270,16 @@ public:
         setSite();
     }
     bool started() const { return started_ || syncAttempted_; }
-    bool uncertain() const { return started_ && !confirmed_; }
-    void reject() override { if (running_) cancel(); else QDialog::reject(); }
+    bool uncertain() const { return boostyUncertain_ || (started_ && !confirmed_); }
+    void reject() override {
+        if (boostyJob_) boostyJob_->reject();
+        else if (running_) cancel();
+        else QDialog::reject();
+    }
 protected:
     void closeEvent(QCloseEvent *event) override {
-        if (running_) { cancel(); event->ignore(); }
+        if (boostyJob_) { boostyJob_->reject(); event->ignore(); }
+        else if (running_) { cancel(); event->ignore(); }
         else QDialog::closeEvent(event);
     }
 private:
@@ -352,6 +365,7 @@ private:
         summary_->clear();
         approve_->setEnabled(false);
         if (liveButton_) liveButton_->setEnabled(false);
+        if (boostyLive_) boostyLive_->setEnabled(false);
         check_->setEnabled(!selection().isEmpty());
         status_->setText("План не проверен");
     }
@@ -414,6 +428,11 @@ private:
             liveButton_->setEnabled(ready && !liveProgram_.isEmpty() && selected["site"]=="rulate"
                 && !items.isEmpty() && items.size()<=32 && timing_->value()<=3600);
         }
+        if (boostyLive_) {
+            const auto items=reviewed_["summary"].toObject()["items"].toArray();
+            boostyLive_->setEnabled(ready && selected["site"]=="boosty" && !items.isEmpty()
+                && items.size()<=32 && !liveProgram_.isEmpty());
+        }
         status_->setText(ready?(manual_ && ads?"План проверен. Автоматическая реклама только при реальной выкладке.":
             "План проверен"):"План заблокирован");
     }
@@ -443,6 +462,16 @@ private:
         }
         status_->setProperty("exported",true);
         status_->setText(QString("Сохранён архив: %1 документов. Ничего не опубликовано.").arg(count));
+    }
+    void approveBoosty() {
+        if (started_ || boostyJob_ || !boostyLive_ || !boostyLive_->isEnabled()) return;
+        const auto selection=request_["selection"].toObject()["request"].toObject();
+        if (!runBoostyWorkspaceQueue(liveProgram_,scope_,selection,reviewed_,this,boostyJob_,boostyUncertain_)) return;
+        syncAttempted_=true;
+        if (boostyUncertain_) { QDialog::accept(); return; }
+        loadCatalog();
+        invalidate();
+        status_->setText("Операция Boosty завершена. Проверьте обновлённую очередь.");
     }
     void approveLive() {
         if (started_ || !liveButton_ || !liveButton_->isEnabled()) return;
@@ -486,7 +515,7 @@ private:
         total_=items.size();
         started_=running_=true;
         for (auto *widget:QList<QWidget*>{site_,owner_,posts_,paid_,delayed_,gaps_,timing_,check_,
-                                        approve_,close_,liveButton_,boostyPlan_,exportPath_,syncButton_,recoveryButton_,
+                                        approve_,close_,liveButton_,boostyLive_,boostyPlan_,exportPath_,syncButton_,recoveryButton_,
                                         schedule_,spread_,chapterOptions_,adsFree_,adsPaid_})
             if (widget) widget->setEnabled(false);
         begin_->setText("Подтвердить реальную публикацию");
@@ -619,7 +648,9 @@ private:
     QComboBox *schedule_=nullptr;
     QTableWidget *chapterOptions_=nullptr;
     QPushButton *check_=nullptr,*approve_=nullptr,*begin_=nullptr,*stop_=nullptr,*close_=nullptr;
-    QPushButton *liveButton_=nullptr,*boostyPlan_=nullptr,*syncButton_=nullptr,*recoveryButton_=nullptr;
+    QPushButton *liveButton_=nullptr,*boostyLive_=nullptr,*boostyPlan_=nullptr,*syncButton_=nullptr,*recoveryButton_=nullptr;
+    QPointer<QDialog> boostyJob_;
+    bool boostyUncertain_=false;
     QPlainTextEdit *summary_=nullptr;
     QLabel *status_=nullptr;
     QLineEdit *exportPath_=nullptr;
