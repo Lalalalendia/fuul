@@ -52,7 +52,8 @@ fn validate_toc(before: &Value, toc: &[Value]) -> Result<BTreeSet<i64>> {
     for (offset, row) in toc.iter().enumerate() {
         let url = row["url"].as_str().filter(|s| !s.is_empty()).ok_or("missing URL")?;
         if row["index"].as_u64() != Some(offset as u64 + 1)
-            || row["title"].as_str().is_none_or(|s| s.trim().is_empty())
+            || url.len() > 200
+            || row["title"].as_str().is_none_or(|s| s.trim().is_empty() || s.len() > 1024)
             || !urls.insert(url)
         {
             return Err("invalid or duplicate catalog entry".into());

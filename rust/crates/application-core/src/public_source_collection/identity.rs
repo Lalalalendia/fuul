@@ -56,7 +56,7 @@ impl Book {
 
     pub fn check_chapter(&self, url: &str) -> Result<()> {
         let prefix = format!("{}/txt/{}/",self.host,self.id);
-        let id = url.strip_prefix(&prefix)
+        let id = url.strip_prefix(prefix.as_str())
             .and_then(|file| file.strip_suffix(".html").or_else(|| file.strip_suffix(".htm")))
             .filter(|id| digits(id))
             .ok_or("chapter outside exact selected book")?;

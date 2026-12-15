@@ -46,6 +46,9 @@ pub(super) async fn capture(
             Ok(page) => page,
             Err(error) => return Ok((toc, captured, false, error.to_string())),
         };
+        if page.text.len()>2 * 1024 * 1024 {
+            return Ok((toc, captured, false, "chapter exceeds storage limit".into()));
+        }
         captured.push(json!({"index":index,"url":entry["url"],"text":page.text}));
         if !acknowledge("source_capture", captured.len(), req.indexes.len())? {
             return Ok((toc, captured, true, String::new()));

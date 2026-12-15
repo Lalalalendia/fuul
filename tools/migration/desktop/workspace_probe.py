@@ -508,6 +508,38 @@ def exercise_workspace_batch(program, root, env):
     print("PASS ordinary workspace Gemini controls, explicit approval, zero sends, unchanged source")
 
 
+def exercise_public_source_admission(program, root, env, target):
+    """Synthetic direct binding, cancel before any HTTPS request."""
+    db = target / "projects.sqlite3"
+    bridge = program / ("desktop_read_bridge" + SUFFIX)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        project, owner = conn.execute("SELECT id,account_id FROM projects WHERE rulate_book_id=900005").fetchone()
+        source = conn.execute(
+            "INSERT INTO project_sources(project_id,source_book_id,source_url,domain,external_book_id,toc_count) "
+            "VALUES(?,?,?,?,?,?)",(project,123,"https://101kks.com/book/123.html","101kks.com","123",2)
+        ).lastrowid
+    scope=[str(target),str(owner),str(project),str(source)]
+    def invoke(mode, request, ok=True, owner_scope=scope):
+        result=subprocess.run([str(bridge),mode,*owner_scope],env=env,
+            input=(json.dumps(request)+"\ncancel\n").encode(),capture_output=True,timeout=120)
+        assert (result.returncode==0)==ok,(mode,result.stderr)
+        return [json.loads(line) for line in result.stdout.splitlines()] if ok else []
+    # Cancel before creating the HTTP client. Negative admission never fetches.
+    payload={"consent":"COLLECT_APPROVED_PUBLIC_SOURCE","expected":"0"*64,"indexes":[1,2]}
+    events=invoke("--workspace-source-collect",payload)
+    assert events[0]=={"event":"source_collection","done":0,"total":2}
+    assert events[-1]["status"]=="CANCELLED" and events[-1]["worker_closed"]
+    invoke("--workspace-source-collect",{**payload,"indexes":[1,1]},False)
+    invoke("--workspace-source-collect",{**payload,"consent":"wrong"},False)
+    invoke("--workspace-source-collect",payload,False,[scope[0],str(owner+100000),*scope[2:]])
+    invoke("--workspace-source-review",{"consent":"wrong"},False)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        assert conn.execute("SELECT COUNT(*) FROM source_chapters WHERE project_source_id=?",(source,)).fetchone()==(0,)
+        assert conn.execute("SELECT toc_count FROM project_sources WHERE id=?",(source,)).fetchone()==(2,)
+        conn.execute("DELETE FROM project_sources WHERE id=?",(source,))
+    print("PASS ordinary public-source admission, duplicate and foreign-scope rejection, pre-network cancellation")
+
+
 def main():
     gui, bridge, batch, publication, evidence, output = (Path(arg).resolve() for arg in sys.argv[1:])
     evidence.mkdir(parents=True, exist_ok=False)
@@ -522,6 +554,7 @@ def main():
         program = root / "FUUL-preview"
         stage(gui, bridge, batch, publication, program, env)
         exercise(program, root, env)
+        exercise_public_source_admission(program, root, env, root / "fuul-native-workspace")
         batch_root = root / "batch-preview"
         batch_root.mkdir()
         exercise_workspace_batch(program, batch_root, env)
