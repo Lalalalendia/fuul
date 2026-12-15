@@ -28,7 +28,13 @@ pub(super) fn execute(
         plan.target.site_user,
         stop,
     )?;
-    publish_batch(store, plan, options, &mut page, clock, now, |done, total| {
-        emit(&json!({"event":"progress","done":done,"total":total}))
-    })
+    publish_batch(
+        store,
+        plan,
+        options,
+        &mut page,
+        clock,
+        now,
+        |done, total| emit(&json!({"event":"progress","done":done,"total":total})),
+    )
 }

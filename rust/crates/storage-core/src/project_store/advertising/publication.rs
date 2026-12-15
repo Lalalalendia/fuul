@@ -47,7 +47,11 @@ impl ProjectStore {
         if !options.active() {
             return Ok(AdApproval::default());
         }
-        let project = one(&self.conn, "SELECT account_id FROM projects WHERE id=?", [owner])?;
+        let project = one(
+            &self.conn,
+            "SELECT account_id FROM projects WHERE id=?",
+            [owner],
+        )?;
         if account <= 0 || owner <= 0 || project["account_id"] != account {
             return Err("advertisement owner is outside approved account".into());
         }

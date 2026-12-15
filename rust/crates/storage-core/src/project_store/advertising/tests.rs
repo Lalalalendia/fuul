@@ -133,5 +133,8 @@ fn post_publish_ad_journal_preserves_previous_mapping_and_uncertain_intent() {
             },
         )
         .unwrap();
-    assert_ne!(store.review_publication_ads(1, 1, options).unwrap(), approved);
+    assert_ne!(
+        store.review_publication_ads(1, 1, options).unwrap(),
+        approved
+    );
 }

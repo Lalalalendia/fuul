@@ -32,7 +32,9 @@ pub fn prepare_handoff(
             let (plan, review) = store.review_rulate(request)?;
             review.require(expected)?;
             if request.ads.active() {
-                return Err("manual export cannot approve automatic advertisement placement".into());
+                return Err(
+                    "manual export cannot approve automatic advertisement placement".into(),
+                );
             }
             let documents = plan
                 .items

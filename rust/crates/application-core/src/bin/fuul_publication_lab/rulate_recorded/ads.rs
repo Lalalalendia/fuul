@@ -41,7 +41,9 @@ impl Fixture {
     }
 
     fn rows(&self, id: i64, body: Option<&Value>) -> Reply {
-        let body = body.filter(|v| v.is_string()).ok_or("missing chapter body")?;
+        let body = body
+            .filter(|v| v.is_string())
+            .ok_or("missing chapter body")?;
         let mut rows = vec![row(body.clone(), 1, 1, 0)];
         if let Some(html) = self.saved.get(&id) {
             rows.push(row(json!(html), 1, 1, 0));

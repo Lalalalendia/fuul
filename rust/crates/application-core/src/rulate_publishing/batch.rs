@@ -4,13 +4,12 @@ use super::{
     browser::RulatePage,
     preflight,
     runner::{publish, PublishClock, PublishPolicy},
-    sync::sync_toc,
 };
 use fuul_source_core::publish_text::spread_publish_deadline;
 use fuul_storage_core::{
     project_store::{
         advertising::AdApproval,
-        publishing::{PublicationPlan, PublicationTarget},
+        publishing::PublicationPlan,
         ProjectStore,
     },
     Result,
@@ -45,33 +44,6 @@ fn wait_slot(
         0.0
     };
     Ok(clock.wait(seconds) && !clock.stopped())
-}
-
-fn refresh_after(
-    store: &mut ProjectStore,
-    page: &mut impl RulatePage,
-    clock: &mut impl PublishClock,
-    target: &PublicationTarget,
-    now: chrono::NaiveDateTime,
-    result: &mut Value,
-) {
-    if result["published"].as_u64().unwrap_or(0) == 0 || clock.stopped() {
-        return;
-    }
-    let snapshot = store
-        .sync_scope(target.project, target.account)
-        .and_then(|scope| sync_toc(store, page, clock, &scope, now, false));
-    match snapshot {
-        Ok(value) => result["post_sync"] = value,
-        Err(error) => {
-            result["post_sync_error"] = json!(error.to_string());
-            result["status"] = json!(if clock.stopped() {
-                "STOPPED"
-            } else {
-                "REVIEW_REQUIRED"
-            });
-        }
-    }
 }
 
 /// Caller owns the approved plan, write lease and browser lifetime.
@@ -160,6 +132,6 @@ pub fn publish_batch(
         }
     }
     let mut result = json!({"status":status,"published":saved,"selected":total,"results":results});
-    refresh_after(store, page, clock, &plan.target, now, &mut result);
+    preflight::refresh_after(store, page, clock, &plan.target, now, &mut result);
     Ok(result)
 }

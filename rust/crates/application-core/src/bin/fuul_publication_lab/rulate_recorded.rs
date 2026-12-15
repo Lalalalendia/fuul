@@ -128,10 +128,12 @@ impl Page {
         if in_frame {
             self.pending = argument;
             Ok(json!(true))
-        } else if let Some(result) =
-            self.ads
-                .evaluate(script, &argument, self.current, self.bodies.get(&self.current))
-        {
+        } else if let Some(result) = self.ads.evaluate(
+            script,
+            &argument,
+            self.current,
+            self.bodies.get(&self.current),
+        ) {
             result
         } else if script.contains("tocComplete") && script.contains("chapter_row") {
             self.snapshot()
@@ -206,7 +208,9 @@ impl RulatePage for Page {
             } => Ok(json!(self
                 .ads
                 .wait(script, &argument, self.current)
-                .unwrap_or_else(|| self.bodies.get(&self.current) == Some(&argument)))),
+                .unwrap_or_else(
+                    || self.bodies.get(&self.current) == Some(&argument)
+                ))),
             _ => Err("unknown recorded command".into()),
         }
     }
