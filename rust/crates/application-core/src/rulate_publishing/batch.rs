@@ -145,7 +145,8 @@ pub fn publish_batch(
             one.items[0].paid,
             id,
             &options.ads,
-        )?;
+        )
+        .unwrap_or_else(|error| json!({"status":"REVIEW_REQUIRED","error":error.to_string()}));
         let repair = ad["status"] == "REVIEW_REQUIRED" || ad["status"] == "STOPPED";
         receipt["advertisement"] = ad;
         results.push(receipt);

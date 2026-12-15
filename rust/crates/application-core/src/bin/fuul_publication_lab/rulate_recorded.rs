@@ -1,4 +1,7 @@
 //! Stateful, network-free Rulate page for disposable publication acceptance.
+#[path = "rulate_recorded/ads.rs"]
+mod ads;
+
 use fuul_application_core::rulate_publishing::{
     batch::{publish_batch, BatchOptions},
     Command, PublishClock, PublishPolicy, RulatePage,
@@ -49,6 +52,7 @@ struct Page {
     rows: BTreeMap<i64, Value>,
     bodies: BTreeMap<i64, Value>,
     toc_reads: usize,
+    ads: ads::Fixture,
 }
 
 impl Page {
@@ -65,6 +69,7 @@ impl Page {
             rows: BTreeMap::new(),
             bodies: BTreeMap::new(),
             toc_reads: 0,
+            ads: ads::Fixture::default(),
         }
     }
 
@@ -123,6 +128,11 @@ impl Page {
         if in_frame {
             self.pending = argument;
             Ok(json!(true))
+        } else if let Some(result) =
+            self.ads
+                .evaluate(script, &argument, self.current, self.bodies.get(&self.current))
+        {
+            result
         } else if script.contains("tocComplete") && script.contains("chapter_row") {
             self.snapshot()
         } else if script.contains("title.value.trim()") {
@@ -155,7 +165,9 @@ impl RulatePage for Page {
             Command::Navigate { url, .. } => self.navigate(url),
             Command::CurrentUrl => Ok(json!(self.url)),
             Command::AccountId => Ok(json!(self.account)),
-            Command::Visible { selectors } => Ok(json!(selectors[0].contains("logout"))),
+            Command::Visible { selectors } => Ok(json!(
+                selectors[0].contains("logout") || self.ads.visible(selectors[0])
+            )),
             Command::Fill {
                 selector: "#Chapter_title",
                 value,
@@ -189,9 +201,12 @@ impl RulatePage for Page {
                 argument,
                 frame,
             } => self.evaluate(script, argument, frame.is_some()),
-            Command::WaitFor { argument, .. } => {
-                Ok(json!(self.bodies.get(&self.current) == Some(&argument)))
-            }
+            Command::WaitFor {
+                script, argument, ..
+            } => Ok(json!(self
+                .ads
+                .wait(script, &argument, self.current)
+                .unwrap_or_else(|| self.bodies.get(&self.current) == Some(&argument)))),
             _ => Err("unknown recorded command".into()),
         }
     }
@@ -242,6 +257,7 @@ pub(super) fn run(
             Ok(())
         },
     )?;
+    result["fixture_ads"] = json!(page.ads.saved());
     result["fixture_elapsed"] = json!(clock.seconds);
     result["fixture_progress"] = json!(progress);
     result["fixture_toc_reads"] = json!(page.toc_reads);

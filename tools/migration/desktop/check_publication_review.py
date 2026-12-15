@@ -63,6 +63,15 @@ def check_rulate(binary,db,pid,account,source):
     assert approved["ready"] and len(approved["summary"]["items"])==2
     assert invoke(binary,db,"rulate",req,approved["fingerprint"])==approved
     invoke(binary,db,"rulate",{**req,"account":account+1000},ok=False)
+    ad_request={**req,"ads":{"free":True,"paid":False}}
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE projects SET cover_url='/i/book/90/0/900002.jpg' WHERE rulate_book_id=900002")
+    ad_review=invoke(binary,db,"rulate",ad_request)
+    assert ad_review["summary"]["ads"]["candidates"]==1
+    assert ad_review["fingerprint"]!=approved["fingerprint"]
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE projects SET ad_title='Changed ad title' WHERE rulate_book_id=900002")
+    invoke(binary,db,"rulate",ad_request,ad_review["fingerprint"],ok=False)
     invoke(binary,db,"rulate",{**req,"chapters":[chapter(1,False),chapter(3)]},
            approved["fingerprint"],ok=False)
     with closing(sqlite3.connect(db)) as conn, conn:
