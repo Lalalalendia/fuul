@@ -93,8 +93,15 @@ pub(super) fn record(
     let rows = result["inserted"]
         .as_array()
         .ok_or("missing source collection receipt")?;
-    let last = rows.last().and_then(Value::as_i64).ok_or("missing source index")?;
-    let stage = if complete { "source_collected" } else { "source_partial" };
+    let last = rows
+        .last()
+        .and_then(Value::as_i64)
+        .ok_or("missing source index")?;
+    let stage = if complete {
+        "source_collected"
+    } else {
+        "source_partial"
+    };
     store.update_automation_run(
         approval.run,
         &json!({"status":"paused","current_project_id":scope.project,
@@ -120,8 +127,15 @@ mod tests {
 
     #[test]
     fn exact_first_unfinished_book_and_ordered_prefix() {
-        let approval = QueueApproval { run: 4, expected: "hash".into() };
-        let scope = Scope { account: 1, project: 2, source: 3 };
+        let approval = QueueApproval {
+            run: 4,
+            expected: "hash".into(),
+        };
+        let scope = Scope {
+            account: 1,
+            project: 2,
+            source: 3,
+        };
         let mut review = json!({"fingerprint":"hash","request":{"account":1},"books":[
             {"project":8,"source":9,"phase":"complete","missing_source":[]},
             {"project":2,"source":3,"phase":"source_parse","missing_source":[5,7,9]},
@@ -130,8 +144,12 @@ mod tests {
         let mut catalog = json!({"missing":[1,5,9,10]});
         restrict(&mut catalog, &[5, 7, 9], &approval).unwrap();
         assert_eq!(catalog["missing"], json!([5]));
-        assert_eq!(catalog["blocked"], json!([7,9]));
-        let foreign = Scope { project: 6, source: 7, ..scope };
+        assert_eq!(catalog["blocked"], json!([7, 9]));
+        let foreign = Scope {
+            project: 6,
+            source: 7,
+            ..scope
+        };
         assert!(select(&review, foreign, &approval).is_err());
         review["books"][0]["phase"] = json!("translation");
         assert!(select(&review, scope, &approval).is_err());

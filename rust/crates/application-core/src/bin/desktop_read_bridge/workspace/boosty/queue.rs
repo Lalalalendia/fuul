@@ -1,10 +1,10 @@
 //! Exact reviewed deferred queue. A second admission follows real reference verification.
-use crate::workspace::rulate_job::request;
 use super::{
     clock::Clock,
     environment,
     queue_admission::{admit, validate_request, Request},
 };
+use crate::workspace::rulate_job::request;
 use fuul_application_core::{
     boosty_publishing::{
         run_boosty_reviewed_queue, BoostyQueueEvent, BoostyQueueReport, BoostyQueueStop,

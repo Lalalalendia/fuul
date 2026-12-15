@@ -92,17 +92,28 @@ fn terminal(scope: Scope, status: &str, total: usize, result: Value) -> Result<(
     )
 }
 
+fn admit_queue(
+    store: &fuul_storage_core::project_store::ProjectStore,
+    scope: Scope,
+    req: &Request,
+) -> Result<()> {
+    if let Some(approval) = &req.queue {
+        let authorized = queue::locked(store, scope, approval)?;
+        if !authorized.starts_with(&req.indexes) {
+            return Err(
+                "source collection must use an approved prefix of missing queue chapters".into(),
+            );
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn collect(root: &Path, scope: Scope, req: Request) -> Result<()> {
     validate(&req)?;
     let now = chrono::DateTime::<chrono::Utc>::from(SystemTime::now()).to_rfc3339();
     let mut writer = FixtureWriteSession::open(root, &now)?;
     let store = writer.workspace_publication_store()?;
-    if let Some(approval) = &req.queue {
-        let authorized = queue::locked(store, scope, approval)?;
-        if !authorized.starts_with(&req.indexes) {
-            return Err("source collection must use an approved prefix of missing queue chapters".into());
-        }
-    }
+    admit_queue(store, scope, &req)?;
     let before = store.public_source_snapshot(scope)?;
     let book = book(&before)?;
     let total = req.indexes.len();

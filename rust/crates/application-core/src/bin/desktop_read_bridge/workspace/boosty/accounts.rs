@@ -1,6 +1,6 @@
 //! Local onboarding and manual visible login. Never infer authorization from a window.
-use crate::workspace::{rulate_auth::cancellation, rulate_job::request};
 use super::environment;
+use crate::workspace::{rulate_auth::cancellation, rulate_job::request};
 use fuul_application_core::{
     boosty_publishing::{create_boosty_profile, replace_boosty_profile},
     desktop_job_wire::{acknowledge, emit},

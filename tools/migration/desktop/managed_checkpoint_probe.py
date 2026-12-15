@@ -84,6 +84,12 @@ def main():
             ).fetchone()
         with process(managed) as child:
             assert exchange(child, "accounts")["value"]["fixture_writable"]
+            # The marker is readable during an owned GUI session, including on
+            # Windows. A second GUI and an exclusive updater must still fail.
+            assert (data / ".fuul-managed-profile").read_bytes() == b"managed-disposable\n"
+            before = set((data / "db_backups").iterdir())
+            run(managed, ok=False)
+            assert set((data / "db_backups").iterdir()) == before
             assert "lease unavailable" in run(command + ["checkpoint"], ok=False)
             assert not target.exists()
             reply = exchange(child, "choose", account=owner)
