@@ -1,6 +1,6 @@
 //! Local onboarding and manual visible login. Never infer authorization from a window.
-use super::environment;
 use super::super::{rulate_auth::cancellation, rulate_job::request};
+use super::environment;
 use fuul_application_core::{
     boosty_publishing::{create_boosty_profile, replace_boosty_profile},
     desktop_job_wire::{acknowledge, emit},
@@ -90,7 +90,8 @@ pub(super) fn manual(root: &Path, account: i64, driver: &Path) -> Result<()> {
         return Err("explicit manual profile consent required".into());
     }
     let mut writer = environment::writer(root)?;
-    let profile = environment::native_profile(root, writer.workspace_publication_store()?, account)?;
+    let profile =
+        environment::native_profile(root, writer.workspace_publication_store()?, account)?;
     if !acknowledge("boosty_admit", 0, 1)? {
         return terminal("profile", account, "CANCELLED", Value::Null);
     }

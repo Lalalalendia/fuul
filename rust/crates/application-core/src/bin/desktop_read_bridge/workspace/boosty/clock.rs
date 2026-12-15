@@ -1,5 +1,5 @@
 //! Continuous local calendar and independent browser clock validation.
-use super::super::rulate_job::local_time;
+use super::super::{rulate_auth::cancellation, rulate_job::local_time};
 use chrono::{DateTime, NaiveDateTime, Offset, TimeZone, Utc};
 use chrono_tz::Tz;
 use fuul_application_core::boosty_publishing::Control;
@@ -14,7 +14,7 @@ use std::{
 
 pub(super) struct Clock {
     timezone: Tz,
-    pub(super) stop: Arc<AtomicBool>,
+    stop: Arc<AtomicBool>,
 }
 
 fn utc() -> DateTime<Utc> {
@@ -33,6 +33,10 @@ impl Clock {
             return Err("Boosty local clock and timezone differ".into());
         }
         Ok(clock)
+    }
+
+    pub(super) fn arm(&mut self) {
+        self.stop = cancellation();
     }
 
     pub(super) fn validate_dates(&self, review: &PublicationReview) -> Result<()> {

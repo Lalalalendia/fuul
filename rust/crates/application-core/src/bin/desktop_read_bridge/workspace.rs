@@ -25,7 +25,9 @@ use std::path::Path;
 pub(super) fn run(mode: &str) -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(2).collect();
     match (mode, args.as_slice()) {
-        ("--import-workspace", [source, target]) => copy_workspace::run(Path::new(source), Path::new(target))?,
+        ("--import-workspace", [source, target]) => {
+            copy_workspace::run(Path::new(source), Path::new(target))?
+        }
         ("--check-workspace", [target]) => check(Path::new(target))?,
         ("--workspace-boosty-accounts", [root]) => {
             return boosty::accounts(Path::new(root));

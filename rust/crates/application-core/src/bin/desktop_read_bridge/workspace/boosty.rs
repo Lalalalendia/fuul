@@ -1,4 +1,6 @@
 //! Ordinary workspace Boosty operations share the verified backup/write lease.
+#[path = "boosty/account_check.rs"]
+mod account_check;
 #[path = "boosty/accounts.rs"]
 mod accounts;
 #[path = "boosty/clock.rs"]
@@ -9,6 +11,8 @@ mod environment;
 mod evidence;
 #[path = "boosty/queue.rs"]
 mod queue;
+#[path = "boosty/queue_admission.rs"]
+mod queue_admission;
 
 use super::{paths::check, rulate_job::identity};
 use fuul_storage_core::Result;
@@ -31,7 +35,7 @@ pub(super) fn account_job(
     if mode == "--workspace-boosty-profile" {
         return accounts::manual(&root, id, driver);
     }
-    evidence::check_account(&root, id, driver)
+    account_check::check_account(&root, id, driver)
 }
 
 pub(super) fn publish(root: &Path, owner: &OsStr, project: &OsStr, driver: &Path) -> Result<()> {

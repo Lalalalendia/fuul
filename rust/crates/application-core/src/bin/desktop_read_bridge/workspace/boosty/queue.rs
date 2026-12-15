@@ -1,31 +1,20 @@
 //! Exact reviewed deferred queue. A second admission follows real reference verification.
-use super::{clock::Clock, environment, evidence::Evidence};
-use super::super::{rulate_auth::cancellation, rulate_job::request};
+use super::super::rulate_job::request;
+use super::{
+    clock::Clock,
+    environment,
+    queue_admission::{admit, validate_request, Request},
+};
 use fuul_application_core::{
     boosty_publishing::{
-        run_boosty_reviewed_queue, BoostyProfile, BoostyQueueEvent, BoostyQueueReport,
-        BoostyQueueStop, Control, PublishResult,
+        run_boosty_reviewed_queue, BoostyQueueEvent, BoostyQueueReport, BoostyQueueStop,
+        PublishResult,
     },
     desktop_job_wire::{acknowledge, emit},
 };
-use fuul_storage_core::{
-    project_store::{publication_review::BoostyReviewRequest, ProjectStore},
-    Result,
-};
-use serde::Deserialize;
+use fuul_storage_core::{project_store::ProjectStore, Result};
 use serde_json::{json, Value};
 use std::path::Path;
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Request {
-    selection: BoostyReviewRequest,
-    expected: String,
-    consent: String,
-    evidence: Evidence,
-    timezone: String,
-    now: String,
-}
 
 fn terminal(req: &Request, state: &str, saved: usize, rows: Value, closed: bool) -> Result<()> {
     emit(
@@ -61,39 +50,6 @@ fn result(req: &Request, report: BoostyQueueReport) -> Result<()> {
     terminal(req, state, saved, json!({"results":rows}), closed)
 }
 
-fn validate_request(req: &Request, project: i64) -> Result<()> {
-    if req.consent != "PUBLISH_VERIFIED_BOOSTY_QUEUE"
-        || req.selection.project != project
-        || req.selection.account <= 0
-        || req.selection.posts.is_empty()
-        || req.selection.posts.len() > 32
-    {
-        return Err("explicit scoped Boosty queue required".into());
-    }
-    Ok(())
-}
-
-fn admit(
-    root: &Path,
-    store: &ProjectStore,
-    owner: i64,
-    req: &Request,
-    clock: &Clock,
-) -> Result<BoostyProfile> {
-    if store.get_project(req.selection.project)?["account_id"] != owner {
-        return Err("Boosty project outside selected Rulate owner".into());
-    }
-    let review = store.review_boosty(
-        &req.selection,
-        &clock.local_now().format("%Y-%m-%dT%H:%M:%S").to_string(),
-    )?;
-    review.require(&req.expected)?;
-    clock.validate_dates(&review)?;
-    let profile = environment::native_profile(root, store, req.selection.account)?;
-    req.evidence.reference(profile.creator())?;
-    Ok(profile)
-}
-
 fn execute(
     root: &Path,
     driver: &Path,
@@ -101,7 +57,7 @@ fn execute(
     req: &Request,
     clock: &mut Clock,
 ) -> Result<BoostyQueueReport> {
-    clock.stop = cancellation();
+    clock.arm();
     run_boosty_reviewed_queue(
         store,
         &req.selection,
@@ -116,7 +72,9 @@ fn execute(
                 total,
             } = event
             {
-                let _ = emit(&json!({"event":"boosty_progress","id":post_id,"position":position,"total":total}));
+                let _ = emit(
+                    &json!({"event":"boosty_progress","id":post_id,"position":position,"total":total}),
+                );
             }
         },
     )
