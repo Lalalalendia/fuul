@@ -77,6 +77,16 @@ pub fn read_status(db: &Path, account: i64) -> Result<Value> {
     Ok(json!({"active":active,"catalog":rows,"remote_requests":0}))
 }
 
+pub fn preview(db: &Path, request: &QueueRequest) -> Result<Value> {
+    let store = ProjectStore {
+        conn: open_read_only(db)?,
+    };
+    let tx = store.conn.unchecked_transaction()?;
+    let result = review_queue(&store, request)?;
+    tx.commit()?;
+    Ok(result)
+}
+
 pub fn history(db: &Path, account: i64, run: Option<i64>) -> Result<Value> {
     let store = ProjectStore { conn: open_read_only(db)? };
     let tx = store.conn.unchecked_transaction()?;
