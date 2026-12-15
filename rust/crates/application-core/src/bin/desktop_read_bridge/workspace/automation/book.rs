@@ -1,10 +1,15 @@
 //! One real book execution, through the same sync and publication runner as the card.
 use fuul_application_core::{
     browser_runtime::BrowserSession,
-    rulate_publishing::{batch::publish_batch, sync::sync_toc, PublishClock, PublishPolicy, RulateBrowser},
+    rulate_publishing::{
+        batch::publish_batch, sync::sync_toc, PublishClock, PublishPolicy, RulateBrowser,
+    },
 };
 use fuul_storage_core::{
-    project_store::{automation_queue::{review_book, BookSelection}, ProjectStore},
+    project_store::{
+        automation_queue::{review_book, BookSelection},
+        ProjectStore,
+    },
     Result,
 };
 use serde_json::Value;
@@ -38,13 +43,23 @@ pub(super) fn run(
         return Err("auto-mode review changed after remote sync".into());
     }
     if review.summary["phase"] == "complete" {
-        return Ok(Outcome { summary:review.summary, complete:true, published:0 });
+        return Ok(Outcome {
+            summary: review.summary,
+            complete: true,
+            published: 0,
+        });
     }
-    let plan = review.plan.ok_or("book is not ready for automatic publication")?;
+    let plan = review
+        .plan
+        .ok_or("book is not ready for automatic publication")?;
     let result = publish_batch(
         store,
         plan,
-        PublishPolicy { allow_gaps:false, delay_seconds:book.delay_seconds, spread_seconds:0.0 },
+        PublishPolicy {
+            allow_gaps: false,
+            delay_seconds: book.delay_seconds,
+            spread_seconds: 0.0,
+        },
         &mut page,
         clock,
         now,
@@ -52,8 +67,8 @@ pub(super) fn run(
     )?;
     let after = review_book(store, account, book)?.summary;
     Ok(Outcome {
-        complete:result["status"]=="FINISHED" && after["phase"]=="complete",
-        published:result["published"].as_u64().unwrap_or(0),
-        summary:after,
+        complete: result["status"] == "FINISHED" && after["phase"] == "complete",
+        published: result["published"].as_u64().unwrap_or(0),
+        summary: after,
     })
 }

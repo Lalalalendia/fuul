@@ -90,9 +90,13 @@ fn inspect(
             state.review.push(index);
         } else if index > toc_count
             || row["parse_status"] != "saved"
-            || !["source_text", "normalized_source_text", "edited_source_text"]
-                .iter()
-                .any(|field| present(&row, field))
+            || ![
+                "source_text",
+                "normalized_source_text",
+                "edited_source_text",
+            ]
+            .iter()
+            .any(|field| present(&row, field))
         {
             state.source.push(index);
         } else if !matches!(
@@ -128,11 +132,7 @@ fn phase(state: &State, book: &BookSelection, count: i64) -> &'static str {
     }
 }
 
-pub fn review_book(
-    store: &ProjectStore,
-    account: i64,
-    book: &BookSelection,
-) -> Result<BookReview> {
+pub fn review_book(store: &ProjectStore, account: i64, book: &BookSelection) -> Result<BookReview> {
     let project = store.get_project(book.project)?;
     let source = store.get_source(book.source)?;
     let scope = store.sync_scope(book.project, account)?;
@@ -185,6 +185,6 @@ pub fn review_queue(store: &ProjectStore, request: &QueueRequest) -> Result<Valu
     for book in &request.books {
         books.push(review_book(store, request.account, book)?.summary);
     }
-    let fingerprint = sha(&json!(["FUUL_NATIVE_AUTOMATION_V1",request,books]).to_string());
+    let fingerprint = sha(&json!(["FUUL_NATIVE_AUTOMATION_V1", request, books]).to_string());
     Ok(json!({"request":request,"books":books,"fingerprint":fingerprint}))
 }

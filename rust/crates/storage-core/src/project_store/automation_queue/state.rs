@@ -1,8 +1,5 @@
 //! Existing automation run and event tables; legacy plans remain untouched.
-use super::{
-    model::QueueRequest,
-    review::review_queue,
-};
+use super::{model::QueueRequest, review::review_queue};
 use crate::{
     open_read_only,
     project_store::base::{query, ProjectStore},
@@ -18,8 +15,13 @@ pub struct QueueState {
 }
 
 fn decode(row: &Value, account: i64) -> Result<QueueState> {
-    let id = row["id"].as_i64().filter(|id| *id > 0).ok_or("missing run ID")?;
-    let entries = row["plan"].as_array().ok_or("legacy run requires separate review")?;
+    let id = row["id"]
+        .as_i64()
+        .filter(|id| *id > 0)
+        .ok_or("missing run ID")?;
+    let entries = row["plan"]
+        .as_array()
+        .ok_or("legacy run requires separate review")?;
     let mut books = Vec::new();
     for entry in entries {
         if entry["native_queue"] != 1 || entry["account"] != account {
@@ -62,7 +64,9 @@ pub fn catalog(store: &ProjectStore, account: i64) -> Result<Vec<Value>> {
 }
 
 pub fn read_status(db: &Path, account: i64) -> Result<Value> {
-    let store = ProjectStore { conn: open_read_only(db)? };
+    let store = ProjectStore {
+        conn: open_read_only(db)?,
+    };
     let tx = store.conn.unchecked_transaction()?;
     let active = match active_queue(&store, account) {
         Ok(Some(state)) => json!({
@@ -73,7 +77,11 @@ pub fn read_status(db: &Path, account: i64) -> Result<Value> {
         Ok(None) => Value::Null,
         Err(_) => json!({"blocked":true,"reason":"legacy or other-account run active"}),
     };
-    let rows = if active.is_null() { catalog(&store, account)? } else { Vec::new() };
+    let rows = if active.is_null() {
+        catalog(&store, account)?
+    } else {
+        Vec::new()
+    };
     tx.commit()?;
     Ok(json!({"active":active,"catalog":rows,"remote_requests":0}))
 }
@@ -89,7 +97,9 @@ pub fn preview(db: &Path, request: &QueueRequest) -> Result<Value> {
 }
 
 pub fn history(db: &Path, account: i64, run: Option<i64>) -> Result<Value> {
-    let store = ProjectStore { conn: open_read_only(db)? };
+    let store = ProjectStore {
+        conn: open_read_only(db)?,
+    };
     let tx = store.conn.unchecked_transaction()?;
     let result = if let Some(id) = run {
         let row = store.automation_run(id)?;
@@ -117,18 +127,34 @@ pub fn save(store: &mut ProjectStore, request: &QueueRequest, expected: &str) ->
     if active_queue(store, request.account)?.is_some() {
         return Err("an auto-mode run is already active".into());
     }
-    let plan = request.books.iter().map(|book| {
-        json!({"native_queue":1,"account":request.account,"selection":book,
+    let plan = request
+        .books
+        .iter()
+        .map(|book| {
+            json!({"native_queue":1,"account":request.account,"selection":book,
             "project_id":book.project,"project_source_id":book.source,
             "start_index":book.first,"end_index":book.last,"status":"pending","stage":"review"})
-    }).collect::<Vec<_>>();
+        })
+        .collect::<Vec<_>>();
     let id = store.create_automation_run(&plan)?;
-    store.update_automation_run(id,&json!({"status":"paused","current_stage":"review"}))?;
-    store.append_automation_event(id,0,"review",0,"info","Native queue saved; no remote actions")?;
+    store.update_automation_run(id, &json!({"status":"paused","current_stage":"review"}))?;
+    store.append_automation_event(
+        id,
+        0,
+        "review",
+        0,
+        "info",
+        "Native queue saved; no remote actions",
+    )?;
     Ok(id)
 }
 
-pub fn resume(store: &ProjectStore, account: i64, run: i64, expected: &str) -> Result<(QueueState, Value)> {
+pub fn resume(
+    store: &ProjectStore,
+    account: i64,
+    run: i64,
+    expected: &str,
+) -> Result<(QueueState, Value)> {
     let state = active_queue(store, account)?.ok_or("no active native queue")?;
     if state.id != run {
         return Err("auto-mode run changed".into());
@@ -137,5 +163,5 @@ pub fn resume(store: &ProjectStore, account: i64, run: i64, expected: &str) -> R
     if review["fingerprint"] != expected {
         return Err("auto-mode review changed; review again".into());
     }
-    Ok((state,review))
+    Ok((state, review))
 }
