@@ -50,6 +50,7 @@ private:
     void changeLinks(bool add);
     void collectText();
     void importFile();
+    void exchangeChapters(const QString &kind);
     void generateGlossary();
     void translateSelected();
     void translateBatchSelected(Window &window);
@@ -82,6 +83,8 @@ private:
     QPushButton *translate_ = nullptr, *batchReview_ = nullptr, *batchRecovery_ = nullptr;
     QPushButton *importFile_ = nullptr;
     QPushButton *rulateToc_ = nullptr, *rulateTexts_ = nullptr;
+    QPushButton *exportSource_ = nullptr, *exportTranslation_ = nullptr, *reimport_ = nullptr;
+    QPushButton *readyImport_ = nullptr;
     QTableWidget *sources_ = nullptr, *rulate_ = nullptr, *toc_ = nullptr;
     QTabWidget *tabs_ = nullptr, *workspace_ = nullptr;
     GlossaryPage *glossary_ = nullptr;

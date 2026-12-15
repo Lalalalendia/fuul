@@ -35,6 +35,9 @@ public:
     bool openPublicationLab(qint64 account,qint64 project,qint64 source,const QJsonArray &indexes,QWidget *parent);
     bool configureCollection(const QString &collector, const QString &worker, const QString &origin);
     bool collectionAvailable(const QJsonObject &source) const;
+    bool publicCollectionAvailable(const QJsonObject &source) const;
+    bool startPublicCollection(const QJsonObject &source,qint64 account,qint64 project,
+                               std::function<void(bool,bool)> done);
     bool configureTranslation(const QString &executor,bool live=false);
     bool configureBatch(const QString &executor,bool live=false);
     bool liveBatchPilot() const { return liveBatchPilot_; }

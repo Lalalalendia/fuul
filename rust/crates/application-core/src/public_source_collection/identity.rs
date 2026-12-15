@@ -1,0 +1,118 @@
+//! Only exact source-book routes of supported original layouts are admitted.
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+#[derive(Clone, Debug)]
+pub struct Book {
+    layout: &'static str,
+    host: &'static str,
+    id: String,
+}
+
+fn digits(value: &str) -> bool {
+    !value.is_empty() && value.len() <= 20 && value.bytes().all(|b| b.is_ascii_digit())
+}
+
+impl Book {
+    pub fn parse(domain: &str, url: &str) -> Result<Self> {
+        let (layout, host) = match domain {
+            "69shuba.com" | "www.69shuba.com" => ("69shuba", "https://www.69shuba.com"),
+            "101kanshu.com" | "www.101kanshu.com" => ("101kanshu", "https://101kanshu.com"),
+            "101kks.com" | "www.101kks.com" => ("101kks", "https://101kks.com"),
+            _ => return Err("unsupported public source domain".into()),
+        };
+        let alternate = if layout == "69shuba" {
+            "https://69shuba.com"
+        } else if layout == "101kanshu" {
+            "https://www.101kanshu.com"
+        } else {
+            "https://www.101kks.com"
+        };
+        let path = url
+            .strip_prefix(host)
+            .or_else(|| url.strip_prefix(alternate))
+            .and_then(|path| path.strip_prefix("/book/"))
+            .ok_or("invalid exact source book URL")?;
+        let id = path
+            .strip_suffix("/index.html")
+            .or_else(|| path.strip_suffix(".html"))
+            .or_else(|| path.strip_suffix(".htm"))
+            .or_else(|| path.strip_suffix('/'))
+            .unwrap_or(path);
+        if !digits(id) {
+            return Err("unsupported book path".into());
+        }
+        Ok(Self {
+            layout,
+            host,
+            id: id.into(),
+        })
+    }
+
+    pub fn layout(&self) -> &'static str {
+        self.layout
+    }
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    pub fn toc_url(&self) -> String {
+        if self.layout == "69shuba" {
+            format!("{}/book/{}/", self.host, self.id)
+        } else {
+            format!("{}/ajax_novels/chapterlist/{}.html", self.host, self.id)
+        }
+    }
+
+    pub fn check_chapter(&self, url: &str) -> Result<()> {
+        let prefix = format!("{}/txt/{}/", self.host, self.id);
+        let id = url
+            .strip_prefix(prefix.as_str())
+            .and_then(|file| {
+                file.strip_suffix(".html")
+                    .or_else(|| file.strip_suffix(".htm"))
+            })
+            .filter(|id| digits(id))
+            .ok_or("chapter outside exact selected book")?;
+        if id.is_empty() {
+            return Err("empty chapter identity".into());
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_known_exact_book_and_chapter_paths() {
+        let book = Book::parse("101kks.com", "https://101kks.com/book/123.html").unwrap();
+        assert_eq!(
+            book.toc_url(),
+            "https://101kks.com/ajax_novels/chapterlist/123.html"
+        );
+        assert!(book
+            .check_chapter("https://101kks.com/txt/123/9.html")
+            .is_ok());
+        assert_eq!(
+            Book::parse("101kks.com", "https://101kks.com/book/123/index.html")
+                .unwrap()
+                .id(),
+            "123"
+        );
+        for url in [
+            "https://101kks.com.evil.test/book/123.html",
+            "https://101kks.com/book/123.html?other=1",
+            "http://101kks.com/book/123.html",
+            "https://101kks.com/book/../123.html",
+        ] {
+            assert!(Book::parse("101kks.com", url).is_err());
+        }
+        assert!(book
+            .check_chapter("https://101kks.com/txt/124/9.html")
+            .is_err());
+        assert!(book
+            .check_chapter("https://101kks.com/txt/123/9_2.html")
+            .is_err());
+    }
+}
