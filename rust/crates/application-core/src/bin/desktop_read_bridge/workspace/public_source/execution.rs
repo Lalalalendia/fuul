@@ -103,8 +103,7 @@ pub(super) fn collect(root: &Path, scope: Scope, req: Request) -> Result<()> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
-    let (toc, captured, stopped, failure) =
-        runtime.block_on(capture(book, &before, &req))?;
+    let (toc, captured, stopped, failure) = runtime.block_on(capture(book, &before, &req))?;
     if stopped || captured.is_empty() {
         return terminal(
             scope,
