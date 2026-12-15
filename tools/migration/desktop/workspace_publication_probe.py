@@ -151,6 +151,8 @@ def exercise_publication(program, root, env, target):
     review = invoke("--review",request)
     assert review["ready"]
     bridge = program / ("desktop_read_bridge" + suffix)
+    from workspace_automation_probe import exercise_automation
+    exercise_automation(bridge, root, env, target, owner, project, source)
     single = {**selection, "request": {**selection["request"],
               "chapters": selection["request"]["chapters"][:1]}}
     single_review = invoke("--review", {**request, "selection": single})

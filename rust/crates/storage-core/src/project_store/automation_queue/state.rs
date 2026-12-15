@@ -66,7 +66,8 @@ pub fn read_status(db: &Path, account: i64) -> Result<Value> {
     let tx = store.conn.unchecked_transaction()?;
     let active = match active_queue(&store, account) {
         Ok(Some(state)) => json!({
-            "id":state.id,"review":review_queue(&store,&state.request)?,
+            "id":state.id,
+            "review":review_queue(&store,&state.request).unwrap_or(Value::Null),
             "status":store.automation_status(state.id)?
         }),
         Ok(None) => Value::Null,
