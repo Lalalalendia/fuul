@@ -1,5 +1,5 @@
 //! Shared isolated Boosty profile and verified workspace lease.
-use super::super::paths::{directory, ordinary, private_directory};
+use super::super::super::paths::{directory, ordinary, private_directory};
 use fuul_application_core::boosty_publishing::{BoostyBrowserConfig, BoostyProfile};
 use fuul_storage_core::{
     project_store::{fixture_write::FixtureWriteSession, ProjectStore},

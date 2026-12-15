@@ -1,21 +1,19 @@
 //! Import an explicitly selected, closed legacy data directory into a private
 //! local preview workspace. Never open the source database through SQLite.
-#[path = "workspace/automation.rs"]
-mod automation;
-#[path = "workspace/boosty.rs"]
-mod boosty;
 #[path = "workspace/copy_workspace.rs"]
 mod copy_workspace;
 #[path = "workspace/paths.rs"]
 mod paths;
+#[path = "workspace/publication_queues.rs"]
+mod publication_queues;
+#[path = "workspace/rulate_administration.rs"]
+mod rulate_administration;
 #[path = "workspace/rulate_auth.rs"]
 mod rulate_auth;
 #[path = "workspace/rulate_job.rs"]
 mod rulate_job;
 #[path = "workspace/rulate_session.rs"]
 mod rulate_session;
-#[path = "workspace/rulate_administration.rs"]
-mod rulate_administration;
 
 use paths::check;
 
@@ -29,20 +27,16 @@ pub(super) fn run(mode: &str) -> Result<()> {
             copy_workspace::run(Path::new(source), Path::new(target))?
         }
         ("--check-workspace", [target]) => check(Path::new(target))?,
-        ("--workspace-boosty-accounts", [root]) => {
-            return boosty::accounts(Path::new(root));
-        }
-        ("--workspace-boosty-profile" | "--workspace-boosty-check", [root, account, driver]) => {
-            return boosty::account_job(mode, Path::new(root), account, Path::new(driver));
-        }
-        ("--workspace-boosty-publish", [root, owner, project, driver]) => {
-            return boosty::publish(Path::new(root), owner, project, Path::new(driver));
-        }
-        ("--workspace-auto", [root, account]) => {
-            return automation::local(Path::new(root), account);
-        }
-        ("--workspace-auto-run", [root, account, driver]) => {
-            return automation::execute(Path::new(root), account, Path::new(driver));
+        (
+            "--workspace-boosty-accounts"
+            | "--workspace-boosty-profile"
+            | "--workspace-boosty-check"
+            | "--workspace-boosty-publish"
+            | "--workspace-auto"
+            | "--workspace-auto-run",
+            _,
+        ) => {
+            return publication_queues::run(mode, &args);
         }
         ("--rulate-auth", [root, account, driver]) => {
             return rulate_auth::run(Path::new(root), account, Path::new(driver));

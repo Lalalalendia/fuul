@@ -65,15 +65,7 @@ pub(super) fn run(
     if serde_json::to_value(&options.ads)? != approved["ads"] {
         return Err("auto-mode advertisement approval changed".into());
     }
-    let result = publish_batch(
-        store,
-        plan,
-        options,
-        &mut page,
-        clock,
-        now,
-        progress,
-    )?;
+    let result = publish_batch(store, plan, options, &mut page, clock, now, progress)?;
     let after = review_book(store, account, book)?.summary;
     Ok(Outcome {
         complete: result["status"] == "FINISHED" && after["phase"] == "complete",

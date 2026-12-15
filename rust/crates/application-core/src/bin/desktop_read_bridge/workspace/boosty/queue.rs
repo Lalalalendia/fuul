@@ -1,5 +1,5 @@
 //! Exact reviewed deferred queue. A second admission follows real reference verification.
-use super::super::rulate_job::request;
+use super::super::super::rulate_job::request;
 use super::{
     clock::Clock,
     environment,

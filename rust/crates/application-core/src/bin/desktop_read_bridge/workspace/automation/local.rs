@@ -1,5 +1,5 @@
 //! Durable queue management never launches Chrome or makes provider requests.
-use super::super::rulate_job::request;
+use super::super::super::rulate_job::request;
 use fuul_application_core::desktop_job_wire::emit;
 use fuul_storage_core::{
     project_store::{automation_queue as queue, fixture_write::FixtureWriteSession},
