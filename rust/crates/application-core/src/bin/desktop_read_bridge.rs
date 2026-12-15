@@ -156,6 +156,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         return workspace::run(option);
     }
+    if let Some(option @ ("--workspace-source-review" | "--workspace-source-collect")) =
+        mode.as_deref().and_then(std::ffi::OsStr::to_str)
+    {
+        return workspace::run(option);
+    }
     if mode.as_deref().and_then(std::ffi::OsStr::to_str) == Some("--workspace-chapter-exchange") {
         return write_candidate::chapter_exchange();
     }

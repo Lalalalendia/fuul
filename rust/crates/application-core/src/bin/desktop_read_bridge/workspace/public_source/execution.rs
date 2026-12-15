@@ -1,0 +1,55 @@
+//! Stop on denied/ambiguous reads; never retry or skip to another website.
+use super::{reviewed, Request};
+use fuul_application_core::{
+    desktop_job_wire::acknowledge,
+    public_source_collection::{Book, Reader},
+};
+use fuul_storage_core::Result;
+use serde_json::{json, Value};
+use std::collections::BTreeSet;
+
+pub(super) fn validate(req: &Request) -> Result<()> {
+    let indexes = req.indexes.iter().copied().collect::<BTreeSet<_>>();
+    if req.consent != "COLLECT_APPROVED_PUBLIC_SOURCE"
+        || req.expected.len() != 64
+        || !req.expected.bytes().all(|b| b.is_ascii_hexdigit())
+        || indexes.is_empty()
+        || indexes.len() > 32
+        || indexes.len() != req.indexes.len()
+        || indexes.iter().any(|i| *i <= 0)
+    {
+        return Err("invalid approved public source request".into());
+    }
+    Ok(())
+}
+
+pub(super) async fn capture(
+    book: Book,
+    before: &Value,
+    req: &Request,
+) -> Result<(Vec<Value>, Vec<Value>, bool, String)> {
+    let mut reader = Reader::new(book)?;
+    let toc = reader.toc().await?;
+    let review = reviewed(before, &toc)?;
+    let missing = review["missing"].as_array().ok_or("missing catalog review")?;
+    if review["fingerprint"] != req.expected
+        || req.indexes.iter().any(|i| !missing.contains(&json!(i)))
+    {
+        return Err("public catalog or local chapter indices changed; review again".into());
+    }
+    let mut captured = Vec::new();
+    let mut indexes = req.indexes.clone();
+    indexes.sort_unstable();
+    for index in indexes {
+        let entry = toc.get(index as usize - 1).ok_or("missing approved chapter")?;
+        let page = match reader.chapter(entry).await {
+            Ok(page) => page,
+            Err(error) => return Ok((toc, captured, false, error.to_string())),
+        };
+        captured.push(json!({"index":index,"url":entry["url"],"text":page.text}));
+        if !acknowledge("source_capture", captured.len(), req.indexes.len())? {
+            return Ok((toc, captured, true, String::new()));
+        }
+    }
+    Ok((toc, captured, false, String::new()))
+}

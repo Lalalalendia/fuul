@@ -2,6 +2,8 @@
 //! local preview workspace. Never open the source database through SQLite.
 #[path = "workspace/paths.rs"]
 mod paths;
+#[path = "workspace/public_source.rs"]
+mod public_source;
 #[path = "workspace/rulate_auth.rs"]
 mod rulate_auth;
 #[path = "workspace/rulate_job.rs"]
@@ -234,6 +236,9 @@ pub(super) fn run(mode: &str) -> Result<()> {
     match (mode, args.as_slice()) {
         ("--import-workspace", [source, target]) => import(Path::new(source), Path::new(target))?,
         ("--check-workspace", [target]) => check(Path::new(target))?,
+        ("--workspace-source-review" | "--workspace-source-collect", [root, owner, project, source]) => {
+            return public_source::run(mode, Path::new(root), owner, project, source);
+        }
         ("--rulate-auth", [root, account, driver]) => {
             return rulate_auth::run(Path::new(root), account, Path::new(driver));
         }
