@@ -51,4 +51,3 @@ impl Request {
         Ok(Operation { scope, mode })
     }
 }
-
