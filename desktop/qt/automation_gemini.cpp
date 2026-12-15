@@ -135,7 +135,7 @@ void runQueuedGemini(Window &host,const QJsonObject &request,const QueuePreparat
     }
     if (host.batchRecoveryAvailable(owner,project,source)) {
         QMessageBox::information(&host,"Авторежим","У этой книги есть сохранённый пакет Gemini. "
-            "Используйте существующее восстановление в карточке перед новым заданием; повтор запрещён.");
+            "Вернитесь в авторежим и восстановите или закройте сохранённый пакет; повтор запрещён.");
         return;
     }
     if (QMessageBox::question(&host,"Подготовка перевода",

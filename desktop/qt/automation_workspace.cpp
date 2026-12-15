@@ -79,8 +79,9 @@ QString summary(const QJsonObject &review) {
 
 class Manager final : public QDialog {
 public:
-    Manager(const QString &program,const QStringList &scope,qint64 owner,QWidget *parent)
-        :QDialog(parent),program_(program),scope_(scope),owner_(owner) {
+    Manager(const QString &program,const QStringList &scope,qint64 owner,Window *parent,bool recoveryOnly)
+        :QDialog(parent),program_(program),scope_(scope),owner_(owner),
+          recoveryOnly_(recoveryOnly),providerAvailable_(parent->liveBatchPilot()) {
         setObjectName("native_auto_manager");
         setWindowTitle("Авторежим — сохранённая очередь книг");
         resize(900,690);
@@ -116,12 +117,14 @@ public:
         glossary_->setObjectName("native_auto_prepare_glossary");
         translation_=new QPushButton("Пакетный перевод недостающих глав…");
         translation_->setObjectName("native_auto_prepare_translation");
+        recover_=new QPushButton("Восстановить / закрыть сохранённый пакет Gemini…");
+        recover_->setObjectName("native_auto_recover_batch");
         run_=new QPushButton("Выполнить / возобновить готовую очередь");
         run_->setObjectName("native_auto_run");
         cancel_=new QPushButton("Закрыть сохранённую очередь");
         auto *refresh=new QPushButton("Обновить состояние");
         auto *close=new QPushButton("Закрыть окно");
-        for (auto *button:{preview_,save_,prepare_,glossary_,translation_,run_,cancel_,refresh,close}) layout->addWidget(button);
+        for (auto *button:{preview_,save_,prepare_,glossary_,translation_,recover_,run_,cancel_,refresh,close}) layout->addWidget(button);
         connect(table_,&QTableWidget::itemChanged,this,[this]{invalidate();});
         connect(delay_,&QDoubleSpinBox::valueChanged,this,[this]{invalidate();});
         connect(preview_,&QPushButton::clicked,this,[this]{review();});
@@ -129,6 +132,7 @@ public:
         connect(prepare_,&QPushButton::clicked,this,[this]{prepareSource();});
         connect(glossary_,&QPushButton::clicked,this,[this]{requestGemini("glossary");});
         connect(translation_,&QPushButton::clicked,this,[this]{requestGemini("translation");});
+        connect(recover_,&QPushButton::clicked,this,[this]{requestRecovery();});
         connect(run_,&QPushButton::clicked,this,[this]{run();});
         connect(cancel_,&QPushButton::clicked,this,[this]{cancel();});
         connect(refresh,&QPushButton::clicked,this,[this]{reload();});
@@ -163,7 +167,7 @@ private:
         const auto data=exchange({{"action","status"}});
         if (!data["catalog"].isArray()) {
             text_->setPlainText("Не удалось прочитать очередь. Изменения не допущены.");
-            for (auto *b:{preview_,save_,prepare_,glossary_,translation_,run_,cancel_}) b->setEnabled(false);
+            for (auto *b:{preview_,save_,prepare_,glossary_,translation_,recover_,run_,cancel_}) b->setEnabled(false);
             return;
         }
         const auto active=data["active"].toObject();
@@ -171,6 +175,7 @@ private:
         const bool blocked=active["blocked"].toBool();
         rows_=data["catalog"].toArray();
         review_=active["review"].toObject();
+        recovery_=data["recovery"].toObject();
         const QSignalBlocker guard(table_);
         table_->setRowCount(rows_.size());
         for (int i=0;i<rows_.size();++i) {
@@ -188,22 +193,29 @@ private:
                 table_->setItem(i,j,item);
             }
         }
-        const bool select=id_==0 && !blocked;
+        const bool ordinary=!recoveryOnly_ && recovery_.isEmpty();
+        const bool select=ordinary && id_==0 && !blocked;
         table_->setEnabled(select); delay_->setEnabled(select);
         preview_->setEnabled(select && !rows_.isEmpty());
         save_->setEnabled(false);
         const auto next=firstPendingAutoBook(review_);
-        prepare_->setEnabled(id_>0 && (next["phase"]=="source_scan" || next["phase"]=="source_parse")
+        prepare_->setEnabled(ordinary && id_>0 && (next["phase"]=="source_scan" || next["phase"]=="source_parse")
             && !next["missing_source"].toArray().isEmpty());
-        const bool gemini=id_>0 && next["phase"]=="translation" && !next["missing_translation"].toArray().isEmpty();
+        const bool gemini=ordinary && providerAvailable_ && id_>0 && next["phase"]=="translation"
+            && !next["missing_translation"].toArray().isEmpty();
         glossary_->setEnabled(gemini);
         translation_->setEnabled(gemini);
-        run_->setEnabled(id_>0 && !review_["books"].toArray().isEmpty()
+        recover_->setEnabled(providerAvailable_ && id_>0 && recovery_["status"]=="RECOVERY_REVIEW");
+        run_->setEnabled(ordinary && id_>0 && !review_["books"].toArray().isEmpty()
             && (next.isEmpty() || next["phase"]=="publish"));
-        cancel_->setEnabled(id_>0);
+        cancel_->setEnabled(!recoveryOnly_ && id_>0);
         if (blocked) text_->setPlainText("Есть незавершённый запуск Python или другого аккаунта. Он не будет изменён.");
         else if (id_>0) text_->setPlainText(QString("Очередь #%1.\n%2").arg(id_).arg(summary(review_)));
         else text_->setPlainText("Выберите книги и проверьте диапазоны.");
+        if (recover_->isEnabled())
+            text_->appendPlainText("\nСохранённый пакет Gemini: завершите восстановление или закройте его с сохранением истории.");
+        else if (!recovery_.isEmpty() || recoveryOnly_)
+            text_->appendPlainText("\nHOLD: сохранённое задание не подтверждено для этой очереди. Новые операции заблокированы; проверьте карточку книги.");
     }
     QJsonObject selection() const {
         QJsonArray selected;
@@ -244,15 +256,22 @@ private:
         reload();
     }
     void cancel() {
-        if (id_<=0 || QMessageBox::question(this,"Авторежим",
+        if (!cancel_->isEnabled() || id_<=0 || QMessageBox::question(this,"Авторежим",
             "Закрыть очередь? Уже сохранённые главы и журнал останутся.",
             QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return;
         exchange({{"action","cancel"},{"run",id_},{"consent","CANCEL_NATIVE_AUTO_QUEUE_ONLY"}});
         reload();
     }
+    void requestRecovery() {
+        if (busy_ || job_ || !recover_->isEnabled() || id_<=0) return;
+        geminiRequest_={{"kind","recover"},{"run",id_},{"expected",review_["fingerprint"]},
+                        {"binding",recovery_}};
+        QDialog::accept();
+    }
     void requestGemini(const QString &kind) {
         const auto next=firstPendingAutoBook(review_);
-        if (busy_ || job_ || id_<=0 || next["phase"]!="translation"
+        if (busy_ || job_ || recoveryOnly_ || !recovery_.isEmpty() || !providerAvailable_
+            || id_<=0 || next["phase"]!="translation"
             || next["missing_translation"].toArray().isEmpty()) return;
         geminiRequest_={{"kind",kind},{"run",id_},{"expected",review_["fingerprint"]},
             {"account",owner_},{"project",next["project"]},{"source",next["source"]}};
@@ -269,7 +288,7 @@ private:
         reload();
     }
     void run() {
-        if (id_<=0 || review_["books"].toArray().isEmpty()) return;
+        if (!run_->isEnabled() || id_<=0 || review_["books"].toArray().isEmpty()) return;
         const auto first=review_["books"].toArray().first().toObject();
         if (first["phase"]!="publish" && first["phase"]!="complete") {
             QMessageBox::information(this,"Авторежим","Первый проект не готов. Выполните указанный этап в карточке и обновите очередь.");
@@ -291,13 +310,14 @@ private:
     QStringList scope_;
     qint64 owner_,id_=0;
     QJsonArray rows_;
-    QJsonObject review_,geminiRequest_;
+    QJsonObject review_,geminiRequest_,recovery_;
     QTableWidget *table_=nullptr;
     QDoubleSpinBox *delay_=nullptr;
     QPlainTextEdit *text_=nullptr;
     QPushButton *preview_=nullptr,*save_=nullptr,*prepare_=nullptr,*glossary_=nullptr,*translation_=nullptr,
-        *run_=nullptr,*cancel_=nullptr;
+        *recover_=nullptr,*run_=nullptr,*cancel_=nullptr;
     QPointer<QDialog> job_;
+    const bool recoveryOnly_,providerAvailable_;
     bool busy_=false,uncertain_=false;
 };
 
@@ -326,21 +346,43 @@ void showHistory(QWidget *parent,const QString &program,const QStringList &scope
 }
 }
 
+bool Window::autoBatchRecoveryOnly() const {
+    return autoBatchRecoveryOnly_ && collectionUncertain_ && !collectionActive_
+        && !draining_ && !pinPending_ && !sourceEditDone_ && registryOperation_.isEmpty();
+}
+
+void Window::recoverQueuedBatch(const QStringList &scope,const QJsonObject &request) {
+    if (!fixtureWritable() && !autoBatchRecoveryOnly()) return;
+    const auto fresh=call(this,backend_.program(),scope,{{"action","status"}});
+    const auto active=fresh["active"].toObject();
+    const auto binding=fresh["recovery"].toObject();
+    if (active["id"]!=request["run"] || active["review"].toObject()["fingerprint"]!=request["expected"]
+        || binding!=request["binding"].toObject() || binding["status"]!="RECOVERY_REVIEW") {
+        QMessageBox::warning(this,"Авторежим","Очередь или сохранённый пакет изменились. Восстановление не запущено.");
+        return;
+    }
+    recoverBatch(binding["account"].toInteger(),binding["project"].toInteger(),
+                 binding["source"].toInteger(),this,binding["sha256"].toString());
+    autoBatchRecoveryOnly_=collectionUncertain_;
+}
+
 void Window::openWorkspaceAutomation() {
-    if (!workspaceRegistry_ || !loaded() || !fixtureWritable()) return;
+    if (!workspaceRegistry_ || !loaded() || (!fixtureWritable() && !autoBatchRecoveryOnly())) return;
+    if (!collectionUncertain_) autoBatchRecoveryOnly_=false;
     const auto owners=accounts_->selectionModel()->selectedRows(0);
     if (owners.size()!=1) return;
     const auto owner=owners.front().data(Qt::UserRole).toLongLong();
     if (owner<=0) return;
     const auto root=QFileInfo(backend_.arguments().front()).dir().absolutePath();
     const QStringList scope{root,QString::number(owner)};
-    while (loaded() && fixtureWritable()) {
+    while (loaded() && (fixtureWritable() || autoBatchRecoveryOnly())) {
         const auto selected=accounts_->selectionModel()->selectedRows(0);
         if (selected.size()!=1 || selected.front().data(Qt::UserRole).toLongLong()!=owner) break;
         QJsonObject request;
         {
+            const bool recoveryOnly=autoBatchRecoveryOnly();
             collectionActive_=true;
-            Manager dialog(backend_.program(),scope,owner,this);
+            Manager dialog(backend_.program(),scope,owner,this,recoveryOnly);
             collectionJob_=&dialog;
             dialog.exec();
             collectionJob_.clear();
@@ -348,12 +390,18 @@ void Window::openWorkspaceAutomation() {
             collectionUncertain_=collectionUncertain_ || dialog.uncertain();
             request=dialog.geminiRequest();
         }
-        if (request.isEmpty() || !collectionIdle()) break;
-        runQueuedGemini(*this,request,[&]{
-            return call(this,backend_.program(),scope,{{"action","prepare_translation"},
-                {"run",request["run"]},{"expected",request["expected"]}});
-        });
-        if (!collectionIdle()) break;
+        if (request.isEmpty()) break;
+        if (request["kind"]=="recover") {
+            recoverQueuedBatch(scope,request);
+        } else {
+            if (!collectionIdle()) break;
+            runQueuedGemini(*this,request,[&]{
+                return call(this,backend_.program(),scope,{{"action","prepare_translation"},
+                    {"run",request["run"]},{"expected",request["expected"]}});
+            });
+            autoBatchRecoveryOnly_=request["kind"]=="translation" && collectionUncertain_;
+        }
+        if (!collectionIdle() && !autoBatchRecoveryOnly()) break;
     }
     updateRegistryActions();
 }

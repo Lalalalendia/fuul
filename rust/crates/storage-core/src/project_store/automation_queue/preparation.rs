@@ -83,12 +83,7 @@ fn project_chapters(store: &ProjectStore, book: &Value, source: i64) -> Result<V
 
 /// The current saved queue and its exact fingerprint are rechecked in one read
 /// transaction. The first unfinished book is the only permitted scope.
-pub fn prepare_translation(
-    db: &Path,
-    account: i64,
-    run: i64,
-    expected: &str,
-) -> Result<Value> {
+pub fn prepare_translation(db: &Path, account: i64, run: i64, expected: &str) -> Result<Value> {
     let store = ProjectStore {
         conn: open_read_only(db)?,
     };
@@ -124,7 +119,9 @@ mod tests {
         let review = json!({"books":[{"phase":"complete"},{"phase":"translation","source":3},
             {"phase":"translation","source":4}]});
         assert_eq!(pending(&review).unwrap()["source"], 3);
-        assert!(pending(&json!({"books":[{"phase":"source_parse"},{"phase":"translation"}]})).is_err());
+        assert!(
+            pending(&json!({"books":[{"phase":"source_parse"},{"phase":"translation"}]})).is_err()
+        );
         let mut row = json!({"project_source_id":3,"chapter_index":5,"parse_status":"saved",
             "source_text":"secret body","normalized_source_text":"","edited_source_text":"",
             "edited_at":"","translated_text":"","translated_html":"","translated_text_len":0,"publish_status":"",

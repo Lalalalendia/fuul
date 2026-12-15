@@ -125,6 +125,8 @@ int runWorkspace(const QString &testRoot) {
     window.setWindowTitle("FUUL — локальная копия (предварительная версия)");
     window.show();
     if (test) {
+        if (QFileInfo::exists(QDir(base).filePath("auto-recovery-test")))
+            return runWorkspaceAutomationRecoveryTest(window);
         if (QFileInfo::exists(QDir(base).filePath("batch-test")))
             return runBatchTest(window, QDir(base).filePath("evidence/batch"));
         if (QFileInfo::exists(QDir(base).filePath("publication-workspace-test")))

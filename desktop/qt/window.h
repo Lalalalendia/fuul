@@ -45,7 +45,8 @@ public:
     bool liveBatchPilot() const { return liveBatchPilot_; }
     QJsonObject generateGlossary(qint64 account,qint64 project,qint64 source,const QJsonArray &chapters,QWidget *parent);
     bool batchRecoveryAvailable(qint64 account,qint64 project,qint64 source) const;
-    bool recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *parent);
+    bool recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *parent,
+                      const QString &expectedSha={});
     bool batchMode() const { return !batchExecutor_.isEmpty(); }
     bool batchReviewAvailable(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source) const;
     bool reviewBatchKeys(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source,QWidget *parent);
@@ -108,6 +109,8 @@ private:
     void configureWorkspacePublication();
     void openWorkspaceKeys();
     void openWorkspaceBoosty();
+    bool autoBatchRecoveryOnly() const;
+    void recoverQueuedBatch(const QStringList &scope,const QJsonObject &request);
     void openWorkspaceAutomation();
     void openWorkspaceAutomationLog();
     QJsonObject requestWorkspaceKeys(QJsonObject request);
@@ -155,6 +158,7 @@ private:
     bool liveBatchPilot_ = false;
     QPointer<QDialog> collectionJob_;
     bool collectionActive_ = false, collectionUncertain_ = false;
+    bool autoBatchRecoveryOnly_ = false;
     std::function<void(bool)> sourceEditDone_;
     QJsonObject sourceEditRequest_;
 };

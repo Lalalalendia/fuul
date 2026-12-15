@@ -1,5 +1,6 @@
 """Native queue admission, durable pause and exact receipt review; no live requests."""
 from contextlib import closing
+import hashlib
 import json
 import sqlite3
 import subprocess
@@ -50,6 +51,47 @@ def exercise_automation(bridge, root, env, target, owner, project, source):
     run=local(approval)["run"]
     assert run>0 and local({"action":"status"})["active"]["id"]==run
     local(approval,False)
+    assert local({"action":"status"})["recovery"] is None
+    retained=target/".fuul-translation-live-batch.json"
+    assert not retained.exists()
+    fixture={"consent":"SEND_SELECTED_BATCH_TO_GEMINI_ONCE","account":owner,
+        "project":project,"source":source,"workers":1,"model_id":"fixture-only",
+        "selected_keys":["a"*64],"request":{},"proxy":{},"custom_prompt":"private-fixture-prompt",
+        "chapters":[{"chapter_index":1,"source_hash":"b"*64,"xhtml_sha256":"c"*64,
+                     "glossary_sha256":"d"*64}]}
+    history_before=local({"action":"history","run":run})
+    def retain(value):
+        payload=json.dumps(value).encode()
+        retained.write_bytes(payload)
+        return hashlib.sha256(payload).hexdigest()
+    marker=root/"auto-recovery-test"
+    try:
+        digest=retain(fixture)
+        status=local({"action":"status"})
+        assert status["recovery"]=={"status":"RECOVERY_REVIEW","account":owner,"project":project,
+            "source":source,"sha256":digest,"chapters":[1]}
+        assert "private-fixture-prompt" not in json.dumps(status)
+        retain({**fixture,"account":owner+100000})
+        assert local({"action":"status"})["recovery"]["status"]=="BLOCKED"
+        retain({**fixture,"chapters":[{"chapter_index":3}]})
+        assert local({"action":"status"})["recovery"]["status"]=="BLOCKED"
+        retain({**fixture,"chapters":[{"chapter_index":1},{"chapter_index":1}]})
+        assert local({"action":"status"})["recovery"]["status"]=="BLOCKED"
+        digest=retain(fixture)
+        marker.touch()
+        gui=bridge.with_name("fuul"+bridge.suffix)
+        result=subprocess.run([str(gui),"--workspace-reference-test",str(root)],env=env,
+                              capture_output=True,timeout=180)
+        assert result.returncode==0,(result.returncode,result.stdout,result.stderr)
+        assert hashlib.sha256(retained.read_bytes()).hexdigest()==digest
+        assert not (target/(".fuul-batch-"+digest)).exists()
+        assert local({"action":"history","run":run})==history_before
+    finally:
+        if marker.exists():
+            marker.unlink()
+        if retained.exists():
+            retained.unlink()
+    assert local({"action":"status"})["recovery"] is None
     events=execute(run,review["fingerprint"],"cancel")
     assert events[0]=={"event":"auto_admit","done":0,"total":1}
     assert events[-1]["status"]=="CANCELLED" and events[-1]["published"]==0

@@ -82,8 +82,13 @@ pub fn read_status(db: &Path, account: i64) -> Result<Value> {
     } else {
         Vec::new()
     };
+    let recovery = if active["id"].as_i64().is_some() {
+        super::recovery::inspect(db, &active["review"])
+    } else {
+        Value::Null
+    };
     tx.commit()?;
-    Ok(json!({"active":active,"catalog":rows,"remote_requests":0}))
+    Ok(json!({"active":active,"catalog":rows,"recovery":recovery,"remote_requests":0}))
 }
 
 pub fn preview(db: &Path, request: &QueueRequest) -> Result<Value> {

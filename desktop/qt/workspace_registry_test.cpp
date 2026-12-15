@@ -12,6 +12,8 @@
 #include <QLineEdit>
 #include <QSpinBox>
 #include <QTest>
+#include <QApplication>
+#include <QMessageBox>
 #include <cstdio>
 #include <functional>
 
@@ -287,4 +289,50 @@ int runWorkspaceGlossaryTest(Window &window,const QString &root,bool reopen,bool
     } else result=generation?exerciseGlossaryGeneration(*card):exerciseGlossaryExchange(*card,root,reopen);
     card->reject();
     return result;
+}
+
+int runWorkspaceAutomationRecoveryTest(Window &window) {
+    if (!openAccounts(window)) return 191;
+    auto *accounts=window.findChild<QTableView*>("accounts_table");
+    auto *projects=window.findChild<QTableView*>("projects_table");
+    if (!accounts || !projects || !selectNewAccount(window,accounts,projects,1)) return 192;
+    auto *launch=window.findChild<QPushButton*>("auto_mode_button");
+    if (!launch || !waitFor([&]{return launch->isEnabled() && window.liveBatchPilot();})) return 193;
+    int stage=0;
+    bool passed=false;
+    QTimer monitor;
+    monitor.setInterval(50);
+    QObject::connect(&monitor,&QTimer::timeout,&window,[&]{
+        auto *modal=qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        if (!modal) return;
+        if (stage==0 && modal->objectName()=="native_auto_manager") {
+            auto *recover=modal->findChild<QPushButton*>("native_auto_recover_batch");
+            auto *translate=modal->findChild<QPushButton*>("native_auto_prepare_translation");
+            auto *publish=modal->findChild<QPushButton*>("native_auto_run");
+            if (!recover || !translate || !publish || !recover->isEnabled()
+                || translate->isEnabled() || publish->isEnabled()) {
+                modal->reject(); return;
+            }
+            stage=1;
+            recover->click();
+        } else if (stage==1 && modal->objectName()=="batch_recovery_menu") {
+            auto *menu=qobject_cast<QMessageBox*>(modal);
+            auto *retire=modal->findChild<QPushButton*>("batch_recover_retire");
+            auto *import=modal->findChild<QPushButton*>("batch_recover_completed");
+            if (!menu || !retire || !retire->isEnabled() || !import || import->isEnabled()) {
+                modal->reject(); stage=-1; return;
+            }
+            stage=2;
+            // Do not execute any retirement, recovery or external request.
+            menu->button(QMessageBox::Cancel)->click();
+        } else if ((stage==2 || stage==-1) && modal->objectName()=="native_auto_manager") {
+            passed=stage==2;
+            monitor.stop();
+            modal->reject();
+        }
+    });
+    monitor.start();
+    launch->click();
+    monitor.stop();
+    return passed && window.collectionIdle()?0:194;
 }

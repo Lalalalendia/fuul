@@ -1,6 +1,7 @@
 //! Native reviewed auto-mode queue, stored in the existing automation tables.
 mod model;
 mod preparation;
+mod recovery;
 mod review;
 mod state;
 
