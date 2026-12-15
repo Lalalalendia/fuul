@@ -1,6 +1,7 @@
 //! Ordinary auto-mode queue and history. Actual site work uses the existing Rulate executor.
 #include "window.h"
 #include "automation_job.h"
+#include "automation_gemini.h"
 #include "automation_source.h"
 #include "rulate_driver_choice.h"
 #include <QApplication>
@@ -86,7 +87,8 @@ public:
         auto *layout=new QVBoxLayout(this);
         auto *note=new QLabel("Выберите до 8 книг одного аккаунта, по 1–32 главы. "
             "План и журнал сохраняются. Поддерживаемые открытые оригиналы собираются по утверждённому диапазону очереди. "
-            "Глоссарий и перевод пока выполняются в карточке; выкладка требует отдельного подтверждения.");
+            "Глоссарий и пакетный перевод выполняются по диапазону очереди с отдельным подтверждением Gemini; "
+            "выкладка требует отдельного подтверждения.");
         note->setWordWrap(true);
         layout->addWidget(note);
         table_=new QTableWidget(0,10);
@@ -110,17 +112,23 @@ public:
         save_->setObjectName("native_auto_save");
         prepare_=new QPushButton("Собрать недостающие оригиналы из очереди");
         prepare_->setObjectName("native_auto_prepare_source");
+        glossary_=new QPushButton("Глоссарий первой незавершённой книги…");
+        glossary_->setObjectName("native_auto_prepare_glossary");
+        translation_=new QPushButton("Пакетный перевод недостающих глав…");
+        translation_->setObjectName("native_auto_prepare_translation");
         run_=new QPushButton("Выполнить / возобновить готовую очередь");
         run_->setObjectName("native_auto_run");
         cancel_=new QPushButton("Закрыть сохранённую очередь");
         auto *refresh=new QPushButton("Обновить состояние");
         auto *close=new QPushButton("Закрыть окно");
-        for (auto *button:{preview_,save_,prepare_,run_,cancel_,refresh,close}) layout->addWidget(button);
+        for (auto *button:{preview_,save_,prepare_,glossary_,translation_,run_,cancel_,refresh,close}) layout->addWidget(button);
         connect(table_,&QTableWidget::itemChanged,this,[this]{invalidate();});
         connect(delay_,&QDoubleSpinBox::valueChanged,this,[this]{invalidate();});
         connect(preview_,&QPushButton::clicked,this,[this]{review();});
         connect(save_,&QPushButton::clicked,this,[this]{save();});
         connect(prepare_,&QPushButton::clicked,this,[this]{prepareSource();});
+        connect(glossary_,&QPushButton::clicked,this,[this]{requestGemini("glossary");});
+        connect(translation_,&QPushButton::clicked,this,[this]{requestGemini("translation");});
         connect(run_,&QPushButton::clicked,this,[this]{run();});
         connect(cancel_,&QPushButton::clicked,this,[this]{cancel();});
         connect(refresh,&QPushButton::clicked,this,[this]{reload();});
@@ -128,6 +136,7 @@ public:
         reload();
     }
     bool uncertain() const { return uncertain_; }
+    QJsonObject geminiRequest() const { return geminiRequest_; }
     void reject() override {
         if (job_) job_->reject();
         else if (!busy_) QDialog::reject();
@@ -154,7 +163,7 @@ private:
         const auto data=exchange({{"action","status"}});
         if (!data["catalog"].isArray()) {
             text_->setPlainText("Не удалось прочитать очередь. Изменения не допущены.");
-            for (auto *b:{preview_,save_,prepare_,run_,cancel_}) b->setEnabled(false);
+            for (auto *b:{preview_,save_,prepare_,glossary_,translation_,run_,cancel_}) b->setEnabled(false);
             return;
         }
         const auto active=data["active"].toObject();
@@ -186,6 +195,9 @@ private:
         const auto next=firstPendingAutoBook(review_);
         prepare_->setEnabled(id_>0 && (next["phase"]=="source_scan" || next["phase"]=="source_parse")
             && !next["missing_source"].toArray().isEmpty());
+        const bool gemini=id_>0 && next["phase"]=="translation" && !next["missing_translation"].toArray().isEmpty();
+        glossary_->setEnabled(gemini);
+        translation_->setEnabled(gemini);
         run_->setEnabled(id_>0 && !review_["books"].toArray().isEmpty()
             && (next.isEmpty() || next["phase"]=="publish"));
         cancel_->setEnabled(id_>0);
@@ -238,6 +250,16 @@ private:
         exchange({{"action","cancel"},{"run",id_},{"consent","CANCEL_NATIVE_AUTO_QUEUE_ONLY"}});
         reload();
     }
+    void requestGemini(const QString &kind) {
+        const auto next=firstPendingAutoBook(review_);
+        if (busy_ || job_ || id_<=0 || next["phase"]!="translation"
+            || next["missing_translation"].toArray().isEmpty()) return;
+        geminiRequest_={{"kind",kind},{"run",id_},{"expected",review_["fingerprint"]},
+            {"account",owner_},{"project",next["project"]},{"source",next["source"]}};
+        // Release the queue manager before invoking the existing provider UI.
+        // Its own worker/consent/close guards remain the sole authority.
+        QDialog::accept();
+    }
     void prepareSource() {
         if (!prepare_->isEnabled() || busy_ || job_) return;
         busy_=true;
@@ -269,11 +291,12 @@ private:
     QStringList scope_;
     qint64 owner_,id_=0;
     QJsonArray rows_;
-    QJsonObject review_;
+    QJsonObject review_,geminiRequest_;
     QTableWidget *table_=nullptr;
     QDoubleSpinBox *delay_=nullptr;
     QPlainTextEdit *text_=nullptr;
-    QPushButton *preview_=nullptr,*save_=nullptr,*prepare_=nullptr,*run_=nullptr,*cancel_=nullptr;
+    QPushButton *preview_=nullptr,*save_=nullptr,*prepare_=nullptr,*glossary_=nullptr,*translation_=nullptr,
+        *run_=nullptr,*cancel_=nullptr;
     QPointer<QDialog> job_;
     bool busy_=false,uncertain_=false;
 };
@@ -310,13 +333,28 @@ void Window::openWorkspaceAutomation() {
     const auto owner=owners.front().data(Qt::UserRole).toLongLong();
     if (owner<=0) return;
     const auto root=QFileInfo(backend_.arguments().front()).dir().absolutePath();
-    collectionActive_=true;
-    Manager dialog(backend_.program(),{root,QString::number(owner)},owner,this);
-    collectionJob_=&dialog;
-    dialog.exec();
-    collectionJob_.clear();
-    collectionActive_=false;
-    collectionUncertain_=dialog.uncertain();
+    const QStringList scope{root,QString::number(owner)};
+    while (loaded() && fixtureWritable()) {
+        const auto selected=accounts_->selectionModel()->selectedRows(0);
+        if (selected.size()!=1 || selected.front().data(Qt::UserRole).toLongLong()!=owner) break;
+        QJsonObject request;
+        {
+            collectionActive_=true;
+            Manager dialog(backend_.program(),scope,owner,this);
+            collectionJob_=&dialog;
+            dialog.exec();
+            collectionJob_.clear();
+            collectionActive_=false;
+            collectionUncertain_=collectionUncertain_ || dialog.uncertain();
+            request=dialog.geminiRequest();
+        }
+        if (request.isEmpty() || !collectionIdle()) break;
+        runQueuedGemini(*this,request,[&]{
+            return call(this,backend_.program(),scope,{{"action","prepare_translation"},
+                {"run",request["run"]},{"expected",request["expected"]}});
+        });
+        if (!collectionIdle()) break;
+    }
     updateRegistryActions();
 }
 

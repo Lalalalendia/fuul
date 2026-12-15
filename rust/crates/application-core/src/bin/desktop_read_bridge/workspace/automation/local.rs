@@ -28,6 +28,10 @@ enum Request {
     History {
         run: Option<i64>,
     },
+    PrepareTranslation {
+        run: i64,
+        expected: String,
+    },
 }
 
 fn writer(root: &Path) -> Result<FixtureWriteSession> {
@@ -87,6 +91,9 @@ pub(super) fn run(root: &Path, owner: i64) -> Result<()> {
     match request::<Request>()? {
         Request::Status => emit(&queue::read_status(&db, owner)?),
         Request::History { run } => emit(&queue::history(&db, owner, run)?),
+        Request::PrepareTranslation { run, expected } => {
+            emit(&queue::prepare_translation(&db, owner, run, &expected)?)
+        }
         Request::Preview { selection } => {
             scope(&selection, owner)?;
             emit(&queue::preview(&db, &selection)?)

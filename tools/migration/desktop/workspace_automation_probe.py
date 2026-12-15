@@ -58,6 +58,36 @@ def exercise_automation(bridge, root, env, target, owner, project, source):
         conn.execute("UPDATE source_chapters SET translation_status='stale' WHERE project_source_id=? AND chapter_index=1",(source,))
     changed=local({"action":"status"})["active"]["review"]
     assert changed["books"][0]["phase"]=="translation" and changed["books"][0]["missing_translation"]==[1]
+    preparation={"action":"prepare_translation","run":run,"expected":changed["fingerprint"]}
+    history_before=local({"action":"history","run":run})
+    projected=local(preparation)
+    assert projected["status"]=="PREPARATION_REVIEW" and projected["remote_requests"]==0
+    assert (projected["account"],projected["project"],projected["source"])==(owner,project,source)
+    assert projected["chapters"]["translation_chapters"]==[] and projected["chapters"]["blocked"]==[1]
+    assert [row["chapter_index"] for row in projected["chapters"]["glossary_chapters"]]==[1]
+    assert all("source_text" not in row and "translated_text" not in row
+               for row in projected["chapters"]["glossary_chapters"])
+    assert "rows" in projected["glossary"]
+    local({**preparation,"expected":review["fingerprint"]},False)
+    local({**preparation,"run":run+1000},False)
+    local(preparation,False,owner+100000)
+    assert local({"action":"history","run":run})==history_before
+    # Fresh untranslated rows are projected, but no provider request/reservation occurs.
+    with closing(sqlite3.connect(db)) as conn, conn:
+        old=conn.execute("SELECT translated_text,translated_html,translated_text_len,translation_status "
+                         "FROM source_chapters WHERE project_source_id=? AND chapter_index=1",(source,)).fetchone()
+        conn.execute("UPDATE source_chapters SET translated_text='',translated_html='',translated_text_len=0,"
+                     "translation_status='' WHERE project_source_id=? AND chapter_index=1",(source,))
+    try:
+        fresh_review=local({"action":"status"})["active"]["review"]
+        fresh=local({**preparation,"expected":fresh_review["fingerprint"]})
+        assert [row["chapter_index"] for row in fresh["chapters"]["translation_chapters"]]==[1]
+        assert fresh["chapters"]["blocked"]==[] and fresh["remote_requests"]==0
+    finally:
+        with closing(sqlite3.connect(db)) as conn, conn:
+            conn.execute("UPDATE source_chapters SET translated_text=?,translated_html=?,translated_text_len=?,"
+                         "translation_status=? WHERE project_source_id=? AND chapter_index=1",(*old,source))
+    assert local({"action":"status"})["active"]["review"]==changed
     execute(run,review["fingerprint"],"continue",False)
     events=execute(run,changed["fingerprint"],"continue")
     assert events[-1]["status"]=="PAUSED" and events[-1]["stage"]=="translation"
