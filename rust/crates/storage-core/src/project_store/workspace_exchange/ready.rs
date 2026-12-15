@@ -78,7 +78,9 @@ fn classify(
     old: &Value,
     replace: bool,
 ) -> Result<&'static str> {
-    let index = row["chapter_index"].as_i64().ok_or("missing chapter index")?;
+    let index = row["chapter_index"]
+        .as_i64()
+        .ok_or("missing chapter index")?;
     if protected(store, scope, index, old)? {
         return Ok("protected");
     }
@@ -113,7 +115,9 @@ fn prepare(store: &ProjectStore, scope: Scope, path: &Path, replace: bool) -> Re
         if !seen.insert(index) {
             return Err("duplicate chapter numbers; review source file".into());
         }
-        let text = row["translated_text"].as_str().ok_or("missing translation")?;
+        let text = row["translated_text"]
+            .as_str()
+            .ok_or("missing translation")?;
         let size = text.len();
         let chars = text.chars().count();
         total = total.checked_add(size).ok_or("translation size overflow")?;
@@ -122,7 +126,9 @@ fn prepare(store: &ProjectStore, scope: Scope, path: &Path, replace: bool) -> Re
         }
         let old = store.get_chapter(scope.source, index)?;
         let action = classify(store, scope, &mut row, &old, replace)?;
-        chapters.push(json!({"index":index,"title":row["chapter_title"],"chars":chars,"action":action}));
+        chapters.push(
+            json!({"index":index,"title":row["chapter_title"],"chars":chars,"action":action}),
+        );
         evidence.push(json!([old, row, action]));
         if matches!(action, "import" | "replace") {
             payload.push(row);

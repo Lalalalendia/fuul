@@ -14,6 +14,33 @@ fn text(value: &OsStr) -> Result<&str> {
         .ok_or_else(|| "invalid exchange argument".into())
 }
 
+fn ready(
+    root: &Path,
+    scope: Scope,
+    path: &Path,
+    now: &str,
+    expected: &str,
+    action: &str,
+    consent: &str,
+) -> Result<serde_json::Value> {
+    Ok(match (action, consent) {
+        ("ready-preview", approval @ ("READ_READY_SKIP" | "READ_READY_REPLACE")) => {
+            workspace_exchange::ready::preview(root, scope, path, approval == "READ_READY_REPLACE")?
+        }
+        ("ready-import", approval @ ("IMPORT_READY_SKIP" | "IMPORT_READY_REPLACE")) => {
+            let root = workspace_exchange::check_workspace(root)?;
+            let mut writer = FixtureWriteSession::open(&root, now)?;
+            writer.import_ready_workspace(
+                scope,
+                path,
+                expected,
+                approval == "IMPORT_READY_REPLACE",
+            )?
+        }
+        _ => return Err("explicit ready import consent required".into()),
+    })
+}
+
 pub(crate) fn run() -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(2).collect();
     let [root, account, project, source, action, path, now, expected, consent] = args.as_slice()
@@ -31,18 +58,8 @@ pub(crate) fn run() -> Result<()> {
     chrono::NaiveDateTime::parse_from_str(now, "%Y-%m-%dT%H:%M:%S")?;
     let result = match (text(action)?, text(consent)?) {
         ("preview", "READ_EXCHANGE") => workspace_exchange::preview(root, scope, path, now)?,
-        ("ready-preview", approval @ ("READ_READY_SKIP" | "READ_READY_REPLACE")) => {
-            workspace_exchange::ready::preview(root, scope, path, approval == "READ_READY_REPLACE")?
-        }
-        ("ready-import", approval @ ("IMPORT_READY_SKIP" | "IMPORT_READY_REPLACE")) => {
-            let root = workspace_exchange::check_workspace(root)?;
-            let mut writer = FixtureWriteSession::open(&root, now)?;
-            writer.import_ready_workspace(
-                scope,
-                path,
-                text(expected)?,
-                approval == "IMPORT_READY_REPLACE",
-            )?
+        (action @ ("ready-preview" | "ready-import"), consent) => {
+            ready(root, scope, path, now, text(expected)?, action, consent)?
         }
         (kind @ ("source" | "translation"), "EXPORT_EXCHANGE") => {
             workspace_exchange::export(root, scope, path, kind, now)?
