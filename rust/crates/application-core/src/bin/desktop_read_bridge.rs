@@ -151,7 +151,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mode = std::env::args_os().nth(1);
     if let Some(
         option @ ("--import-workspace" | "--check-workspace" | "--rulate-auth" | "--rulate-publish"
-        | "--rulate-sync-toc"),
+        | "--rulate-sync-toc" | "--rulate-ad-settings" | "--rulate-ads-review" | "--rulate-ads"),
     ) = mode.as_deref().and_then(std::ffi::OsStr::to_str)
     {
         return workspace::run(option);

@@ -1,12 +1,15 @@
 //! Patch account pool settings atomically, retaining unrelated remote metadata.
 mod patch;
+mod review;
+pub use review::preview_ad_settings;
 use super::pool;
 use crate::{project_store::base::ProjectStore, Result};
 use rusqlite::{params, Connection, TransactionBehavior};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
-#[derive(Default)]
+#[derive(Default, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct AdSettingsPatch {
     pub mode: Option<String>,
     pub minimum: Option<i64>,
