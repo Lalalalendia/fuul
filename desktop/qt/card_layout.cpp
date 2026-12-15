@@ -207,7 +207,12 @@ QWidget *ProjectCard::buildRulate() {
     unlink_->setObjectName("card_unlink_chapters");
     root->addLayout(actions);
     auto *file = new QHBoxLayout;
-    pending(file, "♻ Перевыкладка из файла");
+    reuploadFile_=pending(file,"♻ Перевыкладка из файла");
+    reuploadFile_->setObjectName("card_rulate_reupload_file");
+    reuploadLinked_=pending(file,"♻ Перевыложить связанные переводы");
+    reuploadLinked_->setObjectName("card_rulate_reupload_linked");
+    connect(reuploadFile_,&QPushButton::clicked,this,[this]{reuploadSelected(true);});
+    connect(reuploadLinked_,&QPushButton::clicked,this,[this]{reuploadSelected(false);});
     file->addStretch();
     root->addLayout(file);
     numbering_ = new QLabel("Нумерация Rulate: —");
