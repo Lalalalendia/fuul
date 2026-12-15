@@ -228,7 +228,46 @@ def exercise_publication(program, root, env, target):
     invoke("--workspace-export",approval,False)
     assert snapshot(db) == changed and not target_path.exists()
     assert not list(root.glob(".fuul-export-*.partial"))
+    # Read-only existing-ID replacement review and explicit cancellation, no real site.
+    with closing(sqlite3.connect(db)) as conn, conn:
+        for index in (1,2):
+            remote=8700000000+index
+            conn.execute("INSERT INTO rulate_chapters(project_id,toc_order,rulate_chapter_id,chapter_number,"
+                "chapter_title,chapter_url,is_paid,is_delayed,chapter_html,text_len,sync_status) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (project,index,remote,index,f"Глава {index}",f"https://tl.rulate.ru/book/900005/{remote}",
+                 1,index-1,f"<p>Old text {index}</p>",20,"synced"))
+    file=root/"replacement.txt"
+    file.write_text("Глава 101\nНовая первая глава.\n\nГлава 102\nНовая вторая глава.\n",encoding="utf-8")
+    replace={"ids":[8700000002,8700000001],"file":str(file),"delay_seconds":0.5}
+    def replacement(mode,payload,ok=True,owner_id=owner):
+        args=[str(bridge),mode,str(target),str(owner_id),str(project)]
+        if mode=="--rulate-reupload":
+            args.append(str(root/"nonexistent-driver"))
+        result=subprocess.run(args,env=env,input=(json.dumps(payload)+"\ncancel\n").encode(),
+                              capture_output=True,timeout=120)
+        assert (result.returncode==0)==ok,(mode,result.stderr)
+        return [json.loads(line) for line in result.stdout.splitlines()] if ok else []
+    before_replace=snapshot(db)
+    preview=replacement("--rulate-reupload-review",replace)[0]
+    assert preview["ready"] and [row["id"] for row in preview["items"]]==[8700000001,8700000002]
+    assert [row["new_title"] for row in preview["items"]]==["Глава 101","Глава 102"]
+    approval={"selection":replace,"expected":preview["fingerprint"],"consent":"REUPLOAD_EXISTING_RULATE"}
+    events=replacement("--rulate-reupload",approval)
+    assert events[0]=={"event":"reupload","done":0,"total":2}
+    assert events[-1]["status"]=="CANCELLED" and events[-1]["worker_closed"]
+    replacement("--rulate-reupload",{**approval,"consent":"wrong"},False)
+    replacement("--rulate-reupload",{**approval,"expected":"0"*64},False)
+    replacement("--rulate-reupload-review",{**replace,"ids":[8700000001]},False)
+    replacement("--rulate-reupload-review",{**replace,"ids":[8700000001,8700000001]},False)
+    replacement("--rulate-reupload-review",replace,False,owner+100000)
+    assert snapshot(db)==before_replace
+    file.write_text("Глава 101\nИзменённый файл.\n\nГлава 102\nНовая вторая глава.\n",encoding="utf-8")
+    replacement("--rulate-reupload",approval,False)
+    assert snapshot(db)==before_replace
+    assert not list((target/"db_backups").glob("reupload-*.json"))
+    assert not (root/"fuul-native-rulate-profiles").exists()
+    print("PASS existing-ID replacement review, file order, stale/foreign/duplicate rejection and pre-browser cancellation")
     from workspace_ad_probe import exercise_ads
-    exercise_ads(bridge, root, env, target, owner, project)
+    exercise_ads(bridge, root, env, target, owner, project, chapter_index=3)
     print("PASS ordinary Rulate/Boosty manual packages: exact text, access/schedule, no overwrite or remote claims")
     print("PASS ordinary Boosty new parts: cancelled preview, exact whole-chapter packing, schedule, append-only queue and duplicate refusal")

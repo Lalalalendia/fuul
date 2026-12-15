@@ -58,6 +58,7 @@ private:
     QJsonArray selectedBatchRows() const;
     void previewPublication();
     void syncRulate(bool texts);
+    void reuploadSelected(bool file);
     void maintainAds();
     void submitControl(QJsonObject request, qint64 source);
     qint64 selectedSource() const;
@@ -83,6 +84,7 @@ private:
     QPushButton *translate_ = nullptr, *batchReview_ = nullptr, *batchRecovery_ = nullptr;
     QPushButton *importFile_ = nullptr;
     QPushButton *rulateToc_ = nullptr, *rulateTexts_ = nullptr;
+    QPushButton *reuploadFile_ = nullptr, *reuploadLinked_ = nullptr;
     QPushButton *rulateAds_ = nullptr;
     QTableWidget *sources_ = nullptr, *rulate_ = nullptr, *toc_ = nullptr;
     QTabWidget *tabs_ = nullptr, *workspace_ = nullptr;

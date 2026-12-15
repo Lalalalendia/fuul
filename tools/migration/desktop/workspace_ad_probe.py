@@ -5,7 +5,7 @@ import sqlite3
 import subprocess
 
 
-def exercise_ads(bridge, root, env, target, owner, project):
+def exercise_ads(bridge, root, env, target, owner, project, chapter_index=1):
     db=target/"projects.sqlite3"
     with closing(sqlite3.connect(db)) as conn, conn:
         foreign=conn.execute("SELECT id,account_id FROM projects WHERE rulate_book_id=900002").fetchone()
@@ -16,7 +16,7 @@ def exercise_ads(bridge, root, env, target, owner, project):
         remote=8800000001
         conn.execute("INSERT INTO rulate_chapters(project_id,toc_order,rulate_chapter_id,chapter_number,"
             "chapter_title,chapter_url,is_paid,is_delayed) VALUES(?,?,?,?,?,?,?,?)",
-            (project,1,remote,1,"Глава 1",f"https://tl.rulate.ru/book/900005/{remote}",0,0))
+            (project,chapter_index,remote,chapter_index,f"Глава {chapter_index}",f"https://tl.rulate.ru/book/900005/{remote}",0,0))
     def call(mode,payload,ok=True,account=owner):
         args=[str(bridge),mode,str(target),str(account)]
         if mode!="--rulate-ad-settings":

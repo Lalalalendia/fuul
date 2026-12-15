@@ -33,6 +33,7 @@ public:
     bool openWorkspacePublication(qint64 account,qint64 project,qint64 source,const QJsonArray &indexes,QWidget *parent);
     bool syncWorkspaceRulate(qint64 account,qint64 project,bool texts,QWidget *parent);
     bool maintainWorkspaceAds(qint64 account,qint64 project,const QJsonArray &ids,QWidget *parent);
+    bool reuploadWorkspaceRulate(qint64 account,qint64 project,const QJsonArray &ids,bool file,QWidget *parent);
     bool openPublicationLab(qint64 account,qint64 project,qint64 source,const QJsonArray &indexes,QWidget *parent);
     bool configureCollection(const QString &collector, const QString &worker, const QString &origin);
     bool collectionAvailable(const QJsonObject &source) const;
