@@ -1,5 +1,7 @@
 //! Account-scoped read-only remote TOC synchronization.
 #include "rulate_sync_dialog.h"
+#include "window.h"
+#include <QDir>
 #include "rulate_driver_choice.h"
 #include <QCloseEvent>
 #include <QDateTime>
@@ -21,10 +23,10 @@ namespace {
 class SyncDialog final : public QDialog {
 public:
     SyncDialog(const QString &program,const QStringList &args,qint64 project,QWidget *parent,
-               const QJsonObject &recovery={})
-        : QDialog(parent),project_(project),recovery_(recovery) {
+               const QJsonObject &recovery={},bool texts=false)
+        : QDialog(parent),project_(project),recovery_(recovery),texts_(texts) {
         setObjectName("rulate_toc_sync_dialog");
-        setWindowTitle(recovery_.isEmpty()?"Оглавление Rulate":"Восстановление ID главы Rulate");
+        setWindowTitle(texts_?"Сбор текстов Rulate":recovery_.isEmpty()?"Оглавление Rulate":"Восстановление ID главы Rulate");
         auto *layout=new QVBoxLayout(this);
         status_=new QLabel("Проверка аккаунта и полного оглавления…");
         status_->setWordWrap(true);
@@ -34,7 +36,8 @@ public:
         layout->addWidget(stop_);
         connect(stop_,&QPushButton::clicked,this,&SyncDialog::reject);
         connect(&process_,&QProcess::started,this,[this]{
-            QJsonObject request{{"consent",recovery_.isEmpty()?"SYNC_RULATE_TOC_ONLY":"RECOVER_RULATE_ID_ONLY"},
+            QJsonObject request{{"consent",texts_?"SYNC_RULATE_TEXT_ONLY":
+                recovery_.isEmpty()?"SYNC_RULATE_TOC_ONLY":"RECOVER_RULATE_ID_ONLY"},
                 {"now",QDateTime::currentDateTime().toString("yyyy-MM-dd'T'HH:mm:ss")}};
             if (!recovery_.isEmpty()) request["recovery"]=recovery_;
             const auto payload=QJsonDocument(request).toJson(QJsonDocument::Compact)+'\n';
@@ -99,6 +102,16 @@ private:
                 && result["published"]==QJsonValue(false) && result["remote_writes"].toInteger(-1)==0;
             status_->setText(recovered?"ID восстановлен. Текст не отправлялся. Проверьте план и отдельно подтвердите продолжение.":
                 "Восстановление не подтверждено. Проверьте локальный журнал, синхронизацию, ID и текст главы.");
+        } else if (texts_) {
+            const auto outcome=result["status"].toString();
+            const auto done=result["done"].toInteger(-1);
+            const auto attempted=result["attempted"].toInteger(-1);
+            const bool read=ok && result["mode"]=="text" && result["project_id"].toInteger()==project_
+                && done>=0 && attempted>=done && (outcome=="FINISHED" || outcome=="STOPPED" || outcome=="REVIEW_REQUIRED");
+            status_->setText(read?QString("Сохранено новых текстов: %1 из %2. %3")
+                .arg(done).arg(attempted).arg(outcome=="FINISHED"?"Сбор завершён.":
+                    outcome=="STOPPED"?"Остановлено.":"Требуется проверка."):
+                "Сбор не подтверждён. Уже сохранённые тексты остаются в локальной базе.");
         } else {
             const bool synced=ok && count>=0 && result["removed"].isArray()
                 && result["removed"].toArray().isEmpty() && result["released"].toInteger(-1)==0;
@@ -115,6 +128,7 @@ private:
     QJsonObject terminal_,recovery_;
     QLabel *status_=nullptr;
     QPushButton *stop_=nullptr;
+    bool texts_=false;
     bool closed_=false,failed_=false,stopped_=false,admitted_=false;
 };
 }
@@ -163,5 +177,28 @@ bool runRulateReceiptRecovery(const QString &program,const QStringList &scope,qi
     const QJsonObject recovery{{"source",source},{"index",index},{"remote",id},{"paid",paid},{"delayed",delayed}};
     SyncDialog dialog(program,args,project,parent,recovery);
     dialog.exec();
+    return true;
+}
+
+bool Window::syncWorkspaceRulate(qint64 account,qint64 project,bool texts,QWidget *parent) {
+    if (!workspacePublicationMode() || !fixtureWritable() || !loaded() || fixtureMode_
+        || account<=0 || project<=0) return false;
+    const auto owners=accounts_->selectionModel()->selectedRows(0);
+    if (owners.size()!=1 || owners.front().data(Qt::UserRole).toLongLong()!=account) return false;
+    const QDir root=QFileInfo(backend_.arguments().front()).dir();
+    if (QMessageBox::question(parent,"Rulate",texts?
+        "Обновить оглавление и собрать только отсутствующие тексты с сайта через выбранный аккаунт?":
+        "Обновить оглавление выбранной книги? Главы на сайте не изменяются.",
+        QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return false;
+    const auto driver=chooseRulateDriver(root.absolutePath(),parent);
+    if (driver.isEmpty()) return false;
+    const QStringList args{"--rulate-sync-toc",root.absolutePath(),QString::number(account),
+        QString::number(project),driver};
+    collectionActive_=true;
+    SyncDialog dialog(backend_.program(),args,project,parent,{},texts);
+    collectionJob_=&dialog;
+    dialog.exec();
+    collectionJob_.clear();
+    collectionActive_=false;
     return true;
 }

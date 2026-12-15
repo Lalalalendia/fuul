@@ -188,7 +188,7 @@ def main():
         assert result.returncode==0,(result.returncode,result.stdout[-8000:],result.stderr[-8000:])
         evidence=(output/"result.txt").read_text(encoding="utf-8")
         assert "PASS native recorded Rulate and Boosty publication" in evidence
-        assert "PASS shared Rulate queue: two durable receipts and four TOC observations" in evidence
+        assert "PASS shared Rulate queue: mixed access, spread pacing, two durable receipts and six TOC observations" in evidence
         assert "PASS managed owner, manual lifecycle between jobs, drained close" in evidence
         reopened=subprocess.run([str(bridge),str(db),"--managed-disposable-profile"],
             input="",text=True,capture_output=True,timeout=60)
@@ -206,10 +206,10 @@ def main():
                 assert old[field]==new[field],field
         with closing(sqlite3.connect(db)) as conn:
             for index in (1,3):
-                assert conn.execute("SELECT rulate_chapter_id,chapter_number,chapter_html,is_paid FROM rulate_chapters "
+                assert conn.execute("SELECT rulate_chapter_id,chapter_number,chapter_html,is_paid,is_delayed FROM rulate_chapters "
                     "WHERE project_id=? AND rulate_chapter_id=?",
                     (project,8000000000+index)).fetchall()==[
-                        (8000000000+index,index,f"<p>Fixture body {index}</p>",1)]
+                        (8000000000+index,index,f"<p>Fixture body {index}</p>",int(index==1),int(index==3))]
             assert conn.execute("SELECT rulate_chapter_count FROM projects WHERE id=?",
                                 (project,)).fetchone()==(2,)
             assert conn.execute("SELECT source_chapter_index,rulate_chapter_id FROM source_rulate_links "

@@ -62,13 +62,18 @@ void ProjectCard::updateControls() {
         "Рабочий перевод пока не допущен"));
     const bool publicationLab=window && window->publicationLabMode();
     const bool publicationWorkspace=window && window->workspacePublicationMode();
+    const bool rulateRead=writable && publicationWorkspace && account_>0 && project_>0;
+    rulateToc_->setEnabled(rulateRead);
+    rulateTexts_->setEnabled(rulateRead);
+    rulateToc_->setToolTip("Сверить оглавление, без удаления и изменения глав на сайте");
+    rulateTexts_->setToolTip("Собрать только отсутствующие тексты; остановка в окне сбора");
     preview_->setEnabled(loaded_ && sourceLoaded_ && !failed_ && !controlPending_
         && selectedSource()>0 && account_>0
         && ((publicationLab||publicationWorkspace)?window->collectionIdle():(selected>0 && selected<=256)));
     preview_->setText(publicationLab?"Rulate / Boosty — испытание":
         (publicationWorkspace?"Rulate / Boosty — подготовка":"Проверить план выкладки"));
     preview_->setToolTip(publicationLab?"Только изолированное испытание на имитируемых ответах":
-        (publicationWorkspace?"Проверить план, опубликовать одну главу Rulate или экспортировать тексты":
+        (publicationWorkspace?"Проверить план, опубликовать выбранные главы Rulate или экспортировать тексты":
          "Только локальный план для явно выбранных глав; без отправки на Rulate"));
     collect_->setEnabled(canCollect);
     collect_->setToolTip(canCollect?"Изолированное испытание сборщика":"Рабочий сбор пока не допущен");
@@ -190,4 +195,16 @@ void ProjectCard::previewPublication() {
     auto *dialog=new PublicationDialog(backend_,database_,account_,project_,selectedSource(),selected,this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->open();
+}
+
+void ProjectCard::syncRulate(bool texts) {
+    auto *window=dynamic_cast<Window*>(parentWidget());
+    if (!window || !(texts?rulateTexts_:rulateToc_)->isEnabled()) return;
+    const auto source=selectedSource();
+    if (!window->syncWorkspaceRulate(account_,project_,texts,this)) return;
+    refreshSource_=source;
+    loaded_=false;
+    sourceLoaded_=false;
+    updateControls();
+    request();
 }

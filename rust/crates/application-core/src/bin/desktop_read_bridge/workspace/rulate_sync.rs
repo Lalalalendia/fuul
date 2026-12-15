@@ -1,14 +1,19 @@
 //! Read-only remote Rulate jobs sharing one owner and browser lifetime.
 #[path = "rulate_sync/operation.rs"]
 mod operation;
+#[path = "rulate_sync/selection.rs"]
+mod selection;
 
 use super::{
     rulate_job::{local_time, request},
     rulate_session::Session,
 };
-use fuul_application_core::desktop_job_wire::{acknowledge, emit};
+use fuul_application_core::{
+    desktop_job_wire::{acknowledge, emit},
+    rulate_publishing::RulateBrowser,
+};
 use fuul_storage_core::Result;
-use operation::Request;
+use selection::Request;
 use serde_json::json;
 use std::{ffi::OsStr, path::Path};
 
@@ -23,7 +28,9 @@ pub(super) fn run(root: &Path, owner: &OsStr, project: &OsStr, driver: &Path) ->
         return emit(&json!({"event":"sync_finished","status":"CANCELLED","project":project}));
     }
     let result = session.with_browser(driver, |browser, clock, stop| {
-        operation.execute(store, browser, clock, stop, now)
+        let mut page =
+            RulateBrowser::new(browser.page()?, operation.scope.book, session.site_id, stop)?;
+        operation.execute(store, &mut page, clock, now)
     })?;
     emit(&json!({"event":"sync_finished","status":"SETTLED","project":project,"result":result}))
 }
