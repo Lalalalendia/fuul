@@ -1,9 +1,7 @@
 //! Reference-backed authorization and subscription synchronization.
 use super::super::rulate_job::request;
 use super::{accounts, clock::Clock, environment, evidence::Evidence};
-use fuul_application_core::{
-    boosty_publishing::sync_boosty_levels, desktop_job_wire::acknowledge,
-};
+use fuul_application_core::{boosty_publishing::sync_boosty_levels, desktop_job_wire::acknowledge};
 use fuul_storage_core::Result;
 use serde::Deserialize;
 use serde_json::{json, Value};
