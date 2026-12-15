@@ -1,6 +1,7 @@
 //! Stateful, network-free Rulate page for disposable publication acceptance.
 use fuul_application_core::rulate_publishing::{
-    batch::publish_batch, Command, PublishClock, PublishPolicy, RulatePage,
+    batch::{publish_batch, BatchOptions},
+    Command, PublishClock, PublishPolicy, RulatePage,
 };
 use fuul_storage_core::{
     project_store::{publication_review::RulateReviewRequest, ProjectStore},
@@ -225,10 +226,14 @@ pub(super) fn run(
         delay_seconds: request.delay_seconds,
         spread_seconds: request.spread_seconds,
     };
+    let options = BatchOptions {
+        timing: policy,
+        ads: store.review_publication_ads(request.account, request.project, request.ads)?,
+    };
     let mut result = publish_batch(
         store,
         plan,
-        policy,
+        options,
         &mut page,
         &mut clock,
         now,

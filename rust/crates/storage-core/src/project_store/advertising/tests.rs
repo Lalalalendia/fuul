@@ -96,3 +96,42 @@ fn settings_patch_rolls_back_if_a_book_is_outside_the_account() {
     assert!(store.save_ad_settings(1, &p).is_err());
     assert_eq!(store.account_ad_pool(1).unwrap(), before);
 }
+
+#[test]
+fn post_publish_ad_journal_preserves_previous_mapping_and_uncertain_intent() {
+    use super::AdOptions;
+    let mut store = fixture();
+    let options = AdOptions {
+        free: true,
+        paid: false,
+    };
+    let approved = store.review_publication_ads(1, 1, options).unwrap();
+    assert_eq!(approved.candidates, 2);
+    assert!(options.enabled(false));
+    assert!(!options.enabled(true));
+    assert!(store.mark_publication_ad_pending(2, 1, 45).is_err());
+    store.mark_publication_ad_pending(1, 1, 45).unwrap();
+    let task = store.plan_chapter_ad(1, 1, 45).unwrap();
+    store.begin_ad_write(&task).unwrap();
+    store.record_verified_ad(&task, "create").unwrap();
+    let again = store.plan_chapter_ad(1, 1, 45).unwrap();
+    store.begin_ad_write(&again).unwrap();
+    store.mark_publication_ad_pending(1, 1, 45).unwrap();
+    assert!(store.begin_ad_write(&again).is_err());
+    assert_eq!(store.ad_counts(2).unwrap()["usage_count"], 1);
+    let status: String = store
+        .conn
+        .query_row("SELECT last_error FROM chapter_ads", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(status, "AD_WRITE_UNCERTAIN");
+    store
+        .save_ad_settings(
+            1,
+            &AdSettingsPatch {
+                projects: vec![json!({"id":2,"ads_excluded":true})],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_ne!(store.review_publication_ads(1, 1, options).unwrap(), approved);
+}
