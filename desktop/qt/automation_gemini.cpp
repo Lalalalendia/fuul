@@ -56,8 +56,9 @@ public:
     void reject() override { if (!working_ && page_->canClose()) QDialog::reject(); }
 protected:
     void closeEvent(QCloseEvent *event) override {
-        if (working_ || !page_->canClose()) event->ignore();
-        else QDialog::closeEvent(event);
+        if (working_ || !page_->canClose()) { event->ignore(); return; }
+        QDialog::reject();
+        event->accept();
     }
 private:
     QJsonObject checked() const {

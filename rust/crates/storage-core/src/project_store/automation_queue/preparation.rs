@@ -55,6 +55,7 @@ fn chapter_metadata(row: &Value, source: i64, index: i64) -> Result<Value> {
 fn eligible(row: &Value) -> bool {
     row["translated_text_len"].as_i64() == Some(0)
         && row["translated_text"].as_str().is_some_and(str::is_empty)
+        && row["translated_html"].as_str().is_some_and(str::is_empty)
         && row["publish_status"].as_str().is_some_and(str::is_empty)
         && row["translation_status"] != "translating"
 }
@@ -126,13 +127,16 @@ mod tests {
         assert!(pending(&json!({"books":[{"phase":"source_parse"},{"phase":"translation"}]})).is_err());
         let mut row = json!({"project_source_id":3,"chapter_index":5,"parse_status":"saved",
             "source_text":"secret body","normalized_source_text":"","edited_source_text":"",
-            "edited_at":"","translated_text":"","translated_text_len":0,"publish_status":"",
+            "edited_at":"","translated_text":"","translated_html":"","translated_text_len":0,"publish_status":"",
             "translation_status":"","chapter_title":"Chapter"});
         let metadata = chapter_metadata(&row, 3, 5).unwrap();
         assert_eq!(metadata["working_text_len"], 11);
         assert!(!metadata.to_string().contains("secret body"));
         assert!(chapter_metadata(&row, 4, 5).is_err());
         assert!(eligible(&row));
+        row["translated_html"] = json!("<p>existing translation</p>");
+        assert!(!eligible(&row));
+        row["translated_html"] = json!("");
         row["translated_text"] = json!("existing translation");
         row["translation_status"] = json!("stale");
         assert!(!eligible(&row));
