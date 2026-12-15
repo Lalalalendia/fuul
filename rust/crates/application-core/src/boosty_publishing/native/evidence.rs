@@ -51,7 +51,11 @@ impl BoostyDomEvidence<'_> {
             }
             let value = page.script(
                 dom::POST,
-                vec![json!(self.post_root), json!(self.post_title), json!(self.post_schedule)],
+                vec![
+                    json!(self.post_root),
+                    json!(self.post_title),
+                    json!(self.post_schedule),
+                ],
             )?;
             if let Some(observed) = decode::receipt(&value, &url, creator)? {
                 if observed.title != reference.title

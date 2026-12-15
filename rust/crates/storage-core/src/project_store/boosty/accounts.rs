@@ -3,9 +3,9 @@ use crate::{
     project_store::base::{changed, one, query, ProjectStore},
     Result,
 };
+use fuul_source_core::chapter_context::sha;
 use rusqlite::{params, TransactionBehavior};
 use serde_json::{json, Value};
-use fuul_source_core::chapter_context::sha;
 use std::{collections::HashSet, path::Path};
 
 fn valid_slug(slug: &str) -> bool {
@@ -33,9 +33,9 @@ pub fn workspace_accounts(db: &Path, root: &Path) -> Result<Value> {
         let id = row["id"].as_i64().ok_or("invalid account ID")?;
         let slug = row["creator_slug"].as_str().ok_or("missing creator")?;
         let native = valid_slug(slug)
-            && row["profile_dir"].as_str().is_some_and(|path| {
-                Path::new(path) == root.join(format!("boosty_{slug}"))
-            });
+            && row["profile_dir"]
+                .as_str()
+                .is_some_and(|path| Path::new(path) == root.join(format!("boosty_{slug}")));
         let levels = store.boosty_levels(id, true)?;
         if levels.len() > 256 {
             return Err("too many Boosty subscription levels".into());
@@ -61,19 +61,31 @@ impl ProjectStore {
         if id <= 0 || !valid_slug(creator) || !Path::new(profile).is_absolute() {
             return Err("invalid Boosty profile replacement".into());
         }
-        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let old = one(&tx,"SELECT * FROM boosty_accounts WHERE id=?", [id])?;
-        if old["creator_slug"] != creator || revision(&old) != expected
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let old = one(&tx, "SELECT * FROM boosty_accounts WHERE id=?", [id])?;
+        if old["creator_slug"] != creator
+            || revision(&old) != expected
             || old["profile_dir"] == profile
-            || !one(&tx, "SELECT id FROM boosty_accounts WHERE id<>?1 AND profile_dir=?2 COLLATE NOCASE",
-                params![id,profile])?.is_null()
+            || !one(
+                &tx,
+                "SELECT id FROM boosty_accounts WHERE id<>?1 AND profile_dir=?2 COLLATE NOCASE",
+                params![id, profile],
+            )?
+            .is_null()
         {
             return Err("Boosty account changed or target profile already bound".into());
         }
         initialize()?;
-        changed(tx.execute("UPDATE boosty_accounts SET profile_dir=?1,auth_status='new',
-            updated_at=CURRENT_TIMESTAMP WHERE id=?2", params![profile,id])?,
-            "Boosty profile replacement lost")?;
+        changed(
+            tx.execute(
+                "UPDATE boosty_accounts SET profile_dir=?1,auth_status='new',
+            updated_at=CURRENT_TIMESTAMP WHERE id=?2",
+                params![profile, id],
+            )?,
+            "Boosty profile replacement lost",
+        )?;
         tx.commit()?;
         Ok(())
     }

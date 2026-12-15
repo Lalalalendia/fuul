@@ -84,12 +84,20 @@ fn existing_workspace_profile_replacement_requires_exact_revision_and_preserves_
     store.boosty_auth_status(id, "authorized").unwrap();
     let before = store.boosty_account(id).unwrap();
     let expected = super::revision(&before);
-    assert!(store.rebind_boosty_profile(id, "owner", "stale", native.to_str().unwrap(),
-        || panic!("stale revision must not create profile")).is_err());
-    assert!(store.rebind_boosty_profile(id, "owner", &expected, native.to_str().unwrap(),
-        || Err("profile unavailable".into())).is_err());
+    assert!(store
+        .rebind_boosty_profile(id, "owner", "stale", native.to_str().unwrap(), || panic!(
+            "stale revision must not create profile"
+        ))
+        .is_err());
+    assert!(store
+        .rebind_boosty_profile(id, "owner", &expected, native.to_str().unwrap(), || Err(
+            "profile unavailable".into()
+        ))
+        .is_err());
     assert_eq!(store.boosty_account(id).unwrap(), before);
-    store.rebind_boosty_profile(id, "owner", &expected, native.to_str().unwrap(), || Ok(())).unwrap();
+    store
+        .rebind_boosty_profile(id, "owner", &expected, native.to_str().unwrap(), || Ok(()))
+        .unwrap();
     let after = store.boosty_account(id).unwrap();
     assert_eq!(after["id"], id);
     assert_eq!(after["creator_slug"], "owner");
