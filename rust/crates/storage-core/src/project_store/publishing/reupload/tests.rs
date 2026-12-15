@@ -159,3 +159,19 @@ fn backup_is_non_overwriting_and_missing_old_body_requires_explicit_approval() {
     let record: Value = serde_json::from_slice(&fs::read(&second.0).unwrap()).unwrap();
     assert_eq!(record["chapters"][0]["old_body_available"], false);
 }
+
+#[test]
+fn replacement_intent_survives_interruption_and_blocks_a_fresh_plan() {
+    let mut store = fixture();
+    let plan = file(&store);
+    let item = &plan.items()[0];
+    store.begin_reupload(&plan, item).unwrap();
+    assert!(store.begin_reupload(&plan, item).is_err());
+    assert!(store
+        .plan_reupload(2, 1, &[ReuploadSelection::Linked { remote_id: 45 }])
+        .is_err());
+    assert_eq!(store.published_toc(2).unwrap()[0]["chapter_html"], "<p>Old body</p>");
+    store.check_reupload(&plan, item).unwrap();
+    store.record_verified_reupload(&plan, item).unwrap();
+    assert_eq!(store.published_toc(2).unwrap()[0]["last_error"], "");
+}

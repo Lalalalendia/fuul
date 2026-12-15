@@ -2,6 +2,8 @@
 mod backup;
 mod commit;
 mod projection;
+mod review;
+pub use review::{preview_reupload, ReuploadRequest};
 
 use super::plan::PublicationTarget;
 use crate::{
@@ -50,6 +52,12 @@ impl ReuploadItem {
     }
     pub fn html(&self) -> &str {
         &self.html
+    }
+    pub fn old_html(&self) -> &str {
+        self.remote["chapter_html"].as_str().unwrap_or("")
+    }
+    pub fn old_title(&self) -> &str {
+        self.remote["chapter_title"].as_str().unwrap_or("")
     }
     pub fn old_body_available(&self) -> bool {
         !clean(self.remote["chapter_html"].as_str().unwrap_or("")).is_empty()
@@ -117,6 +125,15 @@ fn prepare(
         return Err("missing or cross-book reupload target".into());
     }
     let parts = projection::parts(conn, scope.project, id)?;
+    if parts.iter().any(|row| {
+        row["publish_status"] == "publishing"
+            || row["translation_status"] == "translating"
+            || row["publish_error"]
+                .as_str()
+                .is_some_and(|s| s.starts_with(super::plan::CREATE_UNCERTAIN))
+    }) {
+        return Err("resolve interrupted source operation before reupload".into());
+    }
     let (title, html) = match &selection {
         ReuploadSelection::Linked { .. } => projection::linked(&parts)?,
         ReuploadSelection::File { title, html, .. } => {
@@ -139,7 +156,10 @@ fn current(conn: &Connection, plan: &ReuploadPlan, item: &ReuploadItem) -> Resul
     if target(conn, plan.target.project, plan.target.account)? != plan.target {
         return Err("reupload account/book changed".into());
     }
-    let fresh = prepare(conn, &plan.target, item.selection.clone())?;
+    let mut fresh = prepare(conn, &plan.target, item.selection.clone())?;
+    if fresh.remote["last_error"] == review::intent(item) {
+        fresh.remote["last_error"] = item.remote["last_error"].clone();
+    }
     if fresh.remote != item.remote
         || fresh.parts != item.parts
         || fresh.title != item.title
@@ -167,7 +187,14 @@ impl ProjectStore {
             if !seen.insert(row.id()) {
                 return Err("duplicate reupload target".into());
             }
-            items.push(prepare(&self.conn, &target, row.clone())?);
+            let item = prepare(&self.conn, &target, row.clone())?;
+            if item.remote["last_error"]
+                .as_str()
+                .is_some_and(|s| s.starts_with("RULATE_REUPLOAD_UNCERTAIN"))
+            {
+                return Err("existing replacement requires reconciliation".into());
+            }
+            items.push(item);
         }
         Ok(ReuploadPlan { target, items })
     }

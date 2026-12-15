@@ -11,7 +11,7 @@ pub use plan::{
     PENDING,
 };
 
-pub use reupload::{ReuploadItem, ReuploadPlan, ReuploadSelection};
+pub use reupload::{preview_reupload, ReuploadItem, ReuploadPlan, ReuploadRequest, ReuploadSelection};
 
 #[cfg(test)]
 mod tests;

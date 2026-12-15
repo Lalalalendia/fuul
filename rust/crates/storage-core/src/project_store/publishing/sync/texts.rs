@@ -39,7 +39,8 @@ impl ProjectStore {
         let rows = query(
             &self.conn,
             "SELECT * FROM rulate_chapters WHERE project_id=?
-            AND NOT(sync_status='synced' AND text_len>0) ORDER BY toc_order,id",
+            AND NOT(sync_status='synced' AND text_len>0)
+            AND last_error NOT LIKE 'RULATE_REUPLOAD_UNCERTAIN%' ORDER BY toc_order,id",
             [scope.project],
         )?;
         Ok(rows.into_iter().map(|row| TextTarget { row }).collect())
@@ -87,7 +88,11 @@ impl ProjectStore {
                 "SELECT * FROM rulate_chapters WHERE project_id=? AND rulate_chapter_id=?",
                 params![scope.project, id],
             )?;
-            if row != target.row {
+            if row != target.row
+                || row["last_error"]
+                    .as_str()
+                    .is_some_and(|s| s.starts_with("RULATE_REUPLOAD_UNCERTAIN"))
+            {
                 return Err("stale chapter observation".into());
             }
             match result {
