@@ -15,7 +15,7 @@ impl FixtureWriteSession {
         expected: &str,
         replace: bool,
     ) -> Result<Value> {
-        workspace_exchange::check_workspace(&self.root)?;
+        workspace_exchange::check_workspace_with_writer(&self.root, &self._lease)?;
         if !self.writes_available() {
             return Err("workspace recovery required before ready import".into());
         }
@@ -30,7 +30,7 @@ impl FixtureWriteSession {
         expected: &str,
         allow_other: bool,
     ) -> Result<Value> {
-        workspace_exchange::check_workspace(&self.root)?;
+        workspace_exchange::check_workspace_with_writer(&self.root, &self._lease)?;
         if !self.writes_available() {
             return Err("workspace recovery required before exchange".into());
         }

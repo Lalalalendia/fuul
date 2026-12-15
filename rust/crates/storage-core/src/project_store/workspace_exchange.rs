@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 pub use files::check_workspace;
+pub(super) use files::check_workspace_with_writer;
 
 #[derive(Clone, Copy, Serialize)]
 pub struct Scope {
