@@ -1,6 +1,7 @@
 #pragma once
 #include <QDialog>
 #include <QJsonObject>
+#include <QList>
 #include <QProcess>
 
 class QLabel;
@@ -32,6 +33,9 @@ private:
     void complete(int code,QProcess::ExitStatus exit);
     void renderTerminal();
     bool translationReceipt(bool receipt);
+    void publicEvent(const QJsonObject &message);
+    bool publicReceipt(bool receipt);
+    void renderPublicTerminal();
     QProcess process_;
     QByteArray buffer_, errors_;
     int exitCode_ = -1;
@@ -43,6 +47,9 @@ private:
     int total_, last_ = -1;
     const qint64 translationChapter_;
     const bool liveTranslation_;
+    const bool publicSource_;
+    const qint64 sourceId_;
+    QList<qint64> sourceIndexes_;
     bool stopRequested_ = false, stopSent_ = false, commitAdmitted_ = false;
     bool faulted_ = false, finished_ = false, confirmed_ = false, cancelled_ = false;
 };

@@ -1,6 +1,7 @@
 //! Ordinary auto-mode queue and history. Actual site work uses the existing Rulate executor.
 #include "window.h"
 #include "automation_job.h"
+#include "automation_source.h"
 #include "rulate_driver_choice.h"
 #include <QApplication>
 #include <QCloseEvent>
@@ -84,8 +85,8 @@ public:
         resize(900,690);
         auto *layout=new QVBoxLayout(this);
         auto *note=new QLabel("Выберите до 8 книг одного аккаунта, по 1–32 главы. "
-            "План и журнал сохраняются. Пока автоматизирована выкладка готовых переводов: "
-            "если не хватает оригиналов или переводов, выполните этот этап в карточке и затем возобновите очередь.");
+            "План и журнал сохраняются. Поддерживаемые открытые оригиналы собираются по утверждённому диапазону очереди. "
+            "Глоссарий и перевод пока выполняются в карточке; выкладка требует отдельного подтверждения.");
         note->setWordWrap(true);
         layout->addWidget(note);
         table_=new QTableWidget(0,10);
@@ -107,16 +108,19 @@ public:
         preview_->setObjectName("native_auto_preview");
         save_=new QPushButton("Сохранить очередь без запросов к сайтам");
         save_->setObjectName("native_auto_save");
+        prepare_=new QPushButton("Собрать недостающие оригиналы из очереди");
+        prepare_->setObjectName("native_auto_prepare_source");
         run_=new QPushButton("Выполнить / возобновить готовую очередь");
         run_->setObjectName("native_auto_run");
         cancel_=new QPushButton("Закрыть сохранённую очередь");
         auto *refresh=new QPushButton("Обновить состояние");
         auto *close=new QPushButton("Закрыть окно");
-        for (auto *button:{preview_,save_,run_,cancel_,refresh,close}) layout->addWidget(button);
+        for (auto *button:{preview_,save_,prepare_,run_,cancel_,refresh,close}) layout->addWidget(button);
         connect(table_,&QTableWidget::itemChanged,this,[this]{invalidate();});
         connect(delay_,&QDoubleSpinBox::valueChanged,this,[this]{invalidate();});
         connect(preview_,&QPushButton::clicked,this,[this]{review();});
         connect(save_,&QPushButton::clicked,this,[this]{save();});
+        connect(prepare_,&QPushButton::clicked,this,[this]{prepareSource();});
         connect(run_,&QPushButton::clicked,this,[this]{run();});
         connect(cancel_,&QPushButton::clicked,this,[this]{cancel();});
         connect(refresh,&QPushButton::clicked,this,[this]{reload();});
@@ -150,7 +154,7 @@ private:
         const auto data=exchange({{"action","status"}});
         if (!data["catalog"].isArray()) {
             text_->setPlainText("Не удалось прочитать очередь. Изменения не допущены.");
-            for (auto *b:{preview_,save_,run_,cancel_}) b->setEnabled(false);
+            for (auto *b:{preview_,save_,prepare_,run_,cancel_}) b->setEnabled(false);
             return;
         }
         const auto active=data["active"].toObject();
@@ -179,7 +183,11 @@ private:
         table_->setEnabled(select); delay_->setEnabled(select);
         preview_->setEnabled(select && !rows_.isEmpty());
         save_->setEnabled(false);
-        run_->setEnabled(id_>0 && !review_["books"].toArray().isEmpty());
+        const auto next=firstPendingAutoBook(review_);
+        prepare_->setEnabled(id_>0 && (next["phase"]=="source_scan" || next["phase"]=="source_parse")
+            && !next["missing_source"].toArray().isEmpty());
+        run_->setEnabled(id_>0 && !review_["books"].toArray().isEmpty()
+            && (next.isEmpty() || next["phase"]=="publish"));
         cancel_->setEnabled(id_>0);
         if (blocked) text_->setPlainText("Есть незавершённый запуск Python или другого аккаунта. Он не будет изменён.");
         else if (id_>0) text_->setPlainText(QString("Очередь #%1.\n%2").arg(id_).arg(summary(review_)));
@@ -230,6 +238,14 @@ private:
         exchange({{"action","cancel"},{"run",id_},{"consent","CANCEL_NATIVE_AUTO_QUEUE_ONLY"}});
         reload();
     }
+    void prepareSource() {
+        if (!prepare_->isEnabled() || busy_ || job_) return;
+        busy_=true;
+        runQueuedSource(program_,scope_,id_,review_,this,job_,uncertain_);
+        busy_=false;
+        if (uncertain_) { QDialog::accept(); return; }
+        reload();
+    }
     void run() {
         if (id_<=0 || review_["books"].toArray().isEmpty()) return;
         const auto first=review_["books"].toArray().first().toObject();
@@ -257,7 +273,7 @@ private:
     QTableWidget *table_=nullptr;
     QDoubleSpinBox *delay_=nullptr;
     QPlainTextEdit *text_=nullptr;
-    QPushButton *preview_=nullptr,*save_=nullptr,*run_=nullptr,*cancel_=nullptr;
+    QPushButton *preview_=nullptr,*save_=nullptr,*prepare_=nullptr,*run_=nullptr,*cancel_=nullptr;
     QPointer<QDialog> job_;
     bool busy_=false,uncertain_=false;
 };

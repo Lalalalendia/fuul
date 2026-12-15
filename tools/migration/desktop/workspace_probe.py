@@ -213,13 +213,105 @@ def exercise_source_import(program, root, env, target, registered):
     current = projects(target / "projects.sqlite3")
     assert [row for row in current if row["rulate_book_id"] != 900005] == [
         row for row in registered if row["rulate_book_id"] != 900005]
+    # Prove the same source archive via the actual bridge before exercising Qt.
+    # A failure here reports the OS/backend error instead of hiding it in a GUI exit code.
+    bridge = program / ("desktop_read_bridge" + SUFFIX)
+    with closing(sqlite3.connect(target / "projects.sqlite3")) as conn:
+        account = conn.execute("SELECT account_id FROM projects WHERE id=?", (project,)).fetchone()[0]
+    direct = root / "fixture-source-direct.zip"
+    command = [bridge, "--workspace-chapter-exchange", target, account, project,
+               sources[0][0], "source", direct, "2027-01-01T00:00:00", "-", "EXPORT_EXCHANGE"]
+    result = run(command, env)
+    assert json.loads(result.stdout)["status"] == "EXPORTED" and direct.is_file()
+    direct_bytes = direct.read_bytes()
+    run(command, env, ok=False)
+    assert direct.read_bytes() == direct_bytes
+    with zipfile.ZipFile(direct) as archive:
+        assert archive.testzip() is None
+        assert archive.read("original/000001.txt").decode().strip() == "原文一。 First original."
+        assert archive.read("chapters/000002.txt").decode().strip() == "原文二。 Second original."
+        assert not any(info.flag_bits & 1 for info in archive.infolist())
     (root / "source-reopen").touch()
     run([gui, "--workspace-reference-test", root], env, timeout=180)
     assert projects(target / "projects.sqlite3") == current
     assert {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in originals} == originals
+    with zipfile.ZipFile(root / "fixture-source-export.zip") as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        assert manifest["kind"] == "source" and manifest["chapter_count"] == 2
+        assert archive.read("original/000001.txt").decode().strip() == "原文一。 First original."
+        assert archive.read("chapters/000002.txt").decode().strip() == "原文二。 Second original."
+        assert not any(info.flag_bits & 1 for info in archive.infolist())
+    exercise_chapter_exchange(program, root, env, target, project, sources[1][0])
     print("PASS TXT/EPUB preview, confirmed local import, catalog and chapter readback, restart")
 
 
+
+
+def exercise_chapter_exchange(program, root, env, target, project, source):
+    bridge = program / ("desktop_read_bridge" + SUFFIX)
+    database = target / "projects.sqlite3"
+    with closing(sqlite3.connect(database)) as conn, conn:
+        account = conn.execute("SELECT account_id FROM projects WHERE id=?", (project,)).fetchone()[0]
+        conn.execute("UPDATE source_chapters SET translated_text='Fixture translation',"
+                     "translated_html='<p>Fixture translation</p>',translated_text_len=19,"
+                     "translation_status='edited' WHERE project_source_id=? AND chapter_index=1", (source,))
+        original = conn.execute("SELECT source_text FROM source_chapters WHERE project_source_id=? "
+                                "AND chapter_index=1", (source,)).fetchone()[0]
+    def invoke(action, path, consent, expected="", ok=True, owner=account, sid=source):
+        result = run([bridge, "--workspace-chapter-exchange", target, owner, project, sid,
+                      action, path, "2027-01-01T00:00:00", expected, consent], env, ok=ok, timeout=180)
+        return json.loads(result.stdout) if ok else None
+    archive = root / "translation-exchange.zip"
+    assert invoke("translation", archive, "EXPORT_EXCHANGE")["status"] == "EXPORTED"
+    archive_bytes = archive.read_bytes()
+    invoke("translation", archive, "EXPORT_EXCHANGE", ok=False)
+    assert archive.read_bytes() == archive_bytes
+    invoke("source", target / "refused.zip", "EXPORT_EXCHANGE", ok=False)
+    invoke("source", root / "foreign.zip", "EXPORT_EXCHANGE", ok=False, owner=account+100000)
+    assert not (target / "refused.zip").exists() and not (root / "foreign.zip").exists()
+    docx = root / "translation-exchange.docx"
+    assert invoke("translation", docx, "EXPORT_EXCHANGE")["status"] == "EXPORTED"
+    assert invoke("preview", docx, "READ_EXCHANGE")["chapter_count"] == 1
+    edited = root / "translation-edited.zip"
+    with zipfile.ZipFile(archive) as inp, zipfile.ZipFile(edited, "w", zipfile.ZIP_DEFLATED) as out:
+        for name in inp.namelist():
+            out.writestr(name, "Revised translation".encode() if name == "chapters/000001.txt" else inp.read(name))
+    preview = invoke("preview", edited, "READ_EXCHANGE")
+    assert preview["same_source"] and preview["chapter_count"] == preview["existing"] == 1
+    invoke("import", edited, "IMPORT_SAME_SOURCE", "0"*64, ok=False)
+    invoke("import", edited, "IMPORT_SAME_SOURCE", preview["fingerprint"], ok=False, sid=source+100000)
+    assert invoke("import", edited, "IMPORT_SAME_SOURCE", preview["fingerprint"])["status"] == "IMPORTED"
+    invoke("import", edited, "IMPORT_SAME_SOURCE", preview["fingerprint"], ok=False)
+    with closing(sqlite3.connect(database)) as conn:
+        assert conn.execute("SELECT source_text,translated_text,translation_status FROM source_chapters "
+                            "WHERE project_source_id=? AND chapter_index=1", (source,)).fetchone() == (
+                                original,"Revised translation","edited")
+        assert conn.execute("SELECT COUNT(*) FROM source_chapters WHERE project_source_id=?", (source,)).fetchone()==(2,)
+        assert conn.execute("PRAGMA integrity_check").fetchone()==("ok",)
+    assert archive.read_bytes() == archive_bytes
+    ready = root / "ready-translation.txt"
+    ready.write_text("Глава 1\nНовая редакция первой главы.\n\nГлава 2\nГотовый перевод второй главы.\n", encoding="utf-8")
+    draft = invoke("ready-preview", ready, "READ_READY_SKIP")
+    assert [row["action"] for row in draft["chapters"]] == ["conflict", "import"], draft
+    assert draft["will_import"] == 1
+    invoke("ready-import", ready, "IMPORT_READY_REPLACE", draft["fingerprint"], ok=False)
+    assert invoke("ready-import", ready, "IMPORT_READY_SKIP", draft["fingerprint"])["result"]["imported"] == 1
+    with closing(sqlite3.connect(database)) as conn, conn:
+        conn.execute("UPDATE source_chapters SET publish_error='RULATE_CREATE_UNCERTAIN: fixture' "
+                     "WHERE project_source_id=? AND chapter_index=2", (source,))
+    ready.write_text("Глава 1\nУточнённая первая глава.\n\nГлава 2\nНе заменять вторую главу.\n", encoding="utf-8")
+    draft = invoke("ready-preview", ready, "READ_READY_REPLACE")
+    assert [row["action"] for row in draft["chapters"]] == ["replace", "protected"], draft
+    assert invoke("ready-import", ready, "IMPORT_READY_REPLACE", draft["fingerprint"])["result"]["imported"] == 1
+    with closing(sqlite3.connect(database)) as conn, conn:
+        rows = conn.execute("SELECT translated_text,publish_error FROM source_chapters "
+                            "WHERE project_source_id=? ORDER BY chapter_index", (source,)).fetchall()
+        assert rows[0][0] == "Уточнённая первая глава."
+        assert rows[1] == ("Готовый перевод второй главы.", "RULATE_CREATE_UNCERTAIN: fixture")
+        # Clear only the synthetic test fault; never release a real uncertain receipt.
+        conn.execute("UPDATE source_chapters SET publish_error='' WHERE project_source_id=? AND chapter_index=2",(source,))
+    print("PASS ready TXT import, reviewed replacement, unresolved Rulate receipt preservation")
+    print("PASS ordinary GUI source ZIP export, translation ZIP/DOCX, reviewed reimport, stale/foreign/no-clobber guards")
 
 
 def exercise_workspace_keys(program, root, env, target):
@@ -434,6 +526,79 @@ def exercise_workspace_batch(program, root, env):
     print("PASS ordinary workspace Gemini controls, explicit approval, zero sends, unchanged source")
 
 
+def exercise_public_source_admission(program, root, env, target):
+    """Synthetic direct binding, cancel before any HTTPS request."""
+    db = target / "projects.sqlite3"
+    bridge = program / ("desktop_read_bridge" + SUFFIX)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        project, owner = conn.execute("SELECT id,account_id FROM projects WHERE rulate_book_id=900005").fetchone()
+        source = conn.execute(
+            "INSERT INTO project_sources(project_id,source_book_id,source_url,domain,external_book_id,toc_count) "
+            "VALUES(?,?,?,?,?,?)",(project,123,"https://101kks.com/book/123.html","101kks.com","123",2)
+        ).lastrowid
+    scope=[str(target),str(owner),str(project),str(source)]
+    def invoke(mode, request, ok=True, owner_scope=scope):
+        result=subprocess.run([str(bridge),mode,*owner_scope],env=env,
+            input=(json.dumps(request)+"\ncancel\n").encode(),capture_output=True,timeout=120)
+        assert (result.returncode==0)==ok,(mode,result.stderr)
+        return [json.loads(line) for line in result.stdout.splitlines()] if ok else []
+    # Cancel before creating the HTTP client. Negative admission never fetches.
+    payload={"consent":"COLLECT_APPROVED_PUBLIC_SOURCE","expected":"0"*64,"indexes":[1,2]}
+    events=invoke("--workspace-source-collect",payload)
+    assert events[0]=={"event":"source_collection","done":0,"total":2}
+    assert events[-1]["status"]=="CANCELLED" and events[-1]["worker_closed"]
+    invoke("--workspace-source-collect",{**payload,"indexes":[1,1]},False)
+    invoke("--workspace-source-collect",{**payload,"consent":"wrong"},False)
+    invoke("--workspace-source-collect",payload,False,[scope[0],str(owner+100000),*scope[2:]])
+    invoke("--workspace-source-review",{"consent":"wrong"},False)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        assert conn.execute("SELECT COUNT(*) FROM source_chapters WHERE project_source_id=?",(source,)).fetchone()==(0,)
+        assert conn.execute("SELECT toc_count FROM project_sources WHERE id=?",(source,)).fetchone()==(2,)
+        conn.execute("UPDATE project_sources SET toc_count=0 WHERE id=?",(source,))
+    # The same collector is now reachable from a saved exact queue, including
+    # a new source with no cached TOC. All CI requests cancel before network.
+    def local(request, ok=True, account=owner):
+        result=subprocess.run([str(bridge),"--workspace-auto",str(target),str(account)],env=env,
+            input=(json.dumps(request)+"\n").encode(),capture_output=True,timeout=120)
+        assert (result.returncode==0)==ok,(request.get("action"),result.stderr)
+        return json.loads(result.stdout) if ok else None
+    status=local({"action":"status"})
+    assert status["active"] is None
+    assert any(row["source"]==source and row["toc_count"]==0 for row in status["catalog"])
+    selection={"account":owner,"books":[{"project":project,"source":source,
+        "first":1,"last":2,"paid":True,"delayed":False,"delay_seconds":0.5,
+        "ads":{"free":False,"paid":False}}]}
+    review=local({"action":"preview","selection":selection})
+    assert review["books"][0]["phase"]=="source_scan"
+    assert review["books"][0]["missing_source"]==[1,2]
+    saved=local({"action":"save","selection":selection,"expected":review["fingerprint"],
+                 "consent":"SAVE_NATIVE_AUTO_QUEUE_ONLY"})
+    run_id=saved["run"]
+    binding={"run":run_id,"expected":review["fingerprint"]}
+    queued={**payload,"queue":binding}
+    invoke("--workspace-auto-source-collect",payload,False)
+    invoke("--workspace-source-collect",queued,False)
+    invoke("--workspace-auto-source-collect",{**queued,"indexes":[2]},False)
+    invoke("--workspace-auto-source-collect",{**queued,"indexes":[1,2,3]},False)
+    invoke("--workspace-auto-source-collect",{**queued,"queue":{**binding,"expected":"0"*64}},False)
+    invoke("--workspace-auto-source-review",{"consent":"READ_PUBLIC_SOURCE_CATALOG",
+        "queue":{**binding,"run":run_id+1}},False)
+    invoke("--workspace-auto-source-collect",queued,False,[scope[0],str(owner+100000),*scope[2:]])
+    before=local({"action":"history","run":run_id})
+    events=invoke("--workspace-auto-source-collect",queued)
+    assert events[0]=={"event":"source_collection","done":0,"total":2}
+    assert events[-1]["status"]=="CANCELLED" and events[-1]["worker_closed"]
+    assert local({"action":"history","run":run_id})==before
+    assert local({"action":"status"})["active"]["review"]["fingerprint"]==review["fingerprint"]
+    assert local({"action":"cancel","run":run_id,"consent":"CANCEL_NATIVE_AUTO_QUEUE_ONLY"})["status"]=="CANCELLED"
+    with closing(sqlite3.connect(db)) as conn, conn:
+        assert conn.execute("SELECT COUNT(*) FROM source_chapters WHERE project_source_id=?",(source,)).fetchone()==(0,)
+        assert conn.execute("SELECT toc_count FROM project_sources WHERE id=?",(source,)).fetchone()==(0,)
+        conn.execute("DELETE FROM project_sources WHERE id=?",(source,))
+    print("PASS queue-bound public-source admission: exact first unfinished range, stale/foreign/gap refusal, zero requests")
+    print("PASS ordinary public-source admission, duplicate and foreign-scope rejection, pre-network cancellation")
+
+
 def main():
     gui, bridge, batch, publication, evidence, output = (Path(arg).resolve() for arg in sys.argv[1:])
     evidence.mkdir(parents=True, exist_ok=False)
@@ -448,6 +613,7 @@ def main():
         program = root / "FUUL-preview"
         stage(gui, bridge, batch, publication, program, env)
         exercise(program, root, env)
+        exercise_public_source_admission(program, root, env, root / "fuul-native-workspace")
         batch_root = root / "batch-preview"
         batch_root.mkdir()
         exercise_workspace_batch(program, batch_root, env)

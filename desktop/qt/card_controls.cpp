@@ -32,13 +32,20 @@ void ProjectCard::updateControls() {
     importFile_->setEnabled(writable && window->workspaceRegistry() && account_ > 0);
     importFile_->setToolTip("TXT/EPUB: новый локальный источник с предпросмотром, без перезаписи глав");
     const bool source=writable && sourceLoaded_ && selectedSource()>0;
+    const bool exchange=source && window->workspaceRegistry() && account_>0;
+    for (auto *button:{exportSource_,exportTranslation_,reimport_,readyImport_}) {
+        button->setEnabled(exchange);
+        button->setToolTip("Совместимый ZIP/DOCX выбранного источника, без запросов к сайтам");
+    }
+    readyImport_->setToolTip("TXT/DOCX/EPUB: готовый перевод без Gemini, с проверкой конфликтов");
     const bool remote=source && !rulate_->selectionModel()->selectedRows(0).isEmpty();
     link_->setEnabled(remote && !toc_->selectionModel()->selectedRows(0).isEmpty());
     unlink_->setEnabled(remote);
     const auto row=sources_->currentRow();
     const bool canCollect=window && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
         && row>=0 && row<sourceRows_.size()
-        && window->collectionAvailable(sourceRows_[row].toObject());
+        && (window->collectionAvailable(sourceRows_[row].toObject())
+            || window->publicCollectionAvailable(sourceRows_[row].toObject()));
     const auto selected=toc_->selectionModel()->selectedRows(0).size();
     const auto selectedRows=toc_->selectionModel()->selectedRows(0);
     const int chapterRow=selectedRows.size()==1?selectedRows.front().row():-1;
@@ -83,7 +90,7 @@ void ProjectCard::updateControls() {
         (publicationWorkspace?"Проверить план, опубликовать выбранные главы Rulate или экспортировать тексты":
          "Только локальный план для явно выбранных глав; без отправки на Rulate"));
     collect_->setEnabled(canCollect);
-    collect_->setToolTip(canCollect?"Изолированное испытание сборщика":"Рабочий сбор пока не допущен");
+    collect_->setToolTip(canCollect?"Сверить оглавление и собрать отсутствующие оригиналы":"Сборщик для этого источника пока не подключён");
     lifecycle_->setToolTip(writable?"Локальное состояние проекта":"Только чтение");
     for (auto *button:{link_,unlink_})
         button->setToolTip(writable?"Ручная связь сохранённых глав; без действий на сайте":"Только чтение");
@@ -141,11 +148,12 @@ void ProjectCard::collectText() {
     const auto row=sources_->currentRow();
     if (!window || !collect_->isEnabled() || row<0 || row>=sourceRows_.size()) return;
     const auto source=sourceRows_[row].toObject();
+    const bool publicSource=window->publicCollectionAvailable(source);
     QList<qint64> indexes;
     for (const auto &value:selectedIds(toc_,chapterRows_,"chapter_index"))
         indexes.append(value.toInteger());
     if (indexes.isEmpty() && !toc_->selectionModel()->selectedRows(0).isEmpty()) return;
-    if (indexes.isEmpty()) {
+    if (indexes.isEmpty() && !publicSource) {
         const auto count=source["toc_count"].toInteger();
         if (count<1 || count>9) return;
         for (qint64 index=1;index<=count;++index) indexes.append(index);
@@ -167,6 +175,13 @@ void ProjectCard::collectText() {
         self->updateControls();
         self->request();
     };
+    if (publicSource) {
+        if (!window->startPublicCollection(source,account_,project_,finish)) return;
+        controlPending_=true;
+        updateControls();
+        setEnabled(false);
+        return;
+    }
     controlPending_=true;
     updateControls();
     setEnabled(false);

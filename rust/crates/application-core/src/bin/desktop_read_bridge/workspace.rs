@@ -33,7 +33,11 @@ pub(super) fn run(mode: &str) -> Result<()> {
             | "--workspace-boosty-check"
             | "--workspace-boosty-publish"
             | "--workspace-auto"
-            | "--workspace-auto-run",
+            | "--workspace-auto-run"
+            | "--workspace-source-review"
+            | "--workspace-source-collect"
+            | "--workspace-auto-source-review"
+            | "--workspace-auto-source-collect",
             _,
         ) => {
             return publication_queues::run(mode, &args);

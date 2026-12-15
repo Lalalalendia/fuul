@@ -19,6 +19,7 @@ pub mod glossary_worker;
 mod key_admission;
 mod model_state;
 mod policy;
+pub mod public_source_collection;
 mod quota;
 pub mod raw_text_worker;
 pub mod recovery_policy;

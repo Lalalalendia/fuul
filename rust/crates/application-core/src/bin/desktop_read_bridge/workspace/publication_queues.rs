@@ -3,6 +3,8 @@
 mod automation;
 #[path = "boosty.rs"]
 mod boosty;
+#[path = "public_source.rs"]
+mod public_source;
 
 use fuul_storage_core::Result;
 use std::{ffi::OsString, path::Path};
@@ -20,6 +22,13 @@ pub(super) fn run(mode: &str, args: &[OsString]) -> Result<()> {
         ("--workspace-auto-run", [root, account, driver]) => {
             automation::execute(Path::new(root), account, Path::new(driver))
         }
-        _ => Err("invalid publication queue operation scope".into()),
+        (
+            "--workspace-source-review"
+            | "--workspace-source-collect"
+            | "--workspace-auto-source-review"
+            | "--workspace-auto-source-collect",
+            [root, owner, project, source],
+        ) => public_source::run(mode, Path::new(root), owner, project, source),
+        _ => Err("invalid preparation or publication queue operation scope".into()),
     }
 }

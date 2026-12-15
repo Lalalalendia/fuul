@@ -53,7 +53,7 @@ pub fn catalog(store: &ProjectStore, account: i64) -> Result<Vec<Value>> {
          FROM projects p JOIN project_sources s ON s.project_id=p.id
          LEFT JOIN automation_project_state a ON a.project_id=p.id
          WHERE p.account_id=?1 AND p.lifecycle_status='active'
-         AND p.rulate_book_id>0 AND s.toc_count>0
+         AND p.rulate_book_id>0 AND s.toc_count>=0
          ORDER BY p.id,s.id LIMIT 257",
         params![account],
     )?;
