@@ -23,19 +23,37 @@ pub(super) fn validate(req: &Request) -> Result<()> {
     Ok(())
 }
 
+fn diagnostic(error: &str) -> String {
+    error.chars().take(1000).collect()
+}
+
 pub(super) async fn capture(
     book: Book,
     before: &Value,
     req: &Request,
 ) -> Result<(Vec<Value>, Vec<Value>, bool, String)> {
-    let mut reader = Reader::new(book)?;
-    let toc = reader.toc().await?;
-    let review = reviewed(before, &toc)?;
+    let mut reader = match Reader::new(book) {
+        Ok(reader) => reader,
+        Err(error) => return Ok((vec![], vec![], false, diagnostic(&error.to_string()))),
+    };
+    let toc = match reader.toc().await {
+        Ok(toc) => toc,
+        Err(error) => return Ok((vec![], vec![], false, diagnostic(&error.to_string()))),
+    };
+    let review = match reviewed(before, &toc) {
+        Ok(review) => review,
+        Err(error) => return Ok((toc, vec![], false, diagnostic(&error.to_string()))),
+    };
     let missing = review["missing"].as_array().ok_or("missing catalog review")?;
     if review["fingerprint"] != req.expected
         || req.indexes.iter().any(|i| !missing.contains(&json!(i)))
     {
-        return Err("public catalog or local chapter indices changed; review again".into());
+        return Ok((
+            toc,
+            vec![],
+            false,
+            "public catalog or local chapter indices changed; review again".into(),
+        ));
     }
     let mut captured = Vec::new();
     let mut indexes = req.indexes.clone();
@@ -44,9 +62,9 @@ pub(super) async fn capture(
         let entry = toc.get(index as usize - 1).ok_or("missing approved chapter")?;
         let page = match reader.chapter(entry).await {
             Ok(page) => page,
-            Err(error) => return Ok((toc, captured, false, error.to_string())),
+            Err(error) => return Ok((toc, captured, false, diagnostic(&error.to_string()))),
         };
-        if page.text.len()>2 * 1024 * 1024 {
+        if page.text.len() > 2 * 1024 * 1024 {
             return Ok((toc, captured, false, "chapter exceeds storage limit".into()));
         }
         captured.push(json!({"index":index,"url":entry["url"],"text":page.text}));

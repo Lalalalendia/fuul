@@ -44,16 +44,23 @@ pub fn read_snapshot(root: &Path, scope: Scope) -> Result<Value> {
 }
 
 fn validate_toc(before: &Value, toc: &[Value]) -> Result<BTreeSet<i64>> {
-    let count = before["source"]["toc_count"].as_i64().ok_or("missing catalog count")?;
+    let count = before["source"]["toc_count"]
+        .as_i64()
+        .ok_or("missing catalog count")?;
     if toc.is_empty() || toc.len() > 5000 || count < 0 || count as usize > toc.len() {
         return Err("incomplete or shrinking catalog".into());
     }
     let mut urls = BTreeSet::new();
     for (offset, row) in toc.iter().enumerate() {
-        let url = row["url"].as_str().filter(|s| !s.is_empty()).ok_or("missing URL")?;
+        let url = row["url"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .ok_or("missing URL")?;
         if row["index"].as_u64() != Some(offset as u64 + 1)
             || url.len() > 200
-            || row["title"].as_str().is_none_or(|s| s.trim().is_empty() || s.len() > 1024)
+            || row["title"]
+                .as_str()
+                .is_none_or(|s| s.trim().is_empty() || s.len() > 1024)
             || !urls.insert(url)
         {
             return Err("invalid or duplicate catalog entry".into());
@@ -62,7 +69,10 @@ fn validate_toc(before: &Value, toc: &[Value]) -> Result<BTreeSet<i64>> {
     let rows = before["existing"].as_array().ok_or("missing local catalog")?;
     let mut preserved = BTreeSet::new();
     for row in rows {
-        let index = row["chapter_index"].as_i64().filter(|i| *i > 0).ok_or("invalid cached index")?;
+        let index = row["chapter_index"]
+            .as_i64()
+            .filter(|i| *i > 0)
+            .ok_or("invalid cached index")?;
         let remote = toc.get(index as usize - 1).ok_or("cached chapter missing")?;
         if remote["url"] != row["chapter_url"] || !preserved.insert(index) {
             return Err("cached chapter URL/index differs; no automatic renumbering".into());
@@ -89,7 +99,10 @@ fn insert(
     let mut inserted = Vec::new();
     let mut seen = BTreeSet::new();
     for row in captured {
-        let index = row["index"].as_i64().filter(|i| *i > 0).ok_or("invalid captured index")?;
+        let index = row["index"]
+            .as_i64()
+            .filter(|i| *i > 0)
+            .ok_or("invalid captured index")?;
         let entry = toc.get(index as usize - 1).ok_or("capture outside approved catalog")?;
         let text = clean_for_domain(domain, row["text"].as_str().unwrap_or(""));
         if preserved.contains(&index)
@@ -133,7 +146,9 @@ impl ProjectStore {
             return Err("source changed after collection review".into());
         }
         let preserved = validate_toc(before, toc)?;
-        let domain = before["source"]["domain"].as_str().ok_or("missing domain")?;
+        let domain = before["source"]["domain"]
+            .as_str()
+            .ok_or("missing domain")?;
         let inserted = insert(&tx, scope.source, domain, toc, captured, &preserved)?;
         changed(tx.execute(
             "UPDATE project_sources SET toc_count=?1,updated_at=CURRENT_TIMESTAMP WHERE id=?2",
@@ -147,6 +162,61 @@ impl ProjectStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn append_is_atomic_and_preserves_every_existing_row() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE projects(id INTEGER PRIMARY KEY,account_id INTEGER);
+             CREATE TABLE project_sources(id INTEGER PRIMARY KEY,project_id INTEGER,
+                source_url TEXT,domain TEXT,toc_count INTEGER,updated_at TEXT);
+             CREATE TABLE project_source_catalog_links(project_source_id INTEGER);
+             CREATE TABLE source_chapters(project_source_id INTEGER,chapter_index INTEGER,
+                chapter_url TEXT,chapter_title TEXT,source_text TEXT,text_len INTEGER,
+                parse_status TEXT,parse_error TEXT,translated_text TEXT DEFAULT '',
+                PRIMARY KEY(project_source_id,chapter_index));
+             INSERT INTO projects VALUES(1,7);
+             INSERT INTO project_sources VALUES(2,1,'https://101kks.com/book/123.html',
+                '101kks.com',1,'old');
+             INSERT INTO source_chapters VALUES(2,1,'https://101kks.com/txt/123/9.html',
+                'A','original',8,'saved','','translation');",
+        )
+        .unwrap();
+        let mut store = ProjectStore { conn };
+        let scope = Scope {
+            account: 7,
+            project: 1,
+            source: 2,
+        };
+        let before = store.public_source_snapshot(scope).unwrap();
+        let original = query(&store.conn, "SELECT * FROM source_chapters", []).unwrap();
+        let toc = vec![
+            json!({"index":1,"url":"https://101kks.com/txt/123/9.html","title":"A"}),
+            json!({"index":2,"url":"https://101kks.com/txt/123/10.html","title":"B"}),
+            json!({"index":3,"url":"https://101kks.com/txt/123/11.html","title":"C"}),
+        ];
+        let good = json!({"index":2,"url":toc[1]["url"],"text":"New original chapter."});
+        let bad = json!({"index":1,"url":toc[0]["url"],"text":"Do not overwrite."});
+        assert!(store
+            .append_public_source(scope, &before, &toc, &[good.clone(), bad])
+            .is_err());
+        assert_eq!(store.public_source_snapshot(scope).unwrap(), before);
+        assert_eq!(query(&store.conn, "SELECT * FROM source_chapters", []).unwrap(), original);
+        let receipt = store
+            .append_public_source(scope, &before, &toc, &[good])
+            .unwrap();
+        assert_eq!(receipt, json!({"inserted":[2],"toc_count":3}));
+        assert_eq!(
+            query(&store.conn, "SELECT * FROM source_chapters WHERE chapter_index=1", [])
+                .unwrap(),
+            original
+        );
+        assert!(store.append_public_source(scope, &before, &toc, &[
+            json!({"index":3,"url":toc[2]["url"],"text":"Another chapter."})
+        ]).is_err());
+        let foreign = Scope { account: 8, ..scope };
+        assert!(store.public_source_snapshot(foreign).is_err());
+    }
 
     #[test]
     fn exact_existing_indices_and_no_shrink() {
