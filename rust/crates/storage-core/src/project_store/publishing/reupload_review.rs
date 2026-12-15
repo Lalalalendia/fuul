@@ -1,5 +1,5 @@
 //! Re-read the same approved cached body and positional file mapping before a replacement.
-use super::{ReuploadItem, ReuploadPlan, ReuploadSelection};
+use super::reupload::{ReuploadItem, ReuploadPlan, ReuploadSelection};
 use crate::{open_read_only, project_store::ProjectStore, Result};
 use fuul_source_core::{
     book_text::convert_document,
@@ -22,13 +22,6 @@ pub struct ReuploadRequest {
     pub ids: Vec<i64>,
     pub file: Option<PathBuf>,
     pub delay_seconds: f64,
-}
-
-pub(super) fn intent(item: &ReuploadItem) -> String {
-    format!(
-        "RULATE_REUPLOAD_UNCERTAIN:{}",
-        sha(&json!([item.remote, item.parts, item.title, item.html]).to_string())
-    )
 }
 
 fn file_rows(path: &Path) -> Result<Vec<Value>> {
@@ -77,7 +70,11 @@ fn selections(
     let targets = store
         .published_toc(project)?
         .into_iter()
-        .filter(|row| row["rulate_chapter_id"].as_i64().is_some_and(|id| ids.contains(&id)))
+        .filter(|row| {
+            row["rulate_chapter_id"]
+                .as_i64()
+                .is_some_and(|id| ids.contains(&id))
+        })
         .collect::<Vec<_>>();
     if targets.len() != ids.len() {
         return Err("selected chapter is not in this book".into());
@@ -93,7 +90,10 @@ fn selections(
                 Ok(ReuploadSelection::File {
                     remote_id: row["rulate_chapter_id"].as_i64().ok_or("missing ID")?,
                     title: row["new_title"].as_str().ok_or("missing title")?.to_owned(),
-                    html: row["chapter_html"].as_str().ok_or("missing body")?.to_owned(),
+                    html: row["chapter_html"]
+                        .as_str()
+                        .ok_or("missing body")?
+                        .to_owned(),
                 })
             })
             .collect();
@@ -121,18 +121,30 @@ impl ProjectStore {
         let mut bytes = 0usize;
         let mut rows = Vec::new();
         for item in plan.items() {
-            bytes = bytes.checked_add(item.html.len()).ok_or("replacement size overflow")?;
-            if item.html.len() > 2 * 1024 * 1024 || bytes > 32 * 1024 * 1024 {
+            bytes = bytes
+                .checked_add(item.html().len())
+                .ok_or("replacement size overflow")?;
+            if item.html().len() > 2 * 1024 * 1024 || bytes > 32 * 1024 * 1024 {
                 return Err("replacement body exceeds review budget".into());
             }
-            rows.push(json!({"id":item.id(),"old_title":item.old_title(),"new_title":item.title(),
-                "old_body_available":item.old_body_available(),"paid":item.remote["is_paid"],
-                "delayed":item.remote["is_delayed"],"scheduled_at":item.remote["scheduled_at"],
-                "new_chars":item.html.chars().count(),"revision":intent(item)}));
+            rows.push(
+                json!({"id":item.id(),"old_title":item.old_title(),"new_title":item.title(),
+                "old_body_available":item.old_body_available(),"paid":item.remote()["is_paid"],
+                "delayed":item.remote()["is_delayed"],"scheduled_at":item.remote()["scheduled_at"],
+                "new_chars":item.html().chars().count(),"revision":item.intent()}),
+            );
         }
         let target = plan.target();
-        let fingerprint = sha(&json!(["FUUL_REUPLOAD_V1",target.account,target.project,
-            target.site_user,target.book,request.delay_seconds,rows]).to_string());
+        let fingerprint = sha(&json!([
+            "FUUL_REUPLOAD_V1",
+            target.account,
+            target.project,
+            target.site_user,
+            target.book,
+            request.delay_seconds,
+            rows
+        ])
+        .to_string());
         let ready = plan.items().iter().all(ReuploadItem::old_body_available);
         let review = json!({"fingerprint":fingerprint,"ready":ready,"account":account,
             "project":project,"book":target.book,"site_user":target.site_user,
@@ -141,7 +153,12 @@ impl ProjectStore {
     }
 }
 
-pub fn preview_reupload(db: &Path, project: i64, account: i64, request: &ReuploadRequest) -> Result<Value> {
+pub fn preview_reupload(
+    db: &Path,
+    project: i64,
+    account: i64,
+    request: &ReuploadRequest,
+) -> Result<Value> {
     let store = ProjectStore {
         conn: open_read_only(db)?,
     };

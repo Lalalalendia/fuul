@@ -8,20 +8,19 @@ use fuul_source_core::chapter_numbers::extract_chapter_number_smart;
 use rusqlite::{params, TransactionBehavior};
 
 impl ProjectStore {
-    pub fn begin_reupload(
-        &mut self,
-        plan: &ReuploadPlan,
-        item: &ReuploadItem,
-    ) -> Result<()> {
+    pub fn begin_reupload(&mut self, plan: &ReuploadPlan, item: &ReuploadItem) -> Result<()> {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         current(&tx, plan, item)?;
-        changed(tx.execute(
-            "UPDATE rulate_chapters SET last_error=?1 WHERE project_id=?2
+        changed(
+            tx.execute(
+                "UPDATE rulate_chapters SET last_error=?1 WHERE project_id=?2
              AND rulate_chapter_id=?3 AND last_error NOT LIKE 'RULATE_REUPLOAD_UNCERTAIN%'",
-            params![super::review::intent(item), plan.target.project, item.id()],
-        )?, "previous replacement remains uncertain")?;
+                params![item.intent(), plan.target.project, item.id()],
+            )?,
+            "previous replacement remains uncertain",
+        )?;
         tx.commit()?;
         Ok(())
     }

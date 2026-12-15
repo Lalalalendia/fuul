@@ -170,7 +170,10 @@ fn replacement_intent_survives_interruption_and_blocks_a_fresh_plan() {
     assert!(store
         .plan_reupload(2, 1, &[ReuploadSelection::Linked { remote_id: 45 }])
         .is_err());
-    assert_eq!(store.published_toc(2).unwrap()[0]["chapter_html"], "<p>Old body</p>");
+    assert_eq!(
+        store.published_toc(2).unwrap()[0]["chapter_html"],
+        "<p>Old body</p>"
+    );
     store.check_reupload(&plan, item).unwrap();
     store.record_verified_reupload(&plan, item).unwrap();
     assert_eq!(store.published_toc(2).unwrap()[0]["last_error"], "");

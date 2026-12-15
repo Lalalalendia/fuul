@@ -47,12 +47,17 @@ fn backup(root: &Path, project: i64) -> Result<PathBuf> {
         return Err("replacement backup directory differs".into());
     }
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-    Ok(parent.join(format!("reupload-{project}-{}-{stamp}.json", std::process::id())))
+    Ok(parent.join(format!(
+        "reupload-{project}-{}-{stamp}.json",
+        std::process::id()
+    )))
 }
 
 fn terminal(project: i64, req: &Request, status: &str, result: Value) -> Result<()> {
-    emit(&json!({"event":"reupload_finished","project":project,"fingerprint":req.expected,
-        "status":status,"total":req.selection.ids.len(),"result":result,"worker_closed":true}))
+    emit(
+        &json!({"event":"reupload_finished","project":project,"fingerprint":req.expected,
+        "status":status,"total":req.selection.ids.len(),"result":result,"worker_closed":true}),
+    )
 }
 
 pub(super) fn run(root: &Path, owner: &OsStr, project: &OsStr, driver: &Path) -> Result<()> {
@@ -76,11 +81,17 @@ pub(super) fn run(root: &Path, owner: &OsStr, project: &OsStr, driver: &Path) ->
     let result = session.with_browser(driver, |browser, clock, stop| {
         let mut page =
             RulateBrowser::new(browser.page()?, plan.target().book, session.site_id, stop)?;
-        reupload(store, &mut page, clock, &plan, ReuploadPolicy {
-            backup: &backup,
-            allow_missing_backup: false,
-            delay_seconds: req.selection.delay_seconds,
-        })
+        reupload(
+            store,
+            &mut page,
+            clock,
+            &plan,
+            ReuploadPolicy {
+                backup: &backup,
+                allow_missing_backup: false,
+                delay_seconds: req.selection.delay_seconds,
+            },
+        )
     })?;
     terminal(session.project, &req, "SETTLED", result)
 }

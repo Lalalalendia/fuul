@@ -2,8 +2,6 @@
 mod backup;
 mod commit;
 mod projection;
-mod review;
-pub use review::{preview_reupload, ReuploadRequest};
 
 use super::plan::PublicationTarget;
 use crate::{
@@ -59,6 +57,14 @@ impl ReuploadItem {
     pub fn old_title(&self) -> &str {
         self.remote["chapter_title"].as_str().unwrap_or("")
     }
+    pub(super) fn remote(&self) -> &Value {
+        &self.remote
+    }
+
+    pub(super) fn intent(&self) -> String {
+        projection::intent(&self.remote, &self.parts, &self.title, &self.html)
+    }
+
     pub fn old_body_available(&self) -> bool {
         !clean(self.remote["chapter_html"].as_str().unwrap_or("")).is_empty()
     }
@@ -157,7 +163,7 @@ fn current(conn: &Connection, plan: &ReuploadPlan, item: &ReuploadItem) -> Resul
         return Err("reupload account/book changed".into());
     }
     let mut fresh = prepare(conn, &plan.target, item.selection.clone())?;
-    if fresh.remote["last_error"] == review::intent(item) {
+    if fresh.remote["last_error"] == item.intent() {
         fresh.remote["last_error"] = item.remote["last_error"].clone();
     }
     if fresh.remote != item.remote

@@ -34,9 +34,9 @@ fn old_remote_body_guard_requires_exact_identity_and_positive_proof() {
                 }
                 Command::CurrentUrl => Ok(json!("https://tl.rulate.ru/book/333/45")),
                 Command::AccountId => Ok(json!(self.account)),
-                Command::Evaluate { script, argument, .. }
-                    if script.contains("blocks.length!==1") && argument == "<p>Old</p>" =>
-                {
+                Command::Evaluate {
+                    script, argument, ..
+                } if script.contains("blocks.length!==1") && argument == "<p>Old</p>" => {
                     self.evaluations += 1;
                     Ok(json!(self.proof))
                 }
