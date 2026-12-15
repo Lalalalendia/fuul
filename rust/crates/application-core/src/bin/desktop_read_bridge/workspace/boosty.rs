@@ -14,7 +14,7 @@ mod queue;
 #[path = "boosty/queue_admission.rs"]
 mod queue_admission;
 
-use super::super::{paths::check, rulate_job::identity};
+use crate::workspace::{paths::check, rulate_job::identity};
 use fuul_storage_core::Result;
 use std::{ffi::OsStr, path::Path};
 
