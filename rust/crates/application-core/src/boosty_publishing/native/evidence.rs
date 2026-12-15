@@ -44,6 +44,11 @@ impl BoostyDomEvidence<'_> {
         page.navigate(&url, 25_000)?;
         let start = Instant::now();
         loop {
+            let current = canonical_url(&page.url()?, creator)
+                .map_err(|_| "reference navigation left creator scope")?;
+            if current != url {
+                return Err("reference post URL changed".into());
+            }
             let value = page.script(
                 dom::POST,
                 vec![json!(self.post_root), json!(self.post_title), json!(self.post_schedule)],

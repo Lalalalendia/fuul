@@ -1,5 +1,7 @@
 //! Import an explicitly selected, closed legacy data directory into a private
 //! local preview workspace. Never open the source database through SQLite.
+#[path = "workspace/boosty.rs"]
+mod boosty;
 #[path = "workspace/paths.rs"]
 mod paths;
 #[path = "workspace/rulate_auth.rs"]
@@ -234,6 +236,15 @@ pub(super) fn run(mode: &str) -> Result<()> {
     match (mode, args.as_slice()) {
         ("--import-workspace", [source, target]) => import(Path::new(source), Path::new(target))?,
         ("--check-workspace", [target]) => check(Path::new(target))?,
+        ("--workspace-boosty-accounts", [root]) => {
+            return boosty::accounts(Path::new(root));
+        }
+        ("--workspace-boosty-profile" | "--workspace-boosty-check", [root, account, driver]) => {
+            return boosty::account_job(mode, Path::new(root), account, Path::new(driver));
+        }
+        ("--workspace-boosty-publish", [root, owner, project, driver]) => {
+            return boosty::publish(Path::new(root), owner, project, Path::new(driver));
+        }
         ("--rulate-auth", [root, account, driver]) => {
             return rulate_auth::run(Path::new(root), account, Path::new(driver));
         }

@@ -156,6 +156,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         return workspace::run(option);
     }
+    if let Some(
+        option @ ("--workspace-boosty-accounts" | "--workspace-boosty-profile"
+        | "--workspace-boosty-check" | "--workspace-boosty-publish"),
+    ) = mode.as_deref().and_then(std::ffi::OsStr::to_str)
+    {
+        return workspace::run(option);
+    }
     if mode.as_deref().and_then(std::ffi::OsStr::to_str) == Some("--preview-source-file") {
         return write_candidate::preview_file();
     }
