@@ -1,5 +1,5 @@
 //! Exact bounded review admission; no browser or network effects.
-use fuul_application_core::rulate_publishing::PublishPolicy;
+use fuul_application_core::rulate_publishing::{batch::BatchOptions, PublishPolicy};
 use fuul_storage_core::{
     project_store::{
         publication_review::RulateReviewRequest, publishing::PublicationPlan, ProjectStore,
@@ -18,12 +18,19 @@ pub(super) struct Request {
 }
 
 impl Request {
-    pub(super) fn policy(&self) -> PublishPolicy {
-        PublishPolicy {
-            allow_gaps: self.selection.allow_gaps,
-            delay_seconds: self.selection.delay_seconds,
-            spread_seconds: self.selection.spread_seconds,
-        }
+    pub(super) fn options(&self, store: &ProjectStore) -> Result<BatchOptions> {
+        Ok(BatchOptions {
+            timing: PublishPolicy {
+                allow_gaps: self.selection.allow_gaps,
+                delay_seconds: self.selection.delay_seconds,
+                spread_seconds: self.selection.spread_seconds,
+            },
+            ads: store.review_publication_ads(
+                self.selection.account,
+                self.selection.project,
+                self.selection.ads,
+            )?,
+        })
     }
 }
 

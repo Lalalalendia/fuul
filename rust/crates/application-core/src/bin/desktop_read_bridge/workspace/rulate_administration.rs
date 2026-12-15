@@ -1,0 +1,29 @@
+//! Explicitly scoped administration of existing Rulate chapters.
+#[path = "rulate_administration/maintenance.rs"]
+mod maintenance;
+#[path = "rulate_reupload.rs"]
+mod reupload;
+#[path = "rulate_administration/settings.rs"]
+mod settings;
+
+use fuul_storage_core::Result;
+use std::{ffi::OsString, path::Path};
+
+pub(super) fn run(mode: &str, args: &[OsString]) -> Result<()> {
+    match (mode, args) {
+        ("--rulate-ad-settings", [root, owner]) => settings::run(Path::new(root), owner),
+        ("--rulate-ads-review", [root, owner, project]) => {
+            maintenance::review(Path::new(root), owner, project)
+        }
+        ("--rulate-ads", [root, owner, project, driver]) => {
+            maintenance::run(Path::new(root), owner, project, Path::new(driver))
+        }
+        ("--rulate-reupload-review", [root, owner, project]) => {
+            reupload::review(Path::new(root), owner, project)
+        }
+        ("--rulate-reupload", [root, owner, project, driver]) => {
+            reupload::run(Path::new(root), owner, project, Path::new(driver))
+        }
+        _ => Err("invalid Rulate administration operation scope".into()),
+    }
+}

@@ -17,6 +17,9 @@ pub fn publish_reviewed(
     request: &RulateReviewRequest,
     expected: &str,
 ) -> Result<Value> {
+    if request.ads.active() {
+        return Err("advertisements require the shared publication batch".into());
+    }
     let (plan, review) = store.review_rulate(request)?;
     review.require(expected)?;
     publish(

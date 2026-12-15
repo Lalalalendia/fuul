@@ -77,6 +77,11 @@ bool review(QDialog *dialog,bool boosty) {
         options->item(1,2)->setCheckState(Qt::Checked);
         schedule->setCurrentIndex(schedule->findData(QString("spread")));
         spread->setValue(0.02);
+        auto *adsFree=dialog->findChild<QCheckBox*>("pub_lab_ads_free");
+        auto *adsPaid=dialog->findChild<QCheckBox*>("pub_lab_ads_paid");
+        if (!adsFree || !adsPaid) return false;
+        adsFree->setChecked(true);
+        adsPaid->setChecked(false);
     }
     if (!check->isEnabled()) return false;
     check->click();
@@ -137,7 +142,9 @@ bool exercise(Window &window,ProjectCard *card,QPushButton *button,const QString
                         && result["fixture_progress"].toArray()==QJsonArray{1,2}
                         && result["fixture_toc_reads"].toInt(-1)==6
                         && result["fixture_elapsed"].toDouble()>=36.0
-                        && result["post_sync"].toObject()["chapters"].toInt(-1)==2;
+                        && result["post_sync"].toObject()["chapters"].toInt(-1)==2
+                        && result["fixture_ads"].toObject().keys()==QStringList{"8000000003"}
+                        && result["fixture_ads"].toObject()["8000000003"].toString().contains("FULL_CYCLE_PROJECT_ADS_V1");
                 }
             }
             if (done) done=dialog->grab().save(QDir(output).filePath(
@@ -173,6 +180,7 @@ int runPublicationLabExercise(Window &window,ProjectCard *card,QTableWidget *toc
     if (!result.open(QIODevice::WriteOnly)) return 203;
     result.write("PASS native recorded Rulate and Boosty publication, cancellation and scoped settlement\n");
     result.write("PASS shared Rulate queue: mixed access, spread pacing, two durable receipts and six TOC observations\n");
+    result.write("PASS advertising on free chapter only, separate verified fragment\n");
     if (window.managedProfile()) result.write("PASS managed owner, manual lifecycle between jobs, drained close\n");
     return 0;
 }

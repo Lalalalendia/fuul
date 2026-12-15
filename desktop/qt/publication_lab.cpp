@@ -86,6 +86,12 @@ public:
         form->addRow(paid_);
         form->addRow(delayed_);
         form->addRow(gaps_);
+        adsFree_=new QCheckBox("Реклама в бесплатных главах");
+        adsFree_->setObjectName("pub_lab_ads_free");
+        adsPaid_=new QCheckBox("Реклама в подписочных главах");
+        adsPaid_->setObjectName("pub_lab_ads_paid");
+        form->addRow(adsFree_);
+        form->addRow(adsPaid_);
         timing_=new QDoubleSpinBox;
         timing_->setRange(0,31536000);
         timing_->setValue(0.5);
@@ -227,6 +233,8 @@ public:
         connect(paid_,&QCheckBox::toggled,this,[this](bool on){setChapterFlags(1,on);});
         connect(delayed_,&QCheckBox::toggled,this,[this](bool on){setChapterFlags(2,on);});
         connect(gaps_,&QCheckBox::toggled,this,[this]{invalidate();});
+        connect(adsFree_,&QCheckBox::toggled,this,[this]{invalidate();});
+        connect(adsPaid_,&QCheckBox::toggled,this,[this]{invalidate();});
         connect(chapterOptions_,&QTableWidget::itemChanged,this,[this]{invalidate();});
         connect(schedule_,&QComboBox::currentIndexChanged,this,[this]{setSite();});
         connect(timing_,&QDoubleSpinBox::valueChanged,this,[this]{invalidate();});
@@ -302,7 +310,7 @@ private:
     }
     void setSite() {
         const bool boosty=site_->currentData().toString()=="boosty";
-        for (auto *option:{paid_,delayed_,gaps_}) option->setEnabled(!boosty && !started_);
+        for (auto *option:{paid_,delayed_,gaps_,adsFree_,adsPaid_}) option->setEnabled(!boosty && !started_);
         const bool spread=schedule_->currentData()=="spread";
         schedule_->setEnabled(!boosty && !started_);
         timing_->setEnabled(!boosty && !started_ && !spread);
@@ -333,7 +341,8 @@ private:
         const bool spread=schedule_->currentData()=="spread";
         return {{"site","rulate"},{"request",QJsonObject{{"account",account_},{"project",project_},
             {"source",source_},{"chapters",chapters},{"allow_gaps",gaps_->isChecked()},
-            {"delay_seconds",spread?0.0:timing_->value()},{"spread_seconds",spread?spread_->value()*3600.0:0.0}}}};
+            {"delay_seconds",spread?0.0:timing_->value()},{"spread_seconds",spread?spread_->value()*3600.0:0.0},
+            {"ads",QJsonObject{{"free",adsFree_->isChecked()},{"paid",adsPaid_->isChecked()}}}}}};
     }
     void invalidate() {
         if (started_) return;
@@ -360,7 +369,8 @@ private:
         if (selection["site"]=="rulate") {
             if (detail["source"]!=request["source"] || detail["allow_gaps"]!=request["allow_gaps"]
                 || detail["delay_seconds"]!=request["delay_seconds"]
-                || detail["spread_seconds"]!=request["spread_seconds"]) return false;
+                || detail["spread_seconds"]!=request["spread_seconds"]
+                || detail["ads"].toObject()["options"]!=request["ads"]) return false;
             QHash<qint64,QJsonObject> options;
             for (const auto &row:request["chapters"].toArray()) {
                 const auto chapter=row.toObject();
@@ -397,13 +407,15 @@ private:
         }
         summary_->setPlainText(QString::fromUtf8(QJsonDocument(reviewed_).toJson(QJsonDocument::Indented)));
         const bool ready=reviewed_["ready"].toBool();
-        approve_->setEnabled(ready);
+        const bool ads=selected["site"]=="rulate" && (adsFree_->isChecked() || adsPaid_->isChecked());
+        approve_->setEnabled(ready && (!manual_ || !ads));
         if (liveButton_) {
             const auto items=reviewed_["summary"].toObject()["items"].toArray();
             liveButton_->setEnabled(ready && !liveProgram_.isEmpty() && selected["site"]=="rulate"
                 && !items.isEmpty() && items.size()<=32 && timing_->value()<=3600);
         }
-        status_->setText(ready?"План проверен":"План заблокирован");
+        status_->setText(ready?(manual_ && ads?"План проверен. Автоматическая реклама только при реальной выкладке.":
+            "План проверен"):"План заблокирован");
     }
     void exportReview() {
         if (!manual_ || !approve_->isEnabled() || !reviewed_["ready"].toBool()) return;
@@ -443,18 +455,23 @@ private:
             paid+=row.toObject()["paid"].toBool();
             delayed+=row.toObject()["delayed"].toBool();
         }
+        const auto ad=summary["ads"].toObject();
+        const auto flags=ad["options"].toObject();
+        const auto adText=QString("Реклама: бесплатные — %1, подписочные — %2. Книг в пуле: %3.")
+            .arg(flags["free"].toBool()?"да":"нет").arg(flags["paid"].toBool()?"да":"нет")
+            .arg(ad["candidates"].toInteger());
         const auto rhythm=summary["spread_seconds"].toDouble()>0
             ?QString("равномерно за %1 ч").arg(summary["spread_seconds"].toDouble()/3600.0)
             :QString("пауза %1 с").arg(summary["delay_seconds"].toDouble());
         QMessageBox consent(QMessageBox::Warning,"Реальная публикация Rulate",
             QString("Книга #%1, пользователь #%2. Глав: %3 (#%4–#%5).\n"
-                    "Подписка: %6; отложенные: %7; %8. Проверьте весь утверждённый план.\n"
+                    "Подписка: %6; отложенные: %7; %8.\n%9\nПроверьте весь утверждённый план.\n"
                     "Будет выполнена настоящая публикация, в том числе повторная загрузка "
                     "текста в незавершённые главы с подтверждённым ID. "
                     "Не запускайте другую выкладку одновременно.")
                 .arg(summary["book"].toInteger()).arg(summary["site_user"].toInteger())
                 .arg(items.size()).arg(first["index"].toInteger()).arg(last["index"].toInteger())
-                .arg(paid).arg(delayed).arg(rhythm),
+                .arg(paid).arg(delayed).arg(rhythm).arg(adText),
             QMessageBox::Yes|QMessageBox::No,this);
         consent.setObjectName("rulate_live_consent");
         consent.setTextFormat(Qt::PlainText);
@@ -470,7 +487,7 @@ private:
         started_=running_=true;
         for (auto *widget:QList<QWidget*>{site_,owner_,posts_,paid_,delayed_,gaps_,timing_,check_,
                                         approve_,close_,liveButton_,boostyPlan_,exportPath_,syncButton_,recoveryButton_,
-                                        schedule_,spread_,chapterOptions_})
+                                        schedule_,spread_,chapterOptions_,adsFree_,adsPaid_})
             if (widget) widget->setEnabled(false);
         begin_->setText("Подтвердить реальную публикацию");
         begin_->show();
@@ -498,7 +515,7 @@ private:
         total_=reviewed_["summary"].toObject()["items"].toArray().size();
         started_=running_=true;
         for (auto *widget:QList<QWidget*>{site_,owner_,posts_,paid_,delayed_,gaps_,timing_,check_,approve_,close_,
-                                        schedule_,spread_,chapterOptions_})
+                                        schedule_,spread_,chapterOptions_,adsFree_,adsPaid_})
             widget->setEnabled(false);
         stop_->setEnabled(true);
         status_->setText("Повторная проверка плана и захват локальной записи…");
@@ -597,6 +614,7 @@ private:
     QComboBox *site_=nullptr,*owner_=nullptr;
     QListWidget *posts_=nullptr;
     QCheckBox *paid_=nullptr,*delayed_=nullptr,*gaps_=nullptr;
+    QCheckBox *adsFree_=nullptr,*adsPaid_=nullptr;
     QDoubleSpinBox *timing_=nullptr,*spread_=nullptr;
     QComboBox *schedule_=nullptr;
     QTableWidget *chapterOptions_=nullptr;

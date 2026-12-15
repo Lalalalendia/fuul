@@ -2,6 +2,8 @@
 //! local preview workspace. Never open the source database through SQLite.
 #[path = "workspace/paths.rs"]
 mod paths;
+#[path = "workspace/rulate_administration.rs"]
+mod rulate_administration;
 #[path = "workspace/rulate_auth.rs"]
 mod rulate_auth;
 #[path = "workspace/rulate_job.rs"]
@@ -239,6 +241,16 @@ pub(super) fn run(mode: &str) -> Result<()> {
         }
         ("--rulate-publish", [root, account, project, driver]) => {
             return rulate_publish::run(Path::new(root), account, project, Path::new(driver));
+        }
+        (
+            "--rulate-ad-settings"
+            | "--rulate-ads-review"
+            | "--rulate-ads"
+            | "--rulate-reupload-review"
+            | "--rulate-reupload",
+            _,
+        ) => {
+            return rulate_administration::run(mode, &args);
         }
         ("--rulate-sync-toc", [root, account, project, driver]) => {
             return rulate_sync::run(Path::new(root), account, project, Path::new(driver));
