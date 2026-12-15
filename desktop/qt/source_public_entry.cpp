@@ -48,7 +48,7 @@ QJsonObject readReview(QWidget *parent,const QString &program,const QStringList 
     return QJsonDocument::fromJson(output).object();
 }
 
-QJsonArray choose(QWidget *parent,const QJsonObject &review) {
+QJsonArray choosePublicChapters(QWidget *parent,const QJsonObject &review) {
     const auto rows=review["toc"].toArray();
     const auto missing=review["missing"].toArray();
     if (rows.isEmpty() || rows.size()>5000 || missing.isEmpty()) return {};
@@ -139,7 +139,7 @@ bool Window::startPublicCollection(const QJsonObject &source,qint64 account,qint
         QMessageBox::information(this,"Сбор","Все записи оглавления уже существуют. Старые главы не заменяются.");
         return false;
     }
-    const auto indexes=choose(this,review);
+    const auto indexes=choosePublicChapters(this,review);
     if (indexes.isEmpty()) return false;
     auto args=scope;
     args.prepend("--workspace-source-collect");
