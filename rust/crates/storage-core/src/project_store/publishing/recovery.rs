@@ -1,6 +1,8 @@
 //! Recover a lost create receipt without creating, deleting or publishing remotely.
 use super::{
-    plan::{current, prepare_item, ready, target, ChapterSelection, PublicationPlan, CREATE_UNCERTAIN},
+    plan::{
+        current, prepare_item, ready, target, ChapterSelection, PublicationPlan, CREATE_UNCERTAIN,
+    },
     state::unique_remote,
 };
 use crate::{

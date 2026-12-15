@@ -1,11 +1,9 @@
 //! Read-only live verification before accepting a lost create receipt.
 use super::{
-    batch::verify_toc,
     browser::RulatePage,
     flow::{verify_metadata, Form},
+    preflight,
     runner::PublishClock,
-    sync::read_toc,
-    upload::guard_retained,
 };
 use fuul_storage_core::{
     project_store::{publishing::PublicationPlan, ProjectStore},
@@ -24,10 +22,8 @@ pub fn recover_id(
     if plan.items.len() != 1 || plan.items[0].remote_id != 0 || id <= 0 {
         return Err("invalid lost receipt plan".into());
     }
-    let scope = store.sync_scope(plan.target.project, plan.target.account)?;
-    let toc = read_toc(page, clock, &scope, now)?;
     plan.items[0].remote_id = id;
-    verify_toc(store, &plan, &toc)?;
+    preflight::check(store, &plan, page, clock, now)?;
     plan.items[0].remote_id = 0;
     let item = &plan.items[0];
     let form = Form {
@@ -36,7 +32,6 @@ pub fn recover_id(
         delayed: item.delayed,
     };
     verify_metadata(page, &plan.target, &form, id)?;
-    guard_retained(page, &plan.target, id, &item.html)?;
     if clock.stopped() {
         return Err("recovery stopped before local receipt".into());
     }

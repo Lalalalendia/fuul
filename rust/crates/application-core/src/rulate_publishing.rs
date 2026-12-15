@@ -4,6 +4,7 @@ pub mod ads;
 pub mod batch;
 mod browser;
 mod flow;
+mod preflight;
 pub mod recovery;
 mod reupload;
 mod review;

@@ -31,7 +31,7 @@ pub struct PublishPolicy {
 }
 
 impl PublishPolicy {
-    fn validate(self) -> Result<()> {
+    pub(super) fn validate(self) -> Result<()> {
         if [self.delay_seconds, self.spread_seconds]
             .iter()
             .any(|v| !v.is_finite() || *v < 0.0)
