@@ -85,7 +85,9 @@ fn inspect(
     let mut state = State::default();
     for index in book.first..=book.last {
         let row = store.get_chapter(book.source, index)?;
-        state.source_revisions.push(json!([index, sha(working_text(&row))]));
+        state
+            .source_revisions
+            .push(json!([index, sha(working_text(&row))]));
         if let Some(remote) = confirmed(store, book, &row, book_id, index)? {
             state.confirmed.push(json!({"index":index,"remote":remote}));
         } else if ambiguous(&row) {

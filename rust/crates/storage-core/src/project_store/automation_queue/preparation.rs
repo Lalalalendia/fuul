@@ -127,8 +127,14 @@ mod tests {
         assert!(chapter_metadata(&edited, 3, 5).is_err());
         edited["edited_source_text"] = json!("other text!");
         let new_metadata = chapter_metadata(&edited, 3, 5).unwrap();
-        assert_eq!(new_metadata["working_text_len"], metadata["working_text_len"]);
-        assert_ne!(new_metadata["working_text_sha256"], metadata["working_text_sha256"]);
+        assert_eq!(
+            new_metadata["working_text_len"],
+            metadata["working_text_len"]
+        );
+        assert_ne!(
+            new_metadata["working_text_sha256"],
+            metadata["working_text_sha256"]
+        );
         assert!(chapter_metadata(&row, 4, 5).is_err());
         assert!(eligible(&row));
         row["translated_html"] = json!("<p>existing translation</p>");
