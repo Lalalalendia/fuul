@@ -22,7 +22,15 @@ impl FixtureWriteSession {
         if !self.writes_available() {
             return Err("workspace recovery required before monitor write".into());
         }
-        source_monitor::save(&mut self.store, &self.root, scope, before, remote, now, hours)
+        source_monitor::save(
+            &mut self.store,
+            &self.root,
+            scope,
+            before,
+            remote,
+            now,
+            hours,
+        )
     }
 
     pub fn save_source_monitor_failure(

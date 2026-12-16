@@ -113,6 +113,13 @@ private:
     void recoverQueuedBatch(const QStringList &scope,const QJsonObject &request);
     void openWorkspaceAutomation();
     void openWorkspaceAutomationLog();
+    void configureSourceMonitor();
+    void openSourceMonitorSettings();
+    void startSourceMonitorTick();
+    void receiveSourceMonitor();
+    void finishSourceMonitor(bool clean);
+    void updateSourceMonitorAction();
+    QString sourceMonitorSettingsPath() const;
     QJsonObject requestWorkspaceKeys(QJsonObject request);
     void registerAccount();
     void openWorkspaceAdSettings();
@@ -135,6 +142,13 @@ private:
     QHash<QString, QPushButton*> buttons_;
     QProcess backend_;
     QTimer poll_;
+    QTimer monitorTimer_;
+    QProcess monitorWorker_;
+    QByteArray monitorBuffer_;
+    QJsonObject monitorTerminal_;
+    qint64 monitorCursor_ = 0;
+    int monitorHours_ = 6, monitorPhase_ = 0;
+    bool monitorEnabled_ = false, monitorPaused_ = false, monitorFault_ = false;
     int epoch_ = 0;
     bool busy_ = false;
     bool pollPending_ = false;

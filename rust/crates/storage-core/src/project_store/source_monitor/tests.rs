@@ -1,6 +1,6 @@
 //! Both real WAL files, simulated interruption at each commit boundary.
 use super::{
-    catalog,
+    catalog, intent::Intent,
     review::{snapshot, source_row},
     settlement,
 };
@@ -137,7 +137,7 @@ fn recover_after_catalog_commit_then_replay_completed_intent() {
     let root = Scratch::new();
     let mut store = root.store();
     let before = snapshot(&store.conn, &root.0, SCOPE, CHECKED).unwrap();
-    let intent = settlement::Intent::new(SCOPE, before.clone(), remote(), NOW, 6);
+    let intent = Intent::new(SCOPE, before.clone(), remote(), NOW, 6);
     let target = intent.endpoints().unwrap();
     monitor_journal::write(&root.0, &intent).unwrap();
     interrupted_catalog(&root, &before, &target.catalog).unwrap();
@@ -152,7 +152,10 @@ fn recover_after_catalog_commit_then_replay_completed_intent() {
         CHECKED,
         CHECKED,
     );
-    assert!(refused.unwrap_err().to_string().contains("monitor recovery"));
+    assert!(refused
+        .unwrap_err()
+        .to_string()
+        .contains("monitor recovery"));
     settlement::recover(&mut store, &root.0).unwrap();
     assert_eq!(source_row(&store.conn, SCOPE).unwrap(), target.source);
     assert_eq!(target.source["last_new_chapters"], 5);
@@ -172,7 +175,7 @@ fn independent_project_change_blocks_recovery_before_catalog_write() {
     let root = Scratch::new();
     let mut store = root.store();
     let before = snapshot(&store.conn, &root.0, SCOPE, CHECKED).unwrap();
-    let intent = settlement::Intent::new(SCOPE, before.clone(), remote(), NOW, 6);
+    let intent = Intent::new(SCOPE, before.clone(), remote(), NOW, 6);
     monitor_journal::write(&root.0, &intent).unwrap();
     store
         .conn
@@ -200,7 +203,8 @@ fn normal_save_and_failure_metadata_are_distinct() {
     assert_eq!(current_catalog(&root, &before["source"]), before["catalog"]);
     assert!(settlement::save(&mut store, &root.0, SCOPE, &before, remote(), NOW, 6).is_err());
     let due = snapshot(&store.conn, &root.0, SCOPE, "2026-08-24T00:30:00Z").unwrap();
-    let saved = settlement::save(&mut store, &root.0, SCOPE, &due, remote(), NOW + 1800, 6).unwrap();
+    let saved =
+        settlement::save(&mut store, &root.0, SCOPE, &due, remote(), NOW + 1800, 6).unwrap();
     assert_eq!(saved["consecutive_errors"], 0);
     assert_eq!(saved["last_check_error"], "");
     assert_eq!(saved["last_new_chapters"], 5);

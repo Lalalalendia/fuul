@@ -77,3 +77,29 @@ pub fn review(root: &Path, scope: Scope, now: &str) -> Result<Value> {
     Ok(value)
 }
 
+/// The scheduler selects at most 50 due, supported, unshared bindings per tick.
+/// No network or writes: exact catalog validation still precedes every probe.
+pub fn due_scopes(root: &Path, now: &str, after: i64) -> Result<Vec<Scope>> {
+    let root = check_workspace(root)?;
+    monitor_journal::require_clear(&root)?;
+    super::super::automation_queue::require_no_retained_batch(&root.join("projects.sqlite3"))?;
+    let conn = open_read_only(&root.join("projects.sqlite3"))?;
+    let rows = query(
+        &conn,
+        "SELECT p.account_id AS account,p.id AS project,ps.id AS source
+         FROM project_sources ps JOIN projects p ON p.id=ps.project_id
+         WHERE p.account_id>0 AND p.lifecycle_status='active'
+         AND ps.auto_check=1 AND ps.source_book_id>0 AND TRIM(ps.source_url)<>''
+         AND ps.domain IN ('69shuba.com','www.69shuba.com','101kanshu.com',
+                           'www.101kanshu.com','101kks.com','www.101kks.com')
+         AND (TRIM(ps.next_check_at)='' OR ps.next_check_at<=?1)
+         AND NOT EXISTS (SELECT 1 FROM project_source_catalog_links l WHERE l.project_source_id=ps.id)
+         AND NOT EXISTS (SELECT 1 FROM project_sources other
+            WHERE other.source_book_id=ps.source_book_id AND other.id<>ps.id)
+         ORDER BY CASE WHEN ps.id>?2 THEN 0 ELSE 1 END,ps.id LIMIT 50",
+        params![now, after],
+    )?;
+    rows.into_iter()
+        .map(|row| Ok(serde_json::from_value(row)?))
+        .collect()
+}

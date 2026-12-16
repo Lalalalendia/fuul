@@ -173,6 +173,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(
         option @ ("--workspace-source-review"
         | "--workspace-source-monitor"
+        | "--workspace-source-monitor-tick"
         | "--workspace-source-collect"
         | "--workspace-auto-source-review"
         | "--workspace-auto-source-collect"),

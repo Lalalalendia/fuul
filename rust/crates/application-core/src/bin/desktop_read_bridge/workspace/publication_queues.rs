@@ -18,6 +18,7 @@ pub(super) fn run(mode: &str, args: &[OsString]) -> Result<()> {
         ("--workspace-boosty-publish", [root, owner, project, driver]) => {
             boosty::publish(Path::new(root), owner, project, Path::new(driver))
         }
+        ("--workspace-source-monitor-tick", [root]) => public_source::tick(Path::new(root)),
         ("--workspace-auto", [root, account]) => automation::local(Path::new(root), account),
         ("--workspace-auto-run", [root, account, driver]) => {
             automation::execute(Path::new(root), account, Path::new(driver))

@@ -133,6 +133,7 @@ QWidget *Window::buildProjects() {
     button("claim_legacy_project_button", "⚠ Привязать старый проект…", toolbar)->hide();
     button("auto_mode_button", "🤖 Авторежим", toolbar);
     button("auto_log_button", "📜 Автолог", toolbar);
+    button("source_monitor_button", "Мониторинг", toolbar)->hide();
     button("statistics_button", "📊 Статистика", toolbar);
     button("boosty_button", "Boosty", toolbar);
     button("settings_button", "⚙", toolbar)->setFixedWidth(38);

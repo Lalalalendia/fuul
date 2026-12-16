@@ -580,6 +580,25 @@ def exercise_public_source_admission(program, root, env, target):
     with closing(sqlite3.connect(catalog)) as conn, conn:
         conn.execute("UPDATE book_toc_entries SET chapter_title='Chapter 1' WHERE book_id=? AND chapter_index=1",(book,))
     assert invoke("--workspace-source-monitor",monitor)[0]==reviewed
+    tick={"consent":"RUN_ENABLED_SOURCE_MONITOR_TICK","now":1787529600,"interval_hours":6,"after":source-1}
+    def tick_call(request, ok=True):
+        result=subprocess.run([str(bridge),"--workspace-source-monitor-tick",str(target)],env=env,
+            input=(json.dumps(request)+"\ncancel\n").encode(),capture_output=True,timeout=120)
+        assert (result.returncode==0)==ok,(request,result.stderr)
+        return [json.loads(line) for line in result.stdout.splitlines()] if ok else []
+    events=tick_call(tick)
+    assert events[0]=={"event":"source_monitor_selected","cursor":source}
+    assert events[1]=={"event":"source_monitor_probe","done":0,"total":1}
+    assert events[-1]=={"status":"CANCELLED","remote_requests":0,"persisted":False}
+    tick_call({**tick,"consent":"wrong"},False)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE project_sources SET auto_check=0 WHERE id=?",(source,))
+    events=tick_call(tick)
+    assert len(events)==1 and events[0]["status"]=="IDLE" and events[0]["remote_requests"]==0
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE project_sources SET auto_check=1 WHERE id=?",(source,))
+    assert invoke("--workspace-source-monitor",monitor)[0]==reviewed
+    print("PASS scheduler tick selects one exact due source, disabled refusal, cancellation before HTTPS")
     print("PASS read-only source monitor: exact catalog, stale/foreign/disabled/not-due refusal, cancellation before HTTPS")
 
     # Cancel before creating the HTTP client. Negative admission never fetches.

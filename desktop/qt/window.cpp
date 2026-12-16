@@ -38,6 +38,12 @@ Window::Window(const QString &backend, const QString &database, bool fixtureMode
 }
 
 Window::~Window() {
+    monitorTimer_.stop();
+    disconnect(&monitorWorker_, nullptr, this, nullptr);
+    if (monitorWorker_.state()!=QProcess::NotRunning) {
+        monitorWorker_.closeWriteChannel();
+        monitorWorker_.waitForFinished(-1);
+    }
     poll_.stop();
     disconnect(&backend_, nullptr, this, nullptr);
     backend_.closeWriteChannel();

@@ -37,11 +37,13 @@ void Window::enableWorkspaceRegistry() {
     connect(buttons_.value("boosty_button"), &QPushButton::clicked, this, &Window::openWorkspaceBoosty);
     connect(buttons_.value("auto_mode_button"), &QPushButton::clicked, this, &Window::openWorkspaceAutomation);
     connect(buttons_.value("auto_log_button"), &QPushButton::clicked, this, &Window::openWorkspaceAutomationLog);
+    configureSourceMonitor();
     updateRegistryActions();
 }
 
 void Window::updateRegistryActions() {
     if (!workspaceRegistry_) return;
+    updateSourceMonitorAction();
     const bool ready = loaded() && fixtureWritable() && projects_->isEnabled();
     const auto owners = accounts_->selectionModel()->selectedRows(0);
     const bool owner = owners.size() == 1 && owners.front().data(Qt::UserRole).toLongLong() > 0;

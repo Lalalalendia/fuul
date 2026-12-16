@@ -15,6 +15,11 @@ use crate::workspace::{
 use fuul_storage_core::{project_store::workspace_exchange::Scope, Result};
 use std::{ffi::OsStr, path::Path};
 
+pub(super) fn tick(root: &Path) -> Result<()> {
+    check(root)?;
+    monitor::tick(&root.canonicalize()?)
+}
+
 pub(super) fn run(
     mode: &str,
     root: &Path,

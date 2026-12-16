@@ -1,16 +1,14 @@
 //! Scoped source monitor. Recovery takes place under the existing writer lease.
 mod catalog;
+mod intent;
 mod review;
 mod settlement;
 
-use super::{
-    base::ProjectStore,
-    workspace_exchange::check_workspace_with_writer,
-};
+use super::{base::ProjectStore, workspace_exchange::check_workspace_with_writer};
 use crate::{monitor_journal, Result};
 use std::{fs::File, path::Path};
 
-pub use review::review;
+pub use review::{due_scopes, review};
 pub(super) use settlement::{save, save_failure};
 
 pub(super) fn recover_pending(root: &Path, lease: &File) -> Result<()> {

@@ -8,6 +8,8 @@
 #include <QDir>
 #include <QPointer>
 #include <QDialogButtonBox>
+#include <QComboBox>
+#include <QJsonDocument>
 #include <QElapsedTimer>
 #include <QLineEdit>
 #include <QSpinBox>
@@ -92,6 +94,41 @@ bool openAccounts(Window &window) {
     return add && waitFor([&]{return window.loaded() && window.fixtureWritable() && add->isEnabled();});
 }
 
+bool monitorSettingsContract(Window &window) {
+    auto *launch=window.findChild<QPushButton*>("source_monitor_button");
+    if (!launch || !launch->isEnabled()) return false;
+    bool initial=false, reopened=false;
+    const auto settings=QDir(qEnvironmentVariable("FULL_CYCLE_DATA_DIR")).filePath(".fuul-source-monitor-ui.json");
+    QTimer::singleShot(100,&window,[&]{
+        auto *dialog=window.findChild<QDialog*>("source_monitor_settings");
+        if (!dialog) return;
+        auto *enabled=dialog->findChild<QCheckBox*>("source_monitor_enabled");
+        auto *hours=dialog->findChild<QComboBox*>("source_monitor_hours");
+        if (!enabled || !hours) { dialog->reject(); return; }
+        initial=!enabled->isChecked() && hours->currentData().toInt()==6;
+        enabled->setChecked(false); // CI must never enable external requests.
+        hours->setCurrentIndex(hours->findData(12));
+        dialog->accept();
+    });
+    QTest::mouseClick(launch,Qt::LeftButton);
+    QFile file(settings);
+    if (!initial || !file.open(QIODevice::ReadOnly)) return false;
+    const auto saved=QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    if (saved["version"]!=1 || saved["enabled"]!=false || saved["hours"]!=12) return false;
+    QTimer::singleShot(100,&window,[&]{
+        auto *dialog=window.findChild<QDialog*>("source_monitor_settings");
+        if (!dialog) return;
+        auto *enabled=dialog->findChild<QCheckBox*>("source_monitor_enabled");
+        auto *hours=dialog->findChild<QComboBox*>("source_monitor_hours");
+        reopened=enabled && hours && !enabled->isChecked() && hours->currentData().toInt()==12;
+        dialog->reject();
+    });
+    QTest::mouseClick(launch,Qt::LeftButton);
+    if (reopened) std::puts("PASS source monitor settings opt-in remains off, interval saved and reopened");
+    return reopened;
+}
+
 bool selectNewAccount(Window &window,QTableView *accounts,QTableView *projects,int books) {
     const int row=rowFor(accounts,1,"reference-new");
     if (row<0) return false;
@@ -104,6 +141,7 @@ bool selectNewAccount(Window &window,QTableView *accounts,QTableView *projects,i
 int runWorkspaceRegistryTest(Window &window) {
     if (!driverApprovalContract()) return 115;
     if (!openAccounts(window)) return 101;
+    if (!monitorSettingsContract(window)) return 116;
     auto *accounts=window.findChild<QTableView*>("accounts_table");
     auto *projects=window.findChild<QTableView*>("projects_table");
     auto *status=window.findChild<QLabel*>("status");

@@ -1,17 +1,19 @@
 //! Explicit monitor probe or consented settlement using the existing writer.
+#[path = "monitor/observation.rs"]
+mod observation;
+#[path = "monitor/settle.rs"]
+mod settle;
+
 use crate::workspace::rulate_job::request;
-use fuul_application_core::{
-    desktop_job_wire::{acknowledge, emit},
-    public_source_collection::{Book, Reader},
-};
-use fuul_source_core::{reader_page::TocEntry, source_monitor as policy};
+use fuul_application_core::desktop_job_wire::{acknowledge, emit};
+use fuul_source_core::source_monitor as policy;
 use fuul_storage_core::{
-    project_store::{fixture_write::FixtureWriteSession, source_monitor, workspace_exchange::Scope},
+    project_store::{source_monitor, workspace_exchange::Scope},
     Result,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::{path::Path, time::SystemTime};
+use std::path::Path;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -23,101 +25,26 @@ struct Request {
     expected: String,
 }
 
-struct Observation {
-    remote: Vec<Value>,
-    plan: policy::AppendPlan,
-}
-
-fn entries(rows: &[Value]) -> Result<Vec<TocEntry>> {
-    rows.iter()
-        .map(|row| {
-            Ok(TocEntry {
-                title: row["title"].as_str().ok_or("missing title")?.into(),
-                url: row["url"].as_str().ok_or("missing chapter URL")?.into(),
-            })
-        })
-        .collect()
-}
-
-fn observe(book: Book, before: &Value) -> Result<Observation> {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()?;
-    let mut reader = Reader::new(book)?;
-    let remote = runtime.block_on(reader.toc())?;
-    let old = before["toc"].as_array().ok_or("missing monitor TOC")?;
-    let plan = policy::plan_append(&entries(old)?, &entries(&remote)?, old.len())?;
-    Ok(Observation { remote, plan })
-}
-
-fn preview(scope: Scope, req: &Request, observation: Observation) -> Result<()> {
-    let plan = observation.plan;
-    let appended: Vec<_> = plan
-        .appended
-        .iter()
-        .map(|row| json!({"title":row.title,"url":row.url}))
-        .collect();
-    emit(&json!({
-        "status":"PROBED","fingerprint":req.expected,"toc_count":plan.count,
-        "toc_hash":plan.digest,"appended":appended,"persisted":false,
-        "next_check_at":policy::success_next_check_at(scope.source,req.interval_hours,req.now)
-    }))
-}
-
-fn settle(
-    root: &Path,
-    scope: Scope,
-    req: &Request,
-    before: &Value,
-    observation: Result<Observation>,
-) -> Result<()> {
-    if !acknowledge("source_monitor_commit", 1, 1)? {
-        return emit(&json!({"status":"CANCELLED","persisted":false}));
-    }
-    let timestamp = chrono::DateTime::<chrono::Utc>::from(SystemTime::now()).to_rfc3339();
-    let mut writer = FixtureWriteSession::open(root, &timestamp)?;
-    let (status, source) = match observation {
-        Ok(value) => (
-            "SAVED",
-            writer.save_source_monitor(
-                scope,
-                before,
-                value.remote,
-                req.now,
-                req.interval_hours,
-            )?,
-        ),
-        Err(_) => (
-            "RETRY_SCHEDULED",
-            writer.save_source_monitor_failure(
-                scope,
-                before,
-                req.now,
-                "TOC request failed or append-only catalog could not be verified",
-            )?,
-        ),
-    };
-    drop(writer);
-    emit(&json!({"status":status,"source":source,"persisted":true}))
-}
-
 fn probe(root: &Path, scope: Scope, req: &Request, before: &Value, now: &str) -> Result<()> {
-    let source = &before["source"];
-    let book = Book::parse(
-        source["domain"].as_str().ok_or("missing domain")?,
-        source["source_url"].as_str().ok_or("missing source URL")?,
-    )?;
+    let book = observation::book(before)?;
     if !acknowledge("source_monitor_probe", 0, 1)? {
         return emit(&json!({"status":"CANCELLED","remote_requests":0,"persisted":false}));
     }
-    let observation = observe(book, before);
+    let observation = observation::observe(book, before);
     if source_monitor::review(root, scope, now)? != *before {
         return Err("local monitor binding changed during probe".into());
     }
     if req.consent == "CHECK_AND_SAVE_APPROVED_SOURCE_MONITOR" {
-        settle(root, scope, req, before, observation)
+        settle::run(
+            root,
+            scope,
+            before,
+            observation.map(|value| value.remote),
+            req.now,
+            req.interval_hours,
+        )
     } else {
-        preview(scope, req, observation?)
+        observation::preview(scope, &req.expected, req.now, req.interval_hours, observation?)
     }
 }
 
@@ -137,4 +64,50 @@ pub(super) fn run(root: &Path, scope: Scope) -> Result<()> {
         }
         _ => Err("explicit fresh source monitor approval required".into()),
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Tick {
+    consent: String,
+    now: i64,
+    interval_hours: i64,
+    #[serde(default)]
+    after: i64,
+}
+
+/// One catalog per tick. The owner acknowledges both network and commit.
+/// Invalid local bindings are skipped, with a rotating cursor to avoid starvation.
+pub(super) fn tick(root: &Path) -> Result<()> {
+    let tick: Tick = request()?;
+    if tick.consent != "RUN_ENABLED_SOURCE_MONITOR_TICK"
+        || !matches!(tick.interval_hours, 1 | 3 | 6 | 12 | 24)
+        || tick.after < 0
+    {
+        return Err("invalid source monitor tick".into());
+    }
+    let now = policy::utc_iso(tick.now).ok_or("invalid monitor time")?;
+    let scopes = source_monitor::due_scopes(root, &now, tick.after)?;
+    let mut cursor = tick.after;
+    for scope in scopes {
+        cursor = scope.source;
+        let Ok(before) = source_monitor::review(root, scope, &now) else {
+            continue;
+        };
+        if observation::book(&before).is_err() {
+            continue;
+        }
+        emit(&json!({"event":"source_monitor_selected","cursor":cursor}))?;
+        let req = Request {
+            consent: "CHECK_AND_SAVE_APPROVED_SOURCE_MONITOR".into(),
+            now: tick.now,
+            interval_hours: tick.interval_hours,
+            expected: before["fingerprint"]
+                .as_str()
+                .ok_or("missing fingerprint")?
+                .into(),
+        };
+        return probe(root, scope, &req, &before, &now);
+    }
+    emit(&json!({"status":"IDLE","cursor":cursor,"persisted":false,"remote_requests":0}))
 }

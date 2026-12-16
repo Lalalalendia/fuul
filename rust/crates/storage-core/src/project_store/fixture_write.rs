@@ -9,6 +9,7 @@ mod quality;
 mod registry;
 mod session;
 mod source_monitor;
+mod startup;
 mod translation;
 
 pub use session::FixtureWriteSession;
