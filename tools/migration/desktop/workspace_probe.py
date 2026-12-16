@@ -232,7 +232,10 @@ def exercise_source_import(program, root, env, target, registered):
         assert archive.read("chapters/000002.txt").decode().strip() == "原文二。 Second original."
         assert not any(info.flag_bits & 1 for info in archive.infolist())
     (root / "source-reopen").touch()
-    run([gui, "--workspace-reference-test", root], env, timeout=180)
+    try:
+        run([gui, "--workspace-reference-test", root], env, timeout=180)
+    finally:
+        (root / "source-reopen").unlink()
     assert projects(target / "projects.sqlite3") == current
     assert {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in originals} == originals
     with zipfile.ZipFile(root / "fixture-source-export.zip") as archive:
@@ -336,7 +339,10 @@ def exercise_workspace_keys(program, root, env, target):
         assert db.execute("SELECT COUNT(*) FROM request_ledger").fetchone() == (0,)
         db.execute("INSERT INTO request_ledger VALUES(?,?,?,?,?)", entry)
     (root / "keys-reopen").touch()
-    reopened = run([gui, "--workspace-reference-test", root], env, timeout=240)
+    try:
+        reopened = run([gui, "--workspace-reference-test", root], env, timeout=240)
+    finally:
+        (root / "keys-reopen").unlink()
     data = json.loads(settings.read_text(encoding="utf-8"))
     assert [row["key"] for row in data["api_keys_with_status"]] == [second]
     assert data["custom_prompt"] == "preserve fixture" and data["other_setting"] == 42
@@ -406,7 +412,10 @@ def exercise_glossary_exchange(program, root, env, target):
     assert projects(database) == before_projects
     before_bytes = glossary.read_bytes()
     (root / "glossary-exchange-reopen").touch()
-    run([gui, "--workspace-reference-test", root], env, timeout=180)
+    try:
+        run([gui, "--workspace-reference-test", root], env, timeout=180)
+    finally:
+        (root / "glossary-exchange-reopen").unlink()
     assert glossary.read_bytes() == before_bytes
     assert projects(database) == before_projects
     print("PASS ordinary glossary import supplement/merge, cancel/duplicate refusal, JSON/TXT export, restart, original history preserved")
@@ -697,6 +706,8 @@ def main():
         stage(gui, bridge, batch, publication, program, env)
         exercise(program, root, env)
         exercise_public_source_admission(program, root, env, root / "fuul-native-workspace")
+        from workspace_erolate_probe import exercise_erolate
+        exercise_erolate(program / ("desktop_read_bridge" + SUFFIX), env, root / "fuul-native-workspace")
         batch_root = root / "batch-preview"
         batch_root.mkdir()
         exercise_workspace_batch(program, batch_root, env)

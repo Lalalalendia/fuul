@@ -3,6 +3,8 @@
 mod automation;
 #[path = "boosty.rs"]
 mod boosty;
+#[path = "erolate_local.rs"]
+mod erolate_local;
 #[path = "public_source.rs"]
 mod public_source;
 
@@ -12,6 +14,7 @@ use std::{ffi::OsString, path::Path};
 pub(super) fn run(mode: &str, args: &[OsString]) -> Result<()> {
     match (mode, args) {
         ("--workspace-boosty-accounts", [root]) => boosty::accounts(Path::new(root)),
+        ("--workspace-erolate", [root, account]) => erolate_local::run(Path::new(root), account),
         ("--workspace-boosty-profile" | "--workspace-boosty-check", [root, account, driver]) => {
             boosty::account_job(mode, Path::new(root), account, Path::new(driver))
         }

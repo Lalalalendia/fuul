@@ -2,7 +2,6 @@
 use super::{
     catalog,
     intent::Intent,
-    monitor_flag::set_monitor_flag,
     review::{snapshot, source_row},
     settlement,
 };
@@ -21,16 +20,16 @@ use std::{
 
 const NOW: i64 = 1787529600;
 const CHECKED: &str = "2026-08-24T00:00:00Z";
-const SCOPE: Scope = Scope {
+pub(super) const SCOPE: Scope = Scope {
     account: 7,
     project: 1,
     source: 2,
 };
 
-struct Scratch(PathBuf);
+pub(super) struct Scratch(pub(super) PathBuf);
 
 impl Scratch {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let nonce = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
@@ -43,7 +42,7 @@ impl Scratch {
         Self(root.canonicalize().unwrap())
     }
 
-    fn store(&self) -> ProjectStore {
+    pub(super) fn store(&self) -> ProjectStore {
         let conn = Connection::open(self.0.join("projects.sqlite3")).unwrap();
         conn.execute_batch(
             "PRAGMA journal_mode=WAL;
@@ -98,7 +97,7 @@ fn current_catalog(root: &Scratch, source: &Value) -> Value {
     catalog::snapshot(&catalog::open(&root.0, false).unwrap(), source).unwrap()
 }
 
-fn preserved(root: &Scratch, store: &ProjectStore) {
+pub(super) fn preserved(root: &Scratch, store: &ProjectStore) {
     let c = catalog::open(&root.0, false).unwrap();
     let title: (i64, String) = c
         .query_row(
@@ -211,60 +210,5 @@ fn normal_save_and_failure_metadata_are_distinct() {
     assert_eq!(saved["last_check_error"], "");
     assert_eq!(saved["last_new_chapters"], 5);
     assert_eq!(saved["toc_count"], 2);
-    preserved(&root, &store);
-}
-
-
-#[test]
-fn monitor_flag_is_scoped_and_compare_and_swap() {
-    let root = Scratch::new();
-    let mut store = root.store();
-    store
-        .conn
-        .execute(
-            "UPDATE project_sources SET next_check_at='2026-08-25T00:00:00Z'",
-            [],
-        )
-        .unwrap();
-    let foreign = Scope {
-        account: 99,
-        ..SCOPE
-    };
-    assert!(set_monitor_flag(&mut store, &root.0, foreign, true, false).is_err());
-    assert!(set_monitor_flag(&mut store, &root.0, SCOPE, false, true).is_err());
-    set_monitor_flag(&mut store, &root.0, SCOPE, true, false).unwrap();
-    let flags = |store: &ProjectStore| {
-        store
-            .conn
-            .query_row(
-                "SELECT auto_check,next_check_at FROM project_sources",
-                [],
-                |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)),
-            )
-            .unwrap()
-    };
-    assert_eq!(flags(&store), (0, "2026-08-25T00:00:00Z".into()));
-    assert!(set_monitor_flag(&mut store, &root.0, SCOPE, true, false).is_err());
-    store
-        .conn
-        .execute("INSERT INTO project_source_catalog_links VALUES(2)", [])
-        .unwrap();
-    assert!(set_monitor_flag(&mut store, &root.0, SCOPE, false, true).is_err());
-    store
-        .conn
-        .execute("DELETE FROM project_source_catalog_links", [])
-        .unwrap();
-    store
-        .conn
-        .execute("UPDATE project_sources SET toc_count=2", [])
-        .unwrap();
-    assert!(set_monitor_flag(&mut store, &root.0, SCOPE, false, true).is_err());
-    assert_eq!(flags(&store), (0, "2026-08-25T00:00:00Z".into()));
-    store
-        .conn
-        .execute("UPDATE project_sources SET toc_count=1", [])
-        .unwrap();
-    set_monitor_flag(&mut store, &root.0, SCOPE, false, true).unwrap();
-    assert_eq!(flags(&store), (1, String::new()));
     preserved(&root, &store);
 }

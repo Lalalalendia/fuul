@@ -26,4 +26,6 @@ pub(super) fn recover_pending(root: &Path, lease: &File) -> Result<()> {
 }
 
 #[cfg(test)]
+mod flag_tests;
+#[cfg(test)]
 mod tests;

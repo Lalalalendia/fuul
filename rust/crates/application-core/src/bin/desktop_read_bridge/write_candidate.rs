@@ -197,7 +197,9 @@ fn monitor_flag_control(
     project: i64,
     source: i64,
 ) -> Result<bool, String> {
-    let expected = input["expected"].as_bool().ok_or("missing monitor snapshot")?;
+    let expected = input["expected"]
+        .as_bool()
+        .ok_or("missing monitor snapshot")?;
     let enabled = input["enabled"].as_bool().ok_or("missing monitor flag")?;
     Ok(writer
         .set_source_monitor_flag(

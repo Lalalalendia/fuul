@@ -30,6 +30,7 @@ pub(super) fn run(mode: &str) -> Result<()> {
         (
             "--workspace-boosty-accounts"
             | "--workspace-boosty-profile"
+            | "--workspace-erolate"
             | "--workspace-boosty-check"
             | "--workspace-boosty-publish"
             | "--workspace-auto"
