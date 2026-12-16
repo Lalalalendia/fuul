@@ -70,7 +70,10 @@ fn bind(review: &Value, manifest: &Value, digest: &str) -> Result<Value> {
             return Err("queue book review changed".into());
         }
         if manifest["project"] == book.project && manifest["source"] == book.source {
-            if chapters.iter().any(|id| *id < book.first || *id > book.last) {
+            if chapters
+                .iter()
+                .any(|id| *id < book.first || *id > book.last)
+            {
                 return Err("retained batch exceeds approved queue range".into());
             }
             return Ok(json!({
