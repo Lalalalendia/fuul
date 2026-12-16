@@ -24,6 +24,7 @@ pub(super) fn run(mode: &str, args: &[OsString]) -> Result<()> {
         }
         (
             "--workspace-source-review"
+            | "--workspace-source-monitor"
             | "--workspace-source-collect"
             | "--workspace-auto-source-review"
             | "--workspace-auto-source-collect",

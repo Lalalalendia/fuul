@@ -35,6 +35,7 @@ pub(super) fn run(mode: &str) -> Result<()> {
             | "--workspace-auto"
             | "--workspace-auto-run"
             | "--workspace-source-review"
+            | "--workspace-source-monitor"
             | "--workspace-source-collect"
             | "--workspace-auto-source-review"
             | "--workspace-auto-source-collect",

@@ -238,6 +238,7 @@ impl ProjectStore {
 
 mod chapter_ops;
 pub use chapter_ops::PreparedTranslation;
+pub mod source_monitor;
 mod source_ops;
 pub use source_ops::{normalize_source_url, source_url_identity, SourceBinding};
 pub mod advertising;

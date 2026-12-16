@@ -530,11 +530,21 @@ def exercise_public_source_admission(program, root, env, target):
     """Synthetic direct binding, cancel before any HTTPS request."""
     db = target / "projects.sqlite3"
     bridge = program / ("desktop_read_bridge" + SUFFIX)
+    catalog = target / "source_parser/china_projects.db"
+    url = "https://101kks.com/book/123.html"
+    with closing(sqlite3.connect(catalog)) as conn, conn:
+        book = conn.execute("INSERT INTO books(cn_title,chapter_count,notes) VALUES(?,2,'monitor fixture')",
+                            ("Monitor fixture",)).lastrowid
+        conn.execute("INSERT INTO book_sources(book_id,domain,book_url,external_book_id,chapter_count,"
+                     "is_primary,last_scan_status) VALUES(?,'101kks.com',?,'123',2,1,'ok')",(book,url))
+        for index in (1,2):
+            conn.execute("INSERT INTO book_toc_entries(book_id,source_url,chapter_index,chapter_title,chapter_url) "
+                         "VALUES(?,?,?,?,?)",(book,url,index,f"Chapter {index}",f"https://101kks.com/txt/123/{index}.html"))
     with closing(sqlite3.connect(db)) as conn, conn:
         project, owner = conn.execute("SELECT id,account_id FROM projects WHERE rulate_book_id=900005").fetchone()
         source = conn.execute(
-            "INSERT INTO project_sources(project_id,source_book_id,source_url,domain,external_book_id,toc_count) "
-            "VALUES(?,?,?,?,?,?)",(project,123,"https://101kks.com/book/123.html","101kks.com","123",2)
+            "INSERT INTO project_sources(project_id,source_book_id,source_url,domain,external_book_id,toc_count,"
+            "auto_check,next_check_at) VALUES(?,?,?,?,?,?,1,'')",(project,book,url,"101kks.com","123",2)
         ).lastrowid
     scope=[str(target),str(owner),str(project),str(source)]
     def invoke(mode, request, ok=True, owner_scope=scope):
@@ -542,6 +552,33 @@ def exercise_public_source_admission(program, root, env, target):
             input=(json.dumps(request)+"\ncancel\n").encode(),capture_output=True,timeout=120)
         assert (result.returncode==0)==ok,(mode,result.stderr)
         return [json.loads(line) for line in result.stdout.splitlines()] if ok else []
+    # The monitor reads the exact local catalog, not the sparse collected chapter rows.
+    monitor={"consent":"REVIEW_LOCAL_SOURCE_MONITOR","now":1787529600,"interval_hours":6}
+    reviewed=invoke("--workspace-source-monitor",monitor)[0]
+    assert reviewed["remote_requests"]==0 and reviewed["source"]["source_book_id"]==book
+    assert [row["index"] for row in reviewed["toc"]]==[1,2]
+    probe={**monitor,"consent":"PROBE_APPROVED_SOURCE_MONITOR","expected":reviewed["fingerprint"]}
+    events=invoke("--workspace-source-monitor",probe)
+    assert events[0]=={"event":"source_monitor_probe","done":0,"total":1}
+    assert events[-1]=={"status":"CANCELLED","remote_requests":0,"persisted":False}
+    invoke("--workspace-source-monitor",{**probe,"expected":"0"*64},False)
+    invoke("--workspace-source-monitor",monitor,False,[scope[0],str(owner+100000),*scope[2:]])
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE project_sources SET auto_check=0 WHERE id=?",(source,))
+    invoke("--workspace-source-monitor",monitor,False)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE project_sources SET auto_check=1,next_check_at='2026-08-25T00:00:00Z' WHERE id=?",(source,))
+    invoke("--workspace-source-monitor",monitor,False)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE project_sources SET next_check_at='' WHERE id=?",(source,))
+    with closing(sqlite3.connect(catalog)) as conn, conn:
+        conn.execute("UPDATE book_toc_entries SET chapter_title='Changed' WHERE book_id=? AND chapter_index=1",(book,))
+    invoke("--workspace-source-monitor",probe,False)
+    with closing(sqlite3.connect(catalog)) as conn, conn:
+        conn.execute("UPDATE book_toc_entries SET chapter_title='Chapter 1' WHERE book_id=? AND chapter_index=1",(book,))
+    assert invoke("--workspace-source-monitor",monitor)[0]==reviewed
+    print("PASS read-only source monitor: exact catalog, stale/foreign/disabled/not-due refusal, cancellation before HTTPS")
+
     # Cancel before creating the HTTP client. Negative admission never fetches.
     payload={"consent":"COLLECT_APPROVED_PUBLIC_SOURCE","expected":"0"*64,"indexes":[1,2]}
     events=invoke("--workspace-source-collect",payload)
@@ -595,6 +632,10 @@ def exercise_public_source_admission(program, root, env, target):
         assert conn.execute("SELECT COUNT(*) FROM source_chapters WHERE project_source_id=?",(source,)).fetchone()==(0,)
         assert conn.execute("SELECT toc_count FROM project_sources WHERE id=?",(source,)).fetchone()==(0,)
         conn.execute("DELETE FROM project_sources WHERE id=?",(source,))
+    with closing(sqlite3.connect(catalog)) as conn, conn:
+        conn.execute("DELETE FROM book_toc_entries WHERE book_id=?",(book,))
+        conn.execute("DELETE FROM book_sources WHERE book_id=?",(book,))
+        conn.execute("DELETE FROM books WHERE id=?",(book,))
     print("PASS queue-bound public-source admission: exact first unfinished range, stale/foreign/gap refusal, zero requests")
     print("PASS ordinary public-source admission, duplicate and foreign-scope rejection, pre-network cancellation")
 

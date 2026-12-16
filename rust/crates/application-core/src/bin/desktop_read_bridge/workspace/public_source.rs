@@ -1,6 +1,8 @@
 //! Review public catalog, explicitly admit selected missing indices, append only.
 #[path = "public_source/execution.rs"]
 mod execution;
+#[path = "public_source/monitor.rs"]
+mod monitor;
 #[path = "public_source/queue.rs"]
 mod queue;
 #[path = "public_source/review.rs"]
@@ -27,6 +29,9 @@ pub(super) fn run(
         project: identity(project)?,
         source: identity(source)?,
     };
+    if mode == "--workspace-source-monitor" {
+        return monitor::run(&root, scope);
+    }
     let req: review::Request = request()?;
     let queued = matches!(
         mode,
