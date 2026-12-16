@@ -1,7 +1,20 @@
 //! Exact bounded ranges; never infer chapter identity from a title.
 use crate::{project_store::advertising::AdOptions, Result};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::BTreeSet;
+
+/// Follow the same effective-original priority as the translation worker.
+pub(super) fn working_text(row: &Value) -> &str {
+    let value = |field: &str| row[field].as_str().unwrap_or("");
+    if !value("edited_at").trim().is_empty() {
+        value("edited_source_text")
+    } else if !value("normalized_source_text").trim().is_empty() {
+        value("normalized_source_text")
+    } else {
+        value("source_text")
+    }
+}
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]

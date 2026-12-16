@@ -1,6 +1,6 @@
 //! Reconstruct authoritative local prerequisites; only the real publisher can
 //! settle new remote receipts. Ambiguous IDs always require separate recovery.
-use super::model::{BookSelection, QueueRequest};
+use super::model::{working_text, BookSelection, QueueRequest};
 use crate::{
     project_store::{
         base::{query, ProjectStore},
@@ -73,6 +73,7 @@ struct State {
     translation: Vec<i64>,
     review: Vec<i64>,
     ready: Vec<ChapterSelection>,
+    source_revisions: Vec<Value>,
 }
 
 fn inspect(
@@ -84,21 +85,19 @@ fn inspect(
     let mut state = State::default();
     for index in book.first..=book.last {
         let row = store.get_chapter(book.source, index)?;
+        state.source_revisions.push(json!([index, sha(working_text(&row))]));
         if let Some(remote) = confirmed(store, book, &row, book_id, index)? {
             state.confirmed.push(json!({"index":index,"remote":remote}));
         } else if ambiguous(&row) {
             state.review.push(index);
+        } else if row.is_null() {
+            state.source.push(index);
         } else if index > toc_count
             || row["parse_status"] != "saved"
-            || ![
-                "source_text",
-                "normalized_source_text",
-                "edited_source_text",
-            ]
-            .iter()
-            .any(|field| present(&row, field))
+            || working_text(&row).trim().is_empty()
         {
-            state.source.push(index);
+            // The append-only collector cannot repair an existing damaged row.
+            state.review.push(index);
         } else if !matches!(
             row["translation_status"].as_str(),
             Some("translated" | "edited")
@@ -149,6 +148,7 @@ pub fn review_book(store: &ProjectStore, account: i64, book: &BookSelection) -> 
         "project":book.project,"source":book.source,"book":scope.book,
         "site_user":scope.site_user,"title":project["title_ru"],"toc_count":count,
         "phase":phase,"confirmed":state.confirmed,"missing_source":state.source,
+        "source_revision":sha(&json!(state.source_revisions).to_string()),
         "missing_translation":state.translation,"needs_review":state.review,
         "pending":state.ready.iter().map(|item| item.index).collect::<Vec<_>>(),
         "publication_fingerprint":Value::Null,"ads":Value::Null

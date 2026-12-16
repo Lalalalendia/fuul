@@ -1,5 +1,5 @@
 //! Read-only queue-bound provider preparation; never reserves or sends requests.
-use super::{recovery::require_no_retained_batch, state::resume};
+use super::{model::working_text, recovery::require_no_retained_batch, state::resume};
 use crate::{
     open_read_only,
     project_store::{
@@ -8,6 +8,7 @@ use crate::{
     },
     Result,
 };
+use fuul_source_core::chapter_context::sha;
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -24,30 +25,20 @@ fn pending(review: &Value) -> Result<&Value> {
     Ok(book)
 }
 
-fn working_text(row: &Value) -> &str {
-    let value = |field: &str| row[field].as_str().unwrap_or("");
-    if !value("edited_at").trim().is_empty() {
-        value("edited_source_text")
-    } else if !value("normalized_source_text").trim().is_empty() {
-        value("normalized_source_text")
-    } else {
-        value("source_text")
-    }
-}
-
 fn chapter_metadata(row: &Value, source: i64, index: i64) -> Result<Value> {
-    let length = working_text(row).chars().count();
+    let text = working_text(row);
+    let length = text.chars().count();
     if row["project_source_id"] != source
         || row["chapter_index"] != index
         || row["parse_status"] != "saved"
-        || length == 0
+        || text.trim().is_empty()
     {
         return Err("queue source chapter changed or has no working text".into());
     }
     Ok(json!({
         "chapter_index":index,"project_source_id":source,
         "chapter_title":row["chapter_title"],"parse_status":"saved",
-        "working_text_len":length,"translated_text_len":row["translated_text_len"],
+        "working_text_len":length,"working_text_sha256":sha(text),"translated_text_len":row["translated_text_len"],
         "translation_status":row["translation_status"],"publish_status":row["publish_status"]
     }))
 }
@@ -130,6 +121,14 @@ mod tests {
         let metadata = chapter_metadata(&row, 3, 5).unwrap();
         assert_eq!(metadata["working_text_len"], 11);
         assert!(!metadata.to_string().contains("secret body"));
+        let mut edited = row.clone();
+        edited["edited_at"] = json!("reviewed");
+        edited["edited_source_text"] = json!("           ");
+        assert!(chapter_metadata(&edited, 3, 5).is_err());
+        edited["edited_source_text"] = json!("other text!");
+        let new_metadata = chapter_metadata(&edited, 3, 5).unwrap();
+        assert_eq!(new_metadata["working_text_len"], metadata["working_text_len"]);
+        assert_ne!(new_metadata["working_text_sha256"], metadata["working_text_sha256"]);
         assert!(chapter_metadata(&row, 4, 5).is_err());
         assert!(eligible(&row));
         row["translated_html"] = json!("<p>existing translation</p>");

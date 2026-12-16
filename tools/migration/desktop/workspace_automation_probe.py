@@ -161,6 +161,36 @@ def exercise_automation(bridge, root, env, target, owner, project, source):
         fresh=local({**preparation,"expected":fresh_review["fingerprint"]})
         assert [row["chapter_index"] for row in fresh["chapters"]["translation_chapters"]]==[1]
         assert fresh["chapters"]["blocked"]==[] and fresh["remote_requests"]==0
+        # The effective original, not the presence of obsolete raw text, drives readiness.
+        with closing(sqlite3.connect(db)) as conn, conn:
+            original=conn.execute("SELECT edited_source_text,edited_at FROM source_chapters "
+                                  "WHERE project_source_id=? AND chapter_index=1",(source,)).fetchone()
+        try:
+            def edit(text):
+                with closing(sqlite3.connect(db)) as conn, conn:
+                    conn.execute("UPDATE source_chapters SET edited_source_text=?,edited_at='fixture' "
+                                 "WHERE project_source_id=? AND chapter_index=1",(text,source))
+            edit("   ")
+            damaged=local({"action":"status"})["active"]["review"]
+            assert damaged["books"][0]["phase"]=="review_required"
+            assert damaged["books"][0]["needs_review"]==[1]
+            assert damaged["books"][0]["missing_source"]==[]
+            local({**preparation,"expected":damaged["fingerprint"]},False)
+            edit("AAAA")
+            first=local({"action":"status"})["active"]["review"]
+            first_meta=local({**preparation,"expected":first["fingerprint"]})["chapters"]["translation_chapters"][0]
+            edit("BBBB")
+            second=local({"action":"status"})["active"]["review"]
+            second_meta=local({**preparation,"expected":second["fingerprint"]})["chapters"]["translation_chapters"][0]
+            assert first["fingerprint"]!=second["fingerprint"]
+            assert first_meta["working_text_len"]==second_meta["working_text_len"]==4
+            assert first_meta["working_text_sha256"]!=second_meta["working_text_sha256"]
+            local({**preparation,"expected":first["fingerprint"]},False)
+            assert local({"action":"history","run":run})==history_before
+        finally:
+            with closing(sqlite3.connect(db)) as conn, conn:
+                conn.execute("UPDATE source_chapters SET edited_source_text=?,edited_at=? "
+                             "WHERE project_source_id=? AND chapter_index=1",(*original,source))
     finally:
         with closing(sqlite3.connect(db)) as conn, conn:
             conn.execute("UPDATE source_chapters SET translated_text=?,translated_html=?,translated_text_len=?,"
