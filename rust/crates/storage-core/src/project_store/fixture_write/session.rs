@@ -46,7 +46,7 @@ fn acquire_lease(root: &Path) -> Result<File> {
     Ok(lease)
 }
 
-fn prepare_snapshot(root: &Path, timestamp: &str) -> Result<()> {
+fn prepare_snapshot(root: &Path, timestamp: &str, lease: &File) -> Result<()> {
     // The common writer lease is already held. A dead updater releases
     // its OS locks but must not silently release a pending source fence.
     absent(&root.join(".fuul-managed-update-pending"))?;
@@ -60,6 +60,8 @@ fn prepare_snapshot(root: &Path, timestamp: &str) -> Result<()> {
         return Err("redirected backup directory".into());
     }
     absent(&backup_dir.join("restore_pending.json"))?;
+    // Recover the previously backed-up monitor transaction before taking a new snapshot.
+    super::super::source_monitor::recover_pending(root, lease)?;
     let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
     let unique = format!("{}_{}", std::process::id(), nonce);
     let stage = root.with_file_name(format!("fuul-write-stage-{unique}"));
@@ -89,7 +91,7 @@ impl FixtureWriteSession {
         let lease = acquire_lease(&root)?;
         let database = root.join("projects.sqlite3");
         regular(&database)?;
-        prepare_snapshot(&root, timestamp)?;
+        prepare_snapshot(&root, timestamp, &lease)?;
         // Never open a writable connection until startup checks and backup pass.
         let mut store = ProjectStore::open_existing(&database)?;
         glossary_ops::recover_manual(&mut store.conn, &root)?;
@@ -119,6 +121,7 @@ impl FixtureWriteSession {
 
     pub fn writes_available(&self) -> bool {
         matches!(glossary_ops::manual_pending(&self.root), Ok(false))
+            && matches!(crate::monitor_journal::pending(&self.root), Ok(false))
     }
 
     /// Compare the loaded revision inside the same immediate transaction.

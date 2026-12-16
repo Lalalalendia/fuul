@@ -18,8 +18,10 @@ fn identity(value: &str) -> Option<String> {
     }
     let captures = URL
         .get_or_init(|| {
-            Regex::new(r"(?i)^https?://([a-z0-9.-]+)(?::[0-9]{1,5})?(/[^?#]*)?(?:\?([^#]*))?(?:#.*)?$")
-                .unwrap()
+            Regex::new(
+                r"(?i)^https?://([a-z0-9.-]+)(?::[0-9]{1,5})?(/[^?#]*)?(?:\?([^#]*))?(?:#.*)?$",
+            )
+            .unwrap()
         })
         .captures(value)?;
     let host = captures.get(1)?.as_str().to_lowercase();
@@ -146,7 +148,10 @@ mod tests {
             (6, "2026-08-25T00:00:00Z"),
             (99, "2026-08-25T00:00:00Z"),
         ] {
-            assert_eq!(failure_next_check_at(errors, now).as_deref(), Some(expected));
+            assert_eq!(
+                failure_next_check_at(errors, now).as_deref(),
+                Some(expected)
+            );
         }
         assert!(success_next_check_at(11, i64::MAX, now).is_none());
         assert!(failure_next_check_at(1, i64::MAX).is_none());

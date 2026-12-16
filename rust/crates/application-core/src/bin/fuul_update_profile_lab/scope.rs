@@ -147,6 +147,7 @@ impl Scope {
             backups.join("restore_pending.json"),
             self.data.join(".legacy_import_pending.json"),
             self.data.join(".fuul_glossary_txn.json"),
+            self.data.join(".fuul-source-monitor-pending.json"),
         ];
         if !allow_update_fence {
             pending.push(self.data.join(".fuul-managed-update-pending"));

@@ -562,6 +562,9 @@ def exercise_public_source_admission(program, root, env, target):
     assert events[0]=={"event":"source_monitor_probe","done":0,"total":1}
     assert events[-1]=={"status":"CANCELLED","remote_requests":0,"persisted":False}
     invoke("--workspace-source-monitor",{**probe,"expected":"0"*64},False)
+    save={**probe,"consent":"CHECK_AND_SAVE_APPROVED_SOURCE_MONITOR"}
+    assert invoke("--workspace-source-monitor",save)[-1]=={"status":"CANCELLED","remote_requests":0,"persisted":False}
+    assert invoke("--workspace-source-monitor",monitor)[0]==reviewed
     invoke("--workspace-source-monitor",monitor,False,[scope[0],str(owner+100000),*scope[2:]])
     with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("UPDATE project_sources SET auto_check=0 WHERE id=?",(source,))

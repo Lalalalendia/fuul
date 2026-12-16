@@ -8,6 +8,7 @@ mod publication_lab;
 mod quality;
 mod registry;
 mod session;
+mod source_monitor;
 mod translation;
 
 pub use session::FixtureWriteSession;

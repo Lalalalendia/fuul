@@ -329,6 +329,7 @@ fn create_with(
     created_at_local: &str,
     stage_snapshot: impl FnOnce(&Path, &Path) -> Result<Value>,
 ) -> Result<Value> {
+    crate::monitor_journal::require_clear(data_dir)?;
     let signature = source_signature(data_dir)?;
     let source_items = entries(&signature)?;
     if source_items.is_empty() {

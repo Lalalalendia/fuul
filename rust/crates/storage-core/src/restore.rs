@@ -351,6 +351,7 @@ where
     F: FnMut(usize) -> Result<()>,
 {
     let root = data_dir.canonicalize()?;
+    crate::monitor_journal::require_clear(&root)?;
     let plan = prepare(&root, archive, max_bytes)?;
     let tx = tx_path(&root)?;
     let items = plan_items(&plan)?;
@@ -413,6 +414,7 @@ fn validate_recovered(root: &Path, items: &[Value], committed: bool) -> Result<(
 /// An interrupted apply is rolled back, never blindly resumed.
 pub fn recover_offline(data_dir: &Path) -> Result<Value> {
     let root = data_dir.canonicalize()?;
+    crate::monitor_journal::require_clear(&root)?;
     let tx = tx_path(&root)?;
     let plan = read_recovery_plan(&tx)?;
     let items = plan_items(&plan)?;

@@ -6,14 +6,15 @@ pub mod ready;
 use super::base::ProjectStore;
 use crate::{open_read_only, Result};
 use fuul_source_core::{chapter_context::sha, chapter_exchange as exchange};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::Path;
 
 pub use files::check_workspace;
 pub(super) use files::check_workspace_with_writer;
 
-#[derive(Clone, Copy, Serialize)]
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Scope {
     pub account: i64,
     pub project: i64,
