@@ -47,6 +47,9 @@ private:
     void updateSelection();
     void updateControls();
     void changeLifecycle(int index);
+    bool monitorToggleAvailable(const QJsonObject &source) const;
+    void updateMonitorControls();
+    void changeSourceMonitor(QTableWidgetItem *item);
     void changeLinks(bool add);
     void collectText();
     void importFile();

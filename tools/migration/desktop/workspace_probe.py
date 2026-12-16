@@ -544,8 +544,28 @@ def exercise_public_source_admission(program, root, env, target):
         project, owner = conn.execute("SELECT id,account_id FROM projects WHERE rulate_book_id=900005").fetchone()
         source = conn.execute(
             "INSERT INTO project_sources(project_id,source_book_id,source_url,domain,external_book_id,toc_count,"
-            "auto_check,next_check_at) VALUES(?,?,?,?,?,?,1,'')",(project,book,url,"101kks.com","123",2)
+            "auto_check,next_check_at) VALUES(?,?,?,?,?,?,1,'2026-08-25T00:00:00Z')",
+            (project,book,url,"101kks.com","123",2)
         ).lastrowid
+    # Global opt-in stays disabled; the two actual native card sessions only
+    # toggle the existing source flag, proving that disabling survives restart.
+    gui = program / ("fuul" + SUFFIX)
+    for name, expected in (("monitor-flag-test",(0,"2026-08-25T00:00:00Z")),
+                           ("monitor-flag-reopen",(1,""))):
+        marker = root / name
+        marker.touch()
+        try:
+            run([gui,"--workspace-reference-test",root],env,timeout=180)
+        finally:
+            marker.unlink()
+        with closing(sqlite3.connect(db)) as conn:
+            assert conn.execute("SELECT auto_check,next_check_at FROM project_sources WHERE id=?",
+                                (source,)).fetchone()==expected
+            assert conn.execute("SELECT COUNT(*) FROM source_chapters WHERE project_source_id=?",
+                                (source,)).fetchone()==(0,)
+    settings=json.loads((target/".fuul-source-monitor-ui.json").read_text(encoding="utf-8"))
+    assert settings["enabled"] is False
+    print("PASS Qt monitor flag off/on across restart, local-only settings and preserved schedule")
     scope=[str(target),str(owner),str(project),str(source)]
     def invoke(mode, request, ok=True, owner_scope=scope):
         result=subprocess.run([str(bridge),mode,*owner_scope],env=env,

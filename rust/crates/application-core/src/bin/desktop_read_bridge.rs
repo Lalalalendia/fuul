@@ -121,7 +121,9 @@ fn execute(
         }
         "source_edit" | "translation_edit" => write_candidate::edit_chapter(writer, loader, input),
         "project_lifecycle" | "chapter_link" | "chapter_unlink" | "glossary_edit"
-        | "file_import" => write_candidate::project_control(writer, loader, input),
+        | "file_import" | "source_monitor_flag" => {
+            write_candidate::project_control(writer, loader, input)
+        }
         "create_account" | "create_project" | "workspace_keys" => {
             write_candidate::create_registry(writer, loader, input)
         }

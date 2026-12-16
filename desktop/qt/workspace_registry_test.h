@@ -2,6 +2,7 @@
 class Window;
 int runWorkspaceRegistryTest(Window &window);
 int runWorkspaceRegistryReopen(Window &window);
+int runWorkspaceMonitorFlagTest(Window &window, bool reopen);
 
 class QString;
 int runWorkspaceSourceTest(Window &window, const QString &root, bool reopen);

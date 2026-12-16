@@ -159,8 +159,10 @@ void Window::receiveSourceMonitor() {
             bool proceed=!draining_ && !monitorPaused_ && monitorEnabled_ && !failed_
                 && !QApplication::activeModalWidget() && !QApplication::activePopupWidget();
             for (auto *dialog:findChildren<QDialog*>()) if (dialog->isVisible()) proceed=false;
-            const QByteArray ack=proceed?"continue\n":"cancel\n";
-            if (monitorWorker_.write(ack)!=ack.size()) monitorFault_=true;
+            if (!draining_ && !monitorPaused_) {
+                const QByteArray ack=proceed?"continue\n":"cancel\n";
+                if (monitorWorker_.write(ack)!=ack.size()) monitorFault_=true;
+            }
         } else if (status=="IDLE" && monitorPhase_==0 && value["persisted"]==false && value["remote_requests"]==0
                    && value["cursor"].toInteger(-1)>=0) {
             monitorCursor_=value["cursor"].toInteger();

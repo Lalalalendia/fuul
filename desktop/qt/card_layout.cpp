@@ -104,6 +104,7 @@ void ProjectCard::build() {
     qualityPages_ = new CardQuality(tabs_, backend_, database_, account_, project_, cardLog_, this);
     tabs_->addTab(cardLog_, "Логи");
     connect(sources_, &QTableWidget::itemSelectionChanged, this, &ProjectCard::chooseSource);
+    connect(sources_, &QTableWidget::itemChanged, this, &ProjectCard::changeSourceMonitor);
     connect(toc_, &QTableWidget::itemSelectionChanged, this, &ProjectCard::updateSelection);
     connect(toc_, &QTableWidget::cellDoubleClicked, this, &ProjectCard::openSourceChapter);
     connect(toc_, &QTableWidget::cellClicked, this, &ProjectCard::openTranslation);

@@ -44,7 +44,13 @@ fn probe(root: &Path, scope: Scope, req: &Request, before: &Value, now: &str) ->
             req.interval_hours,
         )
     } else {
-        observation::preview(scope, &req.expected, req.now, req.interval_hours, observation?)
+        observation::preview(
+            scope,
+            &req.expected,
+            req.now,
+            req.interval_hours,
+            observation?,
+        )
     }
 }
 

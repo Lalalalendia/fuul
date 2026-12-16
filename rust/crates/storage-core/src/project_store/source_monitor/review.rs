@@ -14,6 +14,10 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 pub(super) fn source_row(conn: &Connection, scope: Scope) -> Result<Value> {
+    binding_row(conn, scope, true)
+}
+
+pub(super) fn binding_row(conn: &Connection, scope: Scope, enabled: bool) -> Result<Value> {
     let mut rows = query(
         conn,
         "SELECT ps.id,ps.project_id,ps.source_book_id,ps.source_url,ps.domain,
@@ -21,12 +25,12 @@ pub(super) fn source_row(conn: &Connection, scope: Scope) -> Result<Value> {
             ps.last_toc_hash,ps.consecutive_errors,ps.last_new_chapters,ps.last_check_error
          FROM project_sources ps JOIN projects p ON p.id=ps.project_id
          WHERE p.account_id=?1 AND p.id=?2 AND ps.id=?3
-         AND p.lifecycle_status='active' AND ps.auto_check=1
+         AND p.lifecycle_status='active' AND ps.auto_check=?4
          AND ps.source_book_id>0 AND TRIM(ps.source_url)<>''
          AND NOT EXISTS (SELECT 1 FROM project_source_catalog_links l WHERE l.project_source_id=ps.id)
          AND NOT EXISTS (SELECT 1 FROM project_sources other
             WHERE other.source_book_id=ps.source_book_id AND other.id<>ps.id)",
-        params![scope.account, scope.project, scope.source],
+        params![scope.account, scope.project, scope.source, i64::from(enabled)],
     )?;
     if rows.len() != 1 {
         return Err("source is not an active, unshared local monitor binding".into());

@@ -181,6 +181,49 @@ int runWorkspaceRegistryTest(Window &window) {
     return 0;
 }
 
+int runWorkspaceMonitorFlagTest(Window &window, bool reopen) {
+    if (!openAccounts(window)) return 117;
+    auto *accounts=window.findChild<QTableView*>("accounts_table");
+    auto *projects=window.findChild<QTableView*>("projects_table");
+    if (!accounts || !projects || !selectNewAccount(window,accounts,projects,1)) return 118;
+    const auto index=projects->model()->index(0,1);
+    if (!QMetaObject::invokeMethod(projects,"doubleClicked",Qt::DirectConnection,Q_ARG(QModelIndex,index))) return 119;
+    ProjectCard *card=nullptr;
+    if (!waitFor([&]{
+        card=static_cast<ProjectCard*>(window.findChild<QDialog*>("project_card"));
+        return card && card->isVisible() && card->loaded() && card->sourceLoaded();
+    })) return 140;
+    auto *sources=card->findChild<QTableWidget*>("card_sources");
+    if (!sources) return 141;
+    const auto monitorRow=[&]{
+        for (int i=0;i<sources->rowCount();++i)
+            if (sources->item(i,0)->text()=="https://101kks.com/book/123.html") return i;
+        return -1;
+    };
+    const int row=monitorRow();
+    if (row<0) return 142;
+    sources->selectRow(row);
+    const auto ready=[&]{
+        const int i=monitorRow();
+        return i>=0 && card->loaded() && card->sourceLoaded() && window.loaded()
+            && window.fixtureWritable() && sources->item(i,2)->flags().testFlag(Qt::ItemIsUserCheckable);
+    };
+    if (!waitFor(ready)) return 143;
+    if (sources->item(monitorRow(),2)->checkState()!=(reopen?Qt::Unchecked:Qt::Checked)) return 144;
+    for (int i=0;i<sources->rowCount();++i)
+        if (sources->item(i,0)->text().endsWith("fixture-original.txt")
+            && sources->item(i,2)->flags().testFlag(Qt::ItemIsUserCheckable)) return 145;
+    // Drive the actual checkbox itemChanged path, including the bridge and reload.
+    sources->item(monitorRow(),2)->setCheckState(reopen?Qt::Checked:Qt::Unchecked);
+    if (!waitFor([&]{
+        return ready() && sources->item(monitorRow(),2)->checkState()==(reopen?Qt::Checked:Qt::Unchecked);
+    })) return 146;
+    card->reject();
+    if (!waitFor([&]{return !window.findChild<QDialog*>("project_card");})) return 147;
+    std::puts(reopen?"PASS monitor flag reenabled after restart":"PASS monitor flag disabled through project card");
+    return 0;
+}
+
 int runWorkspaceRegistryReopen(Window &window) {
     if (!openAccounts(window)) return 111;
     auto *accounts=window.findChild<QTableView*>("accounts_table");

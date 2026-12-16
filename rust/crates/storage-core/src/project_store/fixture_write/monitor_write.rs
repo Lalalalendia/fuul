@@ -46,4 +46,18 @@ impl FixtureWriteSession {
         }
         source_monitor::save_failure(&mut self.store, &self.root, scope, before, now, error)
     }
+
+    /// Local settings only. Explicit old flag and source scope are mandatory.
+    pub fn set_source_monitor_flag(
+        &mut self,
+        scope: Scope,
+        expected: bool,
+        enabled: bool,
+    ) -> Result<()> {
+        check_workspace_with_writer(&self.root, &self._lease)?;
+        if !self.writes_available() {
+            return Err("workspace recovery required before monitor write".into());
+        }
+        source_monitor::set_monitor_flag(&mut self.store, &self.root, scope, expected, enabled)
+    }
 }

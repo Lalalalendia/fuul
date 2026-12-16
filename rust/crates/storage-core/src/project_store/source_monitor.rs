@@ -1,6 +1,7 @@
 //! Scoped source monitor. Recovery takes place under the existing writer lease.
 mod catalog;
 mod intent;
+mod monitor_flag;
 mod review;
 mod settlement;
 
@@ -8,6 +9,7 @@ use super::{base::ProjectStore, workspace_exchange::check_workspace_with_writer}
 use crate::{monitor_journal, Result};
 use std::{fs::File, path::Path};
 
+pub(super) use monitor_flag::set_monitor_flag;
 pub use review::{due_scopes, review};
 pub(super) use settlement::{save, save_failure};
 

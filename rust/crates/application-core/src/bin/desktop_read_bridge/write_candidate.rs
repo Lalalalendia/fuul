@@ -144,6 +144,7 @@ fn project_action(
         Some("file_import") if source == 0 => registry::import_file(writer, (account, id), input)?,
         Some("project_lifecycle") if source == 0 => lifecycle_control(writer, input, account, id)?,
         Some("glossary_edit") if source == 0 => glossary_control(writer, input, account, id)?,
+        Some("source_monitor_flag") => monitor_flag_control(writer, input, account, id, source)?,
         Some("chapter_link") => link_control(writer, input, account, id, source, true)?,
         Some("chapter_unlink") => link_control(writer, input, account, id, source, false)?,
         _ => return Err("unsupported project control".into()),
@@ -185,6 +186,28 @@ fn glossary_control(
             input["changes"]
                 .as_array()
                 .ok_or("missing glossary patch")?,
+        )
+        .is_ok())
+}
+
+fn monitor_flag_control(
+    writer: &mut FixtureWriteSession,
+    input: &Value,
+    account: i64,
+    project: i64,
+    source: i64,
+) -> Result<bool, String> {
+    let expected = input["expected"].as_bool().ok_or("missing monitor snapshot")?;
+    let enabled = input["enabled"].as_bool().ok_or("missing monitor flag")?;
+    Ok(writer
+        .set_source_monitor_flag(
+            fuul_storage_core::project_store::workspace_exchange::Scope {
+                account,
+                project,
+                source,
+            },
+            expected,
+            enabled,
         )
         .is_ok())
 }

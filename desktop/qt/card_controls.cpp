@@ -27,6 +27,7 @@ qint64 ProjectCard::selectedSource() const {
 
 void ProjectCard::updateControls() {
     auto *window=dynamic_cast<Window*>(parentWidget());
+    updateMonitorControls();
     const bool writable=window && window->fixtureWritable() && loaded_ && !failed_ && !controlPending_;
     lifecycle_->setEnabled(writable && states.contains(lifecycleState_));
     importFile_->setEnabled(writable && window->workspaceRegistry() && account_ > 0);

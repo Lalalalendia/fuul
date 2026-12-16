@@ -107,6 +107,7 @@ fn mutation(input: &Value) -> bool {
                 | "source_edit"
                 | "translation_edit"
                 | "project_lifecycle"
+                | "source_monitor_flag"
                 | "chapter_link"
                 | "chapter_unlink"
                 | "glossary_edit"
