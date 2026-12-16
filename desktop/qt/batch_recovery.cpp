@@ -149,13 +149,14 @@ bool Window::batchRecoveryAvailable(qint64 account,qint64 project,qint64 source)
     return !readRetained(root,account,project,source).bytes.isEmpty();
 }
 
-bool Window::recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *parent) {
+bool Window::recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *parent,
+                          const QString &expectedSha) {
     if (!batchRecoveryAvailable(account,project,source)) return false;
     const auto owners=accounts_->selectionModel()->selectedRows(0);
     if (owners.size()!=1 || owners.front().data(Qt::UserRole).toLongLong()!=account) return false;
     const QDir root=QFileInfo(backend_.arguments().front()).dir();
     const auto retained=readRetained(root,account,project,source);
-    if (retained.bytes.isEmpty()) return false;
+    if (retained.bytes.isEmpty() || (!expectedSha.isEmpty() && retained.sha!=expectedSha)) return false;
     const QFileInfo journal(root.filePath(".fuul-batch-"+retained.sha));
     const bool hasJournal=journal.isDir() && !journal.isSymLink();
     QMessageBox menu(QMessageBox::Information,"Восстановление Gemini",
@@ -195,7 +196,7 @@ bool Window::recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *p
         const bool ok=result["status"]=="BATCH_RETIRED" && result["archived_sha256"]==retained.sha
             && result["total"].toInteger(-1)==chapters.size()
             && !QFileInfo::exists(root.filePath(".fuul-translation-live-batch.json"));
-        if (ok) collectionUncertain_=false;
+        if (ok) { collectionUncertain_=false; autoBatchRecoveryOnly_=false; }
         QMessageBox::information(parent,"Закрытие задания",ok?
             "История сохранена. Можно подготовить следующее задание.":
             "HOLD: закрытие не подтверждено; сохранённое задание остаётся.");
@@ -234,6 +235,7 @@ bool Window::recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *p
     collectionActive_=false;
     collectionUncertain_=!job.confirmed() || job.terminalStatus()=="BATCH_HELD"
         || (priorUncertain && job.terminalStatus()!="BATCH_COMPLETED");
+    if (!collectionUncertain_) autoBatchRecoveryOnly_=false;
     collectionJob_.clear();
     return true;
 }

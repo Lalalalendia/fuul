@@ -150,11 +150,37 @@ fn database() -> Result<(PathBuf, write_candidate::Mode), String> {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mode = std::env::args_os().nth(1);
     if let Some(
-        option @ ("--import-workspace" | "--check-workspace" | "--rulate-auth" | "--rulate-publish"
-        | "--rulate-sync-toc"),
+        option @ ("--import-workspace"
+        | "--check-workspace"
+        | "--rulate-auth"
+        | "--rulate-publish"
+        | "--rulate-sync-toc"
+        | "--rulate-ad-settings"
+        | "--rulate-ads-review"
+        | "--rulate-ads"
+        | "--rulate-reupload-review"
+        | "--rulate-reupload"
+        | "--workspace-auto"
+        | "--workspace-auto-run"
+        | "--workspace-boosty-accounts"
+        | "--workspace-boosty-profile"
+        | "--workspace-boosty-check"
+        | "--workspace-boosty-publish"),
     ) = mode.as_deref().and_then(std::ffi::OsStr::to_str)
     {
         return workspace::run(option);
+    }
+    if let Some(
+        option @ ("--workspace-source-review"
+        | "--workspace-source-collect"
+        | "--workspace-auto-source-review"
+        | "--workspace-auto-source-collect"),
+    ) = mode.as_deref().and_then(std::ffi::OsStr::to_str)
+    {
+        return workspace::run(option);
+    }
+    if mode.as_deref().and_then(std::ffi::OsStr::to_str) == Some("--workspace-chapter-exchange") {
+        return write_candidate::chapter_exchange();
     }
     if mode.as_deref().and_then(std::ffi::OsStr::to_str) == Some("--preview-source-file") {
         return write_candidate::preview_file();

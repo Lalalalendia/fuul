@@ -31,7 +31,7 @@ pub fn run_boosty_queue(
     selection: &BoostyQueueSelection,
     control: &dyn Control,
     config: BoostyBrowserConfig,
-    evidence: BoostyDomEvidence,
+    evidence: BoostyDomEvidence<'_>,
     mut emit: impl FnMut(BoostyQueueEvent),
 ) -> Result<BoostyQueueReport> {
     let now = control.local_now().format("%Y-%m-%dT%H:%M:%S").to_string();

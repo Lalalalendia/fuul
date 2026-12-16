@@ -12,6 +12,9 @@
 #include <QLineEdit>
 #include <QSpinBox>
 #include <QTest>
+#include <QApplication>
+#include <QMessageBox>
+#include <cstdio>
 #include <functional>
 
 namespace {
@@ -229,6 +232,31 @@ int runWorkspaceSourceTest(Window &window, const QString &root, bool reopen) {
     }
     if (sources->rowCount()!=2 || !selectFile(*card,sources,toc,"fixture-original.txt")) return 131;
     if (!toc->item(0,1)->text().contains("Chapter 1")) return 132;
+    if (reopen) {
+        auto *exportButton=card->findChild<QPushButton*>("card_export_source");
+        if (!exportButton || !exportButton->isEnabled()) return 137;
+        const auto output=QDir(root).filePath("fixture-source-export.zip");
+        bool entered=false;
+        QTimer::singleShot(100,card,[&]{
+            auto *dialog=card->findChild<QDialog*>("chapter_exchange_options");
+            if (!dialog) return;
+            auto *path=dialog->findChild<QLineEdit*>("chapter_exchange_path");
+            auto *buttons=dialog->findChild<QDialogButtonBox*>("chapter_exchange_buttons");
+            if (!path || !buttons) { dialog->reject(); return; }
+            path->setText(output);
+            entered=true;
+            buttons->button(QDialogButtonBox::Ok)->click();
+        });
+        exportButton->click();
+        if (!entered || !QFileInfo(output).isFile()) {
+            const auto *status=card->findChild<QLabel*>("card_status");
+            const auto message=status?status->text().toUtf8():QByteArray("missing card status");
+            const auto diagnostic=status?status->property("exchange_diagnostic").toString().toUtf8():QByteArray();
+            std::fprintf(stderr,"source export: entered=%d exists=%d status=%s bridge=%s\n",
+                         int(entered),int(QFileInfo(output).isFile()),message.constData(),diagnostic.constData());
+            return 138;
+        }
+    }
     if (!selectFile(*card,sources,toc,"fixture-original.epub")) return 133;
     if (!toc->item(1,1)->text().contains("Chapter 2")) return 134;
     card->reject();
@@ -261,4 +289,50 @@ int runWorkspaceGlossaryTest(Window &window,const QString &root,bool reopen,bool
     } else result=generation?exerciseGlossaryGeneration(*card):exerciseGlossaryExchange(*card,root,reopen);
     card->reject();
     return result;
+}
+
+int runWorkspaceAutomationRecoveryTest(Window &window) {
+    if (!openAccounts(window)) return 191;
+    auto *accounts=window.findChild<QTableView*>("accounts_table");
+    auto *projects=window.findChild<QTableView*>("projects_table");
+    if (!accounts || !projects || !selectNewAccount(window,accounts,projects,1)) return 192;
+    auto *launch=window.findChild<QPushButton*>("auto_mode_button");
+    if (!launch || !waitFor([&]{return launch->isEnabled() && window.liveBatchPilot();})) return 193;
+    int stage=0;
+    bool passed=false;
+    QTimer monitor;
+    monitor.setInterval(50);
+    QObject::connect(&monitor,&QTimer::timeout,&window,[&]{
+        auto *modal=qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        if (!modal) return;
+        if (stage==0 && modal->objectName()=="native_auto_manager") {
+            auto *recover=modal->findChild<QPushButton*>("native_auto_recover_batch");
+            auto *translate=modal->findChild<QPushButton*>("native_auto_prepare_translation");
+            auto *publish=modal->findChild<QPushButton*>("native_auto_run");
+            if (!recover || !translate || !publish || !recover->isEnabled()
+                || translate->isEnabled() || publish->isEnabled()) {
+                modal->reject(); return;
+            }
+            stage=1;
+            recover->click();
+        } else if (stage==1 && modal->objectName()=="batch_recovery_menu") {
+            auto *menu=qobject_cast<QMessageBox*>(modal);
+            auto *retire=modal->findChild<QPushButton*>("batch_recover_retire");
+            auto *import=modal->findChild<QPushButton*>("batch_recover_completed");
+            if (!menu || !retire || !retire->isEnabled() || !import || import->isEnabled()) {
+                modal->reject(); stage=-1; return;
+            }
+            stage=2;
+            // Do not execute any retirement, recovery or external request.
+            menu->button(QMessageBox::Cancel)->click();
+        } else if ((stage==2 || stage==-1) && modal->objectName()=="native_auto_manager") {
+            passed=stage==2;
+            monitor.stop();
+            modal->reject();
+        }
+    });
+    monitor.start();
+    launch->click();
+    monitor.stop();
+    return passed && window.collectionIdle()?0:194;
 }

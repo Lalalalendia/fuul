@@ -1,0 +1,144 @@
+"""Native queue admission, durable pause and exact receipt review; no live requests."""
+from contextlib import closing
+import hashlib
+import json
+import sqlite3
+import subprocess
+
+
+def exercise_automation(bridge, root, env, target, owner, project, source):
+    db = target / "projects.sqlite3"
+
+    def local(payload, ok=True, account=owner):
+        result = subprocess.run(
+            [str(bridge), "--workspace-auto", str(target), str(account)],
+            env=env, input=(json.dumps(payload)+"\n").encode(),
+            capture_output=True, timeout=120)
+        assert (result.returncode == 0) == ok, (payload, result.stderr)
+        return json.loads(result.stdout) if ok else None
+
+    def execute(run, fingerprint, acknowledgment, ok=True):
+        payload = {"run":run,"first_project":project,"expected":fingerprint,
+            "consent":"RUN_REVIEWED_NATIVE_AUTO_QUEUE","now":"2027-01-01T00:00:00"}
+        result = subprocess.run(
+            [str(bridge),"--workspace-auto-run",str(target),str(owner),str(root/"no-driver")],
+            env=env,input=(json.dumps(payload)+"\n"+acknowledgment+"\n").encode(),
+            capture_output=True,timeout=120)
+        assert (result.returncode == 0) == ok, result.stderr
+        return [json.loads(line) for line in result.stdout.splitlines()] if ok else []
+
+    selection={"account":owner,"books":[{"project":project,"source":source,
+        "first":1,"last":2,"paid":True,"delayed":False,"delay_seconds":0.5,
+        "ads":{"free":False,"paid":True}}]}
+    status=local({"action":"status"})
+    assert status["active"] is None
+    assert any(row["project"]==project and row["source"]==source for row in status["catalog"])
+    review=local({"action":"preview","selection":selection})
+    assert review["books"][0]["phase"]=="publish" and review["books"][0]["pending"]==[1,2]
+    ads=review["books"][0]["ads"]
+    assert ads["options"]=={"free":False,"paid":True} and len(ads["pool_sha256"])==64
+    changed_selection={**selection,"books":[{**selection["books"][0],"ads":{"free":False,"paid":False}}]}
+    changed_review=local({"action":"preview","selection":changed_selection})
+    assert changed_review["fingerprint"]!=review["fingerprint"]
+    legacy_selection={**selection,"books":[{key:value for key,value in selection["books"][0].items() if key!="ads"}]}
+    legacy_review=local({"action":"preview","selection":legacy_selection})
+    assert legacy_review["fingerprint"]==changed_review["fingerprint"]
+    approval={"action":"save","selection":selection,"expected":review["fingerprint"],
+        "consent":"SAVE_NATIVE_AUTO_QUEUE_ONLY"}
+    local({**approval,"expected":"0"*64},False)
+    local({**approval,"selection":changed_selection},False)
+    local(approval,False,owner+100000)
+    run=local(approval)["run"]
+    assert run>0 and local({"action":"status"})["active"]["id"]==run
+    local(approval,False)
+    assert local({"action":"status"})["recovery"] is None
+    retained=target/".fuul-translation-live-batch.json"
+    assert not retained.exists()
+    fixture={"consent":"SEND_SELECTED_BATCH_TO_GEMINI_ONCE","account":owner,
+        "project":project,"source":source,"workers":1,"model_id":"fixture-only",
+        "selected_keys":["a"*64],"request":{},"proxy":{},"custom_prompt":"private-fixture-prompt",
+        "chapters":[{"chapter_index":1,"source_hash":"b"*64,"xhtml_sha256":"c"*64,
+                     "glossary_sha256":"d"*64}]}
+    history_before=local({"action":"history","run":run})
+    def retain(value):
+        payload=json.dumps(value).encode()
+        retained.write_bytes(payload)
+        return hashlib.sha256(payload).hexdigest()
+    marker=root/"auto-recovery-test"
+    try:
+        digest=retain(fixture)
+        status=local({"action":"status"})
+        assert status["recovery"]=={"status":"RECOVERY_REVIEW","account":owner,"project":project,
+            "source":source,"sha256":digest,"chapters":[1]}
+        assert "private-fixture-prompt" not in json.dumps(status)
+        retain({**fixture,"account":owner+100000})
+        assert local({"action":"status"})["recovery"]["status"]=="BLOCKED"
+        retain({**fixture,"chapters":[{"chapter_index":3}]})
+        assert local({"action":"status"})["recovery"]["status"]=="BLOCKED"
+        retain({**fixture,"chapters":[{"chapter_index":1},{"chapter_index":1}]})
+        assert local({"action":"status"})["recovery"]["status"]=="BLOCKED"
+        digest=retain(fixture)
+        marker.touch()
+        gui=bridge.with_name("fuul"+bridge.suffix)
+        result=subprocess.run([str(gui),"--workspace-reference-test",str(root)],env=env,
+                              capture_output=True,timeout=180)
+        assert result.returncode==0,(result.returncode,result.stdout,result.stderr)
+        assert hashlib.sha256(retained.read_bytes()).hexdigest()==digest
+        assert not (target/(".fuul-batch-"+digest)).exists()
+        assert local({"action":"history","run":run})==history_before
+    finally:
+        if marker.exists():
+            marker.unlink()
+        if retained.exists():
+            retained.unlink()
+    assert local({"action":"status"})["recovery"] is None
+    events=execute(run,review["fingerprint"],"cancel")
+    assert events[0]=={"event":"auto_admit","done":0,"total":1}
+    assert events[-1]["status"]=="CANCELLED" and events[-1]["published"]==0
+    assert events[-1]["worker_closed"]
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE source_chapters SET translation_status='stale' WHERE project_source_id=? AND chapter_index=1",(source,))
+    changed=local({"action":"status"})["active"]["review"]
+    assert changed["books"][0]["phase"]=="translation" and changed["books"][0]["missing_translation"]==[1]
+    preparation={"action":"prepare_translation","run":run,"expected":changed["fingerprint"]}
+    history_before=local({"action":"history","run":run})
+    projected=local(preparation)
+    assert projected["status"]=="PREPARATION_REVIEW" and projected["remote_requests"]==0
+    assert (projected["account"],projected["project"],projected["source"])==(owner,project,source)
+    assert projected["chapters"]["translation_chapters"]==[] and projected["chapters"]["blocked"]==[1]
+    assert [row["chapter_index"] for row in projected["chapters"]["glossary_chapters"]]==[1]
+    assert all("source_text" not in row and "translated_text" not in row
+               for row in projected["chapters"]["glossary_chapters"])
+    assert "rows" in projected["glossary"]
+    local({**preparation,"expected":review["fingerprint"]},False)
+    local({**preparation,"run":run+1000},False)
+    local(preparation,False,owner+100000)
+    assert local({"action":"history","run":run})==history_before
+    # Fresh untranslated rows are projected, but no provider request/reservation occurs.
+    with closing(sqlite3.connect(db)) as conn, conn:
+        old=conn.execute("SELECT translated_text,translated_html,translated_text_len,translation_status "
+                         "FROM source_chapters WHERE project_source_id=? AND chapter_index=1",(source,)).fetchone()
+        conn.execute("UPDATE source_chapters SET translated_text='',translated_html='',translated_text_len=0,"
+                     "translation_status='' WHERE project_source_id=? AND chapter_index=1",(source,))
+    try:
+        fresh_review=local({"action":"status"})["active"]["review"]
+        fresh=local({**preparation,"expected":fresh_review["fingerprint"]})
+        assert [row["chapter_index"] for row in fresh["chapters"]["translation_chapters"]]==[1]
+        assert fresh["chapters"]["blocked"]==[] and fresh["remote_requests"]==0
+    finally:
+        with closing(sqlite3.connect(db)) as conn, conn:
+            conn.execute("UPDATE source_chapters SET translated_text=?,translated_html=?,translated_text_len=?,"
+                         "translation_status=? WHERE project_source_id=? AND chapter_index=1",(*old,source))
+    assert local({"action":"status"})["active"]["review"]==changed
+    execute(run,review["fingerprint"],"continue",False)
+    events=execute(run,changed["fingerprint"],"continue")
+    assert events[-1]["status"]=="PAUSED" and events[-1]["stage"]=="translation"
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE source_chapters SET translation_status='edited' WHERE project_source_id=? AND chapter_index=1",(source,))
+    history=local({"action":"history","run":run})
+    assert history["run"]["status"]=="paused" and any(event["stage"]=="translation" for event in history["events"])
+    local({"action":"cancel","run":run,"consent":"CANCEL_NATIVE_AUTO_QUEUE_ONLY"},False,owner+100000)
+    assert local({"action":"cancel","run":run,"consent":"CANCEL_NATIVE_AUTO_QUEUE_ONLY"})["status"]=="CANCELLED"
+    assert local({"action":"status"})["active"] is None
+    assert not (root/"fuul-native-rulate-profiles").exists()
+    print("PASS native automation queue: exact selection, stale refusal, durable translation pause, cancellation and scoped history")

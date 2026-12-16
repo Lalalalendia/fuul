@@ -4,7 +4,7 @@ mod operation;
 #[path = "rulate_sync/selection.rs"]
 mod selection;
 
-use super::{
+use super::super::{
     rulate_job::{local_time, request},
     rulate_session::Session,
 };

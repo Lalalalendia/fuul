@@ -8,6 +8,9 @@ pub use authority::{Authority, Mode};
 #[path = "registry.rs"]
 mod registry;
 pub(crate) use registry::{create as create_registry, preview_file};
+#[path = "write_candidate/exchange.rs"]
+mod exchange;
+pub(crate) use exchange::run as chapter_exchange;
 
 pub fn pin(
     writer: Option<&mut FixtureWriteSession>,

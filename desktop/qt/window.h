@@ -32,15 +32,21 @@ public:
     bool workspacePublicationMode() const { return !workspacePublication_.isEmpty(); }
     bool openWorkspacePublication(qint64 account,qint64 project,qint64 source,const QJsonArray &indexes,QWidget *parent);
     bool syncWorkspaceRulate(qint64 account,qint64 project,bool texts,QWidget *parent);
+    bool maintainWorkspaceAds(qint64 account,qint64 project,const QJsonArray &ids,QWidget *parent);
+    bool reuploadWorkspaceRulate(qint64 account,qint64 project,const QJsonArray &ids,bool file,QWidget *parent);
     bool openPublicationLab(qint64 account,qint64 project,qint64 source,const QJsonArray &indexes,QWidget *parent);
     bool configureCollection(const QString &collector, const QString &worker, const QString &origin);
     bool collectionAvailable(const QJsonObject &source) const;
+    bool publicCollectionAvailable(const QJsonObject &source) const;
+    bool startPublicCollection(const QJsonObject &source,qint64 account,qint64 project,
+                               std::function<void(bool,bool)> done);
     bool configureTranslation(const QString &executor,bool live=false);
     bool configureBatch(const QString &executor,bool live=false);
     bool liveBatchPilot() const { return liveBatchPilot_; }
     QJsonObject generateGlossary(qint64 account,qint64 project,qint64 source,const QJsonArray &chapters,QWidget *parent);
     bool batchRecoveryAvailable(qint64 account,qint64 project,qint64 source) const;
-    bool recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *parent);
+    bool recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *parent,
+                      const QString &expectedSha={});
     bool batchMode() const { return !batchExecutor_.isEmpty(); }
     bool batchReviewAvailable(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source) const;
     bool reviewBatchKeys(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source,QWidget *parent);
@@ -102,8 +108,14 @@ private:
     void configureWorkspaceTranslation();
     void configureWorkspacePublication();
     void openWorkspaceKeys();
+    void openWorkspaceBoosty();
+    bool autoBatchRecoveryOnly() const;
+    void recoverQueuedBatch(const QStringList &scope,const QJsonObject &request);
+    void openWorkspaceAutomation();
+    void openWorkspaceAutomationLog();
     QJsonObject requestWorkspaceKeys(QJsonObject request);
     void registerAccount();
+    void openWorkspaceAdSettings();
     void authorizeRulate();
     void registerProject();
     void submitRegistry(QJsonObject request);
@@ -146,6 +158,7 @@ private:
     bool liveBatchPilot_ = false;
     QPointer<QDialog> collectionJob_;
     bool collectionActive_ = false, collectionUncertain_ = false;
+    bool autoBatchRecoveryOnly_ = false;
     std::function<void(bool)> sourceEditDone_;
     QJsonObject sourceEditRequest_;
 };

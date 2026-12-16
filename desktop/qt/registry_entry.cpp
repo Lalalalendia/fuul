@@ -30,8 +30,13 @@ void Window::enableWorkspaceRegistry() {
     configureWorkspacePublication();
     connect(buttons_.value("add_button"), &QPushButton::clicked, this, &Window::registerAccount);
     connect(buttons_.value("authorize_button"), &QPushButton::clicked, this, &Window::authorizeRulate);
+    buttons_.value("ads_settings_button")->show();
+    connect(buttons_.value("ads_settings_button"), &QPushButton::clicked, this, &Window::openWorkspaceAdSettings);
     connect(buttons_.value("add_project_button"), &QPushButton::clicked, this, &Window::registerProject);
     connect(buttons_.value("settings_button"), &QPushButton::clicked, this, &Window::openWorkspaceKeys);
+    connect(buttons_.value("boosty_button"), &QPushButton::clicked, this, &Window::openWorkspaceBoosty);
+    connect(buttons_.value("auto_mode_button"), &QPushButton::clicked, this, &Window::openWorkspaceAutomation);
+    connect(buttons_.value("auto_log_button"), &QPushButton::clicked, this, &Window::openWorkspaceAutomationLog);
     updateRegistryActions();
 }
 
@@ -39,6 +44,11 @@ void Window::updateRegistryActions() {
     if (!workspaceRegistry_) return;
     const bool ready = loaded() && fixtureWritable() && projects_->isEnabled();
     const auto owners = accounts_->selectionModel()->selectedRows(0);
+    const bool owner = owners.size() == 1 && owners.front().data(Qt::UserRole).toLongLong() > 0;
+    buttons_.value("auto_mode_button")->setEnabled(owner && (ready || (loaded() && autoBatchRecoveryOnly())));
+    buttons_.value("auto_log_button")->setEnabled(loaded() && owner && !collectionActive_ && !draining_);
+    buttons_.value("boosty_button")->setEnabled(ready);
+    buttons_.value("boosty_button")->setToolTip("Аккаунты Boosty, отдельные профили и уровни подписки");
     buttons_.value("settings_button")->setEnabled(ready);
     buttons_.value("settings_button")->setToolTip("Настройки Gemini: сохранённые API-ключи и локальный журнал квот");
     buttons_.value("add_button")->setEnabled(ready);
@@ -46,6 +56,9 @@ void Window::updateRegistryActions() {
     buttons_.value("authorize_button")->setEnabled(ready && owners.size() == 1
         && owners.front().data(Qt::UserRole).toLongLong() > 0);
     buttons_.value("authorize_button")->setToolTip("Вход в выбранный аккаунт Rulate через отдельный Chrome-профиль");
+    buttons_.value("ads_settings_button")->setEnabled(ready && owners.size()==1
+        && owners.front().data(Qt::UserRole).toLongLong()>0);
+    buttons_.value("ads_settings_button")->setToolTip("Пул рекламы, новые книги и исключения выбранного аккаунта");
     buttons_.value("add_project_button")->setEnabled(ready && owners.size() == 1
         && owners.front().data(Qt::UserRole).toLongLong() > 0);
     buttons_.value("add_project_button")->setToolTip("Добавить книгу вручную в выбранный аккаунт");

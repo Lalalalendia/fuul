@@ -4,7 +4,7 @@ mod admission;
 #[path = "rulate_publish/execution.rs"]
 mod execution;
 
-use super::{
+use super::super::{
     rulate_job::{local_time, request},
     rulate_session::Session,
 };
@@ -32,11 +32,12 @@ pub(super) fn run(root: &Path, owner: &OsStr, project: &OsStr, driver: &Path) ->
     if session.site_id != plan.target.site_user {
         return Err("account binding changed".into());
     }
+    let options = req.options(store)?;
     if !acknowledge("publish", 0, plan.items.len())? {
         return terminal(&req, "CANCELLED", Value::Null);
     }
     let result = session.with_browser(driver, |browser, clock, stop| {
-        execution::execute(store, plan, req.policy(), browser, clock, stop, now)
+        execution::execute(store, plan, options, browser, clock, stop, now)
     })?;
     terminal(&req, "SETTLED", result)
 }

@@ -32,13 +32,20 @@ void ProjectCard::updateControls() {
     importFile_->setEnabled(writable && window->workspaceRegistry() && account_ > 0);
     importFile_->setToolTip("TXT/EPUB: новый локальный источник с предпросмотром, без перезаписи глав");
     const bool source=writable && sourceLoaded_ && selectedSource()>0;
+    const bool exchange=source && window->workspaceRegistry() && account_>0;
+    for (auto *button:{exportSource_,exportTranslation_,reimport_,readyImport_}) {
+        button->setEnabled(exchange);
+        button->setToolTip("Совместимый ZIP/DOCX выбранного источника, без запросов к сайтам");
+    }
+    readyImport_->setToolTip("TXT/DOCX/EPUB: готовый перевод без Gemini, с проверкой конфликтов");
     const bool remote=source && !rulate_->selectionModel()->selectedRows(0).isEmpty();
     link_->setEnabled(remote && !toc_->selectionModel()->selectedRows(0).isEmpty());
     unlink_->setEnabled(remote);
     const auto row=sources_->currentRow();
     const bool canCollect=window && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
         && row>=0 && row<sourceRows_.size()
-        && window->collectionAvailable(sourceRows_[row].toObject());
+        && (window->collectionAvailable(sourceRows_[row].toObject())
+            || window->publicCollectionAvailable(sourceRows_[row].toObject()));
     const auto selected=toc_->selectionModel()->selectedRows(0).size();
     const auto selectedRows=toc_->selectionModel()->selectedRows(0);
     const int chapterRow=selectedRows.size()==1?selectedRows.front().row():-1;
@@ -65,6 +72,13 @@ void ProjectCard::updateControls() {
     const bool rulateRead=writable && publicationWorkspace && account_>0 && project_>0;
     rulateToc_->setEnabled(rulateRead);
     rulateTexts_->setEnabled(rulateRead);
+    rulateAds_->setEnabled(rulateRead);
+    rulateAds_->setToolTip("Обновить рекламу в выбранных, бесплатных или устаревших главах; текст книги не заменяется");
+    const auto selectedRemote=rulate_->selectionModel()->selectedRows(0).size();
+    for (auto *button:{reuploadFile_,reuploadLinked_}) {
+        button->setEnabled(rulateRead && selectedRemote>0 && selectedRemote<=32);
+        button->setToolTip("Заменить только выбранные существующие главы после проверки старого текста и резервной копии");
+    }
     rulateToc_->setToolTip("Сверить оглавление, без удаления и изменения глав на сайте");
     rulateTexts_->setToolTip("Собрать только отсутствующие тексты; остановка в окне сбора");
     preview_->setEnabled(loaded_ && sourceLoaded_ && !failed_ && !controlPending_
@@ -76,7 +90,7 @@ void ProjectCard::updateControls() {
         (publicationWorkspace?"Проверить план, опубликовать выбранные главы Rulate или экспортировать тексты":
          "Только локальный план для явно выбранных глав; без отправки на Rulate"));
     collect_->setEnabled(canCollect);
-    collect_->setToolTip(canCollect?"Изолированное испытание сборщика":"Рабочий сбор пока не допущен");
+    collect_->setToolTip(canCollect?"Сверить оглавление и собрать отсутствующие оригиналы":"Сборщик для этого источника пока не подключён");
     lifecycle_->setToolTip(writable?"Локальное состояние проекта":"Только чтение");
     for (auto *button:{link_,unlink_})
         button->setToolTip(writable?"Ручная связь сохранённых глав; без действий на сайте":"Только чтение");
@@ -134,11 +148,12 @@ void ProjectCard::collectText() {
     const auto row=sources_->currentRow();
     if (!window || !collect_->isEnabled() || row<0 || row>=sourceRows_.size()) return;
     const auto source=sourceRows_[row].toObject();
+    const bool publicSource=window->publicCollectionAvailable(source);
     QList<qint64> indexes;
     for (const auto &value:selectedIds(toc_,chapterRows_,"chapter_index"))
         indexes.append(value.toInteger());
     if (indexes.isEmpty() && !toc_->selectionModel()->selectedRows(0).isEmpty()) return;
-    if (indexes.isEmpty()) {
+    if (indexes.isEmpty() && !publicSource) {
         const auto count=source["toc_count"].toInteger();
         if (count<1 || count>9) return;
         for (qint64 index=1;index<=count;++index) indexes.append(index);
@@ -160,6 +175,13 @@ void ProjectCard::collectText() {
         self->updateControls();
         self->request();
     };
+    if (publicSource) {
+        if (!window->startPublicCollection(source,account_,project_,finish)) return;
+        controlPending_=true;
+        updateControls();
+        setEnabled(false);
+        return;
+    }
     controlPending_=true;
     updateControls();
     setEnabled(false);
@@ -202,6 +224,32 @@ void ProjectCard::syncRulate(bool texts) {
     if (!window || !(texts?rulateTexts_:rulateToc_)->isEnabled()) return;
     const auto source=selectedSource();
     if (!window->syncWorkspaceRulate(account_,project_,texts,this)) return;
+    refreshSource_=source;
+    loaded_=false;
+    sourceLoaded_=false;
+    updateControls();
+    request();
+}
+
+void ProjectCard::reuploadSelected(bool file) {
+    auto *window=dynamic_cast<Window*>(parentWidget());
+    if (!window || !(file?reuploadFile_:reuploadLinked_)->isEnabled()) return;
+    const auto ids=selectedIds(rulate_,rulateRows_,"rulate_chapter_id");
+    const auto source=selectedSource();
+    if (ids.isEmpty() || !window->reuploadWorkspaceRulate(account_,project_,ids,file,this)) return;
+    refreshSource_=source;
+    loaded_=false;
+    sourceLoaded_=false;
+    updateControls();
+    request();
+}
+
+void ProjectCard::maintainAds() {
+    auto *window=dynamic_cast<Window*>(parentWidget());
+    if (!window || !rulateAds_->isEnabled()) return;
+    const auto source=selectedSource();
+    const auto ids=selectedIds(rulate_,rulateRows_,"rulate_chapter_id");
+    if (!window->maintainWorkspaceAds(account_,project_,ids,this)) return;
     refreshSource_=source;
     loaded_=false;
     sourceLoaded_=false;
