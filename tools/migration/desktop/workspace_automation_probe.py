@@ -9,15 +9,18 @@ import subprocess
 def exercise_automation(bridge, root, env, target, owner, project, source):
     db = target / "projects.sqlite3"
 
-    def local(payload, ok=True, account=owner):
+    def local(payload, ok=True, account=owner, error=None):
         result = subprocess.run(
             [str(bridge), "--workspace-auto", str(target), str(account)],
             env=env, input=(json.dumps(payload)+"\n").encode(),
             capture_output=True, timeout=120)
         assert (result.returncode == 0) == ok, (payload, result.stderr)
+        if error is not None:
+            assert error.encode() in result.stderr, result.stderr
+            assert not result.stdout, result.stdout
         return json.loads(result.stdout) if ok else None
 
-    def execute(run, fingerprint, acknowledgment, ok=True):
+    def execute(run, fingerprint, acknowledgment, ok=True, error=None):
         payload = {"run":run,"first_project":project,"expected":fingerprint,
             "consent":"RUN_REVIEWED_NATIVE_AUTO_QUEUE","now":"2027-01-01T00:00:00"}
         result = subprocess.run(
@@ -25,6 +28,9 @@ def exercise_automation(bridge, root, env, target, owner, project, source):
             env=env,input=(json.dumps(payload)+"\n"+acknowledgment+"\n").encode(),
             capture_output=True,timeout=120)
         assert (result.returncode == 0) == ok, result.stderr
+        if error is not None:
+            assert error.encode() in result.stderr, result.stderr
+            assert not result.stdout, result.stdout
         return [json.loads(line) for line in result.stdout.splitlines()] if ok else []
 
     selection={"account":owner,"books":[{"project":project,"source":source,
@@ -48,6 +54,16 @@ def exercise_automation(bridge, root, env, target, owner, project, source):
     local({**approval,"expected":"0"*64},False)
     local({**approval,"selection":changed_selection},False)
     local(approval,False,owner+100000)
+    retained=target/".fuul-translation-live-batch.json"
+    assert not retained.exists()
+    retained.write_bytes(b"")
+    try:
+        blocked=local({"action":"status"})
+        assert blocked["active"] is None and blocked["recovery"]["status"]=="BLOCKED"
+        local(approval,False,error="invalid retained batch size")
+        assert local({"action":"status"})["active"] is None
+    finally:
+        retained.unlink()
     run=local(approval)["run"]
     assert run>0 and local({"action":"status"})["active"]["id"]==run
     local(approval,False)
@@ -71,6 +87,20 @@ def exercise_automation(bridge, root, env, target, owner, project, source):
         assert status["recovery"]=={"status":"RECOVERY_REVIEW","account":owner,"project":project,
             "source":source,"sha256":digest,"chapters":[1]}
         assert "private-fixture-prompt" not in json.dumps(status)
+        local({"action":"cancel","run":run,"consent":"CANCEL_NATIVE_AUTO_QUEUE_ONLY"},False,
+              error="resolve the retained Gemini batch")
+        execute(run,review["fingerprint"],"cancel",False,error="resolve the retained Gemini batch")
+        assert local({"action":"history","run":run})==history_before
+        for mode, payload in [("--workspace-auto-source-review",
+                               {"consent":"READ_PUBLIC_SOURCE_CATALOG"}),
+                              ("--workspace-auto-source-collect",
+                               {"consent":"COLLECT_APPROVED_PUBLIC_SOURCE","expected":"a"*64,"indexes":[1]})]:
+            payload["queue"]={"run":run,"expected":review["fingerprint"]}
+            refusal=subprocess.run([str(bridge),mode,str(target),str(owner),str(project),str(source)],
+                                   env=env,input=(json.dumps(payload)+"\n"+"cancel\n").encode(),
+                                   capture_output=True,timeout=120)
+            assert refusal.returncode!=0 and not refusal.stdout, refusal.stdout
+            assert b"resolve the retained Gemini batch" in refusal.stderr, refusal.stderr
         retain({**fixture,"account":owner+100000})
         assert local({"action":"status"})["recovery"]["status"]=="BLOCKED"
         retain({**fixture,"chapters":[{"chapter_index":3}]})
@@ -102,6 +132,12 @@ def exercise_automation(bridge, root, env, target, owner, project, source):
     assert changed["books"][0]["phase"]=="translation" and changed["books"][0]["missing_translation"]==[1]
     preparation={"action":"prepare_translation","run":run,"expected":changed["fingerprint"]}
     history_before=local({"action":"history","run":run})
+    retain(fixture)
+    try:
+        local(preparation,False,error="resolve the retained Gemini batch")
+        assert local({"action":"history","run":run})==history_before
+    finally:
+        retained.unlink()
     projected=local(preparation)
     assert projected["status"]=="PREPARATION_REVIEW" and projected["remote_requests"]==0
     assert (projected["account"],projected["project"],projected["source"])==(owner,project,source)

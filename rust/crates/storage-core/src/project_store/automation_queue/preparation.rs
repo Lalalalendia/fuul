@@ -1,5 +1,5 @@
 //! Read-only queue-bound provider preparation; never reserves or sends requests.
-use super::state::resume;
+use super::{recovery::require_no_retained_batch, state::resume};
 use crate::{
     open_read_only,
     project_store::{
@@ -84,6 +84,7 @@ fn project_chapters(store: &ProjectStore, book: &Value, source: i64) -> Result<V
 /// The current saved queue and its exact fingerprint are rechecked in one read
 /// transaction. The first unfinished book is the only permitted scope.
 pub fn prepare_translation(db: &Path, account: i64, run: i64, expected: &str) -> Result<Value> {
+    require_no_retained_batch(db)?;
     let store = ProjectStore {
         conn: open_read_only(db)?,
     };

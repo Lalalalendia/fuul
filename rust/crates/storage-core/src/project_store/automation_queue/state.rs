@@ -82,11 +82,8 @@ pub fn read_status(db: &Path, account: i64) -> Result<Value> {
     } else {
         Vec::new()
     };
-    let recovery = if active["id"].as_i64().is_some() {
-        super::recovery::inspect(db, &active["review"])
-    } else {
-        Value::Null
-    };
+    // A retained batch without a matching active queue still blocks new work.
+    let recovery = super::recovery::inspect(db, &active["review"]);
     tx.commit()?;
     Ok(json!({"active":active,"catalog":rows,"recovery":recovery,"remote_requests":0}))
 }

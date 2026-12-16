@@ -122,6 +122,7 @@ public:
         run_=new QPushButton("Выполнить / возобновить готовую очередь");
         run_->setObjectName("native_auto_run");
         cancel_=new QPushButton("Закрыть сохранённую очередь");
+        cancel_->setObjectName("native_auto_cancel");
         auto *refresh=new QPushButton("Обновить состояние");
         auto *close=new QPushButton("Закрыть окно");
         for (auto *button:{preview_,save_,prepare_,glossary_,translation_,recover_,run_,cancel_,refresh,close}) layout->addWidget(button);
@@ -208,7 +209,7 @@ private:
         recover_->setEnabled(providerAvailable_ && id_>0 && recovery_["status"]=="RECOVERY_REVIEW");
         run_->setEnabled(ordinary && id_>0 && !review_["books"].toArray().isEmpty()
             && (next.isEmpty() || next["phase"]=="publish"));
-        cancel_->setEnabled(!recoveryOnly_ && id_>0);
+        cancel_->setEnabled(ordinary && id_>0);
         if (blocked) text_->setPlainText("Есть незавершённый запуск Python или другого аккаунта. Он не будет изменён.");
         else if (id_>0) text_->setPlainText(QString("Очередь #%1.\n%2").arg(id_).arg(summary(review_)));
         else text_->setPlainText("Выберите книги и проверьте диапазоны.");

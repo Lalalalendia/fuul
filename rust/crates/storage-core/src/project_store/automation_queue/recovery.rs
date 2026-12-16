@@ -34,6 +34,15 @@ fn retained(db: &Path) -> Result<Option<Vec<u8>>> {
     Ok(Some(bytes))
 }
 
+/// Queue admission fails closed while any retained provider batch exists.
+/// Recovery and read-only history remain available through their own paths.
+pub fn require_no_retained_batch(db: &Path) -> Result<()> {
+    if retained(db)?.is_some() {
+        return Err("resolve the retained Gemini batch before changing the queue".into());
+    }
+    Ok(())
+}
+
 fn indexes(manifest: &Value) -> Result<Vec<i64>> {
     let rows = manifest["chapters"]
         .as_array()

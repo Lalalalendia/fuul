@@ -46,6 +46,9 @@ fn select(review: &Value, scope: Scope, approval: &QueueApproval) -> Result<Vec<
 
 pub(super) fn read(root: &Path, scope: Scope, approval: &QueueApproval) -> Result<Vec<i64>> {
     let status = automation_queue::read_status(&root.join("projects.sqlite3"), scope.account)?;
+    if !status["recovery"].is_null() {
+        return Err("resolve the retained Gemini batch before queue collection".into());
+    }
     let active = &status["active"];
     if active["id"] != approval.run {
         return Err("active source queue changed".into());
@@ -54,10 +57,12 @@ pub(super) fn read(root: &Path, scope: Scope, approval: &QueueApproval) -> Resul
 }
 
 pub(super) fn locked(
+    root: &Path,
     store: &ProjectStore,
     scope: Scope,
     approval: &QueueApproval,
 ) -> Result<Vec<i64>> {
+    automation_queue::require_no_retained_batch(&root.join("projects.sqlite3"))?;
     let (_, review) =
         automation_queue::resume(store, scope.account, approval.run, &approval.expected)?;
     select(&review, scope, approval)

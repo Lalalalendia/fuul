@@ -309,8 +309,9 @@ int runWorkspaceAutomationRecoveryTest(Window &window) {
             auto *recover=modal->findChild<QPushButton*>("native_auto_recover_batch");
             auto *translate=modal->findChild<QPushButton*>("native_auto_prepare_translation");
             auto *publish=modal->findChild<QPushButton*>("native_auto_run");
-            if (!recover || !translate || !publish || !recover->isEnabled()
-                || translate->isEnabled() || publish->isEnabled()) {
+            auto *cancel=modal->findChild<QPushButton*>("native_auto_cancel");
+            if (!recover || !translate || !publish || !cancel || !recover->isEnabled()
+                || translate->isEnabled() || publish->isEnabled() || cancel->isEnabled()) {
                 modal->reject(); return;
             }
             stage=1;

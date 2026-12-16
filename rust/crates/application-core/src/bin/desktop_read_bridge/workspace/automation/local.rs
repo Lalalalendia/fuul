@@ -58,6 +58,7 @@ fn save(
         return Err("explicit local automation consent required".into());
     }
     let mut writer = writer(root)?;
+    queue::require_no_retained_batch(&root.join("projects.sqlite3"))?;
     let id = queue::save(writer.workspace_publication_store()?, &selection, expected)?;
     drop(writer);
     emit(&json!({"status":"SAVED","run":id,"remote_requests":0}))
@@ -68,6 +69,7 @@ fn cancel(root: &Path, owner: i64, run: i64, consent: &str) -> Result<()> {
         return Err("explicit queue cancellation required".into());
     }
     let mut writer = writer(root)?;
+    queue::require_no_retained_batch(&root.join("projects.sqlite3"))?;
     let store = writer.workspace_publication_store()?;
     let state = queue::active_queue(store, owner)?.ok_or("no native queue")?;
     if state.id != run {

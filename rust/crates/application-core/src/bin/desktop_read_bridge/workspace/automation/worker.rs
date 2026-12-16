@@ -83,6 +83,7 @@ pub(super) fn run(root: &Path, owner: &OsStr, driver: &Path) -> Result<()> {
     let now = local_time(&req.now)?;
     let project = OsString::from(req.first_project.to_string());
     let (session, mut writer) = Session::open(root, owner, &project)?;
+    automation_queue::require_no_retained_batch(&root.join("projects.sqlite3"))?;
     let store = writer.workspace_publication_store()?;
     let (state, review) = automation_queue::resume(store, session.owner, req.run, &req.expected)?;
     let rows = review["books"]
