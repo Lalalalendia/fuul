@@ -1,4 +1,5 @@
 #include "window.h"
+#include "workspace_legacy_profile.h"
 #include "batch_dialog.h"
 #include "project_card.h"
 #include "card_quality.h"
@@ -52,12 +53,15 @@ bool Window::configureBatch(const QString &executor,bool live) {
     const auto root=database.dir();
     const auto canonical=program.canonicalFilePath();
     if (!program.isAbsolute() || !program.isFile() || canonical.isEmpty() || canonical==backend_.program()
-        || canonical==database.canonicalFilePath() || database.fileName()!="projects.sqlite3"
-        || !root.dirName().startsWith("fuul-native-")) return false;
-    const QFileInfo marker(root.filePath(".fuul-test-profile"));
-    QFile lease(marker.absoluteFilePath());
-    if (!marker.isFile() || marker.isSymLink() || !lease.open(QIODevice::ReadOnly)
-        || lease.read(32)!="disposable\n") return false;
+        || canonical==database.canonicalFilePath() || database.fileName()!="projects.sqlite3") return false;
+    if (isLiveWorkspace(root.absolutePath())) {
+        if (!managedProfile_ || !live) return false;
+    } else {
+        const QFileInfo marker(root.filePath(".fuul-test-profile"));
+        QFile lease(marker.absoluteFilePath());
+        if (!root.dirName().startsWith("fuul-native-") || !marker.isFile() || marker.isSymLink()
+            || !lease.open(QIODevice::ReadOnly) || lease.read(32)!="disposable\n") return false;
+    }
     if (!live) {
         const auto bytes=readManifest(root);
         const auto manifest=QJsonDocument::fromJson(bytes).object();

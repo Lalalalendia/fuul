@@ -7,12 +7,14 @@
 #include <QAbstractButton>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QInputDialog>
 #include <QPushButton>
 #include <QMessageBox>
 #include <QProgressDialog>
+#include <QSaveFile>
 #include <QStandardPaths>
 #include <QTest>
 
@@ -35,7 +37,7 @@ QString readerPath() {
 bool bridgeCommand(const QString &bridge, const QStringList &arguments,
                    bool importing, bool test, QString &error) {
     QProcess process;
-    QProgressDialog progress("FUUL: подготовка отдельной рабочей копии…", QString(), 0, 0);
+    QProgressDialog progress("FUUL: проверка профиля и SQLite…", QString(), 0, 0);
     progress.setCancelButton(nullptr);
     progress.setWindowModality(Qt::ApplicationModal);
     progress.setMinimumDuration(0);
@@ -53,13 +55,26 @@ bool bridgeCommand(const QString &bridge, const QStringList &arguments,
     }
     if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
         error = QString::fromUtf8(process.readAllStandardError()).trimmed().left(2000);
-        if (error.isEmpty()) error = "Не удалось подготовить или открыть локальную копию.";
+        if (error.isEmpty()) error = "Не удалось проверить или открыть профиль.";
         return false;
     }
     return true;
 }
 
-QString chooseSource() {
+QString dataFolder(const QString &selected) {
+    if (selected.isEmpty()) return {};
+    const QFileInfo direct(selected);
+    if (!direct.isDir() || direct.isSymLink()) return {};
+    for (const auto &path : {direct.absoluteFilePath(), QDir(selected).filePath("data")}) {
+        const QFileInfo folder(path);
+        const QFileInfo db(QDir(path).filePath("projects.sqlite3"));
+        if (folder.isDir() && !folder.isSymLink() && db.isFile() && !db.isSymLink())
+            return folder.absoluteFilePath();
+    }
+    return {};
+}
+
+QString chooseSource(const QString &base) {
     const auto found = legacyProfileCandidates();
     const QString manual = "Указать другую папку…";
     QString folder;
@@ -83,18 +98,24 @@ QString chooseSource() {
                 found.isEmpty() ? QDir::homePath() : found.first());
             if (folder.isEmpty()) return {};
         }
-        QMessageBox confirm(QMessageBox::Question, "Создание рабочей копии",
-            "Папка старых данных:\n" + QDir::toNativeSeparators(folder) +
-            "\n\nЗакройте старую программу и все её фоновые процессы.\n\n"
-            "FUUL создаст отдельную локальную копию книг и настроек. "
-            "Исходная папка останется без изменений. Старые бэкапы и история "
-            "диагностики останутся в источнике.\n\n"
-            "Это предварительная версия. Локальные операции выполняются в копии. "
-            "Перевод Gemini требует отдельного утверждения задания и разрешения отправки; "
-            "публикация Rulate требует отдельного подтверждения, сетевой сбор и автообновление остаются ограниченными.\n\n"
-            "Продолжить?", QMessageBox::Cancel);
+        folder = dataFolder(folder);
+        if (folder.isEmpty()) {
+            QMessageBox::warning(nullptr, "FUUL", "В выбранной папке нет projects.sqlite3.");
+            continue;
+        }
+        QString text = "Рабочая папка:\n" + QDir::toNativeSeparators(folder) +
+            "\n\nFUUL будет использовать существующие книги, переводы и настройки прямо в этой папке. "
+            "Копия библиотеки не создаётся. Изменения будут сохраняться в исходной базе.\n\n"
+            "Закройте старую FullCycleApp и её фоновые процессы. "
+            "Не запускайте старую версию, пока открыта новая: старая программа не поддерживает блокировку FUUL.";
+        if (QFileInfo::exists(QDir(base).filePath("fuul-native-workspace"))) {
+            text += "\n\nПрежняя тестовая копия останется на месте и не будет объединена автоматически. "
+                    "Если вы меняли данные в копии, проверьте, какой профиль актуален.";
+        }
+        QMessageBox confirm(QMessageBox::Question, "Открыть существующий профиль",
+            text, QMessageBox::Cancel);
         confirm.setTextFormat(Qt::PlainText);
-        auto *use = confirm.addButton("Создать копию", QMessageBox::AcceptRole);
+        auto *use = confirm.addButton("Открыть данные", QMessageBox::AcceptRole);
         auto *other = confirm.addButton("Выбрать другую папку", QMessageBox::ActionRole);
         confirm.setDefaultButton(QMessageBox::Cancel);
         confirm.exec();
@@ -121,8 +142,82 @@ int reopenTest(Window &window) {
         return 13;
     return 0;
 }
+
+QString savedProfile(const QString &base) {
+    const QFileInfo info(QDir(base).filePath("live-profile-path.txt"));
+    QFile file(info.absoluteFilePath());
+    if (!info.isFile() || info.isSymLink() || info.size()>32768
+        || !file.open(QIODevice::ReadOnly)) return {};
+    const auto path = QString::fromUtf8(file.read(32769)).trimmed();
+    return isLiveWorkspace(path) ? dataFolder(path) : QString();
 }
 
+bool saveProfile(const QString &base, const QString &path) {
+    const QFileInfo info(QDir(base).filePath("live-profile-path.txt"));
+    if (info.isSymLink()) return false;
+    QSaveFile file(info.absoluteFilePath());
+    file.setDirectWriteFallback(false);
+    if (!file.open(QIODevice::WriteOnly)) return false;
+    const auto bytes = path.toUtf8() + '\n';
+    return file.write(bytes)==bytes.size() && file.commit();
+}
+
+bool legacyProcessActive() {
+#ifdef Q_OS_WIN
+    // Best-effort detection of the original packaged application. It has no
+    // cooperative FUUL lock, so the owner must still close it and all workers.
+    const auto system = qEnvironmentVariable("SystemRoot");
+    if (system.isEmpty()) return false;
+    QProcess process;
+    process.start(QDir(system).filePath("System32/tasklist.exe"),
+                  {"/FI", "IMAGENAME eq FullCycleApp.exe", "/FO", "CSV", "/NH"});
+    if (!process.waitForStarted(3000) || !process.waitForFinished(5000)) return false;
+    return process.readAllStandardOutput().toLower().contains("\"fullcycleapp.exe\"");
+#else
+    const QDir proc("/proc");
+    for (const auto &name : proc.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        bool numeric = false;
+        name.toULongLong(&numeric);
+        if (!numeric) continue;
+        QFile file(proc.filePath(name + "/comm"));
+        if (!file.open(QIODevice::ReadOnly)) continue;
+        const auto exe = file.read(64).trimmed().toLower();
+        if (exe=="fullcycleapp" || exe=="full_cycle_app") return true;
+    }
+    return false;
+#endif
+}
+
+int runLiveWorkspace(const QString &base, const QString &reader, bool test) {
+    if (!test && legacyProcessActive())
+        return fail(false, "Старая FullCycleApp запущена. Закройте её и фоновые процессы.");
+    auto root = savedProfile(base);
+    const bool fresh = root.isEmpty();
+    if (fresh) root = test ? QDir(base).filePath("legacy/data") : chooseSource(base);
+    if (root.isEmpty()) return 0;
+    QString error;
+    if (!bridgeCommand(reader, {"--attach-live-workspace", root, "OPEN_EXISTING_PROFILE"},
+                       fresh, test, error))
+        return fail(test, "Не удалось открыть существующий профиль.\n" + root + "\n" + error
+                    + "\nНе удаляйте журналы SQLite вручную.");
+    if (!saveProfile(base, root) && !test)
+        QMessageBox::warning(nullptr, "FUUL", "Путь не удалось запомнить. При следующем запуске выберите его снова.");
+    const auto database = QFileInfo(QDir(root).filePath("projects.sqlite3")).canonicalFilePath();
+    if (database.isEmpty()) return fail(test, "Не найдена существующая база projects.sqlite3.");
+    qputenv("FULL_CYCLE_DATA_DIR", QFileInfo(root).canonicalFilePath().toUtf8());
+    Window window(QFileInfo(reader).canonicalFilePath(), database, false, true, true);
+    window.enableWorkspaceRegistry();
+    window.setWindowTitle("FUUL — " + QDir::toNativeSeparators(root));
+    window.show();
+    if (test) {
+        if (fresh) return runReferenceTest(window, QDir(base).filePath("evidence/initial"));
+        return reopenTest(window);
+    }
+    if (auto *tabs = window.findChild<QTabWidget*>("main_tabs")) tabs->setCurrentIndex(1);
+    return QApplication::exec();
+}
+}
+    
 int runWorkspace(const QString &testRoot) {
     const bool test = !testRoot.isEmpty();
     if (test && QFileInfo::exists(QDir(testRoot).filePath("legacy-discovery-test")))
@@ -137,12 +232,16 @@ int runWorkspace(const QString &testRoot) {
     if (base.isEmpty() || !QDir().mkpath(base))
         return fail(test, "Не удалось открыть пользовательскую папку FUUL.");
 
+    if (!test || QFileInfo::exists(QDir(base).filePath("live-workspace-test")))
+        return runLiveWorkspace(base, reader, test);
+
+    // Copy-based mode remains only for the isolated historical acceptance.
     const auto workspace = QDir(base).filePath("fuul-native-workspace");
     const QFileInfo target(workspace);
     const bool fresh = !target.exists() && !target.isSymLink();
     QString error;
     if (fresh) {
-        const auto source = test ? QDir(base).filePath("fuul-native-source") : chooseSource();
+        const auto source = QDir(base).filePath("fuul-native-source");
         if (source.isEmpty()) return 0;
         if (!bridgeCommand(reader, {"--import-workspace", source, workspace}, true, test, error))
             return fail(test, "Импорт не завершён. Исходные данные не заменялись.\n" + error);

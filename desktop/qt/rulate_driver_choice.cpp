@@ -1,5 +1,6 @@
 //! One explicitly approved ChromeDriver per ordinary FUUL workspace.
 #include "rulate_driver_choice.h"
+#include "workspace_legacy_profile.h"
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -14,7 +15,7 @@ namespace {
 QString settingsPath(const QString &workspace) {
     const QFileInfo root(workspace);
     if (!root.isAbsolute() || !root.isDir() || root.isSymLink()
-        || root.fileName()!="fuul-native-workspace") return {};
+        || (root.fileName()!="fuul-native-workspace" && !isLiveWorkspace(workspace))) return {};
     return QDir(root.canonicalFilePath()).filePath(".fuul-rulate-driver.json");
 }
 

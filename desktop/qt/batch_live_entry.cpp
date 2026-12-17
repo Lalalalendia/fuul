@@ -1,5 +1,6 @@
 //! Save exactly the separately approved manifest; never replace retained live evidence.
 #include "window.h"
+#include "workspace_legacy_profile.h"
 #include "batch_dialog.h"
 #include <QCryptographicHash>
 #include <QDir>
@@ -22,10 +23,12 @@ bool Window::startApprovedBatch(const QByteArray &approved,qint64 account,qint64
         || manifest["source"].toInteger()!=source || chapters.isEmpty() || chapters.size()>32
         || waves.isEmpty() || workers<1 || workers>8) return false;
     const QDir root=QFileInfo(backend_.arguments().front()).dir();
-    const QFileInfo marker(root.filePath(".fuul-test-profile"));
-    QFile lease(marker.absoluteFilePath());
-    if (!root.dirName().startsWith("fuul-native-") || !marker.isFile() || marker.isSymLink()
-        || !lease.open(QIODevice::ReadOnly) || lease.read(32)!="disposable\n") return false;
+    if (!isLiveWorkspace(root.absolutePath())) {
+        const QFileInfo marker(root.filePath(".fuul-test-profile"));
+        QFile lease(marker.absoluteFilePath());
+        if (!root.dirName().startsWith("fuul-native-") || !marker.isFile() || marker.isSymLink()
+            || !lease.open(QIODevice::ReadOnly) || lease.read(32)!="disposable\n") return false;
+    } else if (!managedProfile_) return false;
     const QFileInfo path(root.filePath(".fuul-translation-live-batch.json"));
     QFile file(path.absoluteFilePath());
     if (path.exists() || path.isSymLink() || !file.open(QIODevice::WriteOnly|QIODevice::NewOnly)) {

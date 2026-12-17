@@ -131,3 +131,29 @@ Added native process-level fixtures for committed/uncommitted WAL data,
 nested DBs, inactive rollback journals, real hot rollback recovery,
 damaged WAL refusal, orphan refusal and unchanged originals. Existing
 pending recovery and no-overwrite checks remain. CI pending.
+
+## P09-C4 — ordinary user profile in place, no library copy
+
+Owner smoke found that copying the entire library into AppLocalData exhausted
+the system disk. Owner authorized in-place operation. Ordinary no-argument
+startup now selects the existing data root, validates/adopts it with a
+distinct live admission marker, remembers its location, and opens it directly.
+The previous copy importer is retained only for isolated historical tests.
+Existing old copies are neither automatically reused, merged nor deleted.
+All edits are real edits to the selected profile.
+
+No mandatory full profile copy, database snapshot on every ordinary edit,
+or full snapshot per live monitor tick. Existing-schema SQLite open performs
+no automatic main-schema migration. The old disposable tests still require
+their original snapshots. SQLite recovery remains SQLite-owned; initial
+admission checks known database headers/journals and quick_check, pending
+restores, and required main schema. Native owner and writer locks exclude
+competing native sessions/mutations; old packaged Python does NOT participate
+in these locks. The launcher checks the known old executable name where
+possible. The user must close Python and all workers and never run both.
+No claim of a cross-version hard lock, or of production update authorization.
+
+New actual Qt acceptance uses an arbitrarily named existing data folder,
+real WAL data, a real GUI pin mutation, remembered path, native owner
+exclusion, fixture-mode refusal, incompatible schema refusal, and no
+whole-profile copy/ordinary per-action backup. CI required before delivery.

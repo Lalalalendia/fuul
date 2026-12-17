@@ -10,7 +10,7 @@
 #include <QMenu>
 #include <utility>
 
-Window::Window(const QString &backend, const QString &database, bool fixtureMode,bool managedProfile)
+Window::Window(const QString &backend, const QString &database, bool fixtureMode,bool managedProfile,bool liveProfile)
     : fixtureMode_(fixtureMode),managedProfile_(managedProfile) {
     build();
     connectView();
@@ -32,7 +32,7 @@ Window::Window(const QString &backend, const QString &database, bool fixtureMode
     backend_.setProgram(backend);
     QStringList args{database};
     if (fixtureMode_) args << "--fixture-write";
-    if (managedProfile_) args << "--managed-disposable-profile";
+    if (managedProfile_) args << (liveProfile ? "--managed-live-profile" : "--managed-disposable-profile");
     backend_.setArguments(args);
     backend_.start();
 }

@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QFile>
 #include <QSet>
 
 namespace {
@@ -59,6 +60,15 @@ QStringList discover(const QString &explicitData, const QString &standardData,
     }
     return found;
 }
+}
+
+bool isLiveWorkspace(const QString &root) {
+    const QFileInfo folder(root);
+    const QFileInfo marker(QDir(root).filePath(".fuul-live-profile"));
+    QFile file(marker.absoluteFilePath());
+    return folder.isAbsolute() && folder.isDir() && !folder.isSymLink()
+        && marker.isFile() && !marker.isSymLink() && marker.size()==21
+        && file.open(QIODevice::ReadOnly) && file.read(32)=="FUUL live profile v1\n";
 }
 
 QStringList legacyProfileCandidates() {

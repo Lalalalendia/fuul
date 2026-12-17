@@ -50,8 +50,9 @@ def stage(gui, bridge, batch, publication, program, env):
         "Extract the complete folder and start fuul.exe (Windows) or ./fuul (Linux).\n"
         "Linux requires system Qt6 Widgets and the platform plugin.\n"
         "Close the old Python application before selecting its data directory.\n"
-        "FUUL makes a separate local copy; it does not edit the original.\n"
-        "Local operations and explicitly approved Gemini translation pilot in the copy.\n"
+        "FUUL opens the selected existing profile in place; no full library copy.\n"
+        "Do not run the old application at the same time. Local edits affect existing data.\n"
+        "Gemini translation still requires separately approved admission.\n"
         "Manual Rulate/Boosty package export is local; live collection, publication, functional parity and updates remain open.\n"
         "Never delete SQLite WAL/SHM/journal files manually.\n",
         encoding="utf-8",
@@ -796,6 +797,91 @@ os._exit(0)
     print("PASS legacy SQLite journal recovery: committed WAL, rollback, nested DBs, unchanged originals, damaged/orphan refusal")
 
 
+def exercise_live_workspace(program, root, env):
+    base = root / "live-workspace"
+    base.mkdir()
+    (base / "live-workspace-test").touch()
+    legacy = base / "legacy"
+    legacy.mkdir()
+    seed = legacy / "fuul-native-seed"
+    seed.mkdir()
+    run([sys.executable, ROOT / "tools/migration/desktop/seed_gui_fixture.py",
+         seed / "projects.sqlite3"], {**env, "FULL_CYCLE_DATA_DIR": str(seed)})
+    data = legacy / "data"
+    seed.rename(data)
+    db = data / "projects.sqlite3"
+    bridge = program / ("desktop_read_bridge" + SUFFIX)
+    gui = program / ("fuul" + SUFFIX)
+    command = [bridge, "--attach-live-workspace", data, "OPEN_EXISTING_PROFILE"]
+    # Preserve real committed WAL records on the existing database.
+    crash = """
+import os, sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute('PRAGMA journal_mode=WAL')
+c.execute('PRAGMA wal_autocheckpoint=0')
+c.execute('CREATE TABLE live_probe(value TEXT)')
+c.execute("INSERT INTO live_probe VALUES('committed')")
+c.commit()
+c.execute("INSERT INTO live_probe VALUES('uncommitted')")
+os._exit(0)
+"""
+    run([sys.executable, "-c", crash, db], env)
+    assert Path(str(db) + "-wal").stat().st_size > 32
+    canary = data / "library-canary.bin"
+    with canary.open("wb") as stream:
+        stream.write(b"existing library")
+        stream.truncate(8*1024*1024)
+    canary_hash = hashlib.sha256(canary.read_bytes()).hexdigest()
+    pending = legacy / ".legacy_import_pending.json"
+    pending.write_text("{}", encoding="utf-8")
+    run(command, env, ok=False)
+    assert not (data / ".fuul-live-profile").exists()
+    pending.unlink()
+    # Real Qt startup uses the existing path, and actual UI pin operations
+    # are committed to that same database rather than a copied workspace.
+    run([gui, "--workspace-reference-test", base], env, timeout=180)
+    assert (data / ".fuul-live-profile").read_bytes() == b"FUUL live profile v1\n"
+    assert Path((base / "live-profile-path.txt").read_text(encoding="utf-8").strip()).resolve()==data.resolve()
+    assert not (base / "fuul-native-workspace").exists()
+    assert not any((data / name).exists() for name in (
+        ".fuul-test-profile", ".fuul-managed-profile", ".fuul-workspace-ready"))
+    with closing(sqlite3.connect(db)) as conn:
+        assert conn.execute("SELECT value FROM live_probe").fetchall()==[("committed",)]
+        assert conn.execute("SELECT is_pinned FROM projects WHERE rulate_book_id=900001").fetchone()==(1,)
+        assert conn.execute("PRAGMA integrity_check").fetchone()==("ok",)
+    assert not list((data / "db_backups").glob("db_m08_*.zip"))
+    assert hashlib.sha256(canary.read_bytes()).hexdigest()==canary_hash
+    # Opening again remembers the path, and another native session cannot
+    # acquire the owner lease until the first reader has exited.
+    run([gui, "--workspace-reference-test", base], env, timeout=180)
+    run([bridge, db, "--fixture-write"], env, ok=False)
+    run([bridge, db, "--managed-disposable-profile"], env, ok=False)
+    process = subprocess.Popen([str(bridge), str(db), "--managed-live-profile"],
+        env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        process.stdin.write(b'{"op":"accounts","epoch":0,"today":"2026-01-01"}\n')
+        process.stdin.flush()
+        reply = json.loads(process.stdout.readline())
+        assert reply["ok"] and reply["value"]["fixture_writable"]
+        run([bridge, db, "--managed-live-profile"], env, ok=False, timeout=15)
+        run(command, env, ok=False, timeout=15)
+    finally:
+        process.stdin.close()
+        if process.wait(timeout=30)!=0:
+            raise AssertionError(process.stderr.read())
+    run(command, env)
+    incompatible = base / "incompatible"
+    incompatible.mkdir()
+    with closing(sqlite3.connect(incompatible / "projects.sqlite3")) as conn:
+        conn.execute("CREATE TABLE unrelated(n INTEGER)")
+    run([bridge, "--attach-live-workspace", incompatible, "OPEN_EXISTING_PROFILE"], env, ok=False)
+    assert not (incompatible / ".fuul-live-profile").exists()
+    assert not (base / "fuul-native-workspace").exists()
+    assert not list(base.rglob("fuul-write-stage-*"))
+    assert not list((data / "db_backups").glob("db_m08_*.zip"))
+    print("PASS existing user profile: real Qt write in place, WAL recovery, remembered path, no copy, native owner exclusion")
+
+
 def exercise_legacy_discovery(gui, root, env):
     discovery = root / "legacy-discovery"
     discovery.mkdir()
@@ -835,6 +921,7 @@ def main():
         stage(gui, bridge, batch, publication, program, env)
         exercise_legacy_discovery(program / ("fuul" + SUFFIX), root, env)
         exercise_legacy_journals(program, root, env)
+        exercise_live_workspace(program, root, env)
         exercise(program, root, env)
         from workspace_erolate_probe import exercise_erolate
         target = root / "fuul-native-workspace"

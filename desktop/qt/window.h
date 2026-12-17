@@ -22,7 +22,7 @@ class QCloseEvent;
 class Window final : public QMainWindow {
 public:
     Window(const QString &backend, const QString &database, bool fixtureMode = false,
-           bool managedProfile = false);
+           bool managedProfile = false, bool liveProfile = false);
     ~Window() override;
     void enableWorkspaceRegistry();
     bool workspaceRegistry() const { return workspaceRegistry_; }
