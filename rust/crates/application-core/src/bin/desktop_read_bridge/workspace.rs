@@ -1,9 +1,9 @@
 //! Open an explicitly selected user profile in place, or import an isolated
 //! copy for the legacy preview/fixture tests.
-#[path = "workspace/copy_workspace.rs"]
-mod copy_workspace;
 #[path = "workspace/chrome_driver.rs"]
 mod chrome_driver;
+#[path = "workspace/copy_workspace.rs"]
+mod copy_workspace;
 #[path = "workspace/live_workspace.rs"]
 mod live_workspace;
 #[path = "workspace/paths.rs"]
