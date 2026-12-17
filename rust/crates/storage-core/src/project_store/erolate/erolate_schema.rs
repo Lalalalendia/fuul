@@ -246,11 +246,7 @@ fn backup_legacy_ledger(root: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn initialize(root: &Path, legacy: &Connection) -> Result<()> {
-    backup_legacy_ledger(root)?;
-    let mut conn = writable(root, true)?;
-    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    tx.execute_batch(DDL)?;
+fn ensure_columns(conn: &Connection) -> Result<()> {
     for (table, column, ddl) in [
         ("erolate_books", "excluded", "INTEGER NOT NULL DEFAULT 0"),
         (
@@ -259,10 +255,19 @@ pub(super) fn initialize(root: &Path, legacy: &Connection) -> Result<()> {
             "TEXT NOT NULL DEFAULT '[]'",
         ),
     ] {
-        if !columns(&tx, table)?.contains(column) {
-            tx.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {ddl}"))?;
+        if !columns(conn, table)?.contains(column) {
+            conn.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {ddl}"))?;
         }
     }
+    Ok(())
+}
+
+pub(super) fn initialize(root: &Path, legacy: &Connection) -> Result<()> {
+    backup_legacy_ledger(root)?;
+    let mut conn = writable(root, true)?;
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    tx.execute_batch(DDL)?;
+    ensure_columns(&tx)?;
     if !imported(&tx)? {
         if has_legacy(legacy)? {
             // Without the historical import receipt, never guess which

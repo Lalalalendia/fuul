@@ -38,9 +38,7 @@ fn verify_databases(root: &Path) -> Result<()> {
         snapshot::verify_live_database(&path, true)
             .map_err(|error| format!("{relative}: {error}"))?;
     }
-    drop(ProjectStore::open_existing(
-        &root.join("projects.sqlite3"),
-    )?);
+    drop(ProjectStore::open_existing(&root.join("projects.sqlite3"))?);
     Ok(())
 }
 

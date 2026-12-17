@@ -25,6 +25,9 @@ fn validate_args(args: &[OsString]) -> Result<()> {
     if !root.is_absolute() || !binary.is_absolute() {
         return Err("absolute fixture root and browser worker required".into());
     }
+    if fuul_storage_core::workspace_profile::is_live(&root.canonicalize()?)? {
+        return Err("fixture collection cannot target a live profile".into());
+    }
     Ok(())
 }
 
@@ -46,9 +49,6 @@ fn main() -> Result<()> {
         chapters: &chapters,
     };
     let time = chrono::DateTime::<chrono::Utc>::from(SystemTime::now()).to_rfc3339();
-    if fuul_storage_core::workspace_profile::is_live(&root.canonicalize()?)? {
-        return Err("fixture collection cannot target a live profile".into());
-    }
     let mut writer = FixtureWriteSession::open(root, &time)?;
     let events = args[0] == "--disposable-collection-events";
     let origin = string(&args[3])?;
