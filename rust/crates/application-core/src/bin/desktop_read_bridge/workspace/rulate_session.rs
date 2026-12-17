@@ -131,12 +131,13 @@ impl Session {
         if stop_check() {
             return Err(AuthFailure::Cancelled.into());
         }
-        let mut browser = BrowserSession::launch_saved(config)
-            .map_err(|_| AuthFailure::BrowserUnavailable)?;
+        let mut browser =
+            BrowserSession::launch_saved(config).map_err(|_| AuthFailure::BrowserUnavailable)?;
         let checked = self.authorize(&mut browser, &stop_check);
-        let result = authorized_operation(|| checked, || {
-            operation(&mut browser, &mut clock, &stop_check)
-        });
+        let result = authorized_operation(
+            || checked,
+            || operation(&mut browser, &mut clock, &stop_check),
+        );
         browser.close()?;
         result
     }
@@ -145,7 +146,9 @@ impl Session {
         if stop() {
             return Err(AuthFailure::Cancelled.into());
         }
-        let page = browser.page().map_err(|_| AuthFailure::BrowserUnavailable)?;
+        let page = browser
+            .page()
+            .map_err(|_| AuthFailure::BrowserUnavailable)?;
         // Start on the homepage. No selected book, chapter, ad, or editor
         // is opened until the authenticated account ID has matched.
         page.navigate("https://tl.rulate.ru/", 25_000)
@@ -178,15 +181,34 @@ mod tests {
                     Ok(())
                 },
             );
-            assert_eq!(result.unwrap_err().downcast_ref::<AuthFailure>(), Some(&expected));
+            assert_eq!(
+                result.unwrap_err().downcast_ref::<AuthFailure>(),
+                Some(&expected)
+            );
             assert_eq!(count.get(), 0);
         }
-        let error = await_identity(42, || Err("fixture network".into()), &|| false, Duration::ZERO)
-            .unwrap_err();
-        assert_eq!(error.downcast_ref::<AuthFailure>(), Some(&AuthFailure::CheckUnavailable));
-        let error = await_identity(42, || panic!("cancelled before lookup"), &|| true, Duration::ZERO)
-            .unwrap_err();
-        assert_eq!(error.downcast_ref::<AuthFailure>(), Some(&AuthFailure::Cancelled));
+        let error = await_identity(
+            42,
+            || Err("fixture network".into()),
+            &|| false,
+            Duration::ZERO,
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.downcast_ref::<AuthFailure>(),
+            Some(&AuthFailure::CheckUnavailable)
+        );
+        let error = await_identity(
+            42,
+            || panic!("cancelled before lookup"),
+            &|| true,
+            Duration::ZERO,
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.downcast_ref::<AuthFailure>(),
+            Some(&AuthFailure::Cancelled)
+        );
     }
 
     #[test]
@@ -199,4 +221,3 @@ mod tests {
         println!("PASS Rulate exact account gate; guests and other accounts cannot enter jobs");
     }
 }
-

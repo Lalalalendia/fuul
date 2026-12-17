@@ -33,7 +33,9 @@ pub(super) fn run(root: &Path, owner: &OsStr, project: &OsStr, driver: &Path) ->
         operation.execute(store, &mut page, clock, now)
     });
     match result {
-        Ok(result) => emit(&json!({"event":"sync_finished","status":"SETTLED","project":project,"result":result})),
+        Ok(result) => emit(
+            &json!({"event":"sync_finished","status":"SETTLED","project":project,"result":result}),
+        ),
         Err(error) => {
             if let Some(reason) = error.downcast_ref::<AuthFailure>() {
                 return emit(&json!({"event":"sync_finished","status":"AUTH_BLOCKED",
