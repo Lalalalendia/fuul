@@ -14,8 +14,11 @@ public:
     ~AdaptiveFlow() override {
         while (auto *item = takeAt(0)) delete item;
     }
-    void addItem(QLayoutItem *item) override { items_.append(item); }
-    int count() const override { return items_.size(); }
+    void addItem(QLayoutItem *item) override {
+        items_.append(item);
+        invalidate();
+    }
+    int count() const override { return static_cast<int>(items_.size()); }
     QLayoutItem *itemAt(int index) const override {
         return index >= 0 && index < items_.size() ? items_.at(index) : nullptr;
     }

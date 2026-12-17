@@ -27,6 +27,7 @@ public:
     void enableWorkspaceRegistry();
     bool workspaceRegistry() const { return workspaceRegistry_; }
     bool configureUpdateEntry(const QString &backend);
+    bool configureOrdinaryUpdates(const QString &backend);
     bool configurePublicationLab(const QString &executor);
     bool publicationLabMode() const { return !publicationLab_.isEmpty(); }
     bool workspacePublicationMode() const { return !workspacePublication_.isEmpty(); }

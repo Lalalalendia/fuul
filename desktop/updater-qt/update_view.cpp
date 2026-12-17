@@ -59,7 +59,7 @@ void UpdateDialog::render() {
     if (closing_) label = tr("Завершение работы модуля обновления…");
     else if (state_ == "connecting") label = tr("Подключение к модулю обновления…");
     else if (state_ == "disconnected") label = tr("Модуль обновления недоступен.");
-    else if (!channelReady_) label = tr("Канал обновлений пока не настроен.");
+    else if (!channelReady_) label = tr("Канал обновлений пока не настроен: требуется постоянная подпись издателя и выпуск стабильной версии.");
     else if (state_ == "checking") label = tr("Проверка обновлений…");
     else if (state_ == "latest") label = tr("Установлена последняя версия.");
     else if (state_ == "available") label = tr("Доступна версия %1.").arg(offered_);

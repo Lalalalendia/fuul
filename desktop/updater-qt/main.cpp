@@ -3,6 +3,9 @@
 #include <QCommandLineParser>
 #include <QDir>
 #include <QFileInfo>
+#include <QTest>
+#include <QElapsedTimer>
+#include <cstdio>
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
@@ -19,7 +22,15 @@ int main(int argc, char **argv) {
     if (parser.isSet("reference-test")) {
         const auto output = parser.value("reference-test");
         if (!QDir::isAbsolutePath(output)) return 2;
-        return runUpdateReferenceTest(dialog, output);
+        const int result = runUpdateReferenceTest(dialog, output);
+        if (result != 0) return result;
+        UpdateDialog automatic(backend.canonicalFilePath(), nullptr, true);
+        QElapsedTimer clock;
+        clock.start();
+        while (!automatic.bridgeStopped() && clock.elapsed() < 15000) QTest::qWait(25);
+        if (!automatic.bridgeStopped() || !automatic.cleanClose() || automatic.isVisible()) return 13;
+        std::puts("PASS automatic startup check closes cleanly without network when channel is unprovisioned");
+        return 0;
     }
     return app.exec();
 }

@@ -195,3 +195,36 @@ The historical source fixture now removes pinning, prompt and edited source
 fields, summary/funnel tables, and an index before actual Qt startup; tests
 assert the original canary, committed data, verified pre-migration DB,
 recreated objects, and absence of another copy or backup on restart.
+
+## P09-C6 — user smoke: responsive layout, existing Chrome profiles, updater entry
+
+The ordinary Qt main window no longer sums the width of all account/project
+actions into its minimum size. Action groups wrap at available logical width;
+account splitter is resizable and project columns scroll independently. The
+initial window is bounded by the current display's work area. Real Qt tests
+resize to 1024x600 and 1366x768, check every visible action/filter, exercise the
+original sorting/pinning flow and save compact screenshot evidence.
+
+The frozen Python browser code resolves MY_PROJECT_PROFILES_ROOT or
+HOME/.my_project/profiles (USERPROFILE on Windows). Live Rust Rulate sessions
+now look there first for the exact acc_ID_login or older acc_ID directory,
+validate the existing account marker, and use it in place. Previously
+created native profiles remain available as a fallback; no cookie copying,
+directory reset, disk scan, or automatic login to a different account.
+The native lock and remote account identity checks remain. Missing profiles
+are created only by explicitly requested authorization. Disposable tests
+never look in the actual home. ChromeDriver may be suggested from PATH;
+it still requires one explicit executable approval, and Python's installed
+Chrome/Playwright does not by itself provide a ChromeDriver executable.
+
+Owner requested automatic updates. Ordinary packaged startup now exposes a
+separate update control and starts the existing signed updater's automatic
+status/check path once per launch. An unavailable channel closes silently;
+a verified offer is displayed when a production channel is ready. Existing
+manual Gemini settings and laboratory tests remain. This is not yet a
+production automatic installation: at this audit the Releases collection
+was empty, the independent publisher pin was None and the production
+installer/channel remained HOLD. Do not use CI fixture signatures or simply
+flip the channel flag. Owner key provisioning and writable installed
+two-generation acceptance remain required before activation. The user
+authorizes completing that work; no private key is requested in chat.

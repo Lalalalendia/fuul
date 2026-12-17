@@ -98,10 +98,7 @@ fn choose(
     if !create {
         return Err("No saved Rulate browser profile for this account; open login once".into());
     }
-    Ok((
-        legacy.unwrap_or_else(|| native.to_owned()),
-        login.to_owned(),
-    ))
+    Ok((legacy.unwrap_or_else(|| native.to_owned()), login.to_owned()))
 }
 
 pub(super) fn select(

@@ -2,8 +2,8 @@
 #include <QString>
 class QWidget;
 
-// Store explicit executable approval outside the imported database. Never
-// search PATH or execute a candidate merely because its name matches.
+// Suggest a driver on PATH, but do not execute or approve it until the
+// user confirms the file. Store the exact approval outside the database.
 QString suggestedRulateDriver();
 QString approvedRulateDriver(const QString &workspace);
 bool rememberRulateDriver(const QString &workspace,const QString &selected);

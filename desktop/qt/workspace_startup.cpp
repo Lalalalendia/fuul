@@ -209,6 +209,14 @@ int runLiveWorkspace(const QString &base, const QString &reader, bool test) {
     qputenv("FULL_CYCLE_DATA_DIR", QFileInfo(root).canonicalFilePath().toUtf8());
     Window window(QFileInfo(reader).canonicalFilePath(), database, false, true, true);
     window.enableWorkspaceRegistry();
+    if (!test) {
+#ifdef Q_OS_WIN
+        const auto updater = QStringLiteral("fuul_update_bridge.exe");
+#else
+        const auto updater = QStringLiteral("fuul_update_bridge");
+#endif
+        window.configureOrdinaryUpdates(QDir(QCoreApplication::applicationDirPath()).filePath(updater));
+    }
     window.setWindowTitle("FUUL — " + QDir::toNativeSeparators(root));
     window.show();
     if (test) {

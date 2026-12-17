@@ -121,7 +121,8 @@ bool responsiveLayout(Window &window, QTableView *projects) {
                 if (!button->isVisible()) continue;
                 const QRect geometry(button->mapTo(panel, QPoint(0, 0)), button->size());
                 if (!panel->rect().contains(geometry)) return false;
-                if (geometry.width() < button->minimumSizeHint().width()) return false;
+                if (geometry.width() < qMin(button->minimumSizeHint().width(), button->maximumWidth()))
+                    return false;
             }
         }
         for (auto *filter : right->findChildren<QCheckBox*>()) {
@@ -176,6 +177,7 @@ int runReferenceTest(Window &window, const QString &output) {
     if (!screenshot(window, "native_06_second_account", output, screens)) return 13;
     if (!clickRow(accounts, 0) || !waitFor([&] { return window.loaded() && projects->model()->rowCount() == 3; })) return 14;
     if (!responsiveLayout(window, projects)) return 21;
+    window.resize(1024,600);
     if (!screenshot(window, "native_09_accounts_compact", output, screens)) return 22;
     window.resize(1440,900);
     if (!screenshot(window, "native_07_accounts_wide", output, screens)) return 15;

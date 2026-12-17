@@ -12,7 +12,8 @@ bool stringOrNull(const QJsonValue &value) {
 }
 }
 
-UpdateDialog::UpdateDialog(const QString &backend, QWidget *parent) : QDialog(parent) {
+UpdateDialog::UpdateDialog(const QString &backend, QWidget *parent, bool automatic)
+    : QDialog(parent), automatic_(automatic) {
     buildView();
     process_.setProcessChannelMode(QProcess::SeparateChannels);
     connect(&process_, &QProcess::started, this, [this] {
@@ -130,6 +131,33 @@ void UpdateDialog::receive() {
         send("close");
     }
     render();
+    if (!expectedClose) advanceAutomatic();
+}
+
+void UpdateDialog::openManually() {
+    automatic_ = false;
+    if (closing_) return;
+    open();
+    raise();
+    activateWindow();
+}
+
+void UpdateDialog::advanceAutomatic() {
+    if (!automatic_ || closing_ || failed_) return;
+    // The Rust controller is the sole source of channel readiness. Do not
+    // show a nag or send a network request on an unprovisioned build.
+    if (!channelReady_) {
+        automatic_ = false;
+        close();
+    } else if (state_ == "idle" && !automaticStarted_) {
+        automaticStarted_ = true;
+        send("check");
+    } else if (state_ == "available") {
+        openManually();
+    } else if (state_ == "latest" || state_ == "failed" || state_ == "cancelled") {
+        automatic_ = false;
+        close();
+    }
 }
 
 void UpdateDialog::tick() {
@@ -144,6 +172,10 @@ void UpdateDialog::tick() {
 }
 
 void UpdateDialog::fail(const QString &message) {
+    if (automatic_) {
+        automatic_ = false;
+        closing_ = true;
+    }
     failed_ = true;
     ready_ = false;
     waitingId_ = 0;

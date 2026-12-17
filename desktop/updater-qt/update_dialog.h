@@ -12,7 +12,9 @@ class QCloseEvent;
 
 class UpdateDialog final : public QDialog {
 public:
-    explicit UpdateDialog(const QString &backend, QWidget *parent = nullptr);
+    explicit UpdateDialog(const QString &backend, QWidget *parent = nullptr, bool automatic = false);
+    void openManually();
+    bool closing() const { return closing_; }
     ~UpdateDialog() override;
     QString stateName() const { return state_; }
     bool bridgeReady() const { return ready_; }
@@ -31,6 +33,7 @@ private:
     void fail(const QString &message);
     void finished(int exitCode, QProcess::ExitStatus exitStatus);
     void tick();
+    void advanceAutomatic();
 
     QProcess process_;
     QTimer poll_;
@@ -51,6 +54,8 @@ private:
     bool closeAcknowledged_ = false;
     bool cleanClose_ = false;
     bool failed_ = false;
+    bool automatic_ = false;
+    bool automaticStarted_ = false;
 
     QLabel *version_ = nullptr;
     QLabel *status_ = nullptr;
