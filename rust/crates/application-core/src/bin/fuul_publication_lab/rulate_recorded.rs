@@ -1,6 +1,9 @@
 //! Stateful, network-free Rulate page for disposable publication acceptance.
 #[path = "rulate_recorded/ads.rs"]
 mod ads;
+#[path = "rulate_recorded/erolate.rs"]
+mod erolate;
+pub(super) use erolate::run as run_erolate;
 
 use fuul_application_core::rulate_publishing::{
     batch::{publish_batch, BatchOptions},

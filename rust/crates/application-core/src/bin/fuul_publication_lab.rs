@@ -41,6 +41,7 @@ fn main() -> Result<()> {
         }
         "--workspace-export" => manual_export::run(&args, read_request()?)?,
         "--events" => recorded::run(&args, read_request()?)?,
+        "--erolate-recorded" => rulate_recorded::run_erolate(&args, read_request()?)?,
         _ => return Err("unsupported recorded publication mode".into()),
     };
     emit(&value)

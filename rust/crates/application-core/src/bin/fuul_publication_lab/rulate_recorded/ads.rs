@@ -30,6 +30,10 @@ fn row(html: Value, add: i32, edit: i32, arrow: i32) -> Value {
 }
 
 impl Fixture {
+    pub(super) fn seed_notice(&mut self, chapter: i64, html: String) {
+        self.saved.insert(chapter, html);
+    }
+
     pub(super) fn saved(&self) -> &BTreeMap<i64, String> {
         &self.saved
     }

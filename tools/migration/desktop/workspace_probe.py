@@ -716,7 +716,8 @@ def main():
         failures = []
         import traceback
         try:
-            exercise_erolate(program / ("desktop_read_bridge" + SUFFIX), env, target)
+            exercise_erolate(program / ("desktop_read_bridge" + SUFFIX), env, target,
+                             program / ("fuul_publication_lab" + SUFFIX))
             marker = root / "erolate-ui-test"
             marker.touch()
             try:

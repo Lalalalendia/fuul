@@ -17,7 +17,7 @@ def snapshot(path):
                 for name in TABLES}
 
 
-def exercise_erolate(bridge, env, root):
+def exercise_erolate(bridge, env, root, publication):
     main = root / "projects.sqlite3"
     sidecar = root / "erolate.sqlite3"
     with closing(sqlite3.connect(main)) as db:
@@ -194,7 +194,7 @@ def exercise_erolate(bridge, env, root):
     print("PASS Erolate browser admission: cancellation, stale identity and foreign account refusal before browser")
     from workspace_erolate_ads_probe import exercise_ad_preview
     exercise_ad_preview(call, main, sidecar, owner, link, new, other, project, foreign_project,
-                        bridge, env, root)
+                        bridge, env, root, publication)
     assert snapshot(sidecar)==before_browser
     assert snapshot(main)==original
     # Existing verified backup policy includes the actual separate ledger.

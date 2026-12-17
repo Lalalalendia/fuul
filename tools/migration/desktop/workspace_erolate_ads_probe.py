@@ -8,7 +8,7 @@ from full_cycle_app.erolate.core import build_migration_notice, notice_hash
 
 
 def exercise_ad_preview(call, main, sidecar, owner, link, other_link, foreign_link,
-                        project, foreign_project, bridge, env, root):
+                        project, foreign_project, bridge, env, root, publication):
     # Three known late existing chapters are temporary fixture rows. A plan must
     # not mutate them, or any of the legacy Erolate journal rows.
     ids = (8799000001, 8799000002, 8799000003)
@@ -98,6 +98,8 @@ def exercise_ad_preview(call, main, sidecar, owner, link, other_link, foreign_li
         batch({**command,"consent":"wrong"},False)
         assert call({**request,"mode":"all_chapters"})==full
         print("PASS Erolate batch admission: exact original scope, cancellation and stale/foreign/duplicate refusal")
+        from workspace_erolate_recorded_probe import exercise_recorded
+        exercise_recorded(publication, bridge, env, root, owner, link, project, ids, plan)
         call({**request,"projects":[foreign_project]},False)
         call({**request,"link":foreign_link},False)
         call({**request,"projects":[project,project]},False)
