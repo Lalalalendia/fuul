@@ -1,3 +1,4 @@
+#include <QPixmap>
 #include "workspace_startup.h"
 #include "workspace_legacy_profile.h"
 #include "workspace_registry_test.h"

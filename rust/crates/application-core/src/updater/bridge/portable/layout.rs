@@ -1,9 +1,9 @@
 //! Private, versioned executable directories and independently reverified
 //! signed manifests. Never change the current executable or the data root.
-use super::super::archive::stage;
-use super::super::manifest::{Platform, Version, MAX_MANIFEST};
-use super::super::tree::{io, is_dir, ordinary, sync_dir, verify_signed, Result};
-use super::super::trust::{admit, VerifiedOffer, VerifiedPackage};
+use super::super::super::archive::stage;
+use super::super::super::manifest::{Platform, Version, MAX_MANIFEST};
+use super::super::super::tree::{io, is_dir, ordinary, sync_dir, verify_signed, Result};
+use super::super::super::trust::{admit, VerifiedOffer, VerifiedPackage};
 use std::{
     fs::{self, File, OpenOptions},
     io::{Read, Write},
@@ -13,18 +13,18 @@ use std::{
 const STORE: &str = ".fuul-versions";
 const MAX_GENERATIONS: usize = 512;
 
-pub(in crate::updater) struct Candidate {
-    pub(in crate::updater) app: PathBuf,
+pub(crate) struct Candidate {
+    pub(crate) app: PathBuf,
     version: Version,
 }
 
-pub(in crate::updater) struct Layout {
+pub(crate) struct Layout {
     store: PathBuf,
     platform: Platform,
     _lease: File,
 }
 
-pub(in crate::updater) fn anchor(executable: &Path) -> Result<PathBuf> {
+pub(crate) fn anchor(executable: &Path) -> Result<PathBuf> {
     let exe = executable.canonicalize().map_err(io)?;
     let parent = exe.parent().ok_or("executable parent absent")?;
     let mut root = parent;
@@ -32,7 +32,10 @@ pub(in crate::updater) fn anchor(executable: &Path) -> Result<PathBuf> {
         let version = parent.parent().ok_or("version parent absent")?;
         let store = version.parent().ok_or("version store parent absent")?;
         if store.file_name().and_then(|n| n.to_str()) == Some(STORE) {
-            let name = version.file_name().and_then(|n| n.to_str()).ok_or("invalid version directory")?;
+            let name = version
+                .file_name()
+                .and_then(|n| n.to_str())
+                .ok_or("invalid version directory")?;
             Version::parse(name.strip_prefix('v').ok_or("invalid version directory")?)?;
             root = store.parent().ok_or("install root absent")?;
         }
@@ -75,7 +78,9 @@ fn write(path: &Path, data: &[u8]) -> Result<()> {
         .create_new(true)
         .open(path)
         .map_err(io)?;
-    file.write_all(data).and_then(|_| file.sync_all()).map_err(io)
+    file.write_all(data)
+        .and_then(|_| file.sync_all())
+        .map_err(io)
 }
 
 fn zero() -> Version {
@@ -94,7 +99,7 @@ fn confirmed_marker(version: Version) -> Vec<u8> {
 }
 
 impl Layout {
-    pub(in crate::updater) fn open(
+    pub(crate) fn open(
         root: &Path,
         platform: Platform,
         create: bool,
@@ -137,7 +142,10 @@ impl Layout {
                 return Err("too many portable update records".into());
             }
             let entry = entry.map_err(io)?;
-            let name = entry.file_name().into_string().map_err(|_| "invalid version filename")?;
+            let name = entry
+                .file_name()
+                .into_string()
+                .map_err(|_| "invalid version filename")?;
             if let Some(raw) = name.strip_prefix("floor-") {
                 let version = Version::parse(raw)?;
                 if read(&entry.path(), 128)? != confirmed_marker(version) {
@@ -173,7 +181,7 @@ impl Layout {
         Ok(self.inventory()?.0 <= current)
     }
 
-    pub(in crate::updater) fn select(
+    pub(crate) fn select(
         &self,
         key: &[u8; 32],
         current: Version,
@@ -188,7 +196,7 @@ impl Layout {
         }
     }
 
-    pub(in crate::updater) fn prepare(
+    pub(crate) fn prepare(
         &self,
         key: &[u8; 32],
         package: &VerifiedPackage,
@@ -206,6 +214,10 @@ impl Layout {
             return Err("portable package proof mismatch".into());
         }
         if newest == Some(version) {
+            let directory = self.store.join(format!("v{version}"));
+            if read(&directory.join("latest.json"), MAX_MANIFEST)? != raw {
+                return Err("same-version release proof differs".into());
+            }
             self.verified(key, version)?;
             return Ok(());
         }
@@ -222,7 +234,9 @@ impl Layout {
             .duration_since(std::time::UNIX_EPOCH)
             .map_err(|error| error.to_string())?
             .as_nanos();
-        let pending = self.store.join(format!(".stage-{}-{nonce}", std::process::id()));
+        let pending = self
+            .store
+            .join(format!(".stage-{}-{nonce}", std::process::id()));
         fs::create_dir(&pending).map_err(io)?;
         let result = self.stage_private(&pending, package, version);
         if result.is_err() {
@@ -254,7 +268,7 @@ impl Layout {
         sync_dir(&self.store)
     }
 
-    pub(in crate::updater) fn confirm(&self, candidate: &Candidate) -> Result<()> {
+    pub(crate) fn confirm(&self, candidate: &Candidate) -> Result<()> {
         let (floor, _) = self.inventory()?;
         if candidate.version < floor {
             return Err("cannot confirm a lower version".into());

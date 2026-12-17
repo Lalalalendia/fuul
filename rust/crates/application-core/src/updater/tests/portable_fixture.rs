@@ -1,7 +1,9 @@
 //! Signed side-by-side installation: test key never reaches public authority.
 use super::super::manifest::Platform;
-use super::super::portable::fixture_access::{anchor, Layout};
-use super::super::trust::{admit, test_manifest_message, test_package_message, verify_package, VerifiedPackage};
+use super::super::bridge::portable::fixture_access::{anchor, Layout};
+use super::super::trust::{
+    admit, test_manifest_message, test_package_message, verify_package, VerifiedPackage,
+};
 use super::{fixture, key, public, ver, zip, Temp};
 use ring::signature::Ed25519KeyPair;
 use std::fs;
@@ -19,9 +21,16 @@ fn package(signer: &Ed25519KeyPair, platform: Platform) -> VerifiedPackage {
     }
     let raw = serde_json::to_vec(&manifest).unwrap();
     let signature = signer.sign(&test_manifest_message(&raw));
-    let offer = admit(&public(signer), &raw, signature.as_ref(), ver("0.1.0"), ver("0.1.0"), platform)
-        .unwrap()
-        .unwrap();
+    let offer = admit(
+        &public(signer),
+        &raw,
+        signature.as_ref(),
+        ver("0.1.0"),
+        ver("0.1.0"),
+        platform,
+    )
+    .unwrap()
+    .unwrap();
     let signature = signer.sign(&test_package_message(&offer));
     verify_package(&public(signer), offer, signature.as_ref(), bytes).unwrap()
 }

@@ -1,7 +1,7 @@
 //! Real read-only candidate GUI startup before selecting new executables.
 //! No schema migration, user library copy, or automated data rollback.
-use super::super::manifest::Platform;
-use super::super::tree::{io, ordinary, Result};
+use super::super::super::manifest::Platform;
+use super::super::super::tree::{io, ordinary, Result};
 use fuul_storage_core::workspace_profile;
 use std::{
     path::Path,
@@ -37,7 +37,8 @@ pub(super) fn check(app: &Path, profile: &Path, platform: Platform) -> Result<()
         return Err("portable upgrade requires an admitted existing profile".into());
     }
     let _owner = workspace_profile::owner_lock(&profile).map_err(|error| error.to_string())?;
-    let _writer = workspace_profile::live_writer_lock(&profile).map_err(|error| error.to_string())?;
+    let _writer =
+        workspace_profile::live_writer_lock(&profile).map_err(|error| error.to_string())?;
     pending(&profile)?;
     let mut child = Command::new(app.join(platform.executable()))
         .arg("--portable-health-check")

@@ -3,9 +3,9 @@
 mod layout;
 mod probe;
 
-use super::manifest::{Platform, Version};
-use super::tree::{io, Result};
-use super::trust::{channel_ready, VerifiedPackage, PUBLISHER_KEY};
+use super::super::manifest::{Platform, Version};
+use super::super::tree::{io, Result};
+use super::super::trust::{channel_ready, VerifiedPackage, PUBLISHER_KEY};
 use layout::Layout;
 use std::path::{Path, PathBuf};
 
@@ -65,11 +65,7 @@ pub fn prepared_launch(profile: &Path, current: Version) -> Result<Option<PathBu
     Ok(Some(candidate.app.join(platform.executable())))
 }
 
-fn keep_current(
-    install: &Layout,
-    current: Version,
-    error: String,
-) -> Result<Option<PathBuf>> {
+fn keep_current(install: &Layout, current: Version, error: String) -> Result<Option<PathBuf>> {
     if install.fallback_allowed(current)? {
         eprintln!("Prepared update not admitted; original generation retained: {error}");
         Ok(None)
@@ -79,6 +75,6 @@ fn keep_current(
 }
 
 #[cfg(test)]
-pub(super) mod fixture_access {
-    pub(in crate::updater) use super::layout::{anchor, Layout};
+pub(crate) mod fixture_access {
+    pub(crate) use super::layout::{anchor, Layout};
 }

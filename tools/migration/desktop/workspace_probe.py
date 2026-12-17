@@ -878,6 +878,12 @@ os._exit(0)
         assert conn.execute("SELECT COUNT(*) FROM sqlite_schema WHERE name='idx_projects_account'").fetchone()==(1,)
     assert hashlib.sha256(canary.read_bytes()).hexdigest()==canary_hash
     print("PASS old Python project schema upgraded in place with one verified database-only backup")
+    before_health = hashlib.sha256(db.read_bytes()).hexdigest()
+    run([gui, "--portable-health-check", db], env, timeout=100)
+    assert hashlib.sha256(db.read_bytes()).hexdigest() == before_health
+    assert hashlib.sha256(canary.read_bytes()).hexdigest() == canary_hash
+    assert list((data / "db_backups").glob("db_schema_projects.sqlite3_*.sqlite3")) == backups
+    print("PASS portable candidate launches real read-only Qt against existing profile")
     # Opening again remembers the path, and another native session cannot
     # acquire the owner lease until the first reader has exited.
     run([gui, "--workspace-reference-test", base], env, timeout=180)
@@ -902,6 +908,7 @@ os._exit(0)
     incompatible.mkdir()
     with closing(sqlite3.connect(incompatible / "projects.sqlite3")) as conn:
         conn.execute("CREATE TABLE unrelated(n INTEGER)")
+    run([gui, "--portable-health-check", incompatible / "projects.sqlite3"], env, ok=False, timeout=15)
     run([bridge, "--attach-live-workspace", incompatible, "OPEN_EXISTING_PROFILE"], env, ok=False)
     assert not (incompatible / ".fuul-live-profile").exists()
     assert not (base / "fuul-native-workspace").exists()

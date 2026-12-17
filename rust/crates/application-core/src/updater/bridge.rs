@@ -4,9 +4,11 @@ use super::manifest::Version;
 use std::io::{BufRead, Read, Write};
 use tokio::sync::{mpsc, oneshot};
 
+pub(super) mod portable;
 mod session;
 mod wire;
 
+pub use portable::prepared_launch;
 use session::Session;
 use wire::{Command, Request, Response};
 
