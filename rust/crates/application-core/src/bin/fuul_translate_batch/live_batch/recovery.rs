@@ -101,6 +101,9 @@ pub(crate) fn repair_review(root: &Path, scope: [i64; 3], digest: &str) -> Resul
 }
 
 pub(crate) fn repair_replay(root: &Path, scope: [i64; 3], digest: &str) -> Result<Value> {
+    if fuul_storage_core::workspace_profile::is_live(root)? {
+        return Err("recorded repair replay cannot target a live profile".into());
+    }
     let mut bytes = Vec::new();
     io::stdin().lock().take(262145).read_to_end(&mut bytes)?;
     if bytes.len() > 262144 {

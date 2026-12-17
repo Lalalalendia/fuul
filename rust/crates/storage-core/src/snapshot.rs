@@ -320,9 +320,10 @@ pub(crate) fn backup_for_missing_ddl(
         {
             return Err("unexpected static schema statement".into());
         }
+        let name = name.split('(').next().ok_or("missing static schema name")?;
         let present: bool = conn.query_row(
             "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type=lower(?1) AND name=?2)",
-            [*kind, *name],
+            [*kind, name],
             |row| row.get(0),
         )?;
         if !present {
@@ -428,11 +429,13 @@ pub(crate) fn no_sidecars(path: &Path) -> Result<()> {
 /// This performs no DDL or data mutation. The application must be closed;
 /// BEGIN IMMEDIATE catches an already-active database writer, not a future
 /// noncooperating Python process.
-pub fn verify_live_database(path: &Path) -> Result<()> {
+pub fn verify_live_database(path: &Path, deep: bool) -> Result<()> {
     let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     conn.busy_timeout(Duration::from_secs(2))?;
     conn.execute_batch("BEGIN IMMEDIATE")?;
-    quick_check(&conn)?;
+    if deep {
+        quick_check(&conn)?;
+    }
     conn.execute_batch("ROLLBACK")?;
     conn.close().map_err(|(_, error)| error)?;
     Ok(())

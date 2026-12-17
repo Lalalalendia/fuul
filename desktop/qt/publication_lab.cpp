@@ -1,5 +1,6 @@
 //! Recorded publication and explicitly approved ordinary Rulate pilot.
 #include "window.h"
+#include "workspace_legacy_profile.h"
 #include "boosty_plan_dialog.h"
 #include "boosty_workspace_dialog.h"
 #include <QPointer>
@@ -713,8 +714,9 @@ bool Window::openWorkspacePublication(qint64 account,qint64 project,qint64 sourc
     const auto owners=accounts_->selectionModel()->selectedRows(0);
     if (owners.size()!=1 || owners.front().data(Qt::UserRole).toLongLong()!=account) return false;
     const QDir root=QFileInfo(backend_.arguments().front()).dir();
-    if (!marker(root,".fuul-test-profile","disposable\n")
-        || !marker(root,".fuul-workspace-ready","FUUL local workspace v1\n")) return false;
+    if (!isLiveWorkspace(root.absolutePath())
+        && (!marker(root,".fuul-test-profile","disposable\n")
+            || !marker(root,".fuul-workspace-ready","FUUL local workspace v1\n"))) return false;
     const QStringList scope{root.absolutePath(),QString::number(account),QString::number(project)};
     LabDialog dialog(workspacePublication_,scope,account,project,source,indexes,parent,true,backend_.program());
     collectionActive_=true;

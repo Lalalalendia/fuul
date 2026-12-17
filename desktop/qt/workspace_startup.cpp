@@ -108,7 +108,7 @@ QString chooseSource(const QString &base) {
             "Копия библиотеки не создаётся. Изменения будут сохраняться в исходной базе.\n\n"
             "Закройте старую FullCycleApp и её фоновые процессы. "
             "Не запускайте старую версию, пока открыта новая: старая программа не поддерживает блокировку FUUL.";
-        if (QFileInfo::exists(QDir(base).filePath("fuul-native-workspace"))) {
+        if (!base.isEmpty() && QFileInfo::exists(QDir(base).filePath("fuul-native-workspace"))) {
             text += "\n\nПрежняя тестовая копия останется на месте и не будет объединена автоматически. "
                     "Если вы меняли данные в копии, проверьте, какой профиль актуален.";
         }
@@ -144,6 +144,7 @@ int reopenTest(Window &window) {
 }
 
 QString savedProfile(const QString &base) {
+    if (base.isEmpty()) return {};
     const QFileInfo info(QDir(base).filePath("live-profile-path.txt"));
     QFile file(info.absoluteFilePath());
     if (!info.isFile() || info.isSymLink() || info.size()>32768
@@ -153,6 +154,7 @@ QString savedProfile(const QString &base) {
 }
 
 bool saveProfile(const QString &base, const QString &path) {
+    if (base.isEmpty()) return false;
     const QFileInfo info(QDir(base).filePath("live-profile-path.txt"));
     if (info.isSymLink()) return false;
     QSaveFile file(info.absoluteFilePath());
@@ -229,11 +231,13 @@ int runWorkspace(const QString &testRoot) {
     const auto reader = readerPath();
     if (!QFileInfo(reader).isFile())
         return fail(test, "В папке программы отсутствует desktop_read_bridge.");
-    if (base.isEmpty() || !QDir().mkpath(base))
+    const bool settingsAvailable = !base.isEmpty() && QDir().mkpath(base);
+    if (!test)
+        return runLiveWorkspace(settingsAvailable ? base : QString(), reader, false);
+    if (!settingsAvailable)
         return fail(test, "Не удалось открыть пользовательскую папку FUUL.");
-
-    if (!test || QFileInfo::exists(QDir(base).filePath("live-workspace-test")))
-        return runLiveWorkspace(base, reader, test);
+    if (QFileInfo::exists(QDir(base).filePath("live-workspace-test")))
+        return runLiveWorkspace(base, reader, true);
 
     // Copy-based mode remains only for the isolated historical acceptance.
     const auto workspace = QDir(base).filePath("fuul-native-workspace");

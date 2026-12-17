@@ -164,3 +164,10 @@ the original profile's db_backups folder. Existing complete schemas do not
 take that snapshot. These are native SQLite recovery files, not Python
 backup ZIPs. No library files are duplicated. Added a unit test for
 missing-index backup versus unchanged-schema no-op.
+
+Ordinary publication/approved live batch UI admission uses the new marker.
+Recorded repair/replay and the old copy importer do not accept live data.
+Reopening rechecks the main DB writer availability and schema. An
+unwritable application settings directory is nonfatal: the user may
+select the data location again, without any requirement to write a
+second copy to the system disk.

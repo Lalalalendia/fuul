@@ -35,7 +35,8 @@ fn verify_databases(root: &Path) -> Result<()> {
             return Err(format!("Redirected database: {relative}").into());
         }
         check_journals(&path).map_err(|error| format!("{relative}: {error}"))?;
-        snapshot::verify_live_database(&path).map_err(|error| format!("{relative}: {error}"))?;
+        snapshot::verify_live_database(&path, true)
+            .map_err(|error| format!("{relative}: {error}"))?;
     }
     drop(ProjectStore::open_existing(
         &root.join("projects.sqlite3"),
@@ -55,6 +56,11 @@ pub(super) fn attach(selected: &Path) -> Result<()> {
         absent(&root.join(".fuul_glossary_txn.json"))?;
         verify_databases(&root)?;
         workspace_profile::admit(&root)?;
+    } else {
+        let database = root.join("projects.sqlite3");
+        check_journals(&database)?;
+        snapshot::verify_live_database(&database, false)?;
+        drop(ProjectStore::open_existing(&database)?);
     }
     println!("Existing FUUL profile admitted; no library copy");
     Ok(())

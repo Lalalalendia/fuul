@@ -58,6 +58,7 @@ fn reject_pending(root: &Path) -> Result<()> {
         ".fuul-checkpoint-projection",
         ".fuul-test-profile",
         ".fuul-managed-profile",
+        ".fuul-live-profile",
         READY,
         "db_backups/restore_pending.json",
     ] {
