@@ -171,3 +171,27 @@ Reopening rechecks the main DB writer availability and schema. An
 unwritable application settings directory is nonfatal: the user may
 select the data location again, without any requirement to write a
 second copy to the system disk.
+
+## P09-C5 — historical main-database schema compatibility
+
+A user profile predating projects.is_pinned failed at the existing-schema
+guard. Native ordinary admission now migrates projects.sqlite3 in place:
+38 known tables, 66 explicit additive column rules, 38 index/trigger
+definitions derived from the frozen Python schema. An independent catalog
+checker compares every definition and the derived-summary/edited-timestamp
+backfill against Python. Missing tables/fields are planned before DDL and
+indexes/triggers are applied after columns. The original book library and
+unknown user tables/columns are not copied or removed. Unknown missing base
+identity fields or unrelated databases are refused rather than guessed.
+
+Only the affected main SQLite database is backed up, in the selected data
+directory, when schema changes are necessary. The verified backup includes
+committed WAL records. All migrations are transactional; a failure leaves
+the original logical schema/data unchanged (SQLite journal recovery may
+already have occurred). No additional backup when the schema is current.
+Existing complete schemas only refresh missing derived project summaries.
+No automatic ad-policy rewrite or unrelated sidecar migration in this step.
+The historical source fixture now removes pinning, prompt and edited source
+fields, summary/funnel tables, and an index before actual Qt startup; tests
+assert the original canary, committed data, verified pre-migration DB,
+recreated objects, and absence of another copy or backup on restart.

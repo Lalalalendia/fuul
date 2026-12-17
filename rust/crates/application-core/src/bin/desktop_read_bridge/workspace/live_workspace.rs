@@ -1,6 +1,6 @@
 //! Explicit in-place admission. Never recursively copy the selected library.
 use super::{copy_workspace::check_journals, paths::directory};
-use fuul_storage_core::{project_store::ProjectStore, snapshot, workspace_profile, Result};
+use fuul_storage_core::{legacy_schema, project_store::ProjectStore, snapshot, workspace_profile, Result};
 use std::{fs, path::Path};
 
 fn absent(path: &Path) -> Result<()> {
@@ -38,7 +38,6 @@ fn verify_databases(root: &Path) -> Result<()> {
         snapshot::verify_live_database(&path, true)
             .map_err(|error| format!("{relative}: {error}"))?;
     }
-    drop(ProjectStore::open_existing(&root.join("projects.sqlite3"))?);
     Ok(())
 }
 
@@ -48,17 +47,20 @@ pub(super) fn attach(selected: &Path) -> Result<()> {
     let _owner = workspace_profile::owner_lock(&root)?;
     let _writer = workspace_profile::live_writer_lock(&root)?;
     pending(&root)?;
-    if !workspace_profile::is_live(&root)? {
-        // New adoption checks all known SQLite stores once. Later writer
-        // sessions continue to use existing-schema validation and locks.
+    let admitted = workspace_profile::is_live(&root)?;
+    if !admitted {
+        // New adoption checks known databases before any schema change.
         absent(&root.join(".fuul_glossary_txn.json"))?;
         verify_databases(&root)?;
-        workspace_profile::admit(&root)?;
     } else {
         let database = root.join("projects.sqlite3");
         check_journals(&database)?;
         snapshot::verify_live_database(&database, false)?;
-        drop(ProjectStore::open_existing(&database)?);
+    }
+    legacy_schema::migrate_projects(&root)?;
+    drop(ProjectStore::open_existing(&root.join("projects.sqlite3"))?);
+    if !admitted {
+        workspace_profile::admit(&root)?;
     }
     println!("Existing FUUL profile admitted; no library copy");
     Ok(())

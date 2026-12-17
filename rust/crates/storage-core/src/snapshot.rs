@@ -270,13 +270,25 @@ pub(crate) fn backup_before_schema_change(database: &Path) -> Result<()> {
     let Some(root) = live_schema_root(database)? else {
         return Ok(());
     };
+    backup_before_schema_change_at(&root, database)
+}
+
+/// Explicit root for the first legacy schema migration, before admission.
+/// Caller holds the native profile owner and writer leases.
+pub(crate) fn backup_before_schema_change_at(root: &Path, database: &Path) -> Result<()> {
     let database = database.canonicalize()?;
+    if root.canonicalize()? != root || !database.starts_with(root) {
+        return Err("schema backup must stay inside the selected profile".into());
+    }
     let dir = root.join("db_backups");
     if !dir.exists() {
         fs::create_dir(&dir)?;
     }
     if !dir.is_dir() || dir.canonicalize()? != dir {
         return Err("ordinary schema backup directory required".into());
+    }
+    if dir.join("restore_pending.json").exists() {
+        return Err("pending restore prevents schema migration".into());
     }
     let file = database
         .file_name()

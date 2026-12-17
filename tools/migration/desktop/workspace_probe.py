@@ -813,6 +813,20 @@ def exercise_live_workspace(program, root, env):
     bridge = program / ("desktop_read_bridge" + SUFFIX)
     gui = program / ("fuul" + SUFFIX)
     command = [bridge, "--attach-live-workspace", data, "OPEN_EXISTING_PROFILE"]
+    # The user-reported profile predates pinning and several other additive
+    # changes. Simulate an actual old schema, not a fully migrated fixture.
+    with closing(sqlite3.connect(db)) as conn:
+        conn.execute("ALTER TABLE projects DROP COLUMN is_pinned")
+        conn.execute("ALTER TABLE projects DROP COLUMN translation_prompt_name")
+        conn.execute("ALTER TABLE projects DROP COLUMN translation_prompt_text")
+        conn.execute("ALTER TABLE source_chapters DROP COLUMN edited_source_text")
+        conn.execute("DROP TABLE project_runtime_summary")
+        conn.execute("DROP INDEX idx_projects_account")
+        conn.execute("DROP TABLE book_funnel_choices")
+        conn.execute("CREATE TABLE retained_user_data(id INTEGER PRIMARY KEY, text TEXT)")
+        conn.execute("INSERT INTO retained_user_data VALUES(7,'keep')")
+        conn.execute("UPDATE projects SET title_ru=title_ru WHERE rulate_book_id=900001")
+        conn.commit()
     # Preserve real committed WAL records on the existing database.
     crash = """
 import os, sqlite3, sys
@@ -850,10 +864,24 @@ os._exit(0)
         assert conn.execute("SELECT is_pinned FROM projects WHERE rulate_book_id=900001").fetchone()==(1,)
         assert conn.execute("PRAGMA integrity_check").fetchone()==("ok",)
     assert not list((data / "db_backups").glob("db_m08_*.zip"))
+    backups = list((data / "db_backups").glob("db_schema_projects.sqlite3_*.sqlite3"))
+    assert len(backups)==1
+    with closing(sqlite3.connect(backups[0])) as conn:
+        assert "is_pinned" not in {row[1] for row in conn.execute("PRAGMA table_info(projects)")}
+        assert conn.execute("SELECT value FROM live_probe").fetchall()==[("committed",)]
+        assert conn.execute("SELECT text FROM retained_user_data WHERE id=7").fetchone()==("keep",)
+        assert conn.execute("PRAGMA integrity_check").fetchone()==("ok",)
+    with closing(sqlite3.connect(db)) as conn:
+        assert conn.execute("SELECT text FROM retained_user_data WHERE id=7").fetchone()==("keep",)
+        assert conn.execute("SELECT COUNT(*) FROM project_runtime_summary WHERE summary_version=2").fetchone()==(4,)
+        assert conn.execute("SELECT COUNT(*) FROM book_funnel_choices").fetchone()==(0,)
+        assert conn.execute("SELECT COUNT(*) FROM sqlite_schema WHERE name='idx_projects_account'").fetchone()==(1,)
     assert hashlib.sha256(canary.read_bytes()).hexdigest()==canary_hash
+    print("PASS old Python project schema upgraded in place with one verified database-only backup")
     # Opening again remembers the path, and another native session cannot
     # acquire the owner lease until the first reader has exited.
     run([gui, "--workspace-reference-test", base], env, timeout=180)
+    assert list((data / "db_backups").glob("db_schema_projects.sqlite3_*.sqlite3"))==backups
     run([bridge, db, "--fixture-write"], env, ok=False)
     run([bridge, db, "--managed-disposable-profile"], env, ok=False)
     process = subprocess.Popen([str(bridge), str(db), "--managed-live-profile"],

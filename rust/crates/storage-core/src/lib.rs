@@ -199,3 +199,4 @@ mod rpd_pool;
 mod settings_io;
 mod workspace_keys;
 pub mod workspace_profile;
+pub mod legacy_schema;

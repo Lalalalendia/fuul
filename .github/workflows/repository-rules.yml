@@ -23,6 +23,7 @@ jobs:
       - name: Verify architecture scanner
         run: |
           python -m unittest discover -s tools/architecture -p 'test_*.py'
+          python tools/migration/desktop/legacy_schema_catalog.py --check
           cargo +1.100.1 fetch --manifest-path rust/Cargo.toml --locked
           cargo +1.100.1 test --manifest-path rust/Cargo.toml -p fuul-repository-audit --locked --offline
           cargo +1.100.1 build --manifest-path rust/Cargo.toml -p fuul-repository-audit --locked --offline
