@@ -37,7 +37,7 @@ void UpdateDialog::buildView() {
     discard_ = button(tr("Сбросить"), "updateDiscard");
     layout->addLayout(actions);
     auto *footer = new QHBoxLayout;
-    install_ = new QPushButton(tr("Установить и перезапустить"), this);
+    install_ = new QPushButton(tr("Установить при перезапуске"), this);
     install_->setObjectName("updateInstall");
     close_ = new QPushButton(tr("Закрыть"), this);
     close_->setObjectName("updateClose");
@@ -49,6 +49,7 @@ void UpdateDialog::buildView() {
     connect(download_, &QPushButton::clicked, this, [this] { send("download"); });
     connect(cancel_, &QPushButton::clicked, this, [this] { send("cancel"); });
     connect(discard_, &QPushButton::clicked, this, [this] { send("discard"); });
+    connect(install_, &QPushButton::clicked, this, [this] { send("prepare_restart"); });
     connect(close_, &QPushButton::clicked, this, [this] { close(); });
     render();
 }
@@ -67,6 +68,9 @@ void UpdateDialog::render() {
     else if (state_ == "cancelling") label = tr("Отмена операции…");
     else if (state_ == "cancelled") label = tr("Операция отменена.");
     else if (state_ == "ready") label = tr("Пакет версии %1 проверен.").arg(offered_);
+    else if (state_ == "package_claimed") label = error_.isEmpty()
+        ? tr("Версия %1 подготовлена. Будет проверена и открыта при следующем запуске.").arg(offered_)
+        : tr("Не удалось подготовить обновление.");
     else if (state_ == "failed") label = tr("Ошибка обновления.");
     else label = tr("Проверка обновлений ещё не выполнялась.");
     status_->setText(label);
@@ -78,7 +82,9 @@ void UpdateDialog::render() {
         const auto size = tr("%1 / %2 байт").arg(done_).arg(total_);
         details = details.isEmpty() ? size : details + '\n' + size;
     }
-    if (details.isEmpty()) details = tr("Установка пока отключена: требуется приёмка установщика.");
+    if (details.isEmpty()) details = installSupported_
+        ? tr("Новая версия устанавливается отдельно. Работающая программа и библиотека не заменяются.")
+        : tr("Установка недоступна: канал издателя или расположение программы не готовы.");
     details_->setText(details);
     progress_->setVisible(state_ == "checking" || state_ == "downloading" || state_ == "cancelling");
     if (state_ == "downloading" && total_ > 0) {
@@ -93,6 +99,6 @@ void UpdateDialog::render() {
     download_->setEnabled(available && channelReady_ && state_ == "available");
     cancel_->setEnabled(available && (state_ == "checking" || state_ == "downloading"));
     discard_->setEnabled(available && (state_ == "available" || state_ == "ready"));
-    install_->setEnabled(false);
+    install_->setEnabled(available && channelReady_ && installSupported_ && state_=="ready");
     close_->setEnabled(!closing_);
 }

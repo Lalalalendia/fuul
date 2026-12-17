@@ -50,6 +50,7 @@ private:
     qint64 total_ = 0;
     bool ready_ = false;
     bool channelReady_ = false;
+    bool installSupported_ = false;
     bool closing_ = false;
     bool closeAcknowledged_ = false;
     bool cleanClose_ = false;

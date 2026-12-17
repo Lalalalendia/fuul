@@ -53,12 +53,29 @@ pub fn prepared_launch(profile: &Path, current: Version) -> Result<Option<PathBu
     let Some(install) = Layout::open(&root, platform, false)? else {
         return Ok(None);
     };
-    let Some(candidate) = install.select(key, current)? else {
-        return Ok(None);
+    let candidate = match install.select(key, current) {
+        Ok(Some(candidate)) => candidate,
+        Ok(None) => return Ok(None),
+        Err(error) => return keep_current(&install, current, error),
     };
-    probe::check(&candidate.app, profile, platform)?;
+    if let Err(error) = probe::check(&candidate.app, profile, platform) {
+        return keep_current(&install, current, error);
+    }
     install.confirm(&candidate)?;
     Ok(Some(candidate.app.join(platform.executable())))
+}
+
+fn keep_current(
+    install: &Layout,
+    current: Version,
+    error: String,
+) -> Result<Option<PathBuf>> {
+    if install.fallback_allowed(current)? {
+        eprintln!("Prepared update not admitted; original generation retained: {error}");
+        Ok(None)
+    } else {
+        Err(error)
+    }
 }
 
 #[cfg(test)]

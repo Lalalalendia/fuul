@@ -65,7 +65,6 @@ bool UpdateDialog::applyStatus(const QJsonObject &reply) {
     if (!statusValue.isObject() || !reply.value("current_version").isString()
         || !reply.value("channel_ready").isBool()
         || !reply.value("install_supported").isBool()
-        || reply.value("install_supported").toBool()
         || !stringOrNull(reply.value("error"))) return false;
     const auto status = statusValue.toObject();
     const auto state = status.value("state").toString();
@@ -87,6 +86,7 @@ bool UpdateDialog::applyStatus(const QJsonObject &reply) {
     state_ = state;
     offered_ = status.value("version").toString();
     channelReady_ = reply.value("channel_ready").toBool();
+    installSupported_ = reply.value("install_supported").toBool();
     total_ = total;
     done_ = done;
     error_ = state == "failed" ? status.value("error").toString() : reply.value("error").toString();
@@ -153,6 +153,12 @@ void UpdateDialog::advanceAutomatic() {
         automaticStarted_ = true;
         send("check");
     } else if (state_ == "available") {
+        if (installSupported_) send("download");
+        else openManually();
+    } else if (state_ == "ready") {
+        if (installSupported_) send("prepare_restart");
+        else openManually();
+    } else if (state_ == "package_claimed") {
         openManually();
     } else if (state_ == "latest" || state_ == "failed" || state_ == "cancelled") {
         automatic_ = false;
@@ -162,7 +168,8 @@ void UpdateDialog::advanceAutomatic() {
 
 void UpdateDialog::tick() {
     if (failed_) return;
-    if ((!ready_ || waitingId_ || closeAcknowledged_) && deadline_.isValid() && deadline_.elapsed() > 10000) {
+    const qint64 budget=waitingOp_=="prepare_restart" ? 180000 : 10000;
+    if ((!ready_ || waitingId_ || closeAcknowledged_) && deadline_.isValid() && deadline_.elapsed() > budget) {
         fail(tr("Модуль обновления не ответил вовремя."));
         return;
     }

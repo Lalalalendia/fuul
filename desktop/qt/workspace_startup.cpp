@@ -17,6 +17,7 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTest>
+#include <QJsonDocument>
 
 namespace {
 int fail(bool test, const QString &message) {
@@ -190,14 +191,84 @@ bool legacyProcessActive() {
 #endif
 }
 
-int runLiveWorkspace(const QString &base, const QString &reader, bool test) {
+QString updaterPath() {
+#ifdef Q_OS_WIN
+    const auto name=QStringLiteral("fuul_update_bridge.exe");
+#else
+    const auto name=QStringLiteral("fuul_update_bridge");
+#endif
+    return QDir(QCoreApplication::applicationDirPath()).filePath(name);
+}
+
+// Return 1 when the new verified GUI was started, 0 to keep this generation,
+// and -1 when a previously admitted version cannot safely be reopened.
+int launchPrepared(const QString &root, QString &error) {
+    if (!isLiveWorkspace(root) || !QFileInfo(updaterPath()).isFile()) return 0;
+    QProcess process;
+    QProgressDialog progress("FUUL: проверка подготовленного обновления…",QString(),0,0);
+    progress.setCancelButton(nullptr);
+    progress.setWindowModality(Qt::ApplicationModal);
+    progress.setMinimumDuration(500);
+    process.start(updaterPath(),{"--prepared-launch",root});
+    if (!process.waitForStarted(5000)) {
+        error="Не удалось запустить модуль обновления.";
+        return -1;
+    }
+    QElapsedTimer clock;
+    clock.start();
+    while (process.state()!=QProcess::NotRunning && clock.elapsed()<125000) {
+        process.waitForFinished(100);
+        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+    }
+    if (process.state()!=QProcess::NotRunning) {
+        process.kill();
+        process.waitForFinished(3000);
+        error="Проверка обновления не завершилась. Данные не переносились.";
+        return -1;
+    }
+    error=QString::fromUtf8(process.readAllStandardError()).trimmed().left(1500);
+    if (process.exitStatus()!=QProcess::NormalExit || process.exitCode()!=0) {
+        if (error.isEmpty()) error="Подготовленная версия не подтверждена.";
+        return -1;
+    }
+    const auto reply=QJsonDocument::fromJson(process.readAllStandardOutput()).object();
+    if (!reply.contains("executable")) return -1;
+    if (reply["executable"].isNull()) {
+        if (!error.isEmpty())
+            QMessageBox::warning(nullptr,"Обновление FUUL",
+                "Новая версия не прошла проверку. Продолжаем в текущей.\n"+error);
+        return 0;
+    }
+    auto path=QDir::fromNativeSeparators(reply["executable"].toString());
+#ifdef Q_OS_WIN
+    if (path.startsWith("//?/UNC/")) path="//"+path.mid(8);
+    else if (path.startsWith("//?/")) path=path.mid(4);
+#endif
+    const QFileInfo exe(path);
+    if (!exe.isAbsolute() || !exe.isFile() || exe.isSymLink()
+        || !QProcess::startDetached(exe.canonicalFilePath(),{"--resume-live-profile",root},exe.absolutePath())) {
+        error="Проверенная версия подготовлена, но не запустилась. Старые файлы сохранены.";
+        return -1;
+    }
+    return 1;
+}
+
+int runLiveWorkspace(const QString &base, const QString &reader, bool test,
+                     const QString &explicitProfile = {}) {
     if (!test && legacyProcessActive())
         return fail(false, "Старая FullCycleApp запущена. Закройте её и фоновые процессы.");
-    auto root = savedProfile(base);
+    auto root = explicitProfile.isEmpty() ? savedProfile(base) : dataFolder(explicitProfile);
+    if (!explicitProfile.isEmpty() && !isLiveWorkspace(root))
+        return fail(test,"Не найден ранее открытый рабочий профиль.");
     const bool fresh = root.isEmpty();
     if (fresh) root = test ? QDir(base).filePath("legacy/data") : chooseSource(base);
     if (root.isEmpty()) return 0;
     QString error;
+    if (!test) {
+        const int redirect=launchPrepared(root,error);
+        if (redirect>0) return 0;
+        if (redirect<0) return fail(false,"Не удалось открыть подготовленное обновление.\n"+error);
+    }
     if (!bridgeCommand(reader, {"--attach-live-workspace", root, "OPEN_EXISTING_PROFILE"},
                        fresh, test, error))
         return fail(test, "Не удалось открыть существующий профиль.\n" + root + "\n" + error
@@ -209,14 +280,7 @@ int runLiveWorkspace(const QString &base, const QString &reader, bool test) {
     qputenv("FULL_CYCLE_DATA_DIR", QFileInfo(root).canonicalFilePath().toUtf8());
     Window window(QFileInfo(reader).canonicalFilePath(), database, false, true, true);
     window.enableWorkspaceRegistry();
-    if (!test) {
-#ifdef Q_OS_WIN
-        const auto updater = QStringLiteral("fuul_update_bridge.exe");
-#else
-        const auto updater = QStringLiteral("fuul_update_bridge");
-#endif
-        window.configureOrdinaryUpdates(QDir(QCoreApplication::applicationDirPath()).filePath(updater));
-    }
+    if (!test) window.configureOrdinaryUpdates(updaterPath());
     window.setWindowTitle("FUUL — " + QDir::toNativeSeparators(root));
     window.show();
     if (test) {
@@ -228,7 +292,38 @@ int runLiveWorkspace(const QString &base, const QString &reader, bool test) {
 }
 }
     
-int runWorkspace(const QString &testRoot) {
+int runPortableHealthCheck(const QString &database) {
+    const QFileInfo db(database), reader(readerPath());
+    if (!db.isAbsolute() || !db.isFile() || db.isSymLink()
+        || db.fileName()!="projects.sqlite3" || !reader.isFile()
+        || !isLiveWorkspace(db.absolutePath())) return 2;
+    Window window(reader.canonicalFilePath(),db.canonicalFilePath(),false,false);
+    window.setAttribute(Qt::WA_DontShowOnScreen);
+    window.show();
+    if (auto *tabs=window.findChild<QTabWidget*>("main_tabs")) tabs->setCurrentIndex(1);
+    auto *accounts=window.findChild<QTableView*>("accounts_table");
+    auto *projects=window.findChild<QTableView*>("projects_table");
+    QElapsedTimer clock;
+    clock.start();
+    while (!window.loaded() && !window.failed() && clock.elapsed()<30000) QTest::qWait(25);
+    bool healthy=window.loaded() && accounts && projects;
+    if (healthy) {
+        for (int row=0; row<accounts->model()->rowCount(); ++row) {
+            if (accounts->model()->index(row,2).data().toLongLong()<=0) continue;
+            accounts->selectRow(row);
+            clock.restart();
+            while ((!window.loaded() || !projects->isEnabled()) && !window.failed()
+                   && clock.elapsed()<30000) QTest::qWait(25);
+            healthy=window.loaded() && projects->isEnabled();
+            break;
+        }
+    }
+    healthy=healthy && !window.grab().isNull();
+    const bool stopped=window.shutdownReaderForHealth();
+    return healthy && stopped ? 0 : 2;
+}
+
+int runWorkspace(const QString &testRoot, const QString &explicitProfile) {
     const bool test = !testRoot.isEmpty();
     if (test && QFileInfo::exists(QDir(testRoot).filePath("legacy-discovery-test")))
         return runLegacyDiscoveryTest(testRoot);
@@ -241,7 +336,7 @@ int runWorkspace(const QString &testRoot) {
         return fail(test, "В папке программы отсутствует desktop_read_bridge.");
     const bool settingsAvailable = !base.isEmpty() && QDir().mkpath(base);
     if (!test)
-        return runLiveWorkspace(settingsAvailable ? base : QString(), reader, false);
+        return runLiveWorkspace(settingsAvailable ? base : QString(), reader, false, explicitProfile);
     if (!settingsAvailable)
         return fail(test, "Не удалось открыть пользовательскую папку FUUL.");
     if (QFileInfo::exists(QDir(base).filePath("live-workspace-test")))

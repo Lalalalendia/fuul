@@ -232,3 +232,27 @@ authorizes completing that work; no private key is requested in chat.
 ## P09-C7 — automatic ChromeDriver provisioning
 
 For an admitted live profile, the Qt caller determines the installed Google Chrome version and requests a matching MAJOR.MINOR.BUILD from Google's official Chrome for Testing endpoint. The Rust helper downloads the fixed HTTPS archive without redirects, bounds response/expanded sizes, extracts only the exact executable, and installs it into a new versioned directory beside the data. A local SHA-256 receipt detects cache modifications; authenticity of the original download relies on the fixed HTTPS origins, not a Google-provided signature. A matching cached driver requires no download. After Chrome build changes, a new cache is selected. Manual approval is a fallback, not the normal flow. Disposable tests cannot access the live cache or network. Added offline tests for URL/version constraints, bounded extraction, cache reuse and modified binary refusal. Actual network compatibility on the user's machine remains to be verified.
+
+## P09-C8 — portable signed updates (separate stacked acceptance)
+
+A downloaded verified package can now be staged beside the program in
+.fuul-versions/vVERSION/app, with its exact signed manifest and signature
+retained outside the signed application tree. No in-use executable is
+overwritten, no user library is copied, and the original generation
+remains available as evidence. Ordinary launch checks the new signed tree,
+holds the existing profile owner/writer locks, and runs an actual read-only
+Qt account/project startup check before recording a monotonic floor and
+starting the new application with the same admitted profile. If an
+unconfirmed candidate fails verification or read-only startup, the current
+generation can continue; if a previously admitted higher floor cannot be
+satisfied, refuse downgrade instead of guessing at data recovery.
+
+The ordinary updater can automatically check, download and prepare a signed
+release; activation occurs at the next normal launch, never by killing
+an open session. This portable path admits schema-compatible updates.
+It does not claim automatic rollback of user writes or schema migrations
+that fail after read-only preflight. There is still no production publisher
+pin or published release: the independent channel flag remains closed
+until the owner key and installed-path acceptance are available. Fixture
+keys cannot enable production. Existing transaction/rollback laboratory
+is retained, and new signed version-store tampering/floor tests added.

@@ -14,7 +14,7 @@ const STORE: &str = ".fuul-versions";
 const MAX_GENERATIONS: usize = 512;
 
 pub(in crate::updater) struct Candidate {
-    pub(super) app: PathBuf,
+    pub(in crate::updater) app: PathBuf,
     version: Version,
 }
 
@@ -167,6 +167,10 @@ impl Layout {
         let app = directory.join("app");
         verify_signed(&app, &offer.artifact().files)?;
         Ok(Candidate { app, version })
+    }
+
+    pub(super) fn fallback_allowed(&self, current: Version) -> Result<bool> {
+        Ok(self.inventory()?.0 <= current)
     }
 
     pub(in crate::updater) fn select(

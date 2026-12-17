@@ -12,6 +12,8 @@ int main(int argc, char **argv) {
     QCommandLineParser parser;
     parser.setApplicationDescription("FUUL native desktop candidate (read-only by default)");
     parser.addHelpOption();
+    parser.addOption({"portable-health-check", "Read-only startup check of an existing profile", "database"});
+    parser.addOption({"resume-live-profile", "Open a previously admitted profile in place", "directory"});
     parser.addOption({"workspace-reference-test", "Test the ordinary local preview startup on an isolated root", "root"});
     parser.addOption({{"b", "backend"}, "Absolute Rust reader executable", "path"});
     parser.addOption({{"d", "database"}, "Existing absolute projects.sqlite3", "path"});
@@ -43,6 +45,14 @@ int main(int argc, char **argv) {
     parser.addOption({"card-glossary-write-test", "Exercise manual glossary saving on a disposable profile", "output"});
     parser.process(app);
     if (app.arguments().size() == 1) return runWorkspace();
+    if (parser.isSet("portable-health-check")) {
+        if (app.arguments().size()!=3 || !QDir::isAbsolutePath(parser.value("portable-health-check"))) return 2;
+        return runPortableHealthCheck(parser.value("portable-health-check"));
+    }
+    if (parser.isSet("resume-live-profile")) {
+        if (app.arguments().size()!=3 || !QDir::isAbsolutePath(parser.value("resume-live-profile"))) return 2;
+        return runWorkspace({},parser.value("resume-live-profile"));
+    }
     if (parser.isSet("workspace-reference-test")) {
         if (app.arguments().size() != 3 || !QDir::isAbsolutePath(parser.value("workspace-reference-test"))) return 2;
         return runWorkspace(parser.value("workspace-reference-test"));
