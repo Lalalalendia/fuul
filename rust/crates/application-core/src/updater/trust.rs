@@ -53,6 +53,8 @@ pub struct VerifiedOffer {
     version: Version,
     platform: Platform,
     artifact: Artifact,
+    raw_manifest: Vec<u8>,
+    manifest_signature: Vec<u8>,
 }
 
 impl VerifiedOffer {
@@ -78,6 +80,10 @@ impl VerifiedOffer {
 
     pub(super) fn artifact(&self) -> &Artifact {
         &self.artifact
+    }
+
+    pub(super) fn manifest_proof(&self) -> (&[u8], &[u8]) {
+        (&self.raw_manifest, &self.manifest_signature)
     }
 
     pub(super) fn url(&self) -> String {
@@ -122,6 +128,8 @@ pub(super) fn admit(
             version,
             platform,
             artifact,
+            raw_manifest: raw.to_vec(),
+            manifest_signature: signature.to_vec(),
         }))
 }
 

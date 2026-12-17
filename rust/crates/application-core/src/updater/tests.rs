@@ -317,3 +317,5 @@ fn strict_versions_compare_numerically() {
 mod transaction_fixture;
 
 mod controller_fixture;
+
+mod portable_fixture;

@@ -76,6 +76,11 @@ impl Session {
             Command::Cancel if self.controller.cancel() => Ok(()),
             Command::Cancel => Err("no cancellable update".into()),
             Command::Discard => self.controller.discard(),
+            Command::PrepareRestart => {
+                super::super::portable::ensure_supported()?;
+                let package = self.controller.claim_package()?;
+                super::super::portable::prepare_for_restart(&package, self.current)
+            }
             Command::Close => {
                 self.clear_active();
                 Ok(())

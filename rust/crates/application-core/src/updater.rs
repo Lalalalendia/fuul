@@ -5,6 +5,7 @@ mod bridge;
 mod controller;
 mod manifest;
 mod offline_release;
+mod portable;
 mod release_lab;
 mod transaction;
 mod transport;
@@ -15,6 +16,7 @@ pub use archive::{stage, StagedUpdate};
 pub use bridge::run_desktop_bridge;
 pub use controller::{UpdateController, UpdateStatus};
 pub use manifest::{Platform, Version};
+pub use portable::prepared_launch;
 pub use release_lab::{
     finalize_checkpointed_fixture, run_checkpointed_fixture, run_confirmed_fixture_session,
     run_installed_lab, verify_offline_release,

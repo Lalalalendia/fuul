@@ -12,6 +12,7 @@ pub(super) enum Command {
     Download,
     Cancel,
     Discard,
+    PrepareRestart,
     Close,
 }
 
@@ -58,7 +59,7 @@ impl Response {
             ok: result.is_ok(),
             closed: request.op == Command::Close,
             channel_ready,
-            install_supported: false,
+            install_supported: super::super::portable::supported(),
             current_version: current.to_string(),
             status: snapshot(status),
             error: result.err(),
