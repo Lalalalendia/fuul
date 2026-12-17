@@ -175,3 +175,41 @@ async fn controller_failure_discard_and_inactive_production_channel() {
     assert!(matches!(controller.status(), UpdateStatus::Failed(_)));
     assert!(controller.claim_package().is_err());
 }
+
+#[tokio::test]
+async fn failed_restart_preparation_keeps_verified_package_for_retry() {
+    let controller = controller();
+    let (signer, offer, bytes) = signed();
+    let version = offer.version();
+    let digest = offer.sha256().to_owned();
+    controller
+        .check_with(async { Ok(Some(offer)) })
+        .await
+        .unwrap();
+    controller
+        .download_with(move |offer, _| async move {
+            let signature = signer.sign(&test_package_message(&offer));
+            verify_package(&public(&signer), offer, signature.as_ref(), bytes)
+        })
+        .await
+        .unwrap();
+    assert!(controller
+        .prepare_restart_with(|package| {
+            assert_eq!(package.offer().sha256(), digest);
+            Err("fixture disk full".into())
+        })
+        .is_err());
+    assert_eq!(controller.status(), UpdateStatus::Ready { version });
+    controller
+        .prepare_restart_with(|package| {
+            assert_eq!(package.offer().sha256(), digest);
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(
+        controller.status(),
+        UpdateStatus::PackageClaimed { version }
+    );
+    assert!(controller.prepare_restart_with(|_| Ok(())).is_err());
+    println!("PASS failed stage preserves sealed package and retries without download");
+}

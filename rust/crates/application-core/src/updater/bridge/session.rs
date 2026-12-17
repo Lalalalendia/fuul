@@ -78,8 +78,9 @@ impl Session {
             Command::Discard => self.controller.discard(),
             Command::PrepareRestart => {
                 super::portable::ensure_supported()?;
-                let package = self.controller.claim_package()?;
-                super::portable::prepare_for_restart(&package, self.current)
+                self.controller.prepare_restart_with(|package| {
+                    super::portable::prepare_for_restart(package, self.current)
+                })
             }
             Command::Close => {
                 self.clear_active();

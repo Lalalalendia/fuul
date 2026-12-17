@@ -132,6 +132,23 @@ impl UpdateController {
         Ok(package)
     }
 
+    /// Stage the sealed package synchronously on the updater worker. If
+    /// writing the candidate fails, retain Ready and the exact verified
+    /// bytes for retry, rather than reporting a successful package claim.
+    pub(super) fn prepare_restart_with(
+        &self,
+        prepare: impl FnOnce(&VerifiedPackage) -> Result<()>,
+    ) -> Result<()> {
+        let mut state = lock(&self.state);
+        let UpdateStatus::Ready { version } = state.status else {
+            return Err("no verified update package ready".into());
+        };
+        prepare(state.package.as_ref().ok_or("missing ready package")?)?;
+        state.clear_payloads();
+        state.status = UpdateStatus::PackageClaimed { version };
+        Ok(())
+    }
+
     pub(super) async fn check_with<F>(&self, future: F) -> Result<()>
     where
         F: Future<Output = Result<Option<VerifiedOffer>>>,

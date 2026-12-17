@@ -173,8 +173,19 @@ impl Layout {
         Ok(Candidate { app, version })
     }
 
-    pub(super) fn fallback_allowed(&self, current: Version) -> Result<bool> {
-        Ok(self.inventory()?.0 <= current)
+    /// A failed unconfirmed generation cannot hide an older, already
+    /// admitted signed generation. Missing/tampered confirmed files fail.
+    pub(crate) fn confirmed_newer(
+        &self,
+        key: &[u8; 32],
+        current: Version,
+    ) -> Result<Option<Candidate>> {
+        let floor = self.inventory()?.0;
+        if floor > current {
+            self.verified(key, floor).map(Some)
+        } else {
+            Ok(None)
+        }
     }
 
     pub(crate) fn select(&self, key: &[u8; 32], current: Version) -> Result<Option<Candidate>> {

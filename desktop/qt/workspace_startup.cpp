@@ -204,7 +204,7 @@ QString updaterPath() {
 // Return 1 when the new verified GUI was started, 0 to keep this generation,
 // and -1 when a previously admitted version cannot safely be reopened.
 int launchPrepared(const QString &root, QString &error) {
-    if (!isLiveWorkspace(root) || !QFileInfo(updaterPath()).isFile()) return 0;
+    if (!QFileInfo(updaterPath()).isFile()) return 0;
     QProcess process;
     QProgressDialog progress("FUUL: проверка подготовленного обновления…",QString(),0,0);
     progress.setCancelButton(nullptr);

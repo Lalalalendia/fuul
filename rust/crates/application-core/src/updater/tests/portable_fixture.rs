@@ -9,11 +9,21 @@ use ring::signature::Ed25519KeyPair;
 use std::fs;
 
 fn package(signer: &Ed25519KeyPair, platform: Platform) -> VerifiedPackage {
-    let files = [(platform.executable(), b"candidate".as_slice())];
+    package_at(signer, platform, "0.2.0", b"candidate")
+}
+
+fn package_at(
+    signer: &Ed25519KeyPair,
+    platform: Platform,
+    version: &str,
+    payload: &[u8],
+) -> VerifiedPackage {
+    let files = [(platform.executable(), payload)];
     let bytes = zip(&files);
     let mut manifest = fixture(&files, &bytes);
     let mut artifact = manifest.artifacts.windows.take().unwrap();
-    artifact.filename = format!("FUUL-0.2.0-{}.zip", platform.slug());
+    manifest.version = version.into();
+    artifact.filename = format!("FUUL-{version}-{}.zip", platform.slug());
     artifact.files[0].executable = true;
     match platform {
         Platform::WindowsX64 => manifest.artifacts.windows = Some(artifact),
@@ -65,4 +75,41 @@ fn signed_portable_generations_preserve_original_and_reject_tampering() {
     assert!(layout.select(&public, ver("0.1.0")).is_err());
     assert_eq!(fs::read(&original).unwrap(), b"original");
     println!("PASS signed portable stage, independent revalidation, monotonic floor, preserved originals");
+}
+
+#[test]
+fn damaged_new_candidate_does_not_hide_last_confirmed_generation() {
+    let root = Temp::new();
+    let root_path = root.0.canonicalize().unwrap();
+    let platform = Platform::native().unwrap();
+    fs::write(root_path.join(platform.executable()), b"original").unwrap();
+    let signer = key();
+    let public = public(&signer);
+    let layout = Layout::open(&root_path, platform, true).unwrap().unwrap();
+    layout
+        .prepare(&public, &package(&signer, platform), ver("0.1.0"))
+        .unwrap();
+    let previous = layout.select(&public, ver("0.1.0")).unwrap().unwrap();
+    layout.confirm(&previous).unwrap();
+    let next = package_at(&signer, platform, "0.3.0", b"new candidate");
+    layout.prepare(&public, &next, ver("0.2.0")).unwrap();
+    let broken = layout.select(&public, ver("0.1.0")).unwrap().unwrap();
+    fs::write(broken.app.join(platform.executable()), b"corrupt").unwrap();
+    assert!(layout.select(&public, ver("0.1.0")).is_err());
+    let fallback = layout
+        .confirmed_newer(&public, ver("0.1.0"))
+        .unwrap()
+        .unwrap();
+    assert_eq!(fallback.app, previous.app);
+    assert_eq!(
+        fs::read(fallback.app.join(platform.executable())).unwrap(),
+        b"candidate"
+    );
+    assert!(layout
+        .confirmed_newer(&public, ver("0.2.0"))
+        .unwrap()
+        .is_none());
+    fs::remove_dir_all(fallback.app.parent().unwrap()).unwrap();
+    assert!(layout.confirmed_newer(&public, ver("0.1.0")).is_err());
+    println!("PASS damaged newer package retains independently verified confirmed generation");
 }

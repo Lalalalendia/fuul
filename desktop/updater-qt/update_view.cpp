@@ -60,6 +60,7 @@ void UpdateDialog::render() {
     if (closing_) label = tr("Завершение работы модуля обновления…");
     else if (state_ == "connecting") label = tr("Подключение к модулю обновления…");
     else if (state_ == "disconnected") label = tr("Модуль обновления недоступен.");
+    else if (waitingOp_ == "prepare_restart") label = tr("Подготовка проверенной версии…");
     else if (!channelReady_) label = tr("Канал обновлений пока не настроен: требуется постоянная подпись издателя и выпуск стабильной версии.");
     else if (state_ == "checking") label = tr("Проверка обновлений…");
     else if (state_ == "latest") label = tr("Установлена последняя версия.");
@@ -86,7 +87,8 @@ void UpdateDialog::render() {
         ? tr("Новая версия устанавливается отдельно. Работающая программа и библиотека не заменяются.")
         : tr("Установка недоступна: канал издателя или расположение программы не готовы.");
     details_->setText(details);
-    progress_->setVisible(state_ == "checking" || state_ == "downloading" || state_ == "cancelling");
+    progress_->setVisible(waitingOp_ == "prepare_restart" || state_ == "checking"
+                          || state_ == "downloading" || state_ == "cancelling");
     if (state_ == "downloading" && total_ > 0) {
         progress_->setRange(0, 100);
         progress_->setValue(static_cast<int>(done_ * 100 / total_));

@@ -83,6 +83,11 @@ def exercise_workers(stage, platform):
             subprocess.run([sys.executable, str(ROOT / "tools/migration/desktop" / script),
                             str(gui), str(bridge), str(workers[worker]), str(output), *extra],
                            env=env, cwd=ROOT, timeout=480, check=True)
+        # Exercise the actual signed Qt and reader on a synthetic, admitted
+        # legacy profile, including the read-only portable startup proof.
+        sys.path.insert(0, str(ROOT / "tools/migration/desktop"))
+        from workspace_probe import exercise_live_workspace
+        exercise_live_workspace(stage, root, env)
         exercise_browser(stage, platform, gui, bridge, workers["fuul_collect_source"], root, env)
         if file_hashes(stage) != before:
             raise ValueError("runtime execution changed signed generation")

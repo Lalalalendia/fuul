@@ -56,21 +56,30 @@ pub fn prepared_launch(profile: &Path, current: Version) -> Result<Option<PathBu
     let candidate = match install.select(key, current) {
         Ok(Some(candidate)) => candidate,
         Ok(None) => return Ok(None),
-        Err(error) => return keep_current(&install, current, error),
+        Err(error) => return fallback(&install, key, current, profile, platform, error),
     };
     if let Err(error) = probe::check(&candidate.app, profile, platform) {
-        return keep_current(&install, current, error);
+        return fallback(&install, key, current, profile, platform, error);
     }
     install.confirm(&candidate)?;
     Ok(Some(candidate.app.join(platform.executable())))
 }
 
-fn keep_current(install: &Layout, current: Version, error: String) -> Result<Option<PathBuf>> {
-    if install.fallback_allowed(current)? {
-        eprintln!("Prepared update not admitted; original generation retained: {error}");
-        Ok(None)
+fn fallback(
+    install: &Layout,
+    key: &[u8; 32],
+    current: Version,
+    profile: &Path,
+    platform: Platform,
+    error: String,
+) -> Result<Option<PathBuf>> {
+    if let Some(confirmed) = install.confirmed_newer(key, current)? {
+        probe::check(&confirmed.app, profile, platform)?;
+        eprintln!("New update rejected; confirmed generation retained: {error}");
+        Ok(Some(confirmed.app.join(platform.executable())))
     } else {
-        Err(error)
+        eprintln!("Prepared update not admitted; current generation retained: {error}");
+        Ok(None)
     }
 }
 

@@ -109,6 +109,7 @@ void UpdateDialog::receive() {
     incoming_.clear();
     const auto reply = doc.object();
     const bool expectedClose = waitingOp_ == "close";
+    const bool preparing = waitingOp_ == "prepare_restart";
     if (!waitingId_ || parseError.error != QJsonParseError::NoError || !doc.isObject()
         || reply.value("protocol").toInteger(-1) != 1
         || reply.value("id").toInteger(-1) != waitingId_
@@ -131,6 +132,8 @@ void UpdateDialog::receive() {
         send("close");
     }
     render();
+    if (!expectedClose && preparing && !reply.value("ok").toBool() && automatic_)
+        openManually();
     if (!expectedClose) advanceAutomatic();
 }
 
