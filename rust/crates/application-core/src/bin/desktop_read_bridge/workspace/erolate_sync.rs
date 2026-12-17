@@ -2,7 +2,7 @@
 #[path = "erolate_sync/observe.rs"]
 mod observe;
 
-use super::{
+use crate::workspace::{
     paths::check,
     rulate_job::{identity, request},
 };

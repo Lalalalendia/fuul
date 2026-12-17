@@ -1,9 +1,6 @@
 //! Stateful, network-free Rulate page for disposable publication acceptance.
 #[path = "rulate_recorded/ads.rs"]
 mod ads;
-#[path = "rulate_recorded/erolate.rs"]
-mod erolate;
-pub(super) use erolate::run as run_erolate;
 
 use fuul_application_core::rulate_publishing::{
     batch::{publish_batch, BatchOptions},
@@ -41,9 +38,9 @@ impl PublishClock for Clock {
     }
 }
 
-type PageResult = std::result::Result<Value, String>;
+pub(super) type PageResult = std::result::Result<Value, String>;
 
-struct Page {
+pub(super) struct Page {
     base: String,
     account: i64,
     url: String,
@@ -59,7 +56,7 @@ struct Page {
 }
 
 impl Page {
-    fn new(book: i64, account: i64, ids: std::collections::VecDeque<i64>) -> Self {
+    pub(super) fn new(book: i64, account: i64, ids: std::collections::VecDeque<i64>) -> Self {
         Self {
             base: format!("https://tl.rulate.ru/book/{book}"),
             account,
@@ -74,6 +71,26 @@ impl Page {
             toc_reads: 0,
             ads: ads::Fixture::default(),
         }
+    }
+
+    pub(super) fn seed_chapter(&mut self, chapter: i64, body: &str, notice: Option<&str>) {
+        self.rows.insert(chapter, json!({"title":"Recorded"}));
+        self.set_fixture_body(chapter, body);
+        if let Some(html) = notice {
+            self.ads.seed_notice(chapter, html.to_owned());
+        }
+    }
+
+    pub(super) fn set_fixture_body(&mut self, chapter: i64, body: &str) {
+        self.bodies.insert(chapter, json!(body));
+    }
+
+    pub(super) fn fixture_notice(&self, chapter: i64) -> Option<&String> {
+        self.ads.saved().get(&chapter)
+    }
+
+    pub(super) fn fixture_body(&self, chapter: i64) -> Option<&Value> {
+        self.bodies.get(&chapter)
     }
 
     fn snapshot(&mut self) -> PageResult {

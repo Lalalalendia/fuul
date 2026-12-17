@@ -1,20 +1,10 @@
 //! Read-only Erolate migration advertisement plans. No remote or local mutations.
-use super::{erolate_ad_targets as target, erolate_schema as schema, erolate_view as view};
-use crate::{
-    open_read_only,
-    project_store::{
-        base::{one, query},
-        workspace_exchange::check_workspace,
-    },
-    Result,
-};
+use super::{erolate_ad_targets as target, erolate_view as view};
+use crate::{project_store::base::{one, query}, Result};
 use fuul_source_core::{advertising::build_notice, chapter_context::sha};
 use rusqlite::Connection;
 use serde_json::{json, Value};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::Path,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 fn project_map(conn: &Connection, owner: i64) -> Result<BTreeMap<i64, Value>> {
     let rows = view::bounded(query(
@@ -166,7 +156,7 @@ pub(super) fn plan(
 
 /// Scope must be explicit, bounded and unique. Do not silently truncate plans.
 /// The exact plan can be recomputed under the writer lease by a future executor.
-fn validate_selection(mode: &str, ids: &[i64]) -> Result<()> {
+pub(super) fn validate_selection(mode: &str, ids: &[i64]) -> Result<()> {
     let unique: BTreeSet<_> = ids.iter().copied().collect();
     if !target::valid_mode(mode)
         || ids.is_empty()
@@ -177,31 +167,4 @@ fn validate_selection(mode: &str, ids: &[i64]) -> Result<()> {
         return Err("invalid Erolate advertisement selection".into());
     }
     Ok(())
-}
-
-pub(in crate::project_store) fn review_scoped(
-    root: &Path,
-    main: &Connection,
-    owner: i64,
-    link: i64,
-    mode: &str,
-    ids: &[i64],
-) -> Result<Value> {
-    let ledger = schema::read(root)?.ok_or("initialize Erolate ledger first")?;
-    let mt = main.unchecked_transaction()?;
-    let lt = ledger.unchecked_transaction()?;
-    if !schema::ready(&lt)? {
-        return Err("initialize Erolate ledger first".into());
-    }
-    let value = plan(&mt, &lt, owner, link, mode, ids)?;
-    lt.commit()?;
-    mt.commit()?;
-    Ok(value)
-}
-
-pub fn ad_preview(root: &Path, owner: i64, link: i64, mode: &str, ids: &[i64]) -> Result<Value> {
-    validate_selection(mode, ids)?;
-    let root = check_workspace(root)?;
-    let main = open_read_only(&root.join("projects.sqlite3"))?;
-    review_scoped(&root, &main, owner, link, mode, ids)
 }

@@ -1,4 +1,7 @@
 //! Explicit recorded lab runner; no ordinary workspace export or remote calls.
+#[path = "rulate_recorded/erolate.rs"]
+mod erolate;
+pub(super) use erolate::run as run_erolate;
 use super::{
     boosty_recorded,
     cli::{now, scope, Args, Request},

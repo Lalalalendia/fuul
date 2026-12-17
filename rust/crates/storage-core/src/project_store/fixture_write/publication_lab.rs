@@ -1,6 +1,9 @@
 //! Explicit additional marker for the recorded publication laboratory only.
 use super::session::{regular, FixtureWriteSession};
-use crate::{project_store::ProjectStore, Result};
+use crate::{
+    project_store::{erolate, ProjectStore},
+    Result,
+};
 use std::{fs, path::Path};
 
 impl FixtureWriteSession {
@@ -13,6 +16,18 @@ impl FixtureWriteSession {
             return Err("recorded publication laboratory marker required".into());
         }
         Ok(())
+    }
+
+    /// An independent reader for the recorded editor, even with a writer
+    /// already held by the lab. Never expose a general-purpose DB connection.
+    pub fn recorded_erolate_intent_committed(
+        root: &Path,
+        link: i64,
+        project: i64,
+        chapter: i64,
+    ) -> Result<()> {
+        Self::check_recorded_publication(root)?;
+        erolate::committed_intent(root, link, project, chapter)
     }
 
     /// Ordinary copy only; the worker must still obtain explicit consent

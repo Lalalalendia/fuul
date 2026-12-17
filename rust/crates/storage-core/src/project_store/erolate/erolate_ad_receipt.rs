@@ -1,8 +1,10 @@
 //! Durable review receipt and exact fragment read-back evidence in one SQLite transaction.
+use super::erolate_schema as schema;
 use crate::{project_store::base::one, Result};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::path::Path;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -134,6 +136,28 @@ pub(super) fn finish(conn: &Connection, proof: &Proof, after: &[String]) -> Resu
     )? != 1
     {
         return Err("missing Erolate write intent".into());
+    }
+    Ok(())
+}
+
+/// Independent reader; no handle to the active write transaction is exposed.
+pub(in crate::project_store) fn committed_intent(
+    root: &Path,
+    link: i64,
+    project: i64,
+    chapter: i64,
+) -> Result<()> {
+    let conn = schema::read(root)?.ok_or("missing Erolate ledger")?;
+    let count: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM erolate_native_ad_intents i
+         JOIN erolate_ad_log a ON a.project_id=i.project_id
+         AND a.rulate_chapter_id=i.chapter_id
+         WHERE a.link_id=?1 AND i.project_id=?2 AND i.chapter_id=?3 AND a.status='review'",
+        params![link, project, chapter],
+        |r| r.get(0),
+    )?;
+    if count != 1 {
+        return Err("recorded editor observed no committed intent".into());
     }
     Ok(())
 }

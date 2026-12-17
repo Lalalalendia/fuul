@@ -1,5 +1,5 @@
 //! One approved bounded plan, one managed browser, stop at the first uncertain item.
-use super::{rulate_job::request, rulate_session::Session};
+use crate::workspace::{rulate_job::request, rulate_session::Session};
 use fuul_application_core::{
     browser_runtime::BrowserSession,
     desktop_job_wire::{acknowledge, emit},
@@ -21,8 +21,7 @@ struct Request {
 }
 
 fn approved(writer: &FixtureWriteSession, session: &Session, req: &Request) -> Result<Vec<Value>> {
-    let plan =
-        writer.review_erolate_ad_batch(session.owner, req.link, &req.mode, &req.projects)?;
+    let plan = writer.review_erolate_ad_batch(session.owner, req.link, &req.mode, &req.projects)?;
     if plan["fingerprint"] != req.expected || plan["site_user"] != session.site_id {
         return Err("Erolate batch review changed".into());
     }
@@ -55,8 +54,12 @@ fn item(
     task: &Value,
     stop: &dyn Fn() -> bool,
 ) -> Result<Value> {
-    let project = task["project_id"].as_i64().ok_or("missing reviewed project")?;
-    let chapter = task["chapter_id"].as_i64().ok_or("missing reviewed chapter")?;
+    let project = task["project_id"]
+        .as_i64()
+        .ok_or("missing reviewed project")?;
+    let chapter = task["chapter_id"]
+        .as_i64()
+        .ok_or("missing reviewed chapter")?;
     // Earlier verified items may now be skipped. Never admit new or changed
     // tasks: the complete current task must equal the original approved one.
     let plan = writer.review_erolate_ad_batch(session.owner, req.link, &req.mode, &[project])?;

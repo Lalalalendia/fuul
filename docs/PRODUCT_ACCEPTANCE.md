@@ -2,17 +2,19 @@
 
 Основание: [решение в #142](https://github.com/Lalalalendia/fuul/pull/142#issuecomment-7704176584); frozen Python `1d137e2`. Цель — полный Full Cycle App на Rust/Qt без пользовательского Python/CLI, с исходными GUI и функциями, совместимыми данными, Windows/Linux и подписанным автообновлением по модели Akula. Полный исходный функционал и release gates не сокращаются.
 
-| ID | Проверяемый результат | Состояние |
+| ID | Проверяемый результат | Последние доказательства и открытые условия |
 |---|---|---|
-| P01 | Обычный запуск, данные, настройки, backup/restore | Локальный запуск/импорт/редактирование/restart подтверждены 5e897141 Windows/Linux; полный профиль не принят |
-| P02 | Книги, аккаунты, проекты, синхронизация, карточки | Локальная регистрация аккаунта и книги через Qt добавлена; CI pending. Авторизация и синхронизация открыты |
-| P03 | Поиск, оглавление, источники, сбор, мониторинг, импорт/экспорт | Ядро/локальные испытания, live не принят |
-| P04 | Gemini, настройки, одиночный и пакетный перевод, прогресс и resume | Локальные испытания, live не принят |
-| P05 | Глоссарий, редактор, Quality, исправление, экспорт | Частичная интеграция |
-| P06 | Rulate/Boosty, план, подтверждение, журнал, реальный результат без дублей | Recorded; live не принят |
-| P07 | Авторежим полного цикла с остановкой и возобновлением | Не подтверждён |
-| P08 | Erolate, сеть переводов, статистика, реклама, обслуживание и остальные функции оригинала | Полная сверка открыта |
-| P09 | Установщик, полный runtime, подпись, обновление/откат, чистые ОС | Лабораторные компоненты; production HOLD |
+| P01 | Обычный запуск, данные, настройки, backup/restore | Нативная рабочая копия и проверенные резервные копии; перенос всего рабочего профиля и production-восстановление не приняты |
+| P02 | Книги, аккаунты, проекты, синхронизация, карточки | Qt и локальная регистрация подтверждены; подключены браузерная авторизация/сверка оглавления; реальная авторизация и полный набор операций не приняты |
+| P03 | Поиск, оглавление, источники, сбор, мониторинг, импорт/экспорт | Локальные сценарии, поддерживаемые HTTPS-источники, мониторинг и сохранение флага после перезапуска подтверждены на прежних SHA; live и остальные исходные варианты не приняты |
+| P04 | Gemini, настройки, одиночный и пакетный перевод, прогресс и resume | Локальная настройка, подготовка, журналы и восстановление подтверждены на прежних SHA; настоящий Gemini-запрос не принят |
+| P05 | Глоссарий, редактор, Quality, исправление, экспорт | Частичная интеграция; требуется сверка оставшихся действий исходного GUI и полного цикла с переводом |
+| P06 | Rulate/Boosty, план, подтверждение, журнал, реальный результат без дублей | Recorded Rulate/Boosty приняты на прежних SHA; обычные браузерные пути подключены, реальное размещение не принято; отсутствует проверенный Boosty reference |
+| P07 | Авторежим полного цикла с остановкой и возобновлением | Сохранённая очередь, этапы подготовки, hold/recovery, локальные действия подтверждены на прежних SHA; сквозной реальный цикл и самостоятельное продолжение не приняты |
+| P08 | Erolate, сеть переводов, статистика, реклама, обслуживание и остальные функции оригинала | P08I: нативный локальный Erolate и мониторинг PASS обеих ОС; P08L: 6/13, сборка заблокирована; batch, реальное размещение, полнота исходных действий и больших каталогов открыты |
+| P09 | Установщик, полный runtime, подпись, обновление/откат, чистые ОС | Signed combined и updater laboratory подтверждены на прежних SHA; clean-machine, настоящий профиль, release authority и исходный baseline blocker открыты. HOLD |
+
+Срез после P08L (6d6c6765): ранее подтверждённые сценарии не являются PASS нового SHA. Полный функциональный знаменатель не утверждён; ни один столбец не означает процент готовности или разрешение выпуска.
 
 ## P01A — первый обычный пользовательский запуск
 
@@ -255,3 +257,8 @@ P08J Rust core succeeded, including the on-disk reopen/receipt test. Apply all s
 ### P08L — independent recorded Erolate editor and receipt acceptance
 
 The branch ref b244b085 contains P08K; at inspection GitHub PR metadata still pointed at c107517d and no workflow runs for b244b085 were registered. Do not assign new SUCCESS statuses from that stale response. The recorded publication laboratory gains an explicitly consented Erolate acceptance command, restricted by the additional recorded-publication marker and the existing disposable workspace/verified writer requirements. The Python probe clones the complete projects and sidecar databases with SQLite backup into a separate temporary workspace. It invokes the actual AdWrite, native editor and native reconciliation on the existing stateful recorded page. The adapter independently opens the ledger before every editor mutation and refuses the click unless the review receipt and intent are already committed. Tests simulate wrong account, lost response after save, rejection of blind retry, mismatched and exact read-only recovery, safe replacement of the exact prior verified hash versus a mixed story/notice, and altered story after save. The independent Python oracle checks retained receipts, native intent payload, zero editor mutations during recovery, exact fixture HTML and untouched original local chapter/access metadata. The test removes the disposable copy and never invokes ChromeDriver or a real provider. New CI, recorded batch/Qt full acceptance and live provider acceptance remain open. No new production authority or release.
+
+
+### P08M — repair the failed P08L integration before release work
+
+P08L 6d6c6765: 6/13 workflows succeeded. Five failed builds share E0603 (private storage open_read_only in the recorded Erolate adapter). Repository rules reported two fanout violations, one two-edge cycle and two rustfmt files. Python baseline failed separately. No recorded editor acceptance was reached. Apply exact two formatter patches from job 153954577673; replace the private connection call with a scoped recorded-only committed-intent check (new independent read-only connection under the existing lab marker, no exposed database handle). Keep the recorded adapter outside the recorded Rulate page module; the page provides small fixture seed/read methods and does not depend on the adapter. Group Erolate browser command dispatch under existing publication_queues without changing arguments or consent. Separate ad plan construction from snapshot opening/transaction lifetime, retaining exact fingerprints and selection checks. Update the product overview with verified historical evidence and explicit open criteria, not inferred readiness. No architecture limits or tests weakened; fresh CI required. Remaining real parity blockers include large all-chapter advertising selection (current 32-target bound), supported source layouts and monitor backup retention, actual external E2E and clean-machine release gates. Production HOLD.

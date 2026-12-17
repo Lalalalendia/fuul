@@ -2,12 +2,6 @@
 //! local preview workspace. Never open the source database through SQLite.
 #[path = "workspace/copy_workspace.rs"]
 mod copy_workspace;
-#[path = "workspace/erolate_ad_batch.rs"]
-mod erolate_ad_batch;
-#[path = "workspace/erolate_ad_job.rs"]
-mod erolate_ad_job;
-#[path = "workspace/erolate_sync.rs"]
-mod erolate_sync;
 #[path = "workspace/paths.rs"]
 mod paths;
 #[path = "workspace/publication_queues.rs"]
@@ -37,6 +31,10 @@ pub(super) fn run(mode: &str) -> Result<()> {
             "--workspace-boosty-accounts"
             | "--workspace-boosty-profile"
             | "--workspace-erolate"
+            | "--workspace-erolate-sync"
+            | "--workspace-erolate-ad-apply"
+            | "--workspace-erolate-ad-reconcile"
+            | "--workspace-erolate-ad-batch"
             | "--workspace-boosty-check"
             | "--workspace-boosty-publish"
             | "--workspace-auto"
@@ -50,24 +48,6 @@ pub(super) fn run(mode: &str) -> Result<()> {
             _,
         ) => {
             return publication_queues::run(mode, &args);
-        }
-        (
-            "--workspace-erolate-ad-apply" | "--workspace-erolate-ad-reconcile",
-            [root, account, project, driver],
-        ) => {
-            return erolate_ad_job::run(
-                Path::new(root),
-                account,
-                project,
-                Path::new(driver),
-                mode == "--workspace-erolate-ad-reconcile",
-            );
-        }
-        ("--workspace-erolate-ad-batch", [root, account, driver]) => {
-            return erolate_ad_batch::run(Path::new(root), account, Path::new(driver));
-        }
-        ("--workspace-erolate-sync", [root, account, driver]) => {
-            return erolate_sync::run(Path::new(root), account, Path::new(driver));
         }
         ("--rulate-auth", [root, account, driver]) => {
             return rulate_auth::run(Path::new(root), account, Path::new(driver));

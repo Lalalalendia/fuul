@@ -1,5 +1,5 @@
 //! One reviewed Erolate chapter at a time; retained intent is read back only.
-use super::{rulate_job::request, rulate_session::Session};
+use crate::workspace::{rulate_job::request, rulate_session::Session};
 use fuul_application_core::{
     desktop_job_wire::{acknowledge, emit},
     rulate_publishing::{

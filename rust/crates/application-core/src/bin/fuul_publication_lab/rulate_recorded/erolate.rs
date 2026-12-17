@@ -1,13 +1,14 @@
 //! Explicit recorded-only Erolate acceptance, using the real AdWrite and editor.
 //! The disposable copy must also carry the publication lab marker.
-use super::{Page, PageResult};
-use crate::cli::Args;
+use crate::{
+    cli::Args,
+    rulate_recorded::{Page, PageResult},
+};
 use fuul_application_core::rulate_publishing::{
     ads::{apply_erolate, reconcile_erolate},
     Command, RulatePage,
 };
 use fuul_storage_core::{
-    open_read_only,
     project_store::{erolate::AdWrite, fixture_write::FixtureWriteSession},
     Result,
 };
@@ -34,14 +35,19 @@ impl Request {
         if self.consent != "RUN_RECORDED_EROLATE_ONLY"
             || self.link <= 0
             || self.chapter <= 0
-            || self.initial_notice.as_ref().is_some_and(|s| s.len() > 64 * 1024)
+            || self
+                .initial_notice
+                .as_ref()
+                .is_some_and(|s| s.len() > 64 * 1024)
         {
             return Err("invalid recorded Erolate request".into());
         }
         match self.scenario.as_str() {
             "reconcile" | "reconcile_changed_body" => {
                 if self.mode.is_some() || self.expected.is_some() || self.initial_notice.is_none() {
-                    return Err("recorded reconciliation requires retained fixture notice only".into());
+                    return Err(
+                        "recorded reconciliation requires retained fixture notice only".into(),
+                    );
                 }
             }
             "apply" | "lost_reply" | "changed_body" | "wrong_account" => {
@@ -61,7 +67,7 @@ impl Request {
 
 struct Recorded {
     page: Page,
-    ledger: PathBuf,
+    root: PathBuf,
     link: i64,
     project: i64,
     chapter: i64,
@@ -78,21 +84,18 @@ impl Recorded {
             write.site_user()
         };
         let mut page = Page::new(write.book(), account, Default::default());
-        page.rows.insert(req.chapter, json!({"title":"Recorded"}));
-        page.bodies.insert(
+        page.seed_chapter(
             req.chapter,
-            json!(if req.scenario == "reconcile_changed_body" {
+            if req.scenario == "reconcile_changed_body" {
                 "<p>Independently altered recorded chapter.</p>"
             } else {
                 BODY
-            }),
+            },
+            req.initial_notice.as_deref(),
         );
-        if let Some(html) = &req.initial_notice {
-            page.ads.seed_notice(req.chapter, html.clone());
-        }
         Self {
             page,
-            ledger: args.root.join("erolate.sqlite3"),
+            root: args.root.clone(),
             link: req.link,
             project: args.project,
             chapter: req.chapter,
@@ -103,21 +106,13 @@ impl Recorded {
     }
 
     fn require_committed_intent(&self) -> std::result::Result<(), String> {
-        let db = open_read_only(&self.ledger).map_err(|e| e.to_string())?;
-        let count: i64 = db
-            .query_row(
-                "SELECT COUNT(*) FROM erolate_native_ad_intents i
-                 JOIN erolate_ad_log a ON a.project_id=i.project_id
-                 AND a.rulate_chapter_id=i.chapter_id
-                 WHERE a.link_id=?1 AND i.project_id=?2 AND i.chapter_id=?3 AND a.status='review'",
-                [self.link, self.project, self.chapter],
-                |r| r.get(0),
-            )
-            .map_err(|e| e.to_string())?;
-        if count != 1 {
-            return Err("recorded editor observed no committed intent".into());
-        }
-        Ok(())
+        FixtureWriteSession::recorded_erolate_intent_committed(
+            &self.root,
+            self.link,
+            self.project,
+            self.chapter,
+        )
+        .map_err(|e| e.to_string())
     }
 }
 
@@ -151,8 +146,7 @@ impl RulatePage for Recorded {
             self.saves += 1;
             if self.scenario == "changed_body" {
                 self.page
-                    .bodies
-                    .insert(self.chapter, json!("<p>Altered after send.</p>"));
+                    .set_fixture_body(self.chapter, "<p>Altered after send.</p>");
             }
             if self.scenario == "lost_reply" {
                 return Err("recorded response lost after successful remote save".into());
@@ -173,8 +167,8 @@ fn execute(args: &Args, req: &Request, write: &mut AdWrite<'_>) -> Value {
     json!({
         "status":if result.is_ok() {"VERIFIED"} else {"REVIEW_REQUIRED"},
         "diagnostic":diagnostic,
-        "result":result.ok(),"fixture_notice":page.page.ads.saved().get(&req.chapter),
-        "fixture_body":page.page.bodies.get(&req.chapter),
+        "result":result.ok(),"fixture_notice":page.page.fixture_notice(req.chapter),
+        "fixture_body":page.page.fixture_body(req.chapter),
         "fixture_editor_calls":page.editor_calls,"fixture_saves":page.saves,
         "transport":"recorded","remote_requests":0,"production_authority":false
     })
@@ -195,7 +189,9 @@ pub(crate) fn run(args: &Args, req: Request) -> Result<Value> {
             args.project,
             req.chapter,
             req.mode.as_deref().ok_or("missing recorded mode")?,
-            req.expected.as_deref().ok_or("missing recorded fingerprint")?,
+            req.expected
+                .as_deref()
+                .ok_or("missing recorded fingerprint")?,
         )?
     };
     Ok(execute(args, &req, &mut write))
