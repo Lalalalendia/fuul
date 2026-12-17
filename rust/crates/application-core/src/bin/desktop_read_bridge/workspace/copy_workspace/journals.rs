@@ -35,7 +35,11 @@ pub(super) fn group(plan: &BTreeMap<PathBuf, u64>) -> Result<BTreeSet<PathBuf>> 
             .ok_or("Unsupported SQLite journal filename")?;
         let database = relative.with_file_name(base);
         if is_sidecar(&database) || !plan.contains_key(&database) {
-            return Err(format!("SQLite journal without its database: {}", relative.display()).into());
+            return Err(format!(
+                "SQLite journal without its database: {}",
+                relative.display()
+            )
+            .into());
         }
         databases.insert(database);
     }
@@ -88,8 +92,12 @@ fn word(bytes: &[u8], big: bool) -> u32 {
 // rather than silently accepting a truncated logical database.
 fn checksum(bytes: &[u8], big: bool, state: &mut [u32; 2]) {
     for pair in bytes.chunks_exact(8) {
-        state[0] = state[0].wrapping_add(word(&pair[..4], big)).wrapping_add(state[1]);
-        state[1] = state[1].wrapping_add(word(&pair[4..], big)).wrapping_add(state[0]);
+        state[0] = state[0]
+            .wrapping_add(word(&pair[..4], big))
+            .wrapping_add(state[1]);
+        state[1] = state[1]
+            .wrapping_add(word(&pair[4..], big))
+            .wrapping_add(state[0]);
     }
 }
 

@@ -701,7 +701,7 @@ def exercise_legacy_journals(program, root, env):
     """Use real SQLite crash fixtures, not a fabricated journal-only success."""
     base = root / "legacy-journals"
     base.mkdir()
-    source = base / "source"
+    source = base / "fuul-native-source"
     source.mkdir()
     database = source / "projects.sqlite3"
     bridge = program / ("desktop_read_bridge" + SUFFIX)
