@@ -15,10 +15,8 @@ impl Scratch {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let root = std::env::temp_dir().join(format!(
-            "fuul-erolate-sync-{}-{nonce}",
-            std::process::id()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("fuul-erolate-sync-{}-{nonce}", std::process::id()));
         fs::create_dir(&root).unwrap();
         Self(root.canonicalize().unwrap())
     }

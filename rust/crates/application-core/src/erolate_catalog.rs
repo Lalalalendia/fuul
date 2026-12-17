@@ -114,8 +114,12 @@ fn inspect(user: i64, value: &Value) -> Result<Observation> {
     {
         return Err("unexpected statistics page, login or challenge; catalog not saved".into());
     }
-    let paging = value["paging"].as_bool().ok_or("missing paging observation")?;
-    let records = value["records"].as_array().ok_or("missing Erolate catalog")?;
+    let paging = value["paging"]
+        .as_bool()
+        .ok_or("missing paging observation")?;
+    let records = value["records"]
+        .as_array()
+        .ok_or("missing Erolate catalog")?;
     Ok(Observation {
         books: normalize(records)?,
         paging,

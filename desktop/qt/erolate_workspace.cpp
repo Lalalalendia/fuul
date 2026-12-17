@@ -80,9 +80,12 @@ ErolateWorkspace::ErolateWorkspace(const QString &program,const QString &root,qi
     match_=new QPushButton("Связать выбранные");
     unmatch_=new QPushButton("Удалить связь");
     auto_=new QPushButton("Автосопоставление");
+    ads_=new QPushButton("План рекламы");
+    ads_->setObjectName("erolate_ad_preview");
     auto_->setObjectName("erolate_auto_match");
     for (auto *button:{sync_,import_,exclude_,match_,unmatch_,auto_}) actions->addWidget(button);
     layout->addLayout(actions);
+    layout->addWidget(ads_);
     receipts_=new QLabel;
     receipts_->setTextFormat(Qt::PlainText);
     receipts_->setObjectName("erolate_receipts");
@@ -107,6 +110,7 @@ ErolateWorkspace::ErolateWorkspace(const QString &program,const QString &root,qi
     connect(match_,&QPushButton::clicked,this,[this]{matchBook(false);});
     connect(unmatch_,&QPushButton::clicked,this,[this]{matchBook(true);});
     connect(auto_,&QPushButton::clicked,this,[this]{autoMatch();});
+    connect(ads_,&QPushButton::clicked,this,[this]{previewAds();});
     controls();
 }
 
@@ -202,6 +206,7 @@ void ErolateWorkspace::controls() {
     unmatch_->setEnabled(selected && project["id"].toInteger()>0
         && selectedMatch(project["id"].toInteger())["book_id"].toInteger()>0);
     auto_->setEnabled(selected);
+    ads_->setEnabled(selected && !snapshot_["selected"].toObject()["matches"].toArray().isEmpty());
 }
 
 void ErolateWorkspace::reload(qint64 preferred) {

@@ -17,6 +17,11 @@ pub enum Request {
     AutoPreview {
         link: i64,
     },
+    AdPreview {
+        link: i64,
+        mode: String,
+        projects: Vec<i64>,
+    },
     AutoSave {
         link: i64,
         expected: String,

@@ -1,0 +1,75 @@
+"""Independent Python oracle for the real local bridge advertisement planner."""
+from contextlib import closing
+import sqlite3
+
+from full_cycle_app.erolate.core import build_migration_notice, notice_hash
+
+
+def exercise_ad_preview(call, main, sidecar, owner, link, other_link, foreign_link,
+                        project, foreign_project):
+    # Three known late existing chapters are temporary fixture rows. A plan must
+    # not mutate them, or any of the legacy Erolate journal rows.
+    ids = (8799000001, 8799000002, 8799000003)
+    with closing(sqlite3.connect(main)) as db, db:
+        original_cover, book = db.execute("SELECT cover_url,rulate_book_id FROM projects WHERE id=?",
+                                          (project,)).fetchone()
+        # The Python renderer permits arbitrary legacy cover URLs; native
+        # rendering intentionally only accepts canonical Rulate book covers.
+        # Use a trusted known-format fixture for the byte-for-byte oracle.
+        cover = "https://tl.rulate.ru/i/book/1/2/3.jpg"
+        db.execute("UPDATE projects SET cover_url=? WHERE id=?", (cover,project))
+        last = db.execute("SELECT COALESCE(MAX(toc_order),0) FROM rulate_chapters WHERE project_id=?",
+                          (project,)).fetchone()[0]
+        for offset, (rid, paid, delayed) in enumerate(zip(ids,(0,1,0),(0,0,1)),1):
+            db.execute("INSERT INTO rulate_chapters(project_id,toc_order,rulate_chapter_id,chapter_number,"
+                       "chapter_title,chapter_url,is_paid,is_delayed,chapter_html,text_len,sync_status) "
+                       "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                       (project,last+offset,rid,last+offset,f"Fixture {rid}",
+                        f"https://tl.rulate.ru/book/{book}/{rid}",paid,delayed,"<p>Text</p>",4,"synced"))
+    try:
+        request = {"action":"ad_preview","link":link,"mode":"last_free","projects":[project]}
+        plan = call(request)
+        assert plan["status"]=="REVIEWED" and plan["remote_writes"]==0 and plan["pool_size"]==1
+        assert plan["skipped"]==[] and len(plan["tasks"])==1
+        item = plan["tasks"][0]
+        assert item["chapter_id"]==ids[0]
+        html, advertised = build_migration_notice({"book_id":2052},
+            [{"book_id":2052,"title":"First revised","cover_url":cover or ""}],
+            seed_text=item["chapter_url"])
+        assert item["html"]==html and item["html_hash"]==notice_hash(html)
+        assert item["advertised_book_ids"]==advertised==[2052]
+        assert call(request)==plan
+        assert call({**request,"mode":"last_all"})["tasks"][0]["chapter_id"]==ids[1]
+        all_tasks=call({**request,"mode":"all_chapters"})["tasks"]
+        assert {item["chapter_id"] for item in all_tasks}.issuperset(ids)
+        call({**request,"projects":[foreign_project]},False)
+        call({**request,"link":foreign_link},False)
+        call({**request,"projects":[project,project]},False)
+        call({**request,"mode":"wrong"},False)
+        with closing(sqlite3.connect(sidecar)) as db, db:
+            db.execute("INSERT INTO erolate_ad_log(link_id,project_id,rulate_chapter_id,"
+                       "erolate_book_id,html_hash,status) VALUES(?,?,?,?,?,'done')",
+                       (link,project,ids[0],2052,item["html_hash"]))
+            db.execute("INSERT INTO erolate_ad_log(link_id,project_id,rulate_chapter_id,"
+                       "erolate_book_id,html_hash,status) VALUES(?,?,?,?,?,'review')",
+                       (other_link,project,ids[1],5001,"uncertain"))
+        done=call(request)
+        assert done["tasks"]==[] and done["skipped"]==[
+            {"project_id":project,"chapter_id":ids[0],"reason":"ALREADY_CURRENT"}]
+        uncertain=call({**request,"mode":"last_all"})
+        assert uncertain["tasks"]==[] and uncertain["skipped"]==[
+            {"project_id":project,"chapter_id":ids[1],"reason":"RECONCILE_REQUIRED"}]
+        assert done["fingerprint"]!=plan["fingerprint"]
+        with closing(sqlite3.connect(main)) as db:
+            assert db.execute("SELECT is_paid,is_delayed,chapter_html FROM rulate_chapters "
+                "WHERE project_id=? AND rulate_chapter_id IN (?,?,?) ORDER BY toc_order",
+                (project,*ids)).fetchall()==[(0,0,"<p>Text</p>"),(1,0,"<p>Text</p>"),(0,1,"<p>Text</p>")]
+        print("PASS Erolate ad preview: exact Python HTML/hash, free/paid/delayed selection, existing receipt and uncertain cross-link refusal")
+    finally:
+        with closing(sqlite3.connect(sidecar)) as db, db:
+            db.execute("DELETE FROM erolate_ad_log WHERE project_id=? AND rulate_chapter_id IN (?,?,?)",
+                       (project,*ids))
+        with closing(sqlite3.connect(main)) as db, db:
+            db.execute("DELETE FROM rulate_chapters WHERE project_id=? AND rulate_chapter_id IN (?,?,?)",
+                       (project,*ids))
+            db.execute("UPDATE projects SET cover_url=? WHERE id=?", (original_cover,project))

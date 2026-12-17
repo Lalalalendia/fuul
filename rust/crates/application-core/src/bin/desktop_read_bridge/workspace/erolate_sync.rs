@@ -1,13 +1,14 @@
 //! Review an observed catalog, close the browser, then acquire the local writer.
+#[path = "erolate_sync/observe.rs"]
+mod observe;
+
 use super::{
     paths::check,
-    rulate_auth::{account_identity, config},
     rulate_job::{identity, request},
 };
 use fuul_application_core::{
-    browser_runtime::BrowserSession,
     desktop_job_wire::{acknowledge, emit},
-    erolate_catalog::{self, Observation},
+    erolate_catalog::Observation,
 };
 use fuul_storage_core::{
     project_store::{erolate, fixture_write::FixtureWriteSession},
@@ -30,15 +31,6 @@ struct Request {
     link: i64,
     user: i64,
     expected: String,
-}
-
-fn observed(root: &Path, owner: i64, user: i64, driver: &Path) -> Result<Observation> {
-    let (login, _) = account_identity(root, owner)?;
-    let config = config(root, owner, &login, driver, false)?;
-    let mut browser = BrowserSession::launch(config)?;
-    let read = erolate_catalog::read(browser.page()?, user);
-    browser.close()?;
-    Ok(read?)
 }
 
 fn mode() -> Result<Option<bool>> {
@@ -122,6 +114,6 @@ pub(super) fn run(root: &Path, account: &OsStr, driver: &Path) -> Result<()> {
     if !acknowledge("erolate_catalog_admit", 0, 1)? {
         return cancelled(owner, req.link, false);
     }
-    let observation = observed(&root, owner, req.user, driver)?;
+    let observation = observe::read(&root, owner, req.user, driver)?;
     settle(&root, owner, &req, &before, observation)
 }
