@@ -256,3 +256,7 @@ pin or published release: the independent channel flag remains closed
 until the owner key and installed-path acceptance are available. Fixture
 keys cannot enable production. Existing transaction/rollback laboratory
 is retained, and new signed version-store tampering/floor tests added.
+
+## P09-C9 — live Rulate account admission
+
+Ordinary account-bound Rulate jobs open only an existing marked profile; they no longer create an empty profile during an operation. The common Session checks the authenticated account on the Rulate home page before opening any selected book or invoking a sync, publication, recovery or advertising operation. A missing, different, or unconfirmed account is not an admission. Unknown site markup or challenge pages fail closed rather than treating a public author link as proof. Existing per-page account checks remain in force. The TOC/text/recovery dialog distinguishes blocked authentication from generic synchronization failure and has a readable minimum width. No account is reassigned, no cookie data is copied, no automatic logout or password submission occurs. Added unit tests for exact identity admission and rejection of guest, other account, unavailable and cancelled checks. Actual site DOM and saved session compatibility on the owner's machine are not established by these offline tests.

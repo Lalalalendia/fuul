@@ -18,7 +18,7 @@ QStandardItem *item(const QJsonValue &value, qint64 id, bool centered) {
 QString auth(const QJsonObject &account) {
     const auto state = account["auth_status"].toString();
     if (state.isEmpty() || state == "new") return "Не входили";
-    if (state == "authorized") return "OK";
+    if (state == "authorized") return "Вход был";
     if (state == "failed") return "Ошибка";
     return state;
 }
@@ -28,10 +28,11 @@ QList<QStandardItem*> ownerRow(const QJsonObject &account) {
     auto *login = item(account["login"], id, false);
     auto last = account["last_auth"].toString();
     if (last.isEmpty()) last = "—";
-    login->setToolTip(QString("Rulate user ID: %1\nПоследний вход: %2\nДвойной щелчок по логину открывает профиль Rulate.")
+    login->setToolTip(QString("Rulate user ID: %1\nПоследний вход: %2\nСостояние сессии проверяется на сайте перед операцией.\nДвойной щелчок по логину открывает профиль Rulate.")
         .arg(account["site_user_id"].toInteger()).arg(last));
-    return {item(account["id"], id, true), login, item(account["project_count"], id, true),
-            item(QJsonValue(auth(account)), id, true)};
+    auto *status = item(QJsonValue(auth(account)), id, true);
+    status->setToolTip("Сохранённый результат предыдущего входа, а не проверка действующей сессии.");
+    return {item(account["id"], id, true), login, item(account["project_count"], id, true), status};
 }
 }
 

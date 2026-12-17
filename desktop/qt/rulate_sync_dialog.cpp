@@ -26,6 +26,8 @@ public:
                const QJsonObject &recovery={},bool texts=false)
         : QDialog(parent),project_(project),recovery_(recovery),texts_(texts) {
         setObjectName("rulate_toc_sync_dialog");
+        resize(480,180);
+        setMinimumWidth(380);
         setWindowTitle(texts_?"Сбор текстов Rulate":recovery_.isEmpty()?"Оглавление Rulate":"Восстановление ID главы Rulate");
         auto *layout=new QVBoxLayout(this);
         status_=new QLabel("Проверка аккаунта и полного оглавления…");
@@ -89,6 +91,22 @@ private:
             else fault();
         }
     }
+    QString authError() const {
+        if (terminal_["status"]!="AUTH_BLOCKED") return {};
+        const auto reason=terminal_["reason"].toString();
+        if (reason=="PROFILE_UNAVAILABLE")
+            return "Не удалось открыть сохранённый профиль владельца книги. Проверьте путь к профилю и ChromeDriver. Ничего не изменено.";
+        if (reason=="BROWSER_UNAVAILABLE")
+            return "Chrome не смог открыть сохранённый профиль. Проверьте, не занят ли он другой программой, и совместимость драйвера.";
+        if (reason=="WRONG_ACCOUNT")
+            return "В сохранённом профиле открыт другой аккаунт Rulate. Войдите в аккаунт владельца книги через кнопку авторизации. Сбор не начинался.";
+        if (reason=="AUTH_REQUIRED")
+            return "Авторизация владельца книги не подтверждена. Откройте его профиль через кнопку авторизации и проверьте вход на Rulate. Сбор не начинался.";
+        if (reason=="AUTH_CHECK_UNAVAILABLE")
+            return "Не удалось проверить авторизацию на Rulate. Проверьте доступность сайта и повторите. Сбор не начинался.";
+        if (reason=="CANCELLED") return "Операция остановлена до сбора данных.";
+        return "Проверка авторизации не пройдена. Сбор не начинался.";
+    }
     void finished(int code,QProcess::ExitStatus exit) {
         consume();
         closed_=true;
@@ -96,7 +114,11 @@ private:
         const auto count=result["chapters"].toInteger(-1);
         const bool ok=!failed_ && buffer_.isEmpty() && code==0
             && exit==QProcess::NormalExit && admitted_ && terminal_["status"]=="SETTLED";
-        if (!recovery_.isEmpty()) {
+        const auto auth=authError();
+        if (!failed_ && buffer_.isEmpty() && code==0 && exit==QProcess::NormalExit
+            && admitted_ && !auth.isEmpty()) {
+            status_->setText(auth);
+        } else if (!recovery_.isEmpty()) {
             const bool recovered=ok && result["recovered"]==recovery_["remote"]
                 && result["chapter_index"]==recovery_["index"]
                 && result["published"]==QJsonValue(false) && result["remote_writes"].toInteger(-1)==0;

@@ -46,6 +46,7 @@ bool accountStatusFits(QTableView *accounts) {
     const int margin = accounts->style()->pixelMetric(QStyle::PM_FocusFrameHMargin, nullptr, accounts) + 1;
     for (int row = 0; row < accounts->model()->rowCount(); ++row) {
         const auto label = accounts->model()->index(row, 3).data().toString();
+        if (label == "OK") return false; // Historical login is not live proof.
         if (accounts->columnWidth(3) < accounts->fontMetrics().horizontalAdvance(label) + 2 * margin)
             return false;
     }
