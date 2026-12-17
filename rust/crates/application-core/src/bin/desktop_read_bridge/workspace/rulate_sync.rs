@@ -6,7 +6,7 @@ mod selection;
 
 use super::super::{
     rulate_job::{local_time, request},
-    rulate_session::Session,
+    rulate_session::{AuthFailure, Session},
 };
 use fuul_application_core::{
     desktop_job_wire::{acknowledge, emit},
@@ -31,6 +31,15 @@ pub(super) fn run(root: &Path, owner: &OsStr, project: &OsStr, driver: &Path) ->
         let mut page =
             RulateBrowser::new(browser.page()?, operation.scope.book, session.site_id, stop)?;
         operation.execute(store, &mut page, clock, now)
-    })?;
-    emit(&json!({"event":"sync_finished","status":"SETTLED","project":project,"result":result}))
+    });
+    match result {
+        Ok(result) => emit(&json!({"event":"sync_finished","status":"SETTLED","project":project,"result":result})),
+        Err(error) => {
+            if let Some(reason) = error.downcast_ref::<AuthFailure>() {
+                return emit(&json!({"event":"sync_finished","status":"AUTH_BLOCKED",
+                    "project":project,"reason":reason.code(),"account":session.owner}));
+            }
+            Err(error)
+        }
+    }
 }

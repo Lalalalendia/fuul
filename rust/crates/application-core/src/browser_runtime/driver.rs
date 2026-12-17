@@ -30,6 +30,20 @@ impl BrowserSession {
         Self::launch_inner(config, None)
     }
 
+    /// A routine account-scoped job must never create a new browser profile.
+    /// Its selected, existing account directory must already be marked.
+    pub fn launch_saved(config: BrowserConfig) -> Result<Self> {
+        let path = super::profile::shared_profile(
+            &config.profiles_root,
+            config.account,
+            &config.login,
+        )?;
+        if !path.join(".my_project_profile.json").is_file() {
+            return Err("saved browser profile is not initialized".into());
+        }
+        Self::launch_existing(config, &path)
+    }
+
     pub(crate) fn launch_existing(config: BrowserConfig, path: &Path) -> Result<Self> {
         Self::launch_inner(config, Some(path))
     }
