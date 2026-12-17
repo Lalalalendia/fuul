@@ -158,6 +158,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         option @ ("--import-workspace"
         | "--attach-live-workspace"
         | "--check-workspace"
+        | "--prepare-rulate-driver"
         | "--rulate-auth"
         | "--rulate-publish"
         | "--rulate-sync-toc"

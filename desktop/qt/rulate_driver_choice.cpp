@@ -11,6 +11,12 @@
 #include <QMessageBox>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QApplication>
+#include <QElapsedTimer>
+#include <QProcess>
+#include <QProgressDialog>
+#include <QRegularExpression>
+#include <QSettings>
 
 namespace {
 QString settingsPath(const QString &workspace) {
@@ -82,9 +88,92 @@ QString suggestedRulateDriver() {
 #endif
 }
 
+namespace {
+QString installedChromeVersion() {
+    const QRegularExpression version(R"(\b(\d{1,9}\.\d{1,9}\.\d{1,9}\.\d{1,9})\b)");
+#ifdef Q_OS_WIN
+    for (const auto &key : {
+        "HKEY_CURRENT_USER\\Software\\Google\\Chrome\\BLBeacon",
+        "HKEY_LOCAL_MACHINE\\Software\\Google\\Chrome\\BLBeacon",
+        "HKEY_LOCAL_MACHINE\\Software\\WOW6432Node\\Google\\Chrome\\BLBeacon"}) {
+        const auto value=QSettings(key,QSettings::NativeFormat).value("version").toString();
+        const auto match=version.match(value);
+        if (match.hasMatch()) return match.captured(1);
+    }
+#else
+    for (const auto &path : {"/usr/bin/google-chrome", "/opt/google/chrome/google-chrome"}) {
+        if (!QFileInfo(path).isExecutable()) continue;
+        QProcess chrome;
+        chrome.start(path,{"--version"});
+        if (chrome.waitForFinished(5000) && chrome.exitCode()==0) {
+            const auto match=version.match(QString::fromUtf8(chrome.readAllStandardOutput()));
+            if (match.hasMatch()) return match.captured(1);
+        }
+    }
+#endif
+    return {};
+}
+
+QString automaticDriver(const QString &workspace,QWidget *parent,QString &error) {
+    if (!isLiveWorkspace(workspace)) return {};
+    const auto version=installedChromeVersion();
+    if (version.isEmpty()) {
+        error="Не удалось определить версию установленного Google Chrome.";
+        return {};
+    }
+#ifdef Q_OS_WIN
+    const auto name=QStringLiteral("desktop_read_bridge.exe");
+#else
+    const auto name=QStringLiteral("desktop_read_bridge");
+#endif
+    QProcess process;
+    QProgressDialog progress("Подбор совместимого ChromeDriver…",QString(),0,0,parent);
+    progress.setCancelButton(nullptr);
+    progress.setWindowModality(Qt::ApplicationModal);
+    progress.setMinimumDuration(350);
+    process.start(QDir(QCoreApplication::applicationDirPath()).filePath(name),
+                  {"--prepare-rulate-driver",workspace,version});
+    if (!process.waitForStarted(5000)) {
+        error="Не удалось запустить модуль настройки ChromeDriver.";
+        return {};
+    }
+    QElapsedTimer clock;
+    clock.start();
+    while (process.state()!=QProcess::NotRunning && clock.elapsed()<155000) {
+        process.waitForFinished(100);
+        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+    }
+    if (process.state()!=QProcess::NotRunning) {
+        process.kill();
+        process.waitForFinished(3000);
+        error="Превышено время загрузки ChromeDriver.";
+        return {};
+    }
+    if (process.exitStatus()!=QProcess::NormalExit || process.exitCode()!=0) {
+        error=QString::fromUtf8(process.readAllStandardError()).trimmed().left(500);
+        return {};
+    }
+    const auto json=QJsonDocument::fromJson(process.readAllStandardOutput()).object();
+    const auto candidate=canonicalExecutable(json["driver"].toString());
+    const auto cache=QFileInfo(QDir(workspace).filePath(".fuul-browser-tools")).canonicalFilePath();
+    if (candidate.isEmpty() || cache.isEmpty()
+        || !candidate.startsWith(cache+"/",Qt::CaseInsensitive)) {
+        error="Получен неподтверждённый путь ChromeDriver.";
+        return {};
+    }
+    return candidate;
+}
+}
+
 QString chooseRulateDriver(const QString &workspace,QWidget *parent) {
+    QString error;
+    const auto automatic=automaticDriver(workspace,parent,error);
+    if (!automatic.isEmpty()) return automatic;
     const auto approved=approvedRulateDriver(workspace);
     if (!approved.isEmpty()) return approved;
+    if (!error.isEmpty())
+        QMessageBox::information(parent,"ChromeDriver","Автоматическая настройка не завершена.\n"+error+
+            "\nМожно указать совместимый ChromeDriver вручную.");
     const auto selected=QFileDialog::getOpenFileName(parent,
         "Выберите доверенный ChromeDriver (однократная настройка)", suggestedRulateDriver());
     if (selected.isEmpty()) return {};

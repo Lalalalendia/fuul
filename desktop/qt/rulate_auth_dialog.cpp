@@ -22,7 +22,7 @@ public:
         resize(620,260);
         auto *layout=new QVBoxLayout(this);
         auto *hint=new QLabel("Аккаунт: "+login+
-             "\nПри первом входе выберите доверенный ChromeDriver, совместимый с установленным Chrome. "
+             "\nFUUL автоматически подберёт ChromeDriver для установленного Chrome. "
             "Если сохранённый профиль Python найден, откроется он без копирования. "
             "Повторный вход нужен только при истёкшей сессии. Введите пароль только на сайте Rulate. "
             "FUUL проверит ID вошедшего пользователя и закроет Chrome после входа. "
@@ -33,9 +33,7 @@ public:
         auto *row=new QHBoxLayout;
         driver_=new QLineEdit;
         driver_->setObjectName("rulate_auth_driver");
-        driver_->setPlaceholderText("Абсолютный путь к ChromeDriver");
-        const auto approved=approvedRulateDriver(root_);
-        driver_->setText(approved.isEmpty() ? suggestedRulateDriver() : approved);
+        driver_->setPlaceholderText("Автоматически (или укажите свой ChromeDriver)");
         auto *browse=new QPushButton("Обзор…");
         row->addWidget(driver_,1);
         row->addWidget(browse);
@@ -55,11 +53,12 @@ public:
         });
         connect(begin_,&QPushButton::clicked,this,[this,browse]{
             const auto selected=driver_->text().trimmed();
-            if (!rememberRulateDriver(root_,selected)) {
-                status_->setText("Укажите доверенный исполняемый ChromeDriver.");
-                return;
+            QString approved;
+            if (selected.isEmpty()) {
+                approved=chooseRulateDriver(root_,this);
+            } else if (rememberRulateDriver(root_,selected)) {
+                approved=approvedRulateDriver(root_);
             }
-            const auto approved=approvedRulateDriver(root_);
             if (approved.isEmpty()) {
                 status_->setText("Файл драйвера изменился или недоступен.");
                 return;

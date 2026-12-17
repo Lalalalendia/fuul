@@ -98,7 +98,10 @@ fn choose(
     if !create {
         return Err("No saved Rulate browser profile for this account; open login once".into());
     }
-    Ok((legacy.unwrap_or_else(|| native.to_owned()), login.to_owned()))
+    Ok((
+        legacy.unwrap_or_else(|| native.to_owned()),
+        login.to_owned(),
+    ))
 }
 
 pub(super) fn select(
@@ -162,7 +165,10 @@ mod tests {
         let before = fs::read(original.join(".my_project_profile.json")).unwrap();
         let chosen = choose(Some(legacy.clone()), &native, 42, "owner", false).unwrap();
         assert_eq!(chosen, (legacy, "owner".into()));
-        assert_eq!(fs::read(original.join("existing-session")).unwrap(), b"keep");
+        assert_eq!(
+            fs::read(original.join("existing-session")).unwrap(),
+            b"keep"
+        );
         assert_eq!(
             fs::read(original.join(".my_project_profile.json")).unwrap(),
             before

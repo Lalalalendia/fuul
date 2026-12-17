@@ -228,3 +228,7 @@ installer/channel remained HOLD. Do not use CI fixture signatures or simply
 flip the channel flag. Owner key provisioning and writable installed
 two-generation acceptance remain required before activation. The user
 authorizes completing that work; no private key is requested in chat.
+
+## P09-C7 — automatic ChromeDriver provisioning
+
+For an admitted live profile, the Qt caller determines the installed Google Chrome version and requests a matching MAJOR.MINOR.BUILD from Google's official Chrome for Testing endpoint. The Rust helper downloads the fixed HTTPS archive without redirects, bounds response/expanded sizes, extracts only the exact executable, and installs it into a new versioned directory beside the data. A local SHA-256 receipt detects cache modifications; authenticity of the original download relies on the fixed HTTPS origins, not a Google-provided signature. A matching cached driver requires no download. After Chrome build changes, a new cache is selected. Manual approval is a fallback, not the normal flow. Disposable tests cannot access the live cache or network. Added offline tests for URL/version constraints, bounded extraction, cache reuse and modified binary refusal. Actual network compatibility on the user's machine remains to be verified.
