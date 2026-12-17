@@ -20,8 +20,8 @@ def exercise_automation(bridge, root, env, target, owner, project, source):
             assert not result.stdout, result.stdout
         return json.loads(result.stdout) if ok else None
 
-    def execute(run, fingerprint, acknowledgment, ok=True, error=None):
-        payload = {"run":run,"first_project":project,"expected":fingerprint,
+    def execute(run, fingerprint, acknowledgment, ok=True, error=None, first_project=project):
+        payload = {"run":run,"first_project":first_project,"expected":fingerprint,
             "consent":"RUN_REVIEWED_NATIVE_AUTO_QUEUE","now":"2027-01-01T00:00:00"}
         result = subprocess.run(
             [str(bridge),"--workspace-auto-run",str(target),str(owner),str(root/"no-driver")],
@@ -208,3 +208,65 @@ def exercise_automation(bridge, root, env, target, owner, project, source):
     assert local({"action":"status"})["active"] is None
     assert not (root/"fuul-native-rulate-profiles").exists()
     print("PASS native automation queue: exact selection, stale refusal, durable translation pause, cancellation and scoped history")
+    exercise_multi_book(db, local, execute, owner, project, source, selection)
+    assert not (root/"fuul-native-rulate-profiles").exists()
+
+
+def exercise_multi_book(db, local, execute, owner, project, source, selection):
+    # A disposable second book has a known TOC but no original chapter rows.
+    # An actionable later book must never bypass this first unmet prerequisite.
+    remote = 8799900001
+    with closing(sqlite3.connect(db)) as conn, conn:
+        second = conn.execute(
+            "INSERT INTO projects(account_id,rulate_book_id,rulate_url,title_ru) VALUES(?,?,?,?)",
+            (owner,remote,f"https://tl.rulate.ru/book/{remote}","Auto queue fixture two")).lastrowid
+        second_source = conn.execute(
+            "INSERT INTO project_sources(project_id,source_book_id,source_url,domain,external_book_id,toc_count,auto_check) "
+            "SELECT ?,source_book_id,source_url,domain,external_book_id,2,0 FROM project_sources WHERE id=?",
+            (second,source)).lastrowid
+    ready = selection["books"][0]
+    blocked = {**ready,"project":second,"source":second_source,"last":1}
+    request = {"account":owner,"books":[blocked,ready]}
+    run = None
+    try:
+        preview = local({"action":"preview","selection":request})
+        assert [(row["project"],row["phase"]) for row in preview["books"]]==[
+            (second,"source_parse"),(project,"publish")]
+        assert preview["books"][0]["missing_source"]==[1]
+        assert preview["books"][1]["pending"]==[1,2]
+        reverse = local({"action":"preview","selection":{**request,"books":[ready,blocked]}})
+        assert preview["fingerprint"]!=reverse["fingerprint"]
+        local({"action":"preview","selection":{**request,"books":[blocked,blocked]}},False)
+        approval = {"action":"save","selection":request,"expected":preview["fingerprint"],
+                    "consent":"SAVE_NATIVE_AUTO_QUEUE_ONLY"}
+        local({**approval,"expected":reverse["fingerprint"]},False)
+        run = local(approval)["run"]
+        assert local({"action":"status"})["active"]["review"]==preview
+        execute(run,preview["fingerprint"],"continue",False,first_project=project)
+        execute(run,reverse["fingerprint"],"continue",False,first_project=second)
+        cancelled = execute(run,preview["fingerprint"],"cancel",first_project=second)
+        assert cancelled[0]=={"event":"auto_admit","done":0,"total":2}
+        assert cancelled[-1]["status"]=="CANCELLED" and cancelled[-1]["published"]==0
+        events = execute(run,preview["fingerprint"],"continue",first_project=second)
+        assert events==[
+            {"event":"auto_admit","done":0,"total":2},
+            {"event":"auto_finished","run":run,"fingerprint":preview["fingerprint"],
+             "status":"PAUSED","stage":"source_parse","completed":0,"published":0,"worker_closed":True}]
+        # A fresh process sees exactly the same order and the blocked checkpoint.
+        active = local({"action":"status"})["active"]
+        assert active["id"]==run and active["review"]==preview
+        assert active["status"]["current_project_id"]==second
+        assert active["status"]["current_stage"]=="source_parse"
+        history = local({"action":"history","run":run})
+        assert any(row["stage"]=="source_parse" and row["project_id"]==second for row in history["events"])
+        assert not any(row["project_id"]==project for row in history["events"])
+        assert local({"action":"cancel","run":run,"consent":"CANCEL_NATIVE_AUTO_QUEUE_ONLY"})["status"]=="CANCELLED"
+        run = None
+        assert local({"action":"status"})["active"] is None
+        print("PASS native multi-book queue: stable order, stale/reordered scope refusal, first blocked book pauses across restart")
+    finally:
+        if run is not None:
+            local({"action":"cancel","run":run,"consent":"CANCEL_NATIVE_AUTO_QUEUE_ONLY"})
+        with closing(sqlite3.connect(db)) as conn, conn:
+            conn.execute("DELETE FROM project_sources WHERE id=?",(second_source,))
+            conn.execute("DELETE FROM projects WHERE id=?",(second,))

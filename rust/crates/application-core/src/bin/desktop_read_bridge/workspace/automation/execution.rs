@@ -27,6 +27,32 @@ impl Report {
             stage: stage.into(),
         }
     }
+
+    fn progress(
+        &mut self,
+        saved: &mut usize,
+        done: usize,
+        total: usize,
+        pending: usize,
+    ) -> Result<()> {
+        if done != *saved + 1 || total != pending || done > total {
+            return Err("invalid confirmed auto-mode progress".into());
+        }
+        *saved = done;
+        self.published += 1;
+        Ok(())
+    }
+
+    /// Retain the already observed durable receipts even when the operation
+    /// or browser shutdown fails. Failure never authorizes another send.
+    pub(super) fn confirmed_close(&mut self, result: Result<()>) -> bool {
+        if result.is_err() {
+            self.stage = "review_required".into();
+            false
+        } else {
+            true
+        }
+    }
 }
 
 pub(super) fn run(
@@ -37,9 +63,9 @@ pub(super) fn run(
     clock: &mut impl PublishClock,
     stop: &dyn Fn() -> bool,
     now: chrono::NaiveDateTime,
-) -> Result<Report> {
+    report: &mut Report,
+) -> Result<()> {
     let rows = review["books"].as_array().ok_or("missing approved books")?;
-    let mut report = Report::new("completed");
     for (offset, book) in state.request.books.iter().enumerate() {
         let row = &rows[offset];
         if clock.stopped() {
@@ -63,6 +89,11 @@ pub(super) fn run(
             &json!({"event":"auto_book","run":state.id,"project":book.project,
             "position":offset+1,"total":rows.len()}),
         )?;
+        let pending = row["pending"]
+            .as_array()
+            .ok_or("missing approved pending chapters")?
+            .len();
+        let mut saved = 0;
         let outcome = book::run(
             store,
             state.request.account,
@@ -73,11 +104,14 @@ pub(super) fn run(
             stop,
             now,
             |done, total| {
+                report.progress(&mut saved, done, total, pending)?;
                 emit(&json!({"event":"auto_progress","run":state.id,
                 "project":book.project,"done":done,"total":total}))
             },
         )?;
-        report.published += outcome.published;
+        if outcome.published != saved as u64 {
+            return Err("auto-mode publication receipt count changed".into());
+        }
         let cursor = journal::advance(store, book, &outcome.summary)?;
         if !outcome.complete {
             report.stage = if clock.stopped() {
@@ -96,7 +130,6 @@ pub(super) fn run(
             )?;
             break;
         }
-        report.completed += 1;
         journal::checkpoint(
             store,
             state.id,
@@ -105,10 +138,43 @@ pub(super) fn run(
             "running",
             cursor,
         )?;
+        report.completed += 1;
         emit(
             &json!({"event":"auto_book_done","run":state.id,"project":book.project,
             "position":offset+1,"total":rows.len()}),
         )?;
     }
-    Ok(report)
+    Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn failure_in_later_book_preserves_observed_publication_receipts() {
+        let mut report = Report::new("completed");
+        let mut first = 0;
+        report.progress(&mut first, 1, 2, 2).unwrap();
+        report.progress(&mut first, 2, 2, 2).unwrap();
+        report.completed += 1;
+        let mut second = 0;
+        report.progress(&mut second, 1, 3, 3).unwrap();
+        assert!(report.progress(&mut second, 1, 3, 3).is_err());
+        assert!(report.progress(&mut second, 2, 4, 3).is_err());
+        report.progress(&mut second, 2, 3, 3).unwrap();
+        assert!(!report.confirmed_close(Err("worker or browser failed".into())));
+        assert_eq!(report.completed, 1);
+        assert_eq!(report.published, 4);
+        assert_eq!(report.stage, "review_required");
+    }
+
+    #[test]
+    fn verified_close_preserves_completed_report() {
+        let mut report = Report::new("completed");
+        assert!(report.confirmed_close(Ok(())));
+        assert_eq!(report.published, 0);
+        assert_eq!(report.stage, "completed");
+    }
+}
+

@@ -103,13 +103,20 @@ pub(super) fn run(root: &Path, owner: &OsStr, driver: &Path) -> Result<()> {
         drop(writer);
         return terminal(&req, "PAUSED", &execution::Report::new(stage), true);
     }
+    let mut report = execution::Report::new("completed");
     let result = session.with_browser(driver, |browser, clock, stop| {
-        execution::run(store, &state, &review, browser, clock, stop, now)
+        execution::run(
+            store,
+            &state,
+            &review,
+            browser,
+            clock,
+            stop,
+            now,
+            &mut report,
+        )
     });
-    let (report, closed) = match result {
-        Ok(report) => (report, true),
-        Err(_) => (execution::Report::new("review_required"), false),
-    };
+    let closed = report.confirmed_close(result);
     let complete = record_result(store, state.id, &report, closed, rows.len())?;
     drop(writer);
     terminal(
