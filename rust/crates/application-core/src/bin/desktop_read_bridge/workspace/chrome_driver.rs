@@ -4,50 +4,12 @@
 mod cache;
 
 use super::paths::directory;
+use cache::{binary_name, Version, MAX_BINARY};
 use fuul_storage_core::{workspace_profile, Result};
 use reqwest::{redirect::Policy, Client};
 use std::{ffi::OsStr, io::Read, path::Path, time::Duration};
 
 const MAX_ZIP: usize = 32 * 1024 * 1024;
-const MAX_BINARY: u64 = 128 * 1024 * 1024;
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-struct Version([u32; 4]);
-
-impl Version {
-    fn parse(raw: &str) -> Result<Self> {
-        let mut fields = raw.trim().split('.');
-        let mut values = [0; 4];
-        for value in &mut values {
-            let field = fields.next().ok_or("missing Chrome version field")?;
-            if field.is_empty()
-                || field.len() > 9
-                || (field.len() > 1 && field.starts_with('0'))
-                || !field.bytes().all(|b| b.is_ascii_digit())
-            {
-                return Err("invalid Chrome version".into());
-            }
-            *value = field.parse()?;
-        }
-        if fields.next().is_some() || values[0] < 115 {
-            return Err("Chrome 115 or newer required for automatic driver setup".into());
-        }
-        Ok(Self(values))
-    }
-
-    fn build(self) -> String {
-        let [major, minor, build, _] = self.0;
-        format!("{major}.{minor}.{build}")
-    }
-}
-
-impl std::fmt::Display for Version {
-    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let [major, minor, build, patch] = self.0;
-        write!(out, "{major}.{minor}.{build}.{patch}")
-    }
-}
-
 fn platform() -> Result<&'static str> {
     if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
         Ok("win64")
@@ -55,14 +17,6 @@ fn platform() -> Result<&'static str> {
         Ok("linux64")
     } else {
         Err("automatic ChromeDriver not supported on this platform".into())
-    }
-}
-
-fn binary_name(platform: &str) -> &'static str {
-    if platform == "win64" {
-        "chromedriver.exe"
-    } else {
-        "chromedriver"
     }
 }
 

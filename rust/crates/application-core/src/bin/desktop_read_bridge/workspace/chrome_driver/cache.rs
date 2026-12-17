@@ -1,6 +1,5 @@
 //! Versioned, digest-checked local driver cache. Never overwrite an existing
 //! executable or trust a path supplied by downloaded metadata.
-use super::{binary_name, Version, MAX_BINARY};
 use crate::workspace::paths::{directory, ordinary, private_directory};
 use fuul_storage_core::Result;
 use serde_json::{json, Value};
@@ -10,6 +9,53 @@ use std::{
     io::{ErrorKind, Read, Write},
     path::{Path, PathBuf},
 };
+
+pub(super) const MAX_BINARY: u64 = 128 * 1024 * 1024;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) struct Version(pub(super) [u32; 4]);
+
+impl Version {
+    pub(super) fn parse(raw: &str) -> Result<Self> {
+        let mut fields = raw.trim().split('.');
+        let mut values = [0; 4];
+        for value in &mut values {
+            let field = fields.next().ok_or("missing Chrome version field")?;
+            if field.is_empty()
+                || field.len() > 9
+                || (field.len() > 1 && field.starts_with('0'))
+                || !field.bytes().all(|b| b.is_ascii_digit())
+            {
+                return Err("invalid Chrome version".into());
+            }
+            *value = field.parse()?;
+        }
+        if fields.next().is_some() || values[0] < 115 {
+            return Err("Chrome 115 or newer required for automatic driver setup".into());
+        }
+        Ok(Self(values))
+    }
+
+    pub(super) fn build(self) -> String {
+        let [major, minor, build, _] = self.0;
+        format!("{major}.{minor}.{build}")
+    }
+}
+
+impl std::fmt::Display for Version {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let [major, minor, build, patch] = self.0;
+        write!(out, "{major}.{minor}.{build}.{patch}")
+    }
+}
+
+pub(super) fn binary_name(platform: &str) -> &'static str {
+    if platform == "win64" {
+        "chromedriver.exe"
+    } else {
+        "chromedriver"
+    }
+}
 
 pub(super) struct Cache {
     parent: PathBuf,

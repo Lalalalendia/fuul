@@ -154,7 +154,12 @@ QString automaticDriver(const QString &workspace,QWidget *parent,QString &error)
         return {};
     }
     const auto json=QJsonDocument::fromJson(process.readAllStandardOutput()).object();
-    const auto candidate=canonicalExecutable(json["driver"].toString());
+    auto driver=QDir::fromNativeSeparators(json["driver"].toString());
+#ifdef Q_OS_WIN
+    if (driver.startsWith("//?/UNC/")) driver="//"+driver.mid(8);
+    else if (driver.startsWith("//?/")) driver=driver.mid(4);
+#endif
+    const auto candidate=canonicalExecutable(driver);
     const auto cache=QFileInfo(QDir(workspace).filePath(".fuul-browser-tools")).canonicalFilePath();
     if (candidate.isEmpty() || cache.isEmpty()
         || !candidate.startsWith(cache+"/",Qt::CaseInsensitive)) {
