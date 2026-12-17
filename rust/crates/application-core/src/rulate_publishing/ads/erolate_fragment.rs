@@ -40,8 +40,7 @@ fn candidate(html: &str) -> bool {
     let lower = html.to_lowercase();
     lower.contains(&EROLATE_MARKER.to_lowercase())
         || lower.contains("data-fca-erolate-migration")
-        || (lower.contains("переводы переехали на erolate")
-            && lower.contains("erolate.org/book/"))
+        || (lower.contains("переводы переехали на erolate") && lower.contains("erolate.org/book/"))
 }
 
 fn position(rows: &[&str]) -> Result<Option<usize>> {

@@ -170,6 +170,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         | "--workspace-erolate"
         | "--workspace-erolate-sync"
         | "--workspace-erolate-ad-apply"
+        | "--workspace-erolate-ad-batch"
         | "--workspace-erolate-ad-reconcile"
         | "--workspace-boosty-profile"
         | "--workspace-boosty-check"

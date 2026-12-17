@@ -123,7 +123,13 @@ pub(super) fn click_row(
 }
 
 pub(super) fn open(page: &mut impl RulatePage, task: &AdTask) -> Result<()> {
-    open_scoped(page, task.url(), task.book(), task.chapter(), task.site_user())
+    open_scoped(
+        page,
+        task.url(),
+        task.book(),
+        task.chapter(),
+        task.site_user(),
+    )
 }
 
 pub(super) fn open_scoped(
@@ -135,8 +141,7 @@ pub(super) fn open_scoped(
 ) -> Result<()> {
     b::navigate(page, url, "domcontentloaded")?;
     if b::chapter_id(&b::current_url(page)?, book) != Some(chapter)
-        || b::call(page, Command::AccountId, "ad account unavailable")?.as_i64()
-            != Some(site_user)
+        || b::call(page, Command::AccountId, "ad account unavailable")?.as_i64() != Some(site_user)
     {
         return Err("advertisement chapter/account mismatch");
     }

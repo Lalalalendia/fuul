@@ -2,6 +2,8 @@
 //! local preview workspace. Never open the source database through SQLite.
 #[path = "workspace/copy_workspace.rs"]
 mod copy_workspace;
+#[path = "workspace/erolate_ad_batch.rs"]
+mod erolate_ad_batch;
 #[path = "workspace/erolate_ad_job.rs"]
 mod erolate_ad_job;
 #[path = "workspace/erolate_sync.rs"]
@@ -60,6 +62,9 @@ pub(super) fn run(mode: &str) -> Result<()> {
                 Path::new(driver),
                 mode == "--workspace-erolate-ad-reconcile",
             );
+        }
+        ("--workspace-erolate-ad-batch", [root, account, driver]) => {
+            return erolate_ad_batch::run(Path::new(root), account, Path::new(driver));
         }
         ("--workspace-erolate-sync", [root, account, driver]) => {
             return erolate_sync::run(Path::new(root), account, Path::new(driver));

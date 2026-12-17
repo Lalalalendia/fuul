@@ -13,6 +13,7 @@ mod erolate_view;
 
 pub(super) use erolate_actions::apply;
 pub use erolate_ad_plan::ad_preview;
+pub(super) use erolate_ad_plan::review_scoped;
 pub use erolate_ad_write::AdWrite;
 pub use erolate_auto::preview;
 pub use erolate_request::{CatalogBook, Request};

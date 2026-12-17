@@ -27,11 +27,15 @@ const DDL: &str = "
     );";
 
 fn hash(s: &str) -> bool {
-    s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    s.len() == 64
+        && s.bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
 }
 
 pub(super) fn validate(proof: &Proof) -> Result<()> {
-    let digest = proof.task["html_hash"].as_str().ok_or("missing notice digest")?;
+    let digest = proof.task["html_hash"]
+        .as_str()
+        .ok_or("missing notice digest")?;
     if proof.after.is_empty()
         || proof.after.len() > 512
         || !proof.after.iter().all(|s| hash(s))
@@ -52,8 +56,12 @@ pub(super) fn begin(conn: &Connection, proof: &Proof) -> Result<()> {
         "INSERT INTO erolate_native_ad_intents(project_id,chapter_id,payload) VALUES(?,?,?)",
         params![proof.project, proof.chapter, raw],
     )?;
-    let book = proof.task["erolate_book_id"].as_i64().ok_or("missing Erolate book")?;
-    let digest = proof.task["html_hash"].as_str().ok_or("missing notice digest")?;
+    let book = proof.task["erolate_book_id"]
+        .as_i64()
+        .ok_or("missing Erolate book")?;
+    let digest = proof.task["html_hash"]
+        .as_str()
+        .ok_or("missing notice digest")?;
     if conn.execute(
         "INSERT INTO erolate_ad_log(link_id,project_id,rulate_chapter_id,erolate_book_id,
              html_hash,status,action,last_error,advertised_book_ids)
@@ -72,7 +80,8 @@ pub(super) fn begin(conn: &Connection, proof: &Proof) -> Result<()> {
             proof.action,
             proof.task["advertised_book_ids"].to_string()
         ],
-    )? != 1 {
+    )? != 1
+    {
         return Err("retained Erolate review receipt blocks another write".into());
     }
     Ok(())
@@ -84,7 +93,9 @@ pub(super) fn load(conn: &Connection, project: i64, chapter: i64) -> Result<Proo
         "SELECT payload FROM erolate_native_ad_intents WHERE project_id=? AND chapter_id=?",
         params![project, chapter],
     )?;
-    let raw = row["payload"].as_str().ok_or("no native Erolate write intent")?;
+    let raw = row["payload"]
+        .as_str()
+        .ok_or("no native Erolate write intent")?;
     if raw.len() > 256 * 1024 {
         return Err("oversized Erolate write intent".into());
     }
@@ -113,13 +124,15 @@ pub(super) fn finish(conn: &Connection, proof: &Proof, after: &[String]) -> Resu
             proof.action,
             proof.task["advertised_book_ids"].to_string()
         ],
-    )? != 1 {
+    )? != 1
+    {
         return Err("retained Erolate receipt changed".into());
     }
     if conn.execute(
         "DELETE FROM erolate_native_ad_intents WHERE project_id=? AND chapter_id=?",
         params![proof.project, proof.chapter],
-    )? != 1 {
+    )? != 1
+    {
         return Err("missing Erolate write intent".into());
     }
     Ok(())

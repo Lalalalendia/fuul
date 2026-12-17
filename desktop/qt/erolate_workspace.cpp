@@ -44,7 +44,7 @@ ErolateWorkspace::ErolateWorkspace(const QString &program,const QString &root,qi
     resize(960,620);
     auto *layout=new QVBoxLayout(this);
     auto *hint=new QLabel("Выбранный аккаунт Rulate. Сохранённые пары и история рекламы сохраняются. "
-        "Каталог можно сверить с сайтом; размещение рекламы пока не подключено.");
+        "Каталог можно сверить с сайтом; размещение рекламы требует отдельного подтверждения плана.");
     hint->setWordWrap(true);
     layout->addWidget(hint);
     auto *top=new QHBoxLayout;

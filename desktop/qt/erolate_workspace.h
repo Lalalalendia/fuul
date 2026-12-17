@@ -36,6 +36,7 @@ private:
     void matchBook(bool remove);
     void autoMatch();
     void previewAds();
+    void runAds(const QJsonObject &plan,const QJsonArray &projects,const QJsonObject &recovery);
 
     QString program_,root_;
     qint64 owner_;

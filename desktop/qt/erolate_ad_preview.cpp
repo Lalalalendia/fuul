@@ -1,4 +1,4 @@
-//! Review only: no browser startup, no chapter mutation, no clickable remote HTML.
+//! Review the exact advertisement plan before admitting any browser worker.
 #include "erolate_workspace.h"
 #include <QDialogButtonBox>
 #include <QHeaderView>
@@ -20,7 +20,13 @@ QString reason(const QString &code) {
     return "Требуется проверка";
 }
 
-void showPlan(const QJsonObject &plan,QWidget *parent) {
+struct Decision {
+    bool batch=false;
+    QJsonObject recovery;
+};
+
+Decision showPlan(const QJsonObject &plan,QWidget *parent) {
+    Decision decision;
     QDialog dialog(parent);
     dialog.setObjectName("erolate_ad_plan_dialog");
     dialog.setWindowTitle("Erolate — предварительный план рекламы");
@@ -28,7 +34,7 @@ void showPlan(const QJsonObject &plan,QWidget *parent) {
     auto *layout=new QVBoxLayout(&dialog);
     const auto tasks=plan["tasks"].toArray(),skipped=plan["skipped"].toArray();
     auto *summary=new QLabel(QString("Готовых глав: %1. Пропущено: %2. Книг в пуле: %3. "
-        "Только локальный просмотр; на сайте ничего не изменено.").arg(tasks.size())
+        "До подтверждения на сайте ничего не меняется.").arg(tasks.size())
         .arg(skipped.size()).arg(plan["pool_size"].toInteger()));
     summary->setWordWrap(true);
     summary->setTextFormat(Qt::PlainText);
@@ -49,7 +55,7 @@ void showPlan(const QJsonObject &plan,QWidget *parent) {
         const auto access=row["is_delayed"]==1?"Отложенная":row["is_paid"]==1?"Платная":"Бесплатная";
         const QStringList values{row["project_title"].toString(),
             QString("%1 — %2").arg(row["chapter_id"].toInteger()).arg(row["chapter_title"].toString()),
-            access,ids.join(", "),"Готово к будущей проверке"};
+            access,ids.join(", "),"Готово к размещению"};
         for (int col=0;col<values.size();++col) table->setItem(index,col,new QTableWidgetItem(values[col]));
         ++index;
     }
@@ -75,9 +81,36 @@ void showPlan(const QJsonObject &plan,QWidget *parent) {
     });
     if (!tasks.isEmpty()) table->selectRow(0);
     auto *buttons=new QDialogButtonBox(QDialogButtonBox::Close);
+    auto *apply=buttons->addButton("Разместить готовые главы",QDialogButtonBox::ActionRole);
+    auto *recover=buttons->addButton("Сверить прошлую отправку",QDialogButtonBox::ActionRole);
+    apply->setObjectName("erolate_ad_apply");
+    recover->setObjectName("erolate_ad_reconcile");
+    apply->setAutoDefault(false);
+    recover->setAutoDefault(false);
+    apply->setEnabled(!tasks.isEmpty() && tasks.size()<=32 && plan["site_user"].toInteger()>0);
+    const auto selectedRecovery=[=]{
+        const int row=table->currentRow()-tasks.size();
+        if (row<0 || row>=skipped.size()) return QJsonObject{};
+        const auto item=skipped[row].toObject();
+        return item["reason"]=="RECONCILE_REQUIRED" && item["project_id"].toInteger()>0
+            && item["chapter_id"].toInteger()>0?item:QJsonObject{};
+    };
+    recover->setEnabled(!selectedRecovery().isEmpty() && plan["site_user"].toInteger()>0);
+    QObject::connect(table,&QTableWidget::itemSelectionChanged,&dialog,[=]{
+        recover->setEnabled(!selectedRecovery().isEmpty() && plan["site_user"].toInteger()>0);
+    });
+    QObject::connect(apply,&QPushButton::clicked,&dialog,[&]{
+        decision.batch=true;
+        dialog.accept();
+    });
+    QObject::connect(recover,&QPushButton::clicked,&dialog,[&]{
+        decision.recovery=selectedRecovery();
+        if (!decision.recovery.isEmpty()) dialog.accept();
+    });
     QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     layout->addWidget(buttons);
-    dialog.exec();
+    if (dialog.exec()!=QDialog::Accepted) return {};
+    return decision;
 }
 }
 
@@ -115,5 +148,6 @@ void ErolateWorkspace::previewAds() {
         || plan["link_id"].toInteger()!=chosen || plan["remote_writes"]!=0
         || !plan["tasks"].isArray() || !plan["skipped"].isArray()
         || plan["fingerprint"].toString().size()!=64) return;
-    showPlan(plan,this);
+    const auto decision=showPlan(plan,this);
+    if (!closing_ && (decision.batch || !decision.recovery.isEmpty())) runAds(plan,ids,decision.recovery);
 }

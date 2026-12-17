@@ -106,6 +106,7 @@ pub(super) fn plan(
     mode: &str,
     ids: &[i64],
 ) -> Result<Value> {
+    validate_selection(mode, ids)?;
     view::account(main, owner)?;
     let binding = view::link(ledger, owner, link)?;
     let account = one(
@@ -165,7 +166,7 @@ pub(super) fn plan(
 
 /// Scope must be explicit, bounded and unique. Do not silently truncate plans.
 /// The exact plan can be recomputed under the writer lease by a future executor.
-pub fn ad_preview(root: &Path, owner: i64, link: i64, mode: &str, ids: &[i64]) -> Result<Value> {
+fn validate_selection(mode: &str, ids: &[i64]) -> Result<()> {
     let unique: BTreeSet<_> = ids.iter().copied().collect();
     if !target::valid_mode(mode)
         || ids.is_empty()
@@ -175,9 +176,18 @@ pub fn ad_preview(root: &Path, owner: i64, link: i64, mode: &str, ids: &[i64]) -
     {
         return Err("invalid Erolate advertisement selection".into());
     }
-    let root = check_workspace(root)?;
-    let main = open_read_only(&root.join("projects.sqlite3"))?;
-    let ledger = schema::read(&root)?.ok_or("initialize Erolate ledger first")?;
+    Ok(())
+}
+
+pub(in crate::project_store) fn review_scoped(
+    root: &Path,
+    main: &Connection,
+    owner: i64,
+    link: i64,
+    mode: &str,
+    ids: &[i64],
+) -> Result<Value> {
+    let ledger = schema::read(root)?.ok_or("initialize Erolate ledger first")?;
     let mt = main.unchecked_transaction()?;
     let lt = ledger.unchecked_transaction()?;
     if !schema::ready(&lt)? {
@@ -187,4 +197,11 @@ pub fn ad_preview(root: &Path, owner: i64, link: i64, mode: &str, ids: &[i64]) -
     lt.commit()?;
     mt.commit()?;
     Ok(value)
+}
+
+pub fn ad_preview(root: &Path, owner: i64, link: i64, mode: &str, ids: &[i64]) -> Result<Value> {
+    validate_selection(mode, ids)?;
+    let root = check_workspace(root)?;
+    let main = open_read_only(&root.join("projects.sqlite3"))?;
+    review_scoped(&root, &main, owner, link, mode, ids)
 }

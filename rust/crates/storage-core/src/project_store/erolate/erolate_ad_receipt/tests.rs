@@ -96,9 +96,81 @@ fn durable_intent_survives_reopen_and_only_exact_proof_settles() {
     assert_eq!(status(&db), "done");
     assert!(load(&db, 5, 42).is_err());
     let saved: String = db
-        .query_row("SELECT advertised_book_ids FROM erolate_ad_log", [], |row| {
-            row.get(0)
-        })
+        .query_row(
+            "SELECT advertised_book_ids FROM erolate_ad_log",
+            [],
+            |row| row.get(0),
+        )
         .unwrap();
     assert_eq!(saved, "[9]");
+}
+
+const CRASH_FIXTURE: &str = "FUUL_EROLATE_TEST_KILL_AFTER_COMMIT";
+
+// The parent launches only this test in an independent process. It waits for
+// the post-commit marker and kills the process while the SQLite handle is live.
+#[test]
+fn crash_child_holds_committed_wal() {
+    let Some(path) = std::env::var_os(CRASH_FIXTURE) else {
+        return;
+    };
+    let root = Scratch(PathBuf::from(path));
+    let mut db = root.open();
+    let tx = db
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .unwrap();
+    begin(&tx, &proof()).unwrap();
+    tx.commit().unwrap();
+    fs::write(root.0.join("intent-committed"), b"ready").unwrap();
+    loop {
+        std::thread::park_timeout(std::time::Duration::from_secs(60));
+    }
+}
+
+#[test]
+fn killed_process_keeps_receipt_and_blocks_blind_retry() {
+    use std::{
+        process::{Command, Stdio},
+        time::{Duration, Instant},
+    };
+
+    let root = Scratch::new();
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "project_store::erolate::erolate_ad_receipt::tests::crash_child_holds_committed_wal",
+            "--nocapture",
+        ])
+        .env(CRASH_FIXTURE, &root.0)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let start = Instant::now();
+    let marker = root.0.join("intent-committed");
+    while !marker.is_file() && start.elapsed() < Duration::from_secs(20) {
+        if child.try_wait().unwrap().is_some() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    let ready = marker.is_file();
+    // Always reap the child before assertions, even when setup timed out.
+    let killed = child.kill();
+    let exit = child.wait().unwrap();
+    assert!(ready && killed.is_ok() && !exit.success());
+    let mut db = root.open();
+    let proof = proof();
+    assert_eq!(status(&db), "review");
+    assert_eq!(load(&db, 5, 42).unwrap(), proof);
+    {
+        let tx = db.transaction().unwrap();
+        assert!(begin(&tx, &proof).is_err());
+        assert!(finish(&tx, &proof, &["c".repeat(64)]).is_err());
+    }
+    assert_eq!(status(&db), "review");
+    let tx = db.transaction().unwrap();
+    finish(&tx, &proof, &proof.after).unwrap();
+    tx.commit().unwrap();
+    assert_eq!(status(&db), "done");
 }

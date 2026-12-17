@@ -69,8 +69,35 @@ def exercise_ad_preview(call, main, sidecar, owner, link, other_link, foreign_li
         assert call(request)==plan
         print("PASS Erolate ad executor admission: stale/foreign/wrong chapter refusal and cancel before browser")
         assert call({**request,"mode":"last_all"})["tasks"][0]["chapter_id"]==ids[1]
-        all_tasks=call({**request,"mode":"all_chapters"})["tasks"]
+        full=call({**request,"mode":"all_chapters"})
+        all_tasks=full["tasks"]
         assert {item["chapter_id"] for item in all_tasks}.issuperset(ids)
+        # Batch admission binds the entire original list and its exact fingerprint.
+        def batch(payload, ok=True, account=owner):
+            result = subprocess.run(
+                [str(bridge),"--workspace-erolate-ad-batch",str(root),str(account),
+                 str(root/"must-not-launch-driver")],env=env,
+                input=(json.dumps(payload)+"\ncancel\n").encode(),
+                capture_output=True,timeout=60)
+            assert (result.returncode==0)==ok,(payload,result.stdout,result.stderr)
+            if ok:
+                return [json.loads(line) for line in result.stdout.splitlines()]
+            assert not result.stdout
+        command={"consent":"APPLY_REVIEWED_EROLATE_AD_BATCH","link":link,
+                 "mode":"all_chapters","projects":[project],"expected":full["fingerprint"]}
+        assert batch(command)==[
+            {"event":"erolate_ad_batch_admit","done":0,"total":len(all_tasks)},
+            {"event":"erolate_ad_batch_finished","link":link,"fingerprint":full["fingerprint"],
+             "total":len(all_tasks),"result":{"status":"CANCELLED","saved":0},"worker_closed":True}]
+        batch({**command,"expected":"0"*64},False)
+        batch({**command,"projects":[project,project]},False)
+        batch({**command,"projects":[project,foreign_project]},False)
+        batch({**command,"projects":[]},False)
+        batch({**command,"link":foreign_link},False)
+        batch({**command,"mode":"wrong"},False)
+        batch({**command,"consent":"wrong"},False)
+        assert call({**request,"mode":"all_chapters"})==full
+        print("PASS Erolate batch admission: exact original scope, cancellation and stale/foreign/duplicate refusal")
         call({**request,"projects":[foreign_project]},False)
         call({**request,"link":foreign_link},False)
         call({**request,"projects":[project,project]},False)

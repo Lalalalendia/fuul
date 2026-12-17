@@ -173,7 +173,8 @@ impl<'a> AdWrite<'a> {
             mode,
             &[self.proof.project],
         )?;
-        if review["fingerprint"] != expected.as_str() || review["site_user"] != self.proof.site_user {
+        if review["fingerprint"] != expected.as_str() || review["site_user"] != self.proof.site_user
+        {
             return Err("Erolate approval became stale before write".into());
         }
         let mut proof = self.proof.clone();
@@ -188,8 +189,12 @@ impl<'a> AdWrite<'a> {
 
     pub fn finish(&mut self, after: &[String]) -> Result<Value> {
         if self.approval.is_some()
-            || identity(self.main, self.proof.owner, self.proof.project, self.proof.chapter)?
-                != (self.proof.book, self.proof.site_user)
+            || identity(
+                self.main,
+                self.proof.owner,
+                self.proof.project,
+                self.proof.chapter,
+            )? != (self.proof.book, self.proof.site_user)
         {
             return Err("Erolate settlement scope changed or missing intent".into());
         }

@@ -15,6 +15,21 @@ impl FixtureWriteSession {
         erolate::apply(&self.root, &self.store.conn, owner, request)
     }
 
+    /// Review under the existing exclusive writer lease, without reacquiring it.
+    pub fn review_erolate_ad_batch(
+        &self,
+        owner: i64,
+        link: i64,
+        mode: &str,
+        ids: &[i64],
+    ) -> Result<Value> {
+        check_workspace_with_writer(&self.root, &self._lease)?;
+        if !self.writes_available() {
+            return Err("workspace recovery required before Erolate review".into());
+        }
+        erolate::review_scoped(&self.root, &self.store.conn, owner, link, mode, ids)
+    }
+
     /// One explicitly reviewed chapter; the borrowed session retains the lease.
     pub fn prepare_erolate_ad(
         &mut self,

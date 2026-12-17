@@ -29,14 +29,7 @@ fn terminal(req: &Request, project: i64, status: &str, result: Value) -> Result<
     }))
 }
 
-pub(super) fn run(
-    root: &Path,
-    account: &OsStr,
-    project: &OsStr,
-    driver: &Path,
-    recover: bool,
-) -> Result<()> {
-    let req: Request = request()?;
+fn validate(req: &Request, recover: bool) -> Result<()> {
     let expected_consent = if recover {
         "RECONCILE_EROLATE_AD_READ_ONLY"
     } else {
@@ -50,6 +43,18 @@ pub(super) fn run(
     {
         return Err("explicit scoped Erolate advertisement consent required".into());
     }
+    Ok(())
+}
+
+pub(super) fn run(
+    root: &Path,
+    account: &OsStr,
+    project: &OsStr,
+    driver: &Path,
+    recover: bool,
+) -> Result<()> {
+    let req: Request = request()?;
+    validate(&req, recover)?;
     let (session, mut writer) = Session::open(root, account, project)?;
     let mut write = if recover {
         writer.recover_erolate_ad(session.owner, req.link, session.project, req.chapter)?
@@ -60,7 +65,9 @@ pub(super) fn run(
             session.project,
             req.chapter,
             req.mode.as_deref().ok_or("missing reviewed mode")?,
-            req.expected.as_deref().ok_or("missing reviewed fingerprint")?,
+            req.expected
+                .as_deref()
+                .ok_or("missing reviewed fingerprint")?,
         )?
     };
     if write.site_user() != session.site_id {
