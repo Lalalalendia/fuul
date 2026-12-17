@@ -54,8 +54,10 @@ pub(super) fn rotate(dir: &Path, current: &Path) -> Result<()> {
         return Err("verified monitor backup required before rotation".into());
     }
     // A restore transaction may pin a backup. Startup checks this too.
-    if fs::symlink_metadata(dir.join("restore_pending.json")).is_ok() {
-        return Err("pending restore prevents monitor backup rotation".into());
+    match fs::symlink_metadata(dir.join("restore_pending.json")) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+        Ok(_) => return Err("pending restore prevents monitor backup rotation".into()),
     }
     let mut retained = 1;
     for (_, path) in previous(dir, current)? {
@@ -100,7 +102,7 @@ mod tests {
 
         fn backup(&self, name: &str, reason: &str) -> PathBuf {
             let path = self.0.join("db_backups").join(name);
-            let stage = self.0.join("stage");
+            let stage = self.0.with_extension("stage");
             archive::create_backup(
                 &self.0,
                 &stage,
@@ -116,6 +118,7 @@ mod tests {
 
     impl Drop for Scratch {
         fn drop(&mut self) {
+            let _ = fs::remove_dir_all(self.0.with_extension("stage"));
             let _ = fs::remove_dir_all(&self.0);
         }
     }
@@ -136,7 +139,14 @@ mod tests {
 
         rotate(&dir, &current).unwrap();
         assert!(!old.exists());
-        for kept in [&current, &previous, &manual, &legacy, &wrong_reason, &corrupt] {
+        for kept in [
+            &current,
+            &previous,
+            &manual,
+            &legacy,
+            &wrong_reason,
+            &corrupt,
+        ] {
             assert!(kept.is_file());
         }
         assert!(verified(&current) && verified(&previous));
