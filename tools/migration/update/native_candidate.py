@@ -21,6 +21,7 @@ from prepare_release import (
 from release_probe import run
 from candidate_runtime import WORKERS, exercise_workers, stable_names
 from candidate_browser import collect_browser, browser_lock_hash
+from candidate_delivery import copy_delivery, finish_delivery
 
 PLATFORMS = ("windows-x64", "linux-x64")
 NATIVE = PLATFORMS[0] if os.name == "nt" else PLATFORMS[1]
@@ -206,9 +207,14 @@ def verify(args):
             or manifest["cargo_lock_sha256"] != receipt["cargo_lock_sha256"]
             or set(manifest["artifacts"]) != set(PLATFORMS)):
         raise ValueError("combined release identity differs")
+    public_key = args.public_key.resolve(strict=True)
+    delivery = None
+    if args.delivery_out is not None:
+        delivery = copy_delivery(release, public_key, args.delivery_out, args.version, args.platform)
+        release, public_key = delivery, delivery / "fixture-publisher.raw"
     with tempfile.TemporaryDirectory(prefix="fuul-combined-preview-") as temp:
         result = json.loads(run([verifier, "--offline-preview", release,
-                                 args.public_key.resolve(strict=True), "0.1.0", "0.1.0", temp],
+                                 public_key, "0.1.0", "0.1.0", temp],
                                 timeout=240))
         expected = manifest["artifacts"][args.platform]
         if (result["archive"] != expected["filename"] or result["sha256"] != expected["sha256"]
@@ -219,6 +225,8 @@ def verify(args):
         bridge_status(stage / f"fuul_update_bridge{SUFFIX}", args.version)
         exercise_workers(stage, args.platform)
         print(json.dumps(result))
+    if delivery is not None:
+        finish_delivery(delivery, manifest, args.platform, result)
     print(f"PASS actual {args.platform} candidate selected and verified from shared manifest")
 
 
@@ -237,6 +245,7 @@ def main():
         else:
             command.add_argument("--release", type=Path, required=True)
             command.add_argument("--public-key", type=Path, required=True)
+            command.add_argument("--delivery-out", type=Path)
     args = parser.parse_args()
     {"collect": collect, "unpack": unpack, "verify": verify}[args.op](args)
 

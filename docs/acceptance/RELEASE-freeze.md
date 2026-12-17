@@ -66,3 +66,30 @@ outside the repository; only the independently verified public key is pinned.
 
 Until the release gates are satisfied, production remains HOLD. No estimate
 of product completeness is inferred from the number of successful workflows.
+
+## P09-C — exact Release delivery (2026-12-17)
+
+Acceptance of `c045cda6`: 12/13 workflows PASS; all native Rust/Qt workflows
+including both real [native desktop jobs](https://github.com/Lalalalendia/fuul/actions/runs/50053756468)
+and all five [combined release jobs](https://github.com/Lalalalendia/fuul/actions/runs/50053755974)
+passed. Architecture report: 809 Rust files, hard debt=0, format errors=0,
+cycles=0. Historical Windows Python baseline remains FAIL. The combined
+signature uses a temporary CI key and installed-path acceptance uses isolated
+profiles, not production authority.
+
+Next revision changes packaging and CI only: each platform receives an
+explicit 30-day downloadable Release-candidate artifact containing the exact
+archive bytes actually consumed by the native verifier, the signed manifest,
+fixture signatures, fixture public key, delivery receipt, SHA-256 sums, and
+Russian launch prerequisites. Upload follows successful native staged tests.
+Linux verify installs runtime packages rather than Qt SDK and additionally
+starts the actual archived Qt executable in a fresh Ubuntu 24.04 container
+with runtime-only dependencies and checks dynamic linking of the application,
+workers and Node driver. The container smoke is not a full desktop clean-VM
+acceptance; Windows runner still has preinstalled system components. Windows
+uses the official Microsoft redistributable as a prerequisite, not arbitrary
+copied compiler DLLs. Chromium is not preinstalled in the delivery.
+
+No new app functions, no production key or channel activation, no stable
+tag/release, and no new provider requests. Fresh CI required; full runtime
+licensing/clean-machine and production gates remain open.

@@ -155,11 +155,11 @@ jobs:
         with:
           name: m10j1-signed-disposable
           path: candidate-signed
-      - name: Install Linux Qt runtime for staged GUI execution
+      - name: Install Linux runtime libraries only (no Qt SDK required)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y qt6-base-dev qt6-base-dev-tools
+          sudo apt-get install -y --no-install-recommends libqt6widgets6t64 libqt6test6t64 qt6-qpa-plugins fonts-dejavu-core
       - name: Install Python fixture oracle dependencies
         run: python -m pip install -r tools/migration/requirements-reviewed.txt playwright==1.57.0
       - name: Actual Rust verifier and staged native application with workers
@@ -168,4 +168,40 @@ jobs:
           set -euo pipefail
           export PYTHONPATH="$PWD/src"
           export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
-          python tools/migration/update/native_candidate.py verify --platform "${{ matrix.platform }}" --version "$FUUL_DESKTOP_BUILD_VERSION" --commit "$(git rev-parse HEAD)" --input candidate-native --release candidate-signed/release --public-key candidate-signed/publisher.raw
+          python tools/migration/update/native_candidate.py verify --platform "${{ matrix.platform }}" --version "$FUUL_DESKTOP_BUILD_VERSION" --commit "$(git rev-parse HEAD)" --input candidate-native --release candidate-signed/release --public-key candidate-signed/publisher.raw --delivery-out candidate-delivery
+      - name: Clean Ubuntu runtime smoke without SDK or Python application
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --platform linux/amd64 \
+            -v "$PWD/candidate-delivery:/delivery:ro" ubuntu:24.04 bash -euc '
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                unzip libqt6widgets6t64 libqt6test6t64 qt6-qpa-plugins \
+                fonts-dejavu-core ca-certificates libssl3t64 libatomic1
+              cd /delivery
+              sha256sum --check SHA256SUMS
+              mkdir /tmp/fuul
+              unzip -q FUUL-*-linux-x64.zip -d /tmp/fuul
+              cd /tmp/fuul
+              for bin in fuul desktop_read_bridge fuul_update_bridge fuul_collect_source \
+                fuul_translate_source fuul_translate_batch fuul_publication_lab \
+                browser/fuul-browser-spike browser/driver/node; do
+                test -x "$bin"
+                ldd "./$bin" > /tmp/linked.txt
+                cat /tmp/linked.txt
+                if grep -F "not found" /tmp/linked.txt; then exit 1; fi
+              done
+              env -i PATH=/usr/bin:/bin HOME=/tmp QT_QPA_PLATFORM=offscreen \
+                timeout 30 ./fuul --help
+              echo "PASS clean Ubuntu runtime-only container, all native dependencies resolved"
+            '
+      - name: Deliver the exact verified native release candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fuul-rc-0.2.0-${{ matrix.platform }}
+          path: candidate-delivery/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
