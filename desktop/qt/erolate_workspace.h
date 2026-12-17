@@ -2,6 +2,7 @@
 #include <QDialog>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QPointer>
 #include <QString>
 
 class QCloseEvent;
@@ -30,6 +31,7 @@ private:
     void initialize();
     void addLink();
     void importCatalog();
+    void syncCatalog();
     void exclude();
     void matchBook(bool remove);
     void autoMatch();
@@ -40,7 +42,8 @@ private:
     QTableWidget *books_=nullptr,*projects_=nullptr;
     QLabel *status_=nullptr,*receipts_=nullptr;
     QPushButton *initialize_=nullptr,*add_=nullptr,*refresh_=nullptr,*import_=nullptr,
-        *exclude_=nullptr,*match_=nullptr,*unmatch_=nullptr,*auto_=nullptr;
+        *exclude_=nullptr,*match_=nullptr,*unmatch_=nullptr,*auto_=nullptr,*sync_=nullptr;
     QJsonObject snapshot_;
+    QPointer<QDialog> syncJob_;
     bool busy_=false,closing_=false,uncertain_=false;
 };

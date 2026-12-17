@@ -168,6 +168,30 @@ def exercise_erolate(bridge, env, root):
             db.execute("INSERT INTO sidecar_imports VALUES(?,?)",receipt)
     assert status()["selected"]==selected
     assert snapshot(main)==original
+    # Cancel before the nonexistent driver can be launched.
+    before_browser = snapshot(sidecar)
+    def sync_admission(payload, ok=True, account=owner):
+        result = subprocess.run([str(bridge),"--workspace-erolate-sync",str(root),str(account),
+                                 str(root/"must-not-launch-driver")], env=env,
+                                input=(json.dumps(payload)+"\ncancel\n").encode(),
+                                capture_output=True,timeout=60)
+        assert (result.returncode==0)==ok,(payload,result.stdout,result.stderr)
+        if ok:
+            return [json.loads(line) for line in result.stdout.splitlines()]
+        assert not result.stdout
+        return []
+    request={"consent":"READ_REVIEWED_EROLATE_CATALOG","link":link,"user":559,
+             "expected":selected["catalog_revision"]}
+    assert sync_admission(request)==[
+        {"event":"erolate_catalog_admit","done":0,"total":1},
+        {"event":"erolate_catalog_finished","status":"CANCELLED","account":owner,
+         "link":link,"observed":False,"remote_writes":0,"persisted":False}]
+    sync_admission({**request,"expected":"0"*64},False)
+    sync_admission({**request,"user":560},False)
+    sync_admission(request,False,account=foreign)
+    sync_admission({**request,"consent":"wrong"},False)
+    assert snapshot(sidecar)==before_browser
+    print("PASS Erolate browser admission: cancellation, stale identity and foreign account refusal before browser")
     # Existing verified backup policy includes the actual separate ledger.
     import zipfile
     included = False

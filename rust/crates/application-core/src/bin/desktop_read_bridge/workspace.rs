@@ -2,6 +2,8 @@
 //! local preview workspace. Never open the source database through SQLite.
 #[path = "workspace/copy_workspace.rs"]
 mod copy_workspace;
+#[path = "workspace/erolate_sync.rs"]
+mod erolate_sync;
 #[path = "workspace/paths.rs"]
 mod paths;
 #[path = "workspace/publication_queues.rs"]
@@ -44,6 +46,9 @@ pub(super) fn run(mode: &str) -> Result<()> {
             _,
         ) => {
             return publication_queues::run(mode, &args);
+        }
+        ("--workspace-erolate-sync", [root, account, driver]) => {
+            return erolate_sync::run(Path::new(root), account, Path::new(driver));
         }
         ("--rulate-auth", [root, account, driver]) => {
             return rulate_auth::run(Path::new(root), account, Path::new(driver));

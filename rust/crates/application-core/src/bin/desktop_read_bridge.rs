@@ -168,6 +168,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         | "--workspace-auto-run"
         | "--workspace-boosty-accounts"
         | "--workspace-erolate"
+        | "--workspace-erolate-sync"
         | "--workspace-boosty-profile"
         | "--workspace-boosty-check"
         | "--workspace-boosty-publish"),

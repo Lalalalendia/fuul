@@ -4,9 +4,12 @@ mod erolate_actions;
 mod erolate_auto;
 mod erolate_request;
 mod erolate_schema;
+mod erolate_sync_state;
 mod erolate_view;
 
 pub(super) use erolate_actions::apply;
 pub use erolate_auto::preview;
 pub use erolate_request::{CatalogBook, Request};
+pub(super) use erolate_sync_state::settle;
+pub use erolate_sync_state::sync_review;
 pub use erolate_view::status;

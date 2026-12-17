@@ -1,7 +1,7 @@
 //! Typed local operations; the remote catalog import is explicitly a local snapshot.
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CatalogBook {
     pub book_id: i64,

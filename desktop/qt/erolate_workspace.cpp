@@ -5,6 +5,7 @@
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QFileInfo>
+#include <QDir>
 #include <QEventLoop>
 #include <QHeaderView>
 #include <QHBoxLayout>
@@ -43,7 +44,7 @@ ErolateWorkspace::ErolateWorkspace(const QString &program,const QString &root,qi
     resize(960,620);
     auto *layout=new QVBoxLayout(this);
     auto *hint=new QLabel("Выбранный аккаунт Rulate. Сохранённые пары и история рекламы сохраняются. "
-        "Сетевая синхронизация и отправка рекламы пока не подключены.");
+        "Каталог можно сверить с сайтом; размещение рекламы пока не подключено.");
     hint->setWordWrap(true);
     layout->addWidget(hint);
     auto *top=new QHBoxLayout;
@@ -71,6 +72,8 @@ ErolateWorkspace::ErolateWorkspace(const QString &program,const QString &root,qi
     split->addWidget(right);
     layout->addWidget(split,1);
     auto *actions=new QHBoxLayout;
+    sync_=new QPushButton("Синхронизация с сайтом");
+    sync_->setObjectName("erolate_sync");
     import_=new QPushButton("Импорт каталога JSON");
     exclude_=new QPushButton("Исключить / вернуть");
     exclude_->setObjectName("erolate_exclusion");
@@ -78,7 +81,7 @@ ErolateWorkspace::ErolateWorkspace(const QString &program,const QString &root,qi
     unmatch_=new QPushButton("Удалить связь");
     auto_=new QPushButton("Автосопоставление");
     auto_->setObjectName("erolate_auto_match");
-    for (auto *button:{import_,exclude_,match_,unmatch_,auto_}) actions->addWidget(button);
+    for (auto *button:{sync_,import_,exclude_,match_,unmatch_,auto_}) actions->addWidget(button);
     layout->addLayout(actions);
     receipts_=new QLabel;
     receipts_->setTextFormat(Qt::PlainText);
@@ -98,6 +101,7 @@ ErolateWorkspace::ErolateWorkspace(const QString &program,const QString &root,qi
     connect(initialize_,&QPushButton::clicked,this,[this]{initialize();});
     connect(add_,&QPushButton::clicked,this,[this]{addLink();});
     connect(refresh_,&QPushButton::clicked,this,[this]{reload(link());});
+    connect(sync_,&QPushButton::clicked,this,[this]{syncCatalog();});
     connect(import_,&QPushButton::clicked,this,[this]{importCatalog();});
     connect(exclude_,&QPushButton::clicked,this,[this]{exclude();});
     connect(match_,&QPushButton::clicked,this,[this]{matchBook(false);});
@@ -107,7 +111,11 @@ ErolateWorkspace::ErolateWorkspace(const QString &program,const QString &root,qi
 }
 
 void ErolateWorkspace::reject() {
-    if (busy_) { closing_=true; return; }
+    if (busy_) {
+        closing_=true;
+        if (syncJob_) syncJob_->reject();
+        return;
+    }
     QDialog::reject();
 }
 void ErolateWorkspace::closeEvent(QCloseEvent *event) {
@@ -185,6 +193,7 @@ void ErolateWorkspace::controls() {
     add_->setEnabled(ready);
     refresh_->setEnabled(!busy_ && !closing_ && !uncertain_);
     links_->setEnabled(ready);
+    sync_->setEnabled(selected);
     import_->setEnabled(selected);
     exclude_->setEnabled(selected && book["book_id"].toInteger()>0);
     match_->setEnabled(selected && book["book_id"].toInteger()>0 && book["active"]==1
@@ -254,7 +263,9 @@ void ErolateWorkspace::render(const QJsonObject &snapshot,qint64 preferred) {
         const auto receipt=value.toObject();
         counts<<QString("%1: %2").arg(receipt["status"].toString()).arg(receipt["count"].toInteger());
     }
-    receipts_->setText("Журнал рекламы: "+(counts.isEmpty()?QString("нет записей"):counts.join(" · ")));
+    const auto last=selected["link"].toObject()["last_sync_at"].toString();
+    receipts_->setText("Журнал рекламы: "+(counts.isEmpty()?QString("нет записей"):counts.join(" · "))
+        +" | Последняя полная сверка: "+(last.isEmpty()?QString("—"):last+" UTC"));
     controls();
 }
 

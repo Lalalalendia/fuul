@@ -38,8 +38,22 @@ fn import_catalog(
     rows: &[CatalogBook],
 ) -> Result<Value> {
     let previous = view::books(conn, id)?;
-    if view::catalog_revision(id, &previous) != expected || rows.is_empty() || rows.len() > 5000 {
-        return Err("empty, oversized or stale Erolate catalog".into());
+    if view::catalog_revision(id, &previous) != expected {
+        return Err("stale Erolate catalog".into());
+    }
+    write_catalog(conn, id, rows, true)?;
+    // A manually imported snapshot is not a verified live synchronization.
+    Ok(json!({"status":"LOCAL_CATALOG_IMPORTED","count":rows.len()}))
+}
+
+pub(super) fn write_catalog(
+    conn: &Connection,
+    id: i64,
+    rows: &[CatalogBook],
+    complete: bool,
+) -> Result<()> {
+    if rows.is_empty() || rows.len() > 5000 {
+        return Err("empty or oversized Erolate catalog".into());
     }
     let mut ids = BTreeSet::new();
     for row in rows {
@@ -52,7 +66,9 @@ fn import_catalog(
             return Err("invalid or duplicate Erolate catalog entry".into());
         }
     }
-    conn.execute("UPDATE erolate_books SET active=0 WHERE link_id=?", [id])?;
+    if complete {
+        conn.execute("UPDATE erolate_books SET active=0 WHERE link_id=?", [id])?;
+    }
     for row in rows {
         conn.execute(
             "INSERT INTO erolate_books(link_id,book_id,title,active) VALUES(?,?,?,1)
@@ -60,8 +76,9 @@ fn import_catalog(
             params![id, row.book_id, row.title.trim()],
         )?;
     }
-    // A manually imported snapshot is not a verified live synchronization.
-    Ok(json!({"status":"LOCAL_CATALOG_IMPORTED","count":rows.len()}))
+    // Do not create a catalog that exceeds the existing bounded read contract.
+    view::books(conn, id)?;
+    Ok(())
 }
 
 fn exclude(conn: &Connection, id: i64, book: i64, expected: bool, excluded: bool) -> Result<Value> {
