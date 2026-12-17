@@ -157,9 +157,10 @@ fn apply(conn: &Connection, catalog: &Catalog, plan: &[String]) -> Result<()> {
     for statement in plan {
         conn.execute_batch(statement)?;
     }
-    if plan.iter().any(|sql| {
-        sql.starts_with("ALTER TABLE project_runtime_summary ADD COLUMN rulate_")
-    }) {
+    if plan
+        .iter()
+        .any(|sql| sql.starts_with("ALTER TABLE project_runtime_summary ADD COLUMN rulate_"))
+    {
         conn.execute_batch(
             "UPDATE project_runtime_summary SET summary_version=1 WHERE summary_version=2",
         )?;
@@ -187,8 +188,9 @@ pub fn migrate_projects(root: &Path) -> Result<()> {
     if plan.is_empty() {
         repair_summary(&tx, &catalog)?;
     } else {
-        snapshot::backup_before_schema_change_at(root, &database)
-            .map_err(|error| format!("Cannot back up projects.sqlite3 before migration: {error}"))?;
+        snapshot::backup_before_schema_change_at(root, &database).map_err(|error| {
+            format!("Cannot back up projects.sqlite3 before migration: {error}")
+        })?;
         apply(&tx, &catalog, &plan)
             .map_err(|error| format!("Legacy project schema migration rolled back: {error}"))?;
         println!("Legacy project schema: {} additive operations", plan.len());

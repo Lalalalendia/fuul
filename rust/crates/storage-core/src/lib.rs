@@ -190,6 +190,7 @@ mod tests {
 pub mod backup_policy;
 pub mod epub_project;
 pub mod key_settings;
+pub mod legacy_schema;
 pub mod project_store;
 pub mod quality_store;
 pub mod queue;
@@ -199,4 +200,3 @@ mod rpd_pool;
 mod settings_io;
 mod workspace_keys;
 pub mod workspace_profile;
-pub mod legacy_schema;

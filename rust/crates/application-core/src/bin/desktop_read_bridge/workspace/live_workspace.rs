@@ -1,6 +1,8 @@
 //! Explicit in-place admission. Never recursively copy the selected library.
 use super::{copy_workspace::check_journals, paths::directory};
-use fuul_storage_core::{legacy_schema, project_store::ProjectStore, snapshot, workspace_profile, Result};
+use fuul_storage_core::{
+    legacy_schema, project_store::ProjectStore, snapshot, workspace_profile, Result,
+};
 use std::{fs, path::Path};
 
 fn absent(path: &Path) -> Result<()> {
