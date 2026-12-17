@@ -23,7 +23,8 @@ public:
         auto *layout=new QVBoxLayout(this);
         auto *hint=new QLabel("Аккаунт: "+login+
              "\nПри первом входе выберите доверенный ChromeDriver, совместимый с установленным Chrome. "
-            "Откроется отдельный профиль. Введите пароль только на сайте Rulate. "
+            "Если сохранённый профиль Python найден, откроется он без копирования. "
+            "Повторный вход нужен только при истёкшей сессии. Введите пароль только на сайте Rulate. "
             "FUUL проверит ID вошедшего пользователя и закроет Chrome после входа. "
             "Максимальное ожидание — 15 минут.");
         hint->setWordWrap(true);
@@ -33,7 +34,8 @@ public:
         driver_=new QLineEdit;
         driver_->setObjectName("rulate_auth_driver");
         driver_->setPlaceholderText("Абсолютный путь к ChromeDriver");
-        driver_->setText(approvedRulateDriver(root_));
+        const auto approved=approvedRulateDriver(root_);
+        driver_->setText(approved.isEmpty() ? suggestedRulateDriver() : approved);
         auto *browse=new QPushButton("Обзор…");
         row->addWidget(driver_,1);
         row->addWidget(browse);

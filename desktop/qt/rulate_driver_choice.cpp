@@ -10,6 +10,7 @@
 #include <QJsonObject>
 #include <QMessageBox>
 #include <QSaveFile>
+#include <QStandardPaths>
 
 namespace {
 QString settingsPath(const QString &workspace) {
@@ -71,11 +72,21 @@ bool rememberRulateDriver(const QString &workspace,const QString &selected) {
     return file.write(bytes)==bytes.size() && file.commit();
 }
 
+QString suggestedRulateDriver() {
+    // This is a suggestion, not a trust decision. The user must confirm
+    // the executable once; its exact SHA-256 is then remembered.
+#ifdef Q_OS_WIN
+    return canonicalExecutable(QStandardPaths::findExecutable("chromedriver.exe"));
+#else
+    return canonicalExecutable(QStandardPaths::findExecutable("chromedriver"));
+#endif
+}
+
 QString chooseRulateDriver(const QString &workspace,QWidget *parent) {
     const auto approved=approvedRulateDriver(workspace);
     if (!approved.isEmpty()) return approved;
     const auto selected=QFileDialog::getOpenFileName(parent,
-        "Выберите доверенный ChromeDriver (однократная настройка)");
+        "Выберите доверенный ChromeDriver (однократная настройка)", suggestedRulateDriver());
     if (selected.isEmpty()) return {};
     if (!rememberRulateDriver(workspace,selected)) {
         QMessageBox::warning(parent,"ChromeDriver","Не удалось сохранить проверенный путь к драйверу.");

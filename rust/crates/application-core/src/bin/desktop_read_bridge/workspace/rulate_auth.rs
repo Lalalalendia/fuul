@@ -1,4 +1,6 @@
-//! Manual, account-scoped Rulate login in the ordinary isolated workspace.
+//! Manual account-scoped Rulate login; reuse the original marked browser profiles.
+#[path = "rulate_auth/legacy_profiles.rs"]
+mod legacy_profiles;
 use super::paths::{check, directory, ordinary, private_directory};
 use fuul_application_core::{
     browser_runtime::{shared_profile, BrowserConfig, BrowserSession},
@@ -50,12 +52,13 @@ pub(super) fn config(
         .parent()
         .ok_or("workspace parent missing")?
         .join("fuul-native-rulate-profiles");
+    let (profiles, login) = legacy_profiles::select(root, &profiles, account, login, create)?;
     let profiles = if create {
         isolated_directory(&profiles)?
     } else {
         directory(&profiles)?
     };
-    let profile = shared_profile(&profiles, account, login)?;
+    let profile = shared_profile(&profiles, account, &login)?;
     if create {
         isolated_directory(&profile)?;
     } else if directory(&profile)? != profile {
@@ -66,7 +69,7 @@ pub(super) fn config(
         chrome: None,
         profiles_root: profiles,
         account,
-        login: login.to_owned(),
+        login,
         headless: false,
     })
 }
