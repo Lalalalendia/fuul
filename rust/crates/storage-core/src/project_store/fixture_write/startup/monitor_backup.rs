@@ -24,7 +24,8 @@ fn identity(path: &Path) -> Option<(u128, u32)> {
 fn verified(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file() && !meta.file_type().is_symlink())
         && path.canonicalize().is_ok_and(|actual| actual == path)
-        && archive::verify_archive(path).is_ok_and(|manifest| manifest["reason"] == "source_monitor")
+        && archive::verify_archive(path)
+            .is_ok_and(|manifest| manifest["reason"] == "source_monitor")
 }
 
 fn previous(dir: &Path, current: &Path) -> Result<Vec<((u128, u32), PathBuf)>> {
@@ -87,10 +88,8 @@ mod tests {
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
                 .as_nanos();
-            let root = std::env::temp_dir().join(format!(
-                "fuul-monitor-backups-{}-{nonce}",
-                std::process::id()
-            ));
+            let root = std::env::temp_dir()
+                .join(format!("fuul-monitor-backups-{}-{nonce}", std::process::id()));
             fs::create_dir(&root).unwrap();
             let root = root.canonicalize().unwrap();
             fs::create_dir(root.join("db_backups")).unwrap();

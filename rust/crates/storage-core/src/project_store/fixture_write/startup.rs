@@ -20,6 +20,18 @@ fn absent(path: &Path) -> Result<()> {
     }
 }
 
+fn backup_directory(root: &Path) -> Result<std::path::PathBuf> {
+    let backup_dir = root.join("db_backups");
+    if !backup_dir.exists() {
+        fs::create_dir(&backup_dir)?;
+    }
+    if !backup_dir.is_dir() || backup_dir.canonicalize()? != backup_dir {
+        return Err("redirected backup directory".into());
+    }
+    absent(&backup_dir.join("restore_pending.json"))?;
+    Ok(backup_dir)
+}
+
 pub(super) fn prepare_snapshot(
     root: &Path,
     timestamp: &str,
@@ -31,14 +43,7 @@ pub(super) fn prepare_snapshot(
     absent(&root.join(".fuul-managed-update-pending"))?;
     absent(&root.join(".fuul-checkpoint-projection"))?;
     absent(&root.join(".fuul_restore_txn"))?;
-    let backup_dir = root.join("db_backups");
-    if !backup_dir.exists() {
-        fs::create_dir(&backup_dir)?;
-    }
-    if !backup_dir.is_dir() || backup_dir.canonicalize()? != backup_dir {
-        return Err("redirected backup directory".into());
-    }
-    absent(&backup_dir.join("restore_pending.json"))?;
+    let backup_dir = backup_directory(root)?;
     // Recover the previously backed-up monitor transaction before taking a new snapshot.
     source_monitor::recover_pending(root, lease)?;
     let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
