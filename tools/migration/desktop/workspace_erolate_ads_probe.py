@@ -1,12 +1,14 @@
 """Independent Python oracle for the real local bridge advertisement planner."""
 from contextlib import closing
 import sqlite3
+import json
+import subprocess
 
 from full_cycle_app.erolate.core import build_migration_notice, notice_hash
 
 
 def exercise_ad_preview(call, main, sidecar, owner, link, other_link, foreign_link,
-                        project, foreign_project):
+                        project, foreign_project, bridge, env, root):
     # Three known late existing chapters are temporary fixture rows. A plan must
     # not mutate them, or any of the legacy Erolate journal rows.
     ids = (8799000001, 8799000002, 8799000003)
@@ -39,6 +41,33 @@ def exercise_ad_preview(call, main, sidecar, owner, link, other_link, foreign_li
         assert item["html"]==html and item["html_hash"]==notice_hash(html)
         assert item["advertised_book_ids"]==advertised==[2052]
         assert call(request)==plan
+        # The real native executor must reject stale or foreign scope and
+        # honor cancellation before any browser is started or journaled.
+        def admit(payload, ok=True, account=owner, target=project, operation="apply"):
+            result = subprocess.run(
+                [str(bridge),f"--workspace-erolate-ad-{operation}",str(root),str(account),
+                 str(target),str(root/"must-not-launch-driver")],env=env,
+                input=(json.dumps(payload)+"\ncancel\n").encode(),
+                capture_output=True,timeout=60)
+            assert (result.returncode==0)==ok,(payload,result.stdout,result.stderr)
+            if ok:
+                return [json.loads(line) for line in result.stdout.splitlines()]
+            assert not result.stdout
+        command={"consent":"APPLY_REVIEWED_EROLATE_AD","link":link,"chapter":ids[0],
+                 "mode":"last_free","expected":plan["fingerprint"]}
+        assert admit(command)==[
+            {"event":"erolate_ad_admit","done":0,"total":1},
+            {"event":"erolate_ad_finished","status":"CANCELLED","link":link,
+             "project":project,"chapter":ids[0],"result":None,"worker_closed":True}]
+        admit({**command,"expected":"0"*64},False)
+        admit({**command,"chapter":ids[1]},False)
+        admit({**command,"link":foreign_link},False)
+        admit({**command,"consent":"wrong"},False)
+        admit(command,False,target=foreign_project)
+        admit({"consent":"RECONCILE_EROLATE_AD_READ_ONLY","link":link,"chapter":ids[0]},
+              False,operation="reconcile")
+        assert call(request)==plan
+        print("PASS Erolate ad executor admission: stale/foreign/wrong chapter refusal and cancel before browser")
         assert call({**request,"mode":"last_all"})["tasks"][0]["chapter_id"]==ids[1]
         all_tasks=call({**request,"mode":"all_chapters"})["tasks"]
         assert {item["chapter_id"] for item in all_tasks}.issuperset(ids)

@@ -193,7 +193,8 @@ def exercise_erolate(bridge, env, root):
     assert snapshot(sidecar)==before_browser
     print("PASS Erolate browser admission: cancellation, stale identity and foreign account refusal before browser")
     from workspace_erolate_ads_probe import exercise_ad_preview
-    exercise_ad_preview(call, main, sidecar, owner, link, new, other, project, foreign_project)
+    exercise_ad_preview(call, main, sidecar, owner, link, new, other, project, foreign_project,
+                        bridge, env, root)
     assert snapshot(sidecar)==before_browser
     assert snapshot(main)==original
     # Existing verified backup policy includes the actual separate ledger.

@@ -2,7 +2,9 @@
 //! No browser, publication, or remote authentication authority.
 mod erolate_actions;
 mod erolate_ad_plan;
+mod erolate_ad_receipt;
 mod erolate_ad_targets;
+mod erolate_ad_write;
 mod erolate_auto;
 mod erolate_request;
 mod erolate_schema;
@@ -11,6 +13,7 @@ mod erolate_view;
 
 pub(super) use erolate_actions::apply;
 pub use erolate_ad_plan::ad_preview;
+pub use erolate_ad_write::AdWrite;
 pub use erolate_auto::preview;
 pub use erolate_request::{CatalogBook, Request};
 pub(super) use erolate_sync_state::settle;

@@ -63,8 +63,8 @@ pub fn build_notice(current: i64, pool: &[Value], seed: &str) -> Result<(String,
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::render::looks_like_ad;
+    use super::*;
 
     #[test]
     fn current_first_deterministic_and_separate_from_rulate_ads() {

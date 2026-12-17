@@ -2,7 +2,10 @@
 use super::{erolate_ad_targets as target, erolate_schema as schema, erolate_view as view};
 use crate::{
     open_read_only,
-    project_store::{base::query, workspace_exchange::check_workspace},
+    project_store::{
+        base::{one, query},
+        workspace_exchange::check_workspace,
+    },
     Result,
 };
 use fuul_source_core::{advertising::build_notice, chapter_context::sha};
@@ -25,7 +28,11 @@ fn project_map(conn: &Connection, owner: i64) -> Result<BTreeMap<i64, Value>> {
         .collect()
 }
 
-fn matched_pool(ledger: &Connection, link: i64, projects: &BTreeMap<i64, Value>) -> Result<Vec<Value>> {
+fn matched_pool(
+    ledger: &Connection,
+    link: i64,
+    projects: &BTreeMap<i64, Value>,
+) -> Result<Vec<Value>> {
     let rows = view::bounded(query(
         ledger,
         "SELECT m.project_id,m.book_id,m.origin,m.matched_at,b.title
@@ -73,19 +80,25 @@ fn task(
             false,
         ));
     }
+    let prior_hashes: Vec<_> = history
+        .iter()
+        .filter(|row| row["link_id"] == link && row["status"] == "done")
+        .filter_map(|row| row["html_hash"].as_str())
+        .collect();
     let revision = sha(&json!([link, project, current, row, ids, digest, history]).to_string());
     Ok((
         json!({
             "link_id":link,"project_id":pid,"project_title":project["title_ru"],
             "erolate_book_id":book,"chapter_id":chapter,"chapter_title":row["chapter_title"],
             "chapter_url":url,"is_paid":row["is_paid"],"is_delayed":row["is_delayed"],
-            "html":html,"html_hash":digest,"advertised_book_ids":ids,"revision":revision
+            "html":html,"html_hash":digest,"advertised_book_ids":ids,"revision":revision,
+            "prior_verified_hashes":prior_hashes
         }),
         true,
     ))
 }
 
-fn plan(
+pub(super) fn plan(
     main: &Connection,
     ledger: &Connection,
     owner: i64,
@@ -95,6 +108,12 @@ fn plan(
 ) -> Result<Value> {
     view::account(main, owner)?;
     let binding = view::link(ledger, owner, link)?;
+    let account = one(
+        main,
+        "SELECT site_user_id FROM rulate_accounts WHERE id=?",
+        [owner],
+    )?;
+    let site_user = account["site_user_id"].clone();
     let projects = project_map(main, owner)?;
     let pool = matched_pool(ledger, link, &projects)?;
     let mut tasks = Vec::new();
@@ -125,12 +144,20 @@ fn plan(
             }
         }
     }
-    let fingerprint = sha(
-        &json!(["FUUL_EROLATE_AD_PLAN_V1", owner, binding, mode, ids, pool, tasks, skipped])
-            .to_string(),
-    );
+    let fingerprint = sha(&json!([
+        "FUUL_EROLATE_AD_PLAN_V2",
+        owner,
+        site_user,
+        binding,
+        mode,
+        ids,
+        pool,
+        tasks,
+        skipped
+    ])
+    .to_string());
     Ok(json!({
-        "status":"REVIEWED","account":owner,"link_id":link,"mode":mode,
+        "status":"REVIEWED","account":owner,"site_user":site_user,"link_id":link,"mode":mode,
         "pool_size":pool.len(),"tasks":tasks,"skipped":skipped,
         "fingerprint":fingerprint,"remote_requests":0,"remote_writes":0
     }))
