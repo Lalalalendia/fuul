@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import secrets
 import stat
+import subprocess
 import tempfile
 
 from prepare_release import ROOT, ordinary, public_der, run, signature
@@ -51,6 +52,31 @@ def write_new(path, data):
 def identity(public):
     raw = public_der(external(public))
     return raw, hashlib.sha256(raw).hexdigest()
+
+
+def initialize(directory):
+    """Owner-operated first key only; private bytes and password never printed."""
+    directory = Path(directory).expanduser().resolve()
+    if directory.is_relative_to(ROOT):
+        raise ValueError("publisher directory must stay outside the source checkout")
+    directory.mkdir(mode=0o700, parents=False, exist_ok=False)
+    private = directory / "fuul-publisher.pem"
+    public = directory / "fuul-public.pem"
+    # OpenSSL obtains the encryption passphrase interactively from the owner.
+    # Inherit the local terminal, never accept or forward a password parameter.
+    subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519",
+                    "-aes-256-cbc", "-out", str(private)], check=True)
+    private.chmod(0o600)
+    subprocess.run(["openssl", "pkey", "-in", str(private),
+                    "-pubout", "-out", str(public)], check=True)
+    raw, fingerprint = identity(public)
+    write_new(directory / "fuul-public.raw", raw)
+    return {
+        "repository": "Lalalalendia/fuul",
+        "public_key_hex": raw.hex(),
+        "public_key_sha256": fingerprint,
+        "production_authority": False,
+    }
 
 
 def challenge_bytes(public):
@@ -117,6 +143,8 @@ def review(public, challenge, proof, expected_fingerprint):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="op", required=True)
+    init = sub.add_parser("init")
+    init.add_argument("--key-dir", type=Path, default=Path.home() / ".fuul-publisher")
     for op in ("challenge", "prove", "review"):
         command = sub.add_parser(op)
         command.add_argument("--public-key", type=Path, required=True)
@@ -128,7 +156,9 @@ def main():
         if op == "review":
             command.add_argument("--expected-fingerprint", required=True)
     args = parser.parse_args()
-    if args.op == "challenge":
+    if args.op == "init":
+        print(json.dumps(initialize(args.key_dir)))
+    elif args.op == "challenge":
         create(args.public_key, args.challenge)
         print(json.dumps({"challenge_created": True, "production_authority": False}))
     elif args.op == "prove":

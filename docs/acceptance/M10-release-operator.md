@@ -94,3 +94,14 @@ CI tests these states with an explicitly mocked read-only remote: matching draft
 ## M10K1: production activation remains separate from the key pin
 
 The final readiness audit in M10K-production-readiness.md records the actual disposable-versus-production boundary and the dependency-ordered remaining work. Even a subsequently pinned publisher key must not independently authorize network requests. trust.rs now has a separate disabled compile-time stable-channel switch and a common readiness predicate shared by public status, bridge status and transport. No environment variable or CLI request activates the channel. The production switch is not a substitute for the later installed-path acceptance. M10 unit tests cover every combination of key/platform/activation, and the actual launcher process rejects unmarked roots and unadmitted profiles without altering their data. No owner key, repository configuration or release is created.
+
+
+## Portable updater and owner bootstrap
+
+The owner may initialize the dedicated encrypted signing key with one local command (Python and OpenSSL installed; interactive local terminal):
+
+    python tools/migration/update/publisher_ceremony.py init
+
+The default directory is ~/.fuul-publisher; it must not exist and must be outside the checkout. Use --key-dir for another private directory. Keep an encrypted backup in owner-controlled storage. Only the public hex/fingerprint and public proof are shared for review. No private key or passphrase belongs in source, chat, release artifacts or logs. Continue with the independent challenge/prove/review above before pinning and activation. Candidate CI now accepts explicit version and previous-version dispatch inputs; its ephemeral signature remains test-only. Real publishing still uses the reviewed six-asset stable-signing and draft/promotion gates.
+
+The portable path stages a signed new generation beside the executable and rechecks its signed inventory at the next launch. It obtains native profile exclusion and launches the real candidate Qt against the existing profile read-only before admitting the version. An unconfirmed invalid candidate does not overwrite the old executable; a missing confirmed newer generation fails closed rather than silently downgrading. This is a schema-compatible preflight, not automated database rollback after live writes. Keep the stable channel closed until two-generation installed acceptance, owner provisioning and release publication. The release key and channel flags have not been changed by this patch.

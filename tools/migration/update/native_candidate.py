@@ -214,7 +214,7 @@ def verify(args):
         release, public_key = delivery, delivery / "fixture-publisher.raw"
     with tempfile.TemporaryDirectory(prefix="fuul-combined-preview-") as temp:
         result = json.loads(run([verifier, "--offline-preview", release,
-                                 public_key, "0.1.0", "0.1.0", temp],
+                                 public_key, args.previous, args.previous, temp],
                                 timeout=240))
         expected = manifest["artifacts"][args.platform]
         if (result["archive"] != expected["filename"] or result["sha256"] != expected["sha256"]
@@ -243,6 +243,7 @@ def main():
         if op != "verify":
             command.add_argument("--out", type=Path, required=True)
         else:
+            command.add_argument("--previous", default="0.1.0")
             command.add_argument("--release", type=Path, required=True)
             command.add_argument("--public-key", type=Path, required=True)
             command.add_argument("--delivery-out", type=Path)
