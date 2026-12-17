@@ -31,12 +31,7 @@ pub(super) fn selected(
     Ok(rows)
 }
 
-fn select(
-    conn: &Connection,
-    project: i64,
-    mode: &str,
-    chapter: Option<i64>,
-) -> Result<Vec<Value>> {
+fn select(conn: &Connection, project: i64, mode: &str, chapter: Option<i64>) -> Result<Vec<Value>> {
     if !valid_mode(mode) {
         return Err("invalid Erolate chapter selection mode".into());
     }

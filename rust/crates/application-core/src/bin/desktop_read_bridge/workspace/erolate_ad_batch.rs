@@ -5,13 +5,7 @@ use fuul_application_core::{
     desktop_job_wire::{acknowledge, emit},
     rulate_publishing::{ads::apply_erolate, PublishClock, RulateBrowser},
 };
-use fuul_storage_core::{
-    project_store::{
-        erolate::{MAX_AD_PROJECTS, MAX_AD_TASKS},
-        fixture_write::FixtureWriteSession,
-    },
-    Result,
-};
+use fuul_storage_core::{project_store::fixture_write::FixtureWriteSession, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{ffi::OsStr, path::Path};
@@ -33,7 +27,7 @@ fn approved(writer: &FixtureWriteSession, session: &Session, req: &Request) -> R
     }
     let tasks = plan["tasks"]
         .as_array()
-        .filter(|rows| !rows.is_empty() && rows.len() <= MAX_AD_TASKS)
+        .filter(|rows| !rows.is_empty() && rows.len() <= FixtureWriteSession::MAX_EROLATE_AD_TASKS)
         .ok_or("no eligible reviewed Erolate tasks")?;
     Ok(tasks.clone())
 }
@@ -130,7 +124,7 @@ pub(super) fn run(root: &Path, account: &OsStr, driver: &Path) -> Result<()> {
     if req.consent != "APPLY_REVIEWED_EROLATE_AD_BATCH"
         || req.link <= 0
         || req.projects.is_empty()
-        || req.projects.len() > MAX_AD_PROJECTS
+        || req.projects.len() > FixtureWriteSession::MAX_EROLATE_AD_PROJECTS
     {
         return Err("explicit Erolate batch consent required".into());
     }

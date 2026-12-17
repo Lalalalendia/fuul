@@ -91,6 +91,52 @@ fn task(
     ))
 }
 
+fn collect_tasks(
+    main: &Connection,
+    ledger: &Connection,
+    link: i64,
+    mode: &str,
+    ids: &[i64],
+    chapter: Option<i64>,
+    projects: &BTreeMap<i64, Value>,
+    pool: &[Value],
+) -> Result<(Vec<Value>, Vec<Value>)> {
+    let mut tasks = Vec::new();
+    let mut skipped = Vec::new();
+    let mut total = 0;
+    let mut bytes = 0;
+    for pid in ids {
+        let project = projects
+            .get(pid)
+            .ok_or("project outside selected Rulate account")?;
+        let Some(current) = pool.iter().find(|row| row["project_id"] == *pid) else {
+            skipped.push(json!({"project_id":pid,"reason":"NO_ACTIVE_MATCH"}));
+            continue;
+        };
+        let rows = match chapter {
+            Some(id) => target::selected(main, *pid, mode, id)?,
+            None => target::targets(main, *pid, mode)?,
+        };
+        total += rows.len();
+        if total > target::MAX_AD_TASKS {
+            return Err("Erolate preview exceeds 5000 existing chapter targets".into());
+        }
+        if rows.is_empty() {
+            skipped.push(json!({"project_id":pid,"reason":"NO_ELIGIBLE_CHAPTER"}));
+        }
+        for row in rows {
+            let (item, ready) = task(ledger, link, project, current, &row, pool)?;
+            account_row_budget(&item, &mut bytes)?;
+            if ready {
+                tasks.push(item);
+            } else {
+                skipped.push(item);
+            }
+        }
+    }
+    Ok((tasks, skipped))
+}
+
 const MAX_PLAN_BYTES: usize = 15 * 1024 * 1024;
 
 fn account_row_budget(item: &Value, bytes: &mut usize) -> Result<()> {
@@ -134,39 +180,7 @@ pub(super) fn scoped_plan(
     let site_user = account["site_user_id"].clone();
     let projects = project_map(main, owner)?;
     let pool = matched_pool(ledger, link, &projects)?;
-    let mut tasks = Vec::new();
-    let mut skipped = Vec::new();
-    let mut total = 0;
-    let mut bytes = 0;
-    for pid in ids {
-        let project = projects
-            .get(pid)
-            .ok_or("project outside selected Rulate account")?;
-        let Some(current) = pool.iter().find(|row| row["project_id"] == *pid) else {
-            skipped.push(json!({"project_id":pid,"reason":"NO_ACTIVE_MATCH"}));
-            continue;
-        };
-        let rows = match chapter {
-            Some(id) => target::selected(main, *pid, mode, id)?,
-            None => target::targets(main, *pid, mode)?,
-        };
-        total += rows.len();
-        if total > target::MAX_AD_TASKS {
-            return Err("Erolate preview exceeds 5000 existing chapter targets".into());
-        }
-        if rows.is_empty() {
-            skipped.push(json!({"project_id":pid,"reason":"NO_ELIGIBLE_CHAPTER"}));
-        }
-        for row in rows {
-            let (item, ready) = task(ledger, link, project, current, &row, &pool)?;
-            account_row_budget(&item, &mut bytes)?;
-            if ready {
-                tasks.push(item);
-            } else {
-                skipped.push(item);
-            }
-        }
-    }
+    let (tasks, skipped) = collect_tasks(main, ledger, link, mode, ids, chapter, &projects, &pool)?;
     let fingerprint = sha(&json!([
         "FUUL_EROLATE_AD_PLAN_V2",
         owner,

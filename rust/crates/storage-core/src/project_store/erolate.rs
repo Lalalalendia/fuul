@@ -14,9 +14,8 @@ mod erolate_view;
 
 pub(super) use erolate_actions::apply;
 pub(super) use erolate_ad_receipt::committed_intent;
-pub use erolate_ad_review::ad_preview;
 pub(super) use erolate_ad_review::review_scoped;
-pub use erolate_ad_targets::{MAX_AD_PROJECTS, MAX_AD_TASKS};
+pub use erolate_ad_review::{ad_preview, MAX_AD_PROJECTS, MAX_AD_TASKS};
 pub use erolate_ad_write::AdWrite;
 pub use erolate_auto::preview;
 pub use erolate_request::{CatalogBook, Request};

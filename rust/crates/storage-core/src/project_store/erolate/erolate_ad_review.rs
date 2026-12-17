@@ -1,4 +1,5 @@
 //! Read-only snapshots for an ordinary workspace or the existing writer lease.
+pub use super::erolate_ad_targets::{MAX_AD_PROJECTS, MAX_AD_TASKS};
 use super::{erolate_ad_plan as plan, erolate_schema as schema};
 use crate::{open_read_only, project_store::workspace_exchange::check_workspace, Result};
 use rusqlite::Connection;

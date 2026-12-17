@@ -7,6 +7,9 @@ use crate::{
 use serde_json::Value;
 
 impl FixtureWriteSession {
+    pub const MAX_EROLATE_AD_PROJECTS: usize = erolate::MAX_AD_PROJECTS;
+    pub const MAX_EROLATE_AD_TASKS: usize = erolate::MAX_AD_TASKS;
+
     pub fn edit_erolate(&mut self, owner: i64, request: erolate::Request) -> Result<Value> {
         check_workspace_with_writer(&self.root, &self._lease)?;
         if !self.writes_available() {
