@@ -93,3 +93,21 @@ copied compiler DLLs. Chromium is not preinstalled in the delivery.
 No new app functions, no production key or channel activation, no stable
 tag/release, and no new provider requests. Fresh CI required; full runtime
 licensing/clean-machine and production gates remain open.
+
+## P09-C2 — first-launch legacy discovery
+
+User smoke on the delivered Windows candidate found an unnecessary manual
+folder search. Frozen Python `config/paths.py` confirms its normal Windows
+data root is `%LOCALAPPDATA%/FullCycleApp/data`; non-Windows fallback is
+`~/.full_cycle_app/data`. The new Qt chooser checks the explicit absolute
+`FULL_CYCLE_DATA_DIR`, normal runtime root, explicit legacy override and
+recognized adjacent portable/development locations. No drive or arbitrary
+sibling enumeration. Multiple candidates require selection; one candidate
+is shown directly for confirmation, with a manual alternative. The existing
+Rust copy/validation, no-overwrite and pending SQLite journal gates remain.
+Existing imported workspaces reopen without rediscovery.
+
+A synthetic native test checks the actual discovery function on both OSes,
+candidate order, missing/relative/managed refusal, deduplication, portable
+marker, no sibling scan and unchanged bytes. No real user profile was
+accessed. CI pending. No new product function beyond first-launch usability.

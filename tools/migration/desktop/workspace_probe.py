@@ -697,6 +697,30 @@ def exercise_public_source_admission(program, root, env, target):
     print("PASS ordinary public-source admission, duplicate and foreign-scope rejection, pre-network cancellation")
 
 
+def exercise_legacy_discovery(gui, root, env):
+    discovery = root / "legacy-discovery"
+    discovery.mkdir()
+    (discovery / "legacy-discovery-test").touch()
+    for relative in (
+        "LocalAppData/FullCycleApp/data", "home/.full_cycle_app/data",
+        "explicit/data", "legacy/data", "portable/data",
+        "unrelated/old-release/data", "managed/data",
+    ):
+        folder = discovery / relative
+        folder.mkdir(parents=True)
+        # Discovery checks the location and marker only; the Rust importer
+        # validates actual SQLite on a separate copy before admission.
+        (folder / "projects.sqlite3").write_bytes(b"discovery fixture")
+    (discovery / "portable/portable.flag").touch()
+    (discovery / "managed/data/.fuul-workspace-ready").touch()
+    before = hashes(discovery)
+    result = run([gui, "--workspace-reference-test", discovery], env, timeout=30)
+    assert hashes(discovery) == before
+    assert not (discovery / "fuul-native-workspace").exists()
+    print((result.stdout + result.stderr).decode("utf-8", errors="replace"), end="")
+    print("PASS automatic legacy discovery leaves all source bytes unchanged")
+
+
 def main():
     gui, bridge, batch, publication, evidence, output = (Path(arg).resolve() for arg in sys.argv[1:])
     evidence.mkdir(parents=True, exist_ok=False)
@@ -710,6 +734,7 @@ def main():
             env["QT_QPA_PLATFORM"] = "offscreen"
         program = root / "FUUL-preview"
         stage(gui, bridge, batch, publication, program, env)
+        exercise_legacy_discovery(program / ("fuul" + SUFFIX), root, env)
         exercise(program, root, env)
         from workspace_erolate_probe import exercise_erolate
         target = root / "fuul-native-workspace"

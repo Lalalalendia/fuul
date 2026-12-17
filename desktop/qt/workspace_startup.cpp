@@ -1,12 +1,16 @@
 #include "workspace_startup.h"
+#include "workspace_legacy_profile.h"
 #include "workspace_registry_test.h"
 #include "workspace_keys_dialog.h"
 #include "window.h"
 #include <QApplication>
+#include <QAbstractButton>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QInputDialog>
+#include <QPushButton>
 #include <QMessageBox>
 #include <QProgressDialog>
 #include <QStandardPaths>
@@ -56,21 +60,48 @@ bool bridgeCommand(const QString &bridge, const QStringList &arguments,
 }
 
 QString chooseSource() {
-    const auto folder = QFileDialog::getExistingDirectory(
-        nullptr, "Выберите папку данных старой FullCycleApp", QDir::homePath());
-    if (folder.isEmpty()) return {};
-    const auto answer = QMessageBox::question(
-        nullptr, "Создание рабочей копии",
-        "Закройте старую программу и все её фоновые процессы.\n\n"
-        "FUUL создаст отдельную локальную копию книг и настроек. "
-        "Исходная папка останется без изменений. Старые бэкапы и история "
-        "диагностики останутся в источнике.\n\n"
-        "Это предварительная версия. Локальные операции выполняются в копии. "
-        "Перевод Gemini требует отдельного утверждения задания и разрешения отправки; "
-        "публикация Rulate требует отдельного подтверждения, сетевой сбор и автообновление остаются ограниченными.\n\n"
-        "Продолжить?",
-        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
-    return answer == QMessageBox::Yes ? folder : QString();
+    const auto found = legacyProfileCandidates();
+    const QString manual = "Указать другую папку…";
+    QString folder;
+    if (found.size() == 1) {
+        folder = found.first();
+    } else if (found.size() > 1) {
+        auto choices = found;
+        choices.append(manual);
+        bool accepted = false;
+        const auto choice = QInputDialog::getItem(
+            nullptr, "Найдены данные FullCycleApp",
+            "Найдено несколько папок. Выберите актуальные данные:",
+            choices, 0, false, &accepted);
+        if (!accepted) return {};
+        if (choice != manual) folder = choice;
+    }
+    for (;;) {
+        if (folder.isEmpty()) {
+            folder = QFileDialog::getExistingDirectory(
+                nullptr, "Выберите папку данных старой FullCycleApp",
+                found.isEmpty() ? QDir::homePath() : found.first());
+            if (folder.isEmpty()) return {};
+        }
+        QMessageBox confirm(QMessageBox::Question, "Создание рабочей копии",
+            "Папка старых данных:\n" + QDir::toNativeSeparators(folder) +
+            "\n\nЗакройте старую программу и все её фоновые процессы.\n\n"
+            "FUUL создаст отдельную локальную копию книг и настроек. "
+            "Исходная папка останется без изменений. Старые бэкапы и история "
+            "диагностики останутся в источнике.\n\n"
+            "Это предварительная версия. Локальные операции выполняются в копии. "
+            "Перевод Gemini требует отдельного утверждения задания и разрешения отправки; "
+            "публикация Rulate требует отдельного подтверждения, сетевой сбор и автообновление остаются ограниченными.\n\n"
+            "Продолжить?", QMessageBox::Cancel);
+        confirm.setTextFormat(Qt::PlainText);
+        auto *use = confirm.addButton("Создать копию", QMessageBox::AcceptRole);
+        auto *other = confirm.addButton("Выбрать другую папку", QMessageBox::ActionRole);
+        confirm.setDefaultButton(QMessageBox::Cancel);
+        confirm.exec();
+        if (confirm.clickedButton() == use) return folder;
+        if (confirm.clickedButton() != other) return {};
+        folder.clear();
+    }
 }
 
 int reopenTest(Window &window) {
@@ -94,6 +125,8 @@ int reopenTest(Window &window) {
 
 int runWorkspace(const QString &testRoot) {
     const bool test = !testRoot.isEmpty();
+    if (test && QFileInfo::exists(QDir(testRoot).filePath("legacy-discovery-test")))
+        return runLegacyDiscoveryTest(testRoot);
     QCoreApplication::setOrganizationName("FUUL");
     QCoreApplication::setApplicationName("FUUL Preview");
     const auto base = test ? testRoot
