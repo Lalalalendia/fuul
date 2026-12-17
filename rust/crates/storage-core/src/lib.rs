@@ -198,3 +198,4 @@ pub mod rpd_ledger;
 mod rpd_pool;
 mod settings_io;
 mod workspace_keys;
+pub mod workspace_profile;

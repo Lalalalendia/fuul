@@ -3,7 +3,7 @@
 use crate::{
     key_settings::{auth_state, migrate_list, valid_gemini_key, KeySettings},
     rpd_ledger::{key_hash, RpdLedger},
-    settings_io, Result,
+    settings_io, workspace_profile, Result,
 };
 use serde_json::{json, Value};
 use std::{
@@ -43,7 +43,9 @@ struct Paths {
 impl Paths {
     fn open(root: &Path) -> Result<Self> {
         let marker = root.join(".fuul-workspace-ready");
-        if !file(&marker, 64)? || fs::read(&marker)? != b"FUUL local workspace v1\n" {
+        if !workspace_profile::is_live(root)?
+            && (!file(&marker, 64)? || fs::read(&marker)? != b"FUUL local workspace v1\n")
+        {
             return Err("ordinary local workspace required".into());
         }
         let directory = root.join("gemini");

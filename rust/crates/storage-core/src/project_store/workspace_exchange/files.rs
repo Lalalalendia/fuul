@@ -1,5 +1,5 @@
 //! Existing ordinary workspace, bounded input and no-clobber export.
-use crate::Result;
+use crate::{workspace_profile, Result};
 use std::{
     fs::{self, File, OpenOptions},
     io::{Read, Seek, SeekFrom},
@@ -43,6 +43,9 @@ fn checked(root: &Path, lease: Option<&File>) -> Result<PathBuf> {
         return Err("ordinary absolute workspace required".into());
     }
     let root = root.canonicalize()?;
+    if workspace_profile::is_live(&root)? {
+        return Ok(root);
+    }
     if root.file_name().and_then(|n| n.to_str()) != Some("fuul-native-workspace") {
         return Err("ordinary workspace required".into());
     }

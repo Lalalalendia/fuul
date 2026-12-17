@@ -286,6 +286,20 @@ pub(crate) fn no_sidecars(path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Let SQLite recover its own journals in an explicitly selected user DB.
+/// This performs no DDL or data mutation. The application must be closed;
+/// BEGIN IMMEDIATE catches an already-active database writer, not a future
+/// noncooperating Python process.
+pub fn verify_live_database(path: &Path) -> Result<()> {
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    conn.busy_timeout(Duration::from_secs(2))?;
+    conn.execute_batch("BEGIN IMMEDIATE")?;
+    quick_check(&conn)?;
+    conn.execute_batch("ROLLBACK")?;
+    conn.close().map_err(|(_, error)| error)?;
+    Ok(())
+}
+
 /// Validate a standalone, explicitly selected offline SQLite file. The
 /// caller must own the profile and close every writer first. This rejects
 /// even an empty sidecar; it is not an acquisition of a writer lease.

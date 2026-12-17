@@ -142,6 +142,7 @@ fn database() -> Result<(PathBuf, write_candidate::Mode), String> {
         None => write_candidate::Mode::ReadOnly,
         Some(arg) if arg == "--fixture-write" => write_candidate::Mode::Persistent,
         Some(arg) if arg == "--managed-disposable-profile" => write_candidate::Mode::Managed,
+        Some(arg) if arg == "--managed-live-profile" => write_candidate::Mode::Live,
         Some(_) => return Err("unsupported desktop mode".into()),
     };
     if args.next().is_some() || !path.is_absolute() || !path.is_file() {

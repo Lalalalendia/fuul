@@ -32,20 +32,35 @@ fn backup_directory(root: &Path) -> Result<std::path::PathBuf> {
     Ok(backup_dir)
 }
 
-pub(super) fn prepare_snapshot(
-    root: &Path,
-    timestamp: &str,
-    lease: &File,
-    monitor: bool,
-) -> Result<()> {
+fn prepare_common(root: &Path, lease: &File) -> Result<std::path::PathBuf> {
     // The common writer lease is already held. A dead updater releases
     // its OS locks but must not silently release a pending source fence.
     absent(&root.join(".fuul-managed-update-pending"))?;
     absent(&root.join(".fuul-checkpoint-projection"))?;
     absent(&root.join(".fuul_restore_txn"))?;
     let backup_dir = backup_directory(root)?;
-    // Recover the previously backed-up monitor transaction before taking a new snapshot.
     source_monitor::recover_pending(root, lease)?;
+    Ok(backup_dir)
+}
+
+pub(super) fn prepare_live(root: &Path, lease: &File) -> Result<()> {
+    // No schema migration in the ordinary writer. Do not copy all databases
+    // on startup, for each UI edit or for each monitor tick.
+    absent(&root.join(".legacy_import_pending.json"))?;
+    if let Some(parent) = root.parent() {
+        absent(&parent.join(".legacy_import_pending.json"))?;
+    }
+    prepare_common(root, lease)?;
+    Ok(())
+}
+
+pub(super) fn prepare_snapshot(
+    root: &Path,
+    timestamp: &str,
+    lease: &File,
+    monitor: bool,
+) -> Result<()> {
+    let backup_dir = prepare_common(root, lease)?;
     let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
     let unique = format!("{}_{}", std::process::id(), nonce);
     let stage = root.with_file_name(format!("fuul-write-stage-{unique}"));
