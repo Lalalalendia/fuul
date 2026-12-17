@@ -1,7 +1,9 @@
-//! Import an explicitly selected, closed legacy data directory into a private
-//! local preview workspace. Never open the source database through SQLite.
+//! Open an explicitly selected user profile in place, or import an isolated
+//! copy for the legacy preview/fixture tests.
 #[path = "workspace/copy_workspace.rs"]
 mod copy_workspace;
+#[path = "workspace/live_workspace.rs"]
+mod live_workspace;
 #[path = "workspace/paths.rs"]
 mod paths;
 #[path = "workspace/publication_queues.rs"]
@@ -25,6 +27,9 @@ pub(super) fn run(mode: &str) -> Result<()> {
     match (mode, args.as_slice()) {
         ("--import-workspace", [source, target]) => {
             copy_workspace::run(Path::new(source), Path::new(target))?
+        }
+        ("--attach-live-workspace", [root, consent]) if consent == "OPEN_EXISTING_PROFILE" => {
+            live_workspace::attach(Path::new(root))?
         }
         ("--check-workspace", [target]) => check(Path::new(target))?,
         (

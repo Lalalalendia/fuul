@@ -1,5 +1,5 @@
 //! Canonical, private ordinary workspace paths.
-use fuul_storage_core::Result;
+use fuul_storage_core::{workspace_profile, Result};
 use std::{
     fs::{self, Metadata},
     path::{Path, PathBuf},
@@ -58,6 +58,9 @@ fn marker(root: &Path, name: &str, expected: &[u8]) -> Result<()> {
 
 pub(super) fn check(requested: &Path) -> Result<()> {
     let root = directory(requested)?;
+    if workspace_profile::is_live(&root)? {
+        return Ok(());
+    }
     if root.file_name().and_then(|n| n.to_str()) != Some(NAME) {
         return Err("Invalid local workspace name".into());
     }

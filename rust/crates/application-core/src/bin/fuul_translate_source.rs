@@ -139,6 +139,9 @@ async fn main() -> Result<()> {
     let elapsed = time.duration_since(UNIX_EPOCH)?;
     let timestamp = chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339();
     let name = format!("qt-{}-{}", std::process::id(), elapsed.as_nanos());
+    if fuul_storage_core::workspace_profile::is_live(&root.canonicalize()?)? {
+        return Err("legacy single-chapter pilot cannot target a live profile".into());
+    }
     let mut writer = FixtureWriteSession::open(root, &timestamp)?;
     let mut mode = if args.mode == "--disposable-translation-events" {
         Mode::Replay(fixture(root)?)

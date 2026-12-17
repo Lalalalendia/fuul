@@ -156,6 +156,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mode = std::env::args_os().nth(1);
     if let Some(
         option @ ("--import-workspace"
+        | "--attach-live-workspace"
         | "--check-workspace"
         | "--rulate-auth"
         | "--rulate-publish"

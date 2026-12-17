@@ -3,7 +3,7 @@ use super::cli::{now, Args, Request};
 use fuul_source_core::chapter_context::sha;
 use fuul_storage_core::{
     project_store::publication_handoff::{prepare_handoff, Handoff},
-    Result,
+    workspace_profile, Result,
 };
 use serde_json::{json, Value};
 use std::{
@@ -78,12 +78,14 @@ fn archive(handoff: Handoff) -> Result<(Vec<u8>, Value)> {
 }
 
 pub(super) fn run(args: &Args, request: Request) -> Result<Value> {
-    marker(&args.root, ".fuul-test-profile", b"disposable\n")?;
-    marker(
-        &args.root,
-        ".fuul-workspace-ready",
-        b"FUUL local workspace v1\n",
-    )?;
+    if !workspace_profile::is_live(&args.root)? {
+        marker(&args.root, ".fuul-test-profile", b"disposable\n")?;
+        marker(
+            &args.root,
+            ".fuul-workspace-ready",
+            b"FUUL local workspace v1\n",
+        )?;
+    }
     if request.consent.as_deref() != Some("EXPORT_FOR_MANUAL_PUBLICATION_ONLY") {
         return Err("explicit export consent required".into());
     }

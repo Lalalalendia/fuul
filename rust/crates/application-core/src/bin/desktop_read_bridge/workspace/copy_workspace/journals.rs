@@ -210,13 +210,19 @@ fn remove_private(path: &Path) -> Result<()> {
     }
 }
 
-fn normalize(database: &Path, output: &Path) -> Result<()> {
+pub(super) fn preflight(database: &Path) -> Result<()> {
     let header = database_header(database)?;
     let wal = validate_wal(database, &header)?;
     let rollback = validate_rollback(database)?;
+    optional_file(&adjacent(database, "-shm"))?;
     if wal && rollback {
         return Err("Conflicting SQLite WAL and active rollback journal".into());
     }
+    Ok(())
+}
+
+fn normalize(database: &Path, output: &Path) -> Result<()> {
+    preflight(database)?;
     // The WAL-index is only a cache of WAL contents. Rebuild it on the
     // private copy; never use shared-memory locks copied from the old process.
     remove_private(&adjacent(database, "-shm"))?;

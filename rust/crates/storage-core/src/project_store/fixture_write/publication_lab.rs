@@ -1,13 +1,16 @@
 //! Explicit additional marker for the recorded publication laboratory only.
 use super::session::{regular, FixtureWriteSession};
 use crate::{
-    project_store::{erolate, ProjectStore},
-    Result,
+    project_store::{erolate, workspace_exchange::check_workspace_with_writer, ProjectStore},
+    workspace_profile, Result,
 };
 use std::{fs, path::Path};
 
 impl FixtureWriteSession {
     pub fn check_recorded_publication(root: &Path) -> Result<()> {
+        if workspace_profile::is_live(root)? {
+            return Err("recorded publication cannot target a live profile".into());
+        }
         let marker = root.join(".fuul-publication-lab");
         regular(&marker)?;
         if fs::metadata(&marker)?.len() != 26
@@ -33,13 +36,8 @@ impl FixtureWriteSession {
     /// Ordinary copy only; the worker must still obtain explicit consent
     /// and verify the live site account and chapter scope.
     pub fn workspace_publication_store(&mut self) -> Result<&mut ProjectStore> {
-        let marker = self.root.join(".fuul-workspace-ready");
-        regular(&marker)?;
-        if self.root.file_name().and_then(|n| n.to_str()) != Some("fuul-native-workspace")
-            || fs::metadata(&marker)?.len() != 24
-            || fs::read(&marker)? != b"FUUL local workspace v1\n"
-            || !self.writes_available()
-        {
+        check_workspace_with_writer(&self.root, &self._lease)?;
+        if !self.writes_available() {
             return Err("ordinary workspace required".into());
         }
         match fs::symlink_metadata(self.root.join(".fuul-publication-lab")) {

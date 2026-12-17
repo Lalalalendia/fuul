@@ -1,5 +1,5 @@
 //! Shared read-only disposable-profile boundary for native key reviews.
-use fuul_storage_core::Result;
+use fuul_storage_core::{workspace_profile, Result};
 use serde_json::Value;
 use std::{
     fs,
@@ -27,6 +27,9 @@ fn read_bytes(path: &Path, max: u64) -> Result<Vec<u8>> {
 }
 
 pub fn verify_review_root(root: &Path) -> Result<()> {
+    if workspace_profile::is_live(root)? {
+        return Ok(());
+    }
     if !root
         .file_name()
         .and_then(|name| name.to_str())

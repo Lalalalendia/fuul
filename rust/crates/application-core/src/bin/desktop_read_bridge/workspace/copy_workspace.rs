@@ -26,6 +26,10 @@ fn source_root(selected: &Path) -> Result<PathBuf> {
     Ok(root)
 }
 
+pub(super) fn check_journals(database: &Path) -> Result<()> {
+    journals::preflight(database)
+}
+
 fn absent(path: &Path) -> Result<()> {
     match fs::symlink_metadata(path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),

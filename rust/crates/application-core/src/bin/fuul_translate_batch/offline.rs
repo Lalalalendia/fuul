@@ -165,6 +165,9 @@ pub(super) async fn run(
     resume: bool,
     expected: Option<&str>,
 ) -> Result<Value> {
+    if fuul_storage_core::workspace_profile::is_live(root)? {
+        return Err("recorded batch replay cannot target a live profile".into());
+    }
     let (manifest, digest) = read_manifest(root, scope)?;
     if expected.is_some_and(|value| value != digest) {
         return Err("reviewed recorded batch manifest changed".into());
