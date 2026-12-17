@@ -1,4 +1,9 @@
 #include "window.h"
+#include "adaptive_flow.h"
+#include <QCursor>
+#include <QGuiApplication>
+#include <QScreen>
+#include <QSizePolicy>
 #include <QHeaderView>
 #include <QHBoxLayout>
 #include <QSplitter>
@@ -87,11 +92,11 @@ QPushButton *Window::button(const QString &id, const QString &label, QLayout *la
 QWidget *Window::buildAccounts() {
     auto *panel = new QWidget;
     panel->setObjectName("accounts_widget");
-    panel->setMinimumWidth(260);
+    panel->setMinimumWidth(230);
     panel->setMaximumWidth(420);
     auto *root = column(panel, 4, 6);
     root->addWidget(bold("Аккаунты Rulate"));
-    auto *actions = new QHBoxLayout;
+    auto *actions = new AdaptiveFlow;
     button("add_button", "➕", actions);
     button("authorize_button", "🌐", actions);
     button("ads_settings_button", "Реклама", actions)->hide();
@@ -101,7 +106,6 @@ QWidget *Window::buildAccounts() {
     button("source_toc_button", "📖", actions);
     button("full_sync_button", "⚡", actions);
     button("delete_button", "🗑️", actions);
-    actions->addStretch(1);
     root->addLayout(actions);
     accounts_ = table("accounts_table", accountModel_, {"ID", "Логин", "Проектов", "Статус"},
                       QAbstractItemView::SingleSelection);
@@ -113,12 +117,15 @@ QWidget *Window::buildAccounts() {
 
 QWidget *Window::buildProjects() {
     auto *panel = new QWidget;
-    auto *root = column(panel, 4, 8);
-    auto *toolbar = new QHBoxLayout;
+    panel->setObjectName("projects_widget");
+    auto *root = column(panel, 4, 6);
     context_ = bold("Выберите аккаунт");
     context_->setObjectName("projects_context_label");
-    toolbar->addWidget(context_);
-    toolbar->addWidget(new QLabel("Показывать:"));
+    context_->setWordWrap(true);
+    context_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    root->addWidget(context_);
+    auto *filters = new AdaptiveFlow;
+    filters->addWidget(new QLabel("Показывать:"));
     active_ = new QCheckBox("Активные");
     completed_ = new QCheckBox("Завершённые");
     archive_ = new QCheckBox("Архив");
@@ -127,9 +134,10 @@ QWidget *Window::buildProjects() {
     archive_->setObjectName("project_filter_archive");
     for (auto *filter : {active_, completed_, archive_}) {
         filter->setChecked(true);
-        toolbar->addWidget(filter);
+        filters->addWidget(filter);
     }
-    toolbar->addStretch(1);
+    root->addLayout(filters);
+    auto *toolbar = new AdaptiveFlow;
     button("claim_legacy_project_button", "⚠ Привязать старый проект…", toolbar)->hide();
     button("auto_mode_button", "🤖 Авторежим", toolbar);
     button("auto_log_button", "📜 Автолог", toolbar);
@@ -142,14 +150,13 @@ QWidget *Window::buildProjects() {
     button("add_project_button", "➕ Добавить проект", toolbar);
     root->addLayout(toolbar);
 
-    auto *bulk = new QHBoxLayout;
+    auto *bulk = new AdaptiveFlow;
     bulk->addWidget(new QLabel("Выделенные книги:"));
     button("bulk_rulate_chapters_button", "Собрать главы (0)", bulk);
     button("bulk_rulate_metadata_button", "Собрать жанры и теги (0)", bulk);
     button("bulk_rulate_stop_button", "Остановить сбор", bulk);
     button("bulk_ads_button", "Реклама (0)", bulk);
     button("bulk_ads_stop_button", "Стоп рекламы", bulk);
-    bulk->addStretch(1);
     button("export_account_metadata_button", "Экспорт метаданных", bulk);
     root->addLayout(bulk);
     projects_ = table("projects_table", projectModel_,
@@ -157,7 +164,18 @@ QWidget *Window::buildProjects() {
                        "Переведено", "Запас", "Готовность", "Закладки"},
                       QAbstractItemView::ExtendedSelection);
     auto *header = projects_->horizontalHeader();
-    header->setResizeContentsPrecision(32);
+    // Column widths must not depend on the sum of long book titles or
+    // external source labels. The table scrolls, never the main window.
+    header->setSectionResizeMode(QHeaderView::Interactive);
+    header->setMinimumSectionSize(32);
+    header->setMaximumSectionSize(640);
+    const QList<int> widths{56, 300, 86, 62, 112, 150, 100, 82, 110, 90};
+    for (int i = 0; i < widths.size(); ++i)
+        header->resizeSection(i, qMax(widths[i],
+            projects_->fontMetrics().horizontalAdvance(projectModel_->headerData(i, Qt::Horizontal).toString()) + 28));
+    projects_->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    projects_->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+    projects_->setTextElideMode(Qt::ElideRight);
     header->setSortIndicator(4, Qt::DescendingOrder);
     header->setSortIndicatorClearable(true);
     projects_->setSortingEnabled(true);
@@ -172,7 +190,6 @@ QWidget *Window::buildProjects() {
 
 void Window::build() {
     setWindowTitle("Full Cycle App");
-    resize(1060, 720);
     auto *central = new QWidget(this);
     auto *root = column(central, 8, 8);
     tabs_ = new QTabWidget;
@@ -193,8 +210,10 @@ void Window::build() {
     split->setObjectName("main_splitter");
     split->addWidget(buildAccounts());
     split->addWidget(buildProjects());
-    split->setStretchFactor(0, 2);
-    split->setStretchFactor(1, 7);
+    split->setChildrenCollapsible(false);
+    split->setStretchFactor(0, 0);
+    split->setStretchFactor(1, 1);
+    split->setSizes({270, 790});
     accountRoot->addWidget(split, 1);
     tabs_->addTab(accountTab, "Аккаунты + проекты");
     tabs_->addTab(pending("Erolate"), "Erolate");
@@ -203,6 +222,8 @@ void Window::build() {
     auto *bottom = new QHBoxLayout;
     status_ = new QLabel("Загрузка…");
     status_->setObjectName("status");
+    status_->setWordWrap(true);
+    status_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     progress_ = new QProgressBar;
     progress_->setObjectName("progress");
     progress_->setRange(0, 100);
@@ -213,4 +234,13 @@ void Window::build() {
     bottom->addWidget(progress_);
     root->addLayout(bottom);
     setCentralWidget(central);
+    // Qt screen geometry uses logical pixels and excludes the taskbar.
+    auto *display = QGuiApplication::screenAt(QCursor::pos());
+    if (!display) display = QGuiApplication::primaryScreen();
+    QSize initial(1200, 780);
+    if (display) {
+        const auto available = display->availableGeometry().size() - QSize(24, 64);
+        initial = initial.boundedTo(available.expandedTo(QSize(1, 1)));
+    }
+    resize(initial);
 }

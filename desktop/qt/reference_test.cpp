@@ -10,6 +10,8 @@
 #include <QTabBar>
 #include <QTest>
 #include <QHeaderView>
+#include <QScrollBar>
+#include <QLayout>
 #include <QMenu>
 #include <QContextMenuEvent>
 #include <functional>
@@ -106,6 +108,34 @@ bool pinBook(Window &window, QTableView *projects, bool pinned) {
     });
 }
 
+bool responsiveLayout(Window &window, QTableView *projects) {
+    auto *left = window.findChild<QWidget*>("accounts_widget");
+    auto *right = window.findChild<QWidget*>("projects_widget");
+    if (!left || !right) return false;
+    for (const auto &size : {QSize(1024, 600), QSize(1366, 768)}) {
+        window.resize(size);
+        QTest::qWait(100);
+        if (window.width() > size.width() || window.height() > size.height()) return false;
+        for (auto *panel : {left, right}) {
+            for (auto *button : panel->findChildren<QPushButton*>()) {
+                if (!button->isVisible()) continue;
+                const QRect geometry(button->mapTo(panel, QPoint(0, 0)), button->size());
+                if (!panel->rect().contains(geometry)) return false;
+                if (geometry.width() < button->minimumSizeHint().width()) return false;
+            }
+        }
+        for (auto *filter : right->findChildren<QCheckBox*>()) {
+            if (!filter->isVisible()) continue;
+            if (!right->rect().contains(QRect(filter->mapTo(right, QPoint(0, 0)), filter->size())))
+                return false;
+        }
+        if (size.width() == 1024 && projects->horizontalScrollBar()->maximum() <= 0)
+            return false;
+    }
+    qInfo("PASS responsive main window: 1024x600 and 1366x768, wrapped actions and table scrolling");
+    return true;
+}
+
 QJsonArray headers(QTableView *view) {
     QJsonArray values;
     for (int i = 0; i < view->model()->columnCount(); ++i)
@@ -145,6 +175,8 @@ int runReferenceTest(Window &window, const QString &output) {
     if (projects->model()->index(0, 1).data().toString() != "Эталон: второй аккаунт") return 12;
     if (!screenshot(window, "native_06_second_account", output, screens)) return 13;
     if (!clickRow(accounts, 0) || !waitFor([&] { return window.loaded() && projects->model()->rowCount() == 3; })) return 14;
+    if (!responsiveLayout(window, projects)) return 21;
+    if (!screenshot(window, "native_09_accounts_compact", output, screens)) return 22;
     window.resize(1440,900);
     if (!screenshot(window, "native_07_accounts_wide", output, screens)) return 15;
     if (!sortingAndMenu(projects, window.fixtureWritable())) return 17;
@@ -156,7 +188,7 @@ int runReferenceTest(Window &window, const QString &output) {
     auto *split = window.findChild<QSplitter*>("main_splitter");
     QJsonArray sizes;
     for (auto value : split->sizes()) sizes.append(value);
-    QJsonArray checks{"real_account_switch","account_status_fits","archive_filter","header_sort","selection_by_id","clear_sort"};
+    QJsonArray checks{"real_account_switch","account_status_fits","archive_filter","header_sort","selection_by_id","clear_sort","responsive_1024_1366"};
     checks.append(window.fixtureWritable() ? "fixture_pin_unpin_repin" : "disabled_original_pin_menu");
     QJsonObject result{{"status", window.fixtureWritable() ? "OBSERVED_NATIVE_FIXTURE_WRITE_GUI" : "OBSERVED_NATIVE_READ_ONLY_GUI"}, {"qt", qVersion()},
         {"tabs", labels}, {"headers", headers(projects)}, {"splitter_sizes", sizes}, {"screens", screens},
