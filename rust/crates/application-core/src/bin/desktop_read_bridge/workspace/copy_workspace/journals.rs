@@ -214,7 +214,7 @@ pub(super) fn preflight(database: &Path) -> Result<()> {
     let header = database_header(database)?;
     let wal = validate_wal(database, &header)?;
     let rollback = validate_rollback(database)?;
-    optional_file(&adjacent(database, "-shm"))?;
+    drop(optional_file(&adjacent(database, "-shm"))?);
     if wal && rollback {
         return Err("Conflicting SQLite WAL and active rollback journal".into());
     }

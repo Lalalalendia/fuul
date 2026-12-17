@@ -27,7 +27,16 @@ fn source_root(selected: &Path) -> Result<PathBuf> {
 }
 
 pub(super) fn check_journals(database: &Path) -> Result<()> {
-    journals::preflight(database)
+    for suffix in ["-wal", "-shm", "-journal"] {
+        let mut path = database.as_os_str().to_os_string();
+        path.push(suffix);
+        match fs::symlink_metadata(PathBuf::from(path)) {
+            Ok(_) => return journals::preflight(database),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(())
 }
 
 fn absent(path: &Path) -> Result<()> {

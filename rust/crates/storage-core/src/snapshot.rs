@@ -252,9 +252,147 @@ fn stage_with(
     result
 }
 
+// The known legacy paths are at most four directories below the data root.
+fn live_schema_root(database: &Path) -> Result<Option<PathBuf>> {
+    let path = database.canonicalize()?;
+    for root in path.ancestors().skip(1).take(6) {
+        if crate::workspace_profile::is_live(root)? {
+            return Ok(Some(root.to_owned()));
+        }
+    }
+    Ok(None)
+}
+
+/// Preserve only the affected existing DB before an actual schema change.
+/// The result is a standalone verified SQLite file in the user's own
+/// backup directory, not a second profile or a copy of the book library.
+pub(crate) fn backup_before_schema_change(database: &Path) -> Result<()> {
+    let Some(root) = live_schema_root(database)? else {
+        return Ok(());
+    };
+    let database = database.canonicalize()?;
+    let dir = root.join("db_backups");
+    if !dir.exists() {
+        fs::create_dir(&dir)?;
+    }
+    if !dir.is_dir() || dir.canonicalize()? != dir {
+        return Err("ordinary schema backup directory required".into());
+    }
+    let file = database
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or("invalid database filename")?;
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_nanos();
+    let name = format!("db_schema_{file}_{}_{nonce}", std::process::id());
+    let partial = dir.join(format!(".{name}.partial"));
+    let target = dir.join(format!("{name}.sqlite3"));
+    let result = snapshot_one(&database, &partial)
+        .and_then(|_| verify_closed_database(&partial))
+        .and_then(|_| fs::hard_link(&partial, &target).map_err(Into::into));
+    if partial.is_file() {
+        fs::remove_file(&partial)?;
+    }
+    result
+}
+
+/// These are compile-time CREATE TABLE/INDEX IF NOT EXISTS statements,
+/// never arbitrary SQL supplied by a user. A complete schema needs no backup.
+pub(crate) fn backup_for_missing_ddl(
+    database: &Path,
+    conn: &Connection,
+    ddl: &[&str],
+) -> Result<()> {
+    if live_schema_root(database)?.is_none() {
+        return Ok(());
+    }
+    for statement in ddl.iter().flat_map(|sql| sql.split(';')) {
+        let words: Vec<_> = statement.split_whitespace().collect();
+        if words.is_empty() {
+            continue;
+        }
+        let [create, kind, if_word, not, exists, name, ..] = words.as_slice() else {
+            return Err("unexpected static schema statement".into());
+        };
+        if (*create, *if_word, *not, *exists) != ("CREATE", "IF", "NOT", "EXISTS")
+            || !matches!(*kind, "TABLE" | "INDEX")
+        {
+            return Err("unexpected static schema statement".into());
+        }
+        let present: bool = conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type=lower(?1) AND name=?2)",
+            [*kind, *name],
+            |row| row.get(0),
+        )?;
+        if !present {
+            return backup_before_schema_change(database);
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn live_schema_backup_only_when_an_object_is_missing() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "fuul-live-schema-{}-{nonce}",
+            std::process::id()
+        ));
+        fs::create_dir(&root).unwrap();
+        let root = root.canonicalize().unwrap();
+        let path = root.join("projects.sqlite3");
+        let conn = Connection::open(&path).unwrap();
+        conn.execute_batch("CREATE TABLE sample(value INTEGER); INSERT INTO sample VALUES(42);")
+            .unwrap();
+        let owner = crate::workspace_profile::owner_lock(&root).unwrap();
+        let writer = crate::workspace_profile::live_writer_lock(&root).unwrap();
+        crate::workspace_profile::admit(&root).unwrap();
+        backup_for_missing_ddl(
+            &path,
+            &conn,
+            &["CREATE TABLE IF NOT EXISTS sample(value INTEGER);"],
+        )
+        .unwrap();
+        assert!(!root.join("db_backups").exists());
+        backup_for_missing_ddl(
+            &path,
+            &conn,
+            &["CREATE INDEX IF NOT EXISTS sample_idx ON sample(value);"],
+        )
+        .unwrap();
+        let backups: Vec<_> = fs::read_dir(root.join("db_backups"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        assert_eq!(backups.len(), 1);
+        let saved = Connection::open(&backups[0]).unwrap();
+        let value: i64 = saved
+            .query_row("SELECT value FROM sample", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(value, 42);
+        drop(saved);
+        conn.execute_batch("CREATE INDEX IF NOT EXISTS sample_idx ON sample(value);")
+            .unwrap();
+        backup_for_missing_ddl(
+            &path,
+            &conn,
+            &["CREATE INDEX IF NOT EXISTS sample_idx ON sample(value);"],
+        )
+        .unwrap();
+        assert_eq!(fs::read_dir(root.join("db_backups")).unwrap().count(), 1);
+        drop(conn);
+        drop(writer);
+        drop(owner);
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn path_escape_is_rejected() {
         assert!(safe_relative(Path::new("/data"), Path::new("/other/a")).is_err());

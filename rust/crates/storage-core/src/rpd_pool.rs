@@ -42,7 +42,11 @@ impl Pool {
         if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
             std::fs::create_dir_all(parent)?;
         }
+        let existed = path.is_file();
         let conn = connect(path)?;
+        if existed {
+            crate::snapshot::backup_for_missing_ddl(path, &conn, &[schema])?;
+        }
         conn.execute_batch(schema)?;
         Ok(Self {
             path: path.to_owned(),

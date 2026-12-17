@@ -233,7 +233,21 @@ pub(super) fn writable(root: &Path, create: bool) -> Result<Connection> {
     Ok(conn)
 }
 
+fn backup_legacy_ledger(root: &Path) -> Result<()> {
+    if crate::workspace_profile::is_live(root)? {
+        if let Some(conn) = read(root)? {
+            let needs_backup = !ready(&conn)?;
+            drop(conn);
+            if needs_backup {
+                crate::snapshot::backup_before_schema_change(&root.join("erolate.sqlite3"))?;
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn initialize(root: &Path, legacy: &Connection) -> Result<()> {
+    backup_legacy_ledger(root)?;
     let mut conn = writable(root, true)?;
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     tx.execute_batch(DDL)?;

@@ -12,11 +12,13 @@ pub struct QualityStore {
 impl QualityStore {
     pub fn open(project: &Path) -> Result<Self> {
         fs::create_dir_all(project)?;
-        let mut conn = Connection::open(project.join("translation_quality.sqlite"))?;
+        let path = project.join("translation_quality.sqlite");
+        let existed = path.is_file();
+        let mut conn = Connection::open(&path)?;
         conn.busy_timeout(Duration::from_secs(15))?;
         conn.pragma_update(None, "foreign_keys", true)?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
-        schema::initialize(&mut conn)?;
+        schema::initialize(&mut conn, existed.then_some(path.as_path()))?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         Ok(Self { conn })
     }

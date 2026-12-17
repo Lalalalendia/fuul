@@ -180,7 +180,10 @@ CREATE INDEX IF NOT EXISTS idx_quality_term_form_lookup ON project_term_form_mem
 CREATE INDEX IF NOT EXISTS idx_quality_post_review_layer ON post_review_cache (layer, project_source_id, chapter_index);
 "#;
 
-pub(super) fn initialize(conn: &mut Connection) -> Result<()> {
+pub(super) fn initialize(conn: &mut Connection, existing: Option<&std::path::Path>) -> Result<()> {
+    if let Some(path) = existing {
+        crate::snapshot::backup_for_missing_ddl(path, conn, &[TABLES, INDEXES])?;
+    }
     let tx = conn.transaction()?;
     tx.execute_batch(TABLES)?;
     // Refuse to silently operate on older partially populated schemas.

@@ -157,3 +157,10 @@ New actual Qt acceptance uses an arbitrarily named existing data folder,
 real WAL data, a real GUI pin mutation, remembered path, native owner
 exclusion, fixture-mode refusal, incompatible schema refusal, and no
 whole-profile copy/ordinary per-action backup. CI required before delivery.
+
+Known existing Erolate schema migrations and missing quality/RPD schema
+objects take a verified standalone snapshot of the affected DB only, in
+the original profile's db_backups folder. Existing complete schemas do not
+take that snapshot. These are native SQLite recovery files, not Python
+backup ZIPs. No library files are duplicated. Added a unit test for
+missing-index backup versus unchanged-schema no-op.
