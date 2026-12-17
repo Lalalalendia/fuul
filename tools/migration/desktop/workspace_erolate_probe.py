@@ -5,6 +5,7 @@ import sqlite3
 import subprocess
 
 from full_cycle_app.erolate.repository import ErolateStore
+from full_cycle_app.erolate.core import confident_matches
 
 
 TABLES = ("erolate_links", "erolate_books", "erolate_matches", "erolate_ad_log")
@@ -110,6 +111,46 @@ def exercise_erolate(bridge, env, root):
     assert rows[2130]["active"]==0 and rows[4000]["active"]==1
     assert rows[2052]["title"]=="First revised"
     assert selected["link"]["last_sync_at"]==current["link"]["last_sync_at"]
+    # Automatic matching uses a separate link: preserve the manual pair and
+    # compare the native plan with the frozen Python oracle.
+    local = status(selected=new)
+    title = next(row["title_ru"] for row in local["projects"] if row["id"] == project)
+    catalog = {"action":"import_catalog","link":new,
+               "expected":local["selected"]["catalog_revision"],
+               "consent":"IMPORT_REVIEWED_EROLATE_CATALOG",
+               "books":[{"book_id":5001,"title":title.upper()},
+                        {"book_id":5002,"title":title}]}
+    call(catalog)
+    preview = {"action":"auto_preview","link":new}
+    before_auto = snapshot(sidecar)
+    ambiguous = call(preview)
+    assert ambiguous["candidates"] == []
+    assert snapshot(sidecar) == before_auto
+    save = {"action":"auto_save","link":new,"expected":ambiguous["fingerprint"],
+            "consent":"SAVE_REVIEWED_EROLATE_AUTO_MATCHES"}
+    call(save,False)
+    call({**preview,"link":other},False)
+    exclusion = {"action":"exclude","link":new,"book":5002,"expected":False,
+                 "excluded":True,"consent":consent}
+    call(exclusion)
+    state = status(selected=new)
+    expected_pairs = confident_matches(state["projects"],
+        [row for row in state["selected"]["books"] if row["active"] and not row["excluded"]])
+    reviewed = call(preview)
+    assert reviewed["candidates"] == expected_pairs == [
+        {"project_id":project,"erolate_book_id":5001,"confidence":1.0}]
+    save["expected"] = reviewed["fingerprint"]
+    call({**exclusion,"expected":True,"excluded":False})
+    call(save,False)
+    call(exclusion)
+    save["expected"] = call(preview)["fingerprint"]
+    call({**save,"consent":"wrong"},False)
+    assert call(save)["count"] == 1
+    assert status(selected=new)["selected"]["matches"][0]["origin"] == "auto"
+    assert call(preview)["candidates"] == []
+    call(save,False)
+    assert status()["selected"] == selected
+    print("PASS Erolate automatic match: Python oracle, ambiguity, stale plan, exclusion and preserved manual link")
     # Preserve the legacy receipt even after catalog refresh/remapping.
     assert snapshot(sidecar)["erolate_ad_log"]==original["erolate_ad_log"]
     assert snapshot(main)==original

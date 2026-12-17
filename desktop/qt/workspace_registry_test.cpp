@@ -185,8 +185,26 @@ int runWorkspaceMonitorFlagTest(Window &window, bool reopen) {
     if (!openAccounts(window)) return 117;
     auto *accounts=window.findChild<QTableView*>("accounts_table");
     auto *projects=window.findChild<QTableView*>("projects_table");
-    if (!accounts || !projects || !selectNewAccount(window,accounts,projects,1)) return 118;
-    const auto index=projects->model()->index(0,1);
+    if (!accounts || !projects) return 118;
+    if (!waitFor([&]{return rowFor(accounts,1,"reference-new")>=0;})) return 118;
+    accounts->selectionModel()->select(accounts->model()->index(rowFor(accounts,1,"reference-new"),0),
+        QItemSelectionModel::ClearAndSelect|QItemSelectionModel::Rows);
+    const auto selectedProject=[&]{
+        for (int i=0;i<projects->model()->rowCount();++i)
+            if (projects->model()->index(i,4).data().toLongLong()==900005) return i;
+        return -1;
+    };
+    if (!waitFor([&]{
+        const auto owners=accounts->selectionModel()->selectedRows(0);
+        return window.loaded() && projects->isEnabled() && owners.size()==1
+            && accounts->model()->index(owners.front().row(),1).data().toString()=="reference-new"
+            && selectedProject()>=0;
+    })) {
+        std::fprintf(stderr,"monitor fixture selection: %d accounts, %d project rows\n",
+            accounts->model()->rowCount(),projects->model()->rowCount());
+        return 118;
+    }
+    const auto index=projects->model()->index(selectedProject(),1);
     if (!QMetaObject::invokeMethod(projects,"doubleClicked",Qt::DirectConnection,Q_ARG(QModelIndex,index))) return 119;
     ProjectCard *card=nullptr;
     if (!waitFor([&]{

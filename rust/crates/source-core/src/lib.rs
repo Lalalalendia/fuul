@@ -25,6 +25,7 @@ pub mod epub_batch;
 pub mod epub_export;
 pub mod epub_import;
 pub mod epub_update;
+pub mod erolate_match;
 mod exchange_common;
 mod exchange_docx;
 mod exchange_docx_plan;

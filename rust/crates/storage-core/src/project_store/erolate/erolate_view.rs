@@ -2,12 +2,15 @@
 use super::erolate_schema as schema;
 use crate::{
     open_read_only,
-    project_store::{base::{one, query}, workspace_exchange::check_workspace},
+    project_store::{
+        base::{one, query},
+        workspace_exchange::check_workspace,
+    },
     Result,
 };
 use fuul_source_core::chapter_context::sha;
-use rusqlite::{Connection, params};
-use serde_json::{Value, json};
+use rusqlite::{params, Connection};
+use serde_json::{json, Value};
 use std::path::Path;
 
 pub(super) fn account(conn: &Connection, owner: i64) -> Result<()> {
@@ -29,7 +32,7 @@ pub(super) fn link(conn: &Connection, owner: i64, id: i64) -> Result<Value> {
     Ok(row)
 }
 
-fn bounded(rows: Vec<Value>) -> Result<Vec<Value>> {
+pub(super) fn bounded(rows: Vec<Value>) -> Result<Vec<Value>> {
     if rows.len() > 5000 {
         return Err("Erolate local view exceeds 5000 rows; manual review required".into());
     }

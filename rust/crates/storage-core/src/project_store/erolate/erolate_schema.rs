@@ -1,7 +1,7 @@
 //! Transactional additive migration into the original sidecar name.
 //! The projects connection is read only for these operations.
 use crate::Result;
-use rusqlite::{Connection, OpenFlags, TransactionBehavior, params_from_iter, types::Value};
+use rusqlite::{params_from_iter, types::Value, Connection, OpenFlags, TransactionBehavior};
 use std::{
     collections::BTreeSet,
     fs::{self, OpenOptions},
@@ -13,7 +13,14 @@ const MARKER: &str = "erolate_from_projects_v1";
 const TABLES: [(&str, &[&str]); 4] = [
     (
         "erolate_links",
-        &["id", "rulate_account_id", "erolate_user_id", "erolate_login", "last_sync_at", "created_at"],
+        &[
+            "id",
+            "rulate_account_id",
+            "erolate_user_id",
+            "erolate_login",
+            "last_sync_at",
+            "created_at",
+        ],
     ),
     (
         "erolate_books",
@@ -26,8 +33,16 @@ const TABLES: [(&str, &[&str]); 4] = [
     (
         "erolate_ad_log",
         &[
-            "link_id", "project_id", "rulate_chapter_id", "erolate_book_id", "html_hash",
-            "status", "action", "last_error", "advertised_book_ids", "updated_at",
+            "link_id",
+            "project_id",
+            "rulate_chapter_id",
+            "erolate_book_id",
+            "html_hash",
+            "status",
+            "action",
+            "last_error",
+            "advertised_book_ids",
+            "updated_at",
         ],
     ),
 ];
@@ -146,7 +161,11 @@ fn count(conn: &Connection, table: &str) -> Result<i64> {
     if columns(conn, table)?.is_empty() {
         return Ok(0);
     }
-    Ok(conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0))?)
+    Ok(
+        conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+            row.get(0)
+        })?,
+    )
 }
 
 pub(super) fn has_legacy(conn: &Connection) -> Result<bool> {
@@ -158,7 +177,12 @@ pub(super) fn has_legacy(conn: &Connection) -> Result<bool> {
     Ok(false)
 }
 
-fn copy_table(target: &Connection, legacy: &Connection, table: &str, required: &[&str]) -> Result<()> {
+fn copy_table(
+    target: &Connection,
+    legacy: &Connection,
+    table: &str,
+    required: &[&str],
+) -> Result<()> {
     let old = columns(legacy, table)?;
     if old.is_empty() {
         return Ok(());
@@ -168,9 +192,10 @@ fn copy_table(target: &Connection, legacy: &Connection, table: &str, required: &
         .copied()
         .filter(|name| old.contains(*name))
         .collect();
-    if required.iter().any(|name| {
-        !old.contains(*name) && !matches!(*name, "excluded" | "advertised_book_ids")
-    }) {
+    if required
+        .iter()
+        .any(|name| !old.contains(*name) && !matches!(*name, "excluded" | "advertised_book_ids"))
+    {
         return Err("legacy Erolate schema needs explicit review".into());
     }
     let fields = names.join(",");
@@ -193,7 +218,10 @@ pub(super) fn writable(root: &Path, create: bool) -> Result<Connection> {
         if !create {
             return Err("initialize Erolate ledger first".into());
         }
-        OpenOptions::new().write(true).create_new(true).open(&path)?;
+        OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)?;
     }
     let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     conn.busy_timeout(Duration::from_secs(5))?;
@@ -211,7 +239,11 @@ pub(super) fn initialize(root: &Path, legacy: &Connection) -> Result<()> {
     tx.execute_batch(DDL)?;
     for (table, column, ddl) in [
         ("erolate_books", "excluded", "INTEGER NOT NULL DEFAULT 0"),
-        ("erolate_ad_log", "advertised_book_ids", "TEXT NOT NULL DEFAULT '[]'"),
+        (
+            "erolate_ad_log",
+            "advertised_book_ids",
+            "TEXT NOT NULL DEFAULT '[]'",
+        ),
     ] {
         if !columns(&tx, table)?.contains(column) {
             tx.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {ddl}"))?;

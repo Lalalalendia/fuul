@@ -16,6 +16,7 @@ pub(super) fn run(root: &Path, account: &OsStr) -> Result<()> {
     let owner = identity(account)?;
     match request::<erolate::Request>()? {
         erolate::Request::Status { link } => emit(&erolate::status(&root, owner, link)?),
+        erolate::Request::AutoPreview { link } => emit(&erolate::preview(&root, owner, link)?),
         command => {
             let timestamp = chrono::DateTime::<chrono::Utc>::from(SystemTime::now()).to_rfc3339();
             let mut writer = FixtureWriteSession::open(&root, &timestamp)?;

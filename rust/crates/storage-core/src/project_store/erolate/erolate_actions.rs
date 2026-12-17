@@ -1,12 +1,15 @@
 //! Local mutations only. All writes are under the existing backed-up workspace lease.
 use super::{
+    erolate_auto,
     erolate_request::{CatalogBook, Request},
-    erolate_schema as schema,
-    erolate_view as view,
+    erolate_schema as schema, erolate_view as view,
 };
-use crate::{project_store::base::{changed, one}, Result};
-use rusqlite::{Connection, TransactionBehavior, params};
-use serde_json::{Value, json};
+use crate::{
+    project_store::base::{changed, one},
+    Result,
+};
+use rusqlite::{params, Connection, TransactionBehavior};
+use serde_json::{json, Value};
 use std::{collections::BTreeSet, path::Path};
 
 fn consent(value: &str, expected: &str) -> Result<()> {
@@ -40,8 +43,11 @@ fn import_catalog(
     }
     let mut ids = BTreeSet::new();
     for row in rows {
-        if row.book_id <= 0 || !ids.insert(row.book_id) || row.title.trim().is_empty()
-            || row.title.len() > 1024 || row.title.chars().any(char::is_control)
+        if row.book_id <= 0
+            || !ids.insert(row.book_id)
+            || row.title.trim().is_empty()
+            || row.title.len() > 1024
+            || row.title.chars().any(char::is_control)
         {
             return Err("invalid or duplicate Erolate catalog entry".into());
         }
@@ -73,7 +79,14 @@ fn exclude(conn: &Connection, id: i64, book: i64, expected: bool, excluded: bool
 }
 
 fn project(conn: &Connection, owner: i64, id: i64) -> Result<()> {
-    if id <= 0 || one(conn,"SELECT id FROM projects WHERE id=?1 AND account_id=?2",params![id,owner])?.is_null() {
+    if id <= 0
+        || one(
+            conn,
+            "SELECT id FROM projects WHERE id=?1 AND account_id=?2",
+            params![id, owner],
+        )?
+        .is_null()
+    {
         return Err("project outside selected Rulate account".into());
     }
     Ok(())
@@ -121,6 +134,85 @@ fn matching(
     Ok(json!({"status":"MATCH_SAVED","project":project,"book":book}))
 }
 
+fn catalog_command(ledger: &Connection, owner: i64, request: Request) -> Result<Value> {
+    let result = match request {
+        Request::AddLink {
+            user_id,
+            login,
+            consent: value,
+        } => {
+            consent(&value, "SAVE_LOCAL_EROLATE_STATE")?;
+            add_link(ledger, owner, user_id, &login)?
+        }
+        Request::ImportCatalog {
+            link,
+            expected,
+            books,
+            consent: value,
+        } => {
+            consent(&value, "IMPORT_REVIEWED_EROLATE_CATALOG")?;
+            view::link(ledger, owner, link)?;
+            import_catalog(ledger, link, &expected, &books)?
+        }
+        Request::Exclude {
+            link,
+            book,
+            expected,
+            excluded,
+            consent: value,
+        } => {
+            consent(&value, "SAVE_LOCAL_EROLATE_STATE")?;
+            view::link(ledger, owner, link)?;
+            exclude(ledger, link, book, expected, excluded)?
+        }
+        _ => return Err("unsupported Erolate catalog mutation".into()),
+    };
+    Ok(result)
+}
+
+fn match_command(
+    ledger: &Connection,
+    projects: &Connection,
+    owner: i64,
+    request: Request,
+) -> Result<Value> {
+    let result = match request {
+        Request::Match {
+            link,
+            project: id,
+            book,
+            expected,
+            consent: value,
+        } => {
+            consent(&value, "SAVE_LOCAL_EROLATE_STATE")?;
+            view::link(ledger, owner, link)?;
+            project(projects, owner, id)?;
+            matching(ledger, link, id, Some(book), expected)?
+        }
+        Request::Unmatch {
+            link,
+            project: id,
+            expected,
+            consent: value,
+        } => {
+            consent(&value, "SAVE_LOCAL_EROLATE_STATE")?;
+            view::link(ledger, owner, link)?;
+            project(projects, owner, id)?;
+            matching(ledger, link, id, None, Some(expected))?
+        }
+        Request::AutoSave {
+            link,
+            expected,
+            consent: value,
+        } => {
+            consent(&value, "SAVE_REVIEWED_EROLATE_AUTO_MATCHES")?;
+            erolate_auto::save(ledger, projects, owner, link, &expected)?
+        }
+        _ => return Err("unsupported Erolate matching mutation".into()),
+    };
+    Ok(result)
+}
+
 pub(in crate::project_store) fn apply(
     root: &Path,
     projects: &Connection,
@@ -139,33 +231,10 @@ pub(in crate::project_store) fn apply(
         return Err("Erolate migration requires explicit initialization".into());
     }
     let mut result = match request {
-        Request::AddLink { user_id, login, consent: value } => {
-            consent(&value, "SAVE_LOCAL_EROLATE_STATE")?;
-            add_link(&tx, owner, user_id, &login)?
+        Request::AddLink { .. } | Request::ImportCatalog { .. } | Request::Exclude { .. } => {
+            catalog_command(&tx, owner, request)?
         }
-        Request::ImportCatalog { link, expected, books, consent: value } => {
-            consent(&value, "IMPORT_REVIEWED_EROLATE_CATALOG")?;
-            view::link(&tx, owner, link)?;
-            import_catalog(&tx, link, &expected, &books)?
-        }
-        Request::Exclude { link, book, expected, excluded, consent: value } => {
-            consent(&value, "SAVE_LOCAL_EROLATE_STATE")?;
-            view::link(&tx, owner, link)?;
-            exclude(&tx, link, book, expected, excluded)?
-        }
-        Request::Match { link, project: id, book, expected, consent: value } => {
-            consent(&value, "SAVE_LOCAL_EROLATE_STATE")?;
-            view::link(&tx, owner, link)?;
-            project(projects, owner, id)?;
-            matching(&tx, link, id, Some(book), expected)?
-        }
-        Request::Unmatch { link, project: id, expected, consent: value } => {
-            consent(&value, "SAVE_LOCAL_EROLATE_STATE")?;
-            view::link(&tx, owner, link)?;
-            project(projects, owner, id)?;
-            matching(&tx, link, id, None, Some(expected))?
-        }
-        _ => return Err("unsupported Erolate mutation".into()),
+        _ => match_command(&tx, projects, owner, request)?,
     };
     tx.commit()?;
     result["remote_requests"] = json!(0);

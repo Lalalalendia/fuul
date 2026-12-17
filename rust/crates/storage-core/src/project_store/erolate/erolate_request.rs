@@ -14,6 +14,14 @@ pub enum Request {
     Status {
         link: Option<i64>,
     },
+    AutoPreview {
+        link: i64,
+    },
+    AutoSave {
+        link: i64,
+        expected: String,
+        consent: String,
+    },
     Initialize {
         consent: String,
     },

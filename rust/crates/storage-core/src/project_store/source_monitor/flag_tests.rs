@@ -1,7 +1,7 @@
 //! Scoped flag changes use the same WAL fixture as settlement tests.
 use super::{
     monitor_flag::set_monitor_flag,
-    tests::{Scratch, SCOPE, preserved},
+    tests::{preserved, Scratch, SCOPE},
 };
 use crate::project_store::{base::ProjectStore, workspace_exchange::Scope};
 
