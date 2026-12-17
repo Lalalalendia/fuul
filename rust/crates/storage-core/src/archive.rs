@@ -19,7 +19,7 @@ const BLOCK: usize = 1024 * 1024;
 
 fn compression_level(reason: &str) -> i64 {
     match reason.trim().to_ascii_lowercase().as_str() {
-        "startup" | "periodic" => 1,
+        "startup" | "periodic" | "source_monitor" => 1,
         _ => 6,
     }
 }
@@ -391,7 +391,7 @@ mod tests {
     use super::*;
     #[test]
     fn original_compression_policy() {
-        for reason in ["startup", "periodic", " PERIODIC "] {
+        for reason in ["startup", "periodic", " PERIODIC ", "source_monitor"] {
             assert_eq!(compression_level(reason), 1);
         }
         for reason in ["manual", "pre_restore", "pre_migration", ""] {

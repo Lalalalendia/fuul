@@ -49,11 +49,21 @@ impl FixtureWriteSession {
     /// This is deliberately not a production profile opener. The caller must
     /// isolate the fixture from Python and all noncooperating applications.
     pub fn open(root: &Path, timestamp: &str) -> Result<Self> {
+        Self::open_with_snapshot(root, timestamp, false)
+    }
+
+    /// Background monitor backups are isolated from ordinary/manual snapshots.
+    /// The same verified startup and recovery checks still apply.
+    pub fn open_monitor(root: &Path, timestamp: &str) -> Result<Self> {
+        Self::open_with_snapshot(root, timestamp, true)
+    }
+
+    fn open_with_snapshot(root: &Path, timestamp: &str, monitor: bool) -> Result<Self> {
         let root = root.canonicalize()?;
         let lease = acquire_lease(&root)?;
         let database = root.join("projects.sqlite3");
         regular(&database)?;
-        startup::prepare_snapshot(&root, timestamp, &lease)?;
+        startup::prepare_snapshot(&root, timestamp, &lease, monitor)?;
         // Never open a writable connection until startup checks and backup pass.
         let mut store = ProjectStore::open_existing(&database)?;
         glossary_ops::recover_manual(&mut store.conn, &root)?;

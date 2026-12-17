@@ -19,7 +19,7 @@ pub(super) fn run(
         return emit(&json!({"status":"CANCELLED","persisted":false}));
     }
     let timestamp = chrono::DateTime::<chrono::Utc>::from(SystemTime::now()).to_rfc3339();
-    let mut writer = FixtureWriteSession::open(root, &timestamp)?;
+    let mut writer = FixtureWriteSession::open_monitor(root, &timestamp)?;
     let (status, source) = match observation {
         Ok(value) => (
             "SAVED",
