@@ -111,3 +111,23 @@ A synthetic native test checks the actual discovery function on both OSes,
 candidate order, missing/relative/managed refusal, deduplication, portable
 marker, no sibling scan and unchanged bytes. No real user profile was
 accessed. CI pending. No new product function beyond first-launch usability.
+
+## P09-C3 — import of closed legacy profiles with SQLite journals
+
+User smoke found that any WAL, SHM or rollback journal caused the importer
+to refuse the entire profile. The importer now captures and verifies the
+raw closed profile, including associated journals, before opening any
+SQLite handle. It normalizes affected databases in the unpublished private
+copy using the existing SQLite Backup API. SHM is rebuilt only in that copy;
+valid committed WAL frames and standalone hot rollback recovery use SQLite.
+Inactive PERSIST journals are supported. Corrupt WAL checksums, orphaned
+journals, ambiguous mixed active journals, and super-journal references
+are rejected with the affected relative path. The source is rehashed before
+admission, and no original journal is deleted. This remains an offline
+import: close the old application and browser workers first; a per-file
+stability check is not a live multi-database snapshot guarantee.
+
+Added native process-level fixtures for committed/uncommitted WAL data,
+nested DBs, inactive rollback journals, real hot rollback recovery,
+damaged WAL refusal, orphan refusal and unchanged originals. Existing
+pending recovery and no-overwrite checks remain. CI pending.

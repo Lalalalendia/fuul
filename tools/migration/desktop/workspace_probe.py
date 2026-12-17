@@ -697,6 +697,105 @@ def exercise_public_source_admission(program, root, env, target):
     print("PASS ordinary public-source admission, duplicate and foreign-scope rejection, pre-network cancellation")
 
 
+def exercise_legacy_journals(program, root, env):
+    """Use real SQLite crash fixtures, not a fabricated journal-only success."""
+    base = root / "legacy-journals"
+    base.mkdir()
+    source = base / "source"
+    source.mkdir()
+    database = source / "projects.sqlite3"
+    bridge = program / ("desktop_read_bridge" + SUFFIX)
+    target = base / "fuul-native-workspace"
+    run([sys.executable, ROOT / "tools/migration/desktop/seed_gui_fixture.py", database],
+        {**env, "FULL_CYCLE_DATA_DIR": str(source)})
+    # A terminated process leaves committed changes only in the WAL.
+    script = """
+import os, sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute('PRAGMA journal_mode=WAL')
+c.execute('PRAGMA wal_autocheckpoint=0')
+c.execute('CREATE TABLE IF NOT EXISTS import_journal_probe(value TEXT)')
+c.execute('DELETE FROM import_journal_probe')
+c.execute("INSERT INTO import_journal_probe VALUES('committed')")
+c.commit()
+c.execute("INSERT INTO import_journal_probe VALUES('uncommitted')")
+os._exit(0)
+"""
+    run([sys.executable, "-c", script, database], env)
+    # Cover a nested database outside the fixed backup allowlist, as used
+    # by browser profiles and queues.
+    extra = source / "nested"
+    extra.mkdir()
+    nested = extra / "cache.db"
+    run([sys.executable, "-c", script, nested], env)
+    for db in (database, nested):
+        assert Path(str(db) + "-wal").stat().st_size > 32
+    # SQLite PERSIST leaves an inactive rollback journal after commit.
+    persistent = extra / "persistent.db"
+    with closing(sqlite3.connect(persistent)) as db:
+        assert db.execute("PRAGMA journal_mode=PERSIST").fetchone()[0] == "persist"
+        db.execute("CREATE TABLE probe(value TEXT)")
+        db.execute("INSERT INTO probe VALUES('persisted')")
+        db.commit()
+    assert Path(str(persistent) + "-journal").is_file()
+    # Real standalone hot rollback journal, with pages forced to disk
+    # before the process dies. SQLite must roll back uncommitted changes.
+    rollback = extra / "rollback.db"
+    rollback_script = """
+import os, sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute('PRAGMA journal_mode=DELETE')
+c.execute('PRAGMA synchronous=FULL')
+c.execute('PRAGMA cache_size=10')
+c.execute('CREATE TABLE probe(id INTEGER PRIMARY KEY, value BLOB)')
+c.executemany("INSERT INTO probe VALUES(?, ?)", ((i, b'A'*3000) for i in range(120)))
+c.commit()
+c.execute("UPDATE probe SET value=?", (b'B'*3000,))
+os._exit(0)
+"""
+    run([sys.executable, "-c", rollback_script, rollback], env)
+    rollback_journal = Path(str(rollback) + "-journal")
+    assert rollback_journal.stat().st_size > 28
+    assert rollback_journal.read_bytes()[:8] == bytes.fromhex("d9d505f920a163d7")
+    before = hashes(source)
+    run([bridge, "--import-workspace", source, target], env, timeout=180)
+    assert hashes(source) == before
+    for db in (target / "projects.sqlite3", target / "nested/cache.db"):
+        with closing(sqlite3.connect(db)) as conn:
+            assert conn.execute("SELECT value FROM import_journal_probe").fetchall() == [("committed",)]
+            assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+            assert conn.execute("PRAGMA journal_mode").fetchone() == ("delete",)
+    with closing(sqlite3.connect(target / "nested/persistent.db")) as conn:
+        assert conn.execute("SELECT value FROM probe").fetchall() == [("persisted",)]
+    with closing(sqlite3.connect(target / "nested/rollback.db")) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM probe WHERE value=?", (b"A"*3000,)).fetchone() == (120,)
+        assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    assert not any(p.name.endswith(("-wal", "-shm", "-journal")) for p in target.rglob("*"))
+    assert hashes(source) == before
+    shutil.rmtree(target)
+    # Reject damaged real WAL headers/frames, and report the owning DB.
+    wal = Path(str(database) + "-wal")
+    original = wal.read_bytes()
+    for offset in (24, 32 + 24):
+        damaged = bytearray(original)
+        damaged[offset] ^= 0x80
+        wal.write_bytes(damaged)
+        corrupt = hashes(source)
+        result = run([bridge, "--import-workspace", source, target], env, ok=False)
+        assert b"projects.sqlite3" in result.stderr and not target.exists()
+        assert hashes(source) == corrupt
+    wal.write_bytes(original)
+    orphan = source / "orphan.db-wal"
+    orphan.write_bytes(b"orphan")
+    before_orphan = hashes(source)
+    result = run([bridge, "--import-workspace", source, target], env, ok=False)
+    assert b"orphan.db-wal" in result.stderr and not target.exists()
+    assert hashes(source) == before_orphan
+    orphan.unlink()
+    assert hashes(source) == before
+    print("PASS legacy SQLite journal recovery: committed WAL, rollback, nested DBs, unchanged originals, damaged/orphan refusal")
+
+
 def exercise_legacy_discovery(gui, root, env):
     discovery = root / "legacy-discovery"
     discovery.mkdir()
@@ -735,6 +834,7 @@ def main():
         program = root / "FUUL-preview"
         stage(gui, bridge, batch, publication, program, env)
         exercise_legacy_discovery(program / ("fuul" + SUFFIX), root, env)
+        exercise_legacy_journals(program, root, env)
         exercise(program, root, env)
         from workspace_erolate_probe import exercise_erolate
         target = root / "fuul-native-workspace"

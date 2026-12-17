@@ -1,4 +1,7 @@
 //! Copy a closed legacy profile and verify the private copy before admission.
+#[path = "copy_workspace/journals.rs"]
+mod journals;
+
 use super::paths::{directory, ordinary, private_directory, NAME, READY, READY_BYTES};
 
 use fuul_storage_core::{project_store::ProjectStore, snapshot, Result};
@@ -74,17 +77,6 @@ fn history(relative: &Path) -> bool {
             && parts[3..].iter().any(|name| name == "diagnostics"))
 }
 
-fn sidecar(path: &Path) -> bool {
-    let name = path
-        .file_name()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .to_lowercase();
-    ["-wal", "-shm", "-journal"]
-        .iter()
-        .any(|suffix| name.ends_with(suffix))
-}
-
 fn inventory(root: &Path) -> Result<Inventory> {
     let mut files = Inventory::new();
     let mut folders = vec![PathBuf::new()];
@@ -94,9 +86,6 @@ fn inventory(root: &Path) -> Result<Inventory> {
             let relative = folder.join(entry.file_name());
             if history(&relative) {
                 continue;
-            }
-            if sidecar(&relative) {
-                return Err("SQLite journal present. Close/checkpoint the old profile; do not delete journals manually".into());
             }
             let meta = ordinary(&entry.path())?;
             if meta.is_dir() {
@@ -144,7 +133,31 @@ fn copy_files(source: &Path, target: &Path, plan: &Inventory) -> Result<()> {
     Ok(())
 }
 
-fn verify_copy(source: &Path, target: &Path, plan: &Inventory) -> Result<()> {
+type Proof = BTreeMap<PathBuf, [u8; 32]>;
+
+fn verify_raw(source: &Path, target: &Path, plan: &Inventory) -> Result<Proof> {
+    reject_pending(source)?;
+    if &inventory(source)? != plan || &inventory(target)? != plan {
+        return Err("Source or copy inventory changed during import".into());
+    }
+    let mut proof = Proof::new();
+    for relative in plan.keys() {
+        let hash = digest(&source.join(relative))?;
+        if hash != digest(&target.join(relative))? {
+            return Err("Source or copy content changed during import".into());
+        }
+        proof.insert(relative.clone(), hash);
+    }
+    Ok(proof)
+}
+
+fn verify_copy(
+    source: &Path,
+    target: &Path,
+    plan: &Inventory,
+    proof: &Proof,
+    recovered: &std::collections::BTreeSet<PathBuf>,
+) -> Result<()> {
     // All SQLite validation happens in the private copy.
     drop(ProjectStore::open_existing(
         &target.join("projects.sqlite3"),
@@ -153,12 +166,27 @@ fn verify_copy(source: &Path, target: &Path, plan: &Inventory) -> Result<()> {
         snapshot::verify_closed_database(&path)?;
     }
     reject_pending(source)?;
-    if &inventory(source)? != plan || &inventory(target)? != plan {
+    let final_files = inventory(target)?;
+    if &inventory(source)? != plan
+        || final_files.len() != plan.keys().filter(|p| !journals::is_sidecar(p)).count()
+    {
         return Err("Source or copy inventory changed during import".into());
     }
-    for relative in plan.keys() {
-        if digest(&source.join(relative))? != digest(&target.join(relative))? {
-            return Err("Source or copy content changed during import".into());
+    for (relative, hash) in proof {
+        if digest(&source.join(relative))? != *hash {
+            return Err("Source content changed during import".into());
+        }
+        if journals::is_sidecar(relative) {
+            if final_files.contains_key(relative) {
+                return Err("Recovered copy still contains a SQLite journal".into());
+            }
+            continue;
+        }
+        if !final_files.contains_key(relative) {
+            return Err("Imported file missing".into());
+        }
+        if !recovered.contains(relative) && digest(&target.join(relative))? != *hash {
+            return Err("Copy content changed during import".into());
         }
     }
     Ok(())
@@ -187,8 +215,11 @@ fn destination(source: &Path, requested: &Path) -> Result<PathBuf> {
 }
 
 fn populate(source: &Path, target: &Path, plan: &Inventory) -> Result<()> {
+    let recovered = journals::group(plan)?;
     copy_files(source, target, plan)?;
-    verify_copy(source, target, plan)?;
+    let proof = verify_raw(source, target, plan)?;
+    journals::recover(target, &recovered)?;
+    verify_copy(source, target, plan, &proof, &recovered)?;
     fs::create_dir(target.join("db_backups"))?;
     write_marker(target, ".fuul-test-profile", b"disposable\n")?;
     write_marker(target, ".fuul-managed-profile", b"managed-disposable\n")?;

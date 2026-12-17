@@ -156,6 +156,14 @@ fn snapshot_closed_one(source: &Path, target: &Path) -> Result<()> {
     result
 }
 
+/// Recover and normalize a database in an unpublished private import copy.
+/// The caller has already verified the raw database and journal bytes.
+/// Never pass an original user database: SQLite may recover or checkpoint it.
+pub fn snapshot_imported_database(private_copy: &Path, target: &Path) -> Result<()> {
+    let src = Connection::open_with_flags(private_copy, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    snapshot_connection(src, target)
+}
+
 fn snapshot_connection(src: Connection, target: &Path) -> Result<()> {
     src.busy_timeout(Duration::from_secs(2))?;
     src.pragma_update(None, "query_only", true)?;
