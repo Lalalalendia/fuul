@@ -134,7 +134,9 @@ void Window::reply(const QJsonObject &message) {
         sourceEditRequest_ = {};
         done(saved);
         // Keep the main table authoritative when lifecycle filters move a row.
-        if (saved && (operation == "project_lifecycle" || operation == "file_import" || operation == "source_monitor_flag")) choose();
+        // The flag changes only the card source row. Starting a concurrent
+        // account reload here can disable the card during its own readback.
+        if (saved && (operation == "project_lifecycle" || operation == "file_import")) choose();
         return;
     }
     if (message["epoch"].toInt(-1) != epoch_) {

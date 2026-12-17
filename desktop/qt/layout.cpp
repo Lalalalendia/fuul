@@ -136,6 +136,7 @@ QWidget *Window::buildProjects() {
     button("source_monitor_button", "Мониторинг", toolbar)->hide();
     button("statistics_button", "📊 Статистика", toolbar);
     button("boosty_button", "Boosty", toolbar);
+    button("erolate_button", "Erolate", toolbar)->hide();
     button("settings_button", "⚙", toolbar)->setFixedWidth(38);
     button("delete_selected_projects_button", "🗑 Удалить", toolbar);
     button("add_project_button", "➕ Добавить проект", toolbar);

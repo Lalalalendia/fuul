@@ -142,6 +142,7 @@ int runWorkspace(const QString &testRoot) {
         if (QFileInfo::exists(QDir(base).filePath("keys-reopen")))
             return runWorkspaceKeysTest(window, true);
         if (fresh) return runReferenceTest(window, QDir(base).filePath("evidence/initial"));
+        if (QFileInfo::exists(QDir(base).filePath("erolate-ui-test"))) return runWorkspaceErolateTest(window);
         if (QFileInfo::exists(QDir(base).filePath("monitor-flag-test"))) return runWorkspaceMonitorFlagTest(window,false);
         if (QFileInfo::exists(QDir(base).filePath("monitor-flag-reopen"))) return runWorkspaceMonitorFlagTest(window,true);
         if (QFileInfo::exists(QDir(base).filePath("registry-test"))) return runWorkspaceRegistryTest(window);

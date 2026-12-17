@@ -25,7 +25,13 @@ fn normalized(title: &str) -> Vec<char> {
     let lower = lower.replace('ё', "е").replace('ß', "ss").replace('ς', "σ");
     let words: String = lower
         .chars()
-        .map(|ch| if ch.is_alphanumeric() || ch == '_' { ch } else { ' ' })
+        .map(|ch| {
+            if ch.is_alphanumeric() || ch == '_' {
+                ch
+            } else {
+                ' '
+            }
+        })
         .collect();
     words
         .split_whitespace()
@@ -187,7 +193,9 @@ mod tests {
     use super::*;
 
     fn titles(rows: &[(i64, &str)]) -> Vec<(i64, String)> {
-        rows.iter().map(|(id, text)| (*id, (*text).into())).collect()
+        rows.iter()
+            .map(|(id, text)| (*id, (*text).into()))
+            .collect()
     }
 
     #[test]

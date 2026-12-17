@@ -109,6 +109,7 @@ private:
     void configureWorkspacePublication();
     void openWorkspaceKeys();
     void openWorkspaceBoosty();
+    void openWorkspaceErolate();
     bool autoBatchRecoveryOnly() const;
     void recoverQueuedBatch(const QStringList &scope,const QJsonObject &request);
     void openWorkspaceAutomation();

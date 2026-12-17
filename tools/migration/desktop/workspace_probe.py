@@ -564,7 +564,13 @@ def exercise_public_source_admission(program, root, env, target):
         marker = root / name
         marker.touch()
         try:
-            run([gui,"--workspace-reference-test",root],env,timeout=180)
+            result = run([gui,"--workspace-reference-test",root],env,timeout=180)
+            print(result.stdout.decode("utf-8", errors="replace"), end="")
+        except Exception:
+            with closing(sqlite3.connect(db)) as conn:
+                print("Monitor flag SQLite after failed GUI:", conn.execute(
+                    "SELECT auto_check,next_check_at FROM project_sources WHERE id=?", (source,)).fetchone())
+            raise
         finally:
             marker.unlink()
         with closing(sqlite3.connect(db)) as conn:
@@ -705,9 +711,34 @@ def main():
         program = root / "FUUL-preview"
         stage(gui, bridge, batch, publication, program, env)
         exercise(program, root, env)
-        exercise_public_source_admission(program, root, env, root / "fuul-native-workspace")
         from workspace_erolate_probe import exercise_erolate
-        exercise_erolate(program / ("desktop_read_bridge" + SUFFIX), env, root / "fuul-native-workspace")
+        target = root / "fuul-native-workspace"
+        failures = []
+        import traceback
+        try:
+            exercise_erolate(program / ("desktop_read_bridge" + SUFFIX), env, target)
+            marker = root / "erolate-ui-test"
+            marker.touch()
+            try:
+                result = run([program / ("fuul" + SUFFIX), "--workspace-reference-test", root], env, timeout=180)
+                print(result.stdout.decode("utf-8", errors="replace"), end="")
+            finally:
+                marker.unlink()
+            with closing(sqlite3.connect(target / "erolate.sqlite3")) as db:
+                assert db.execute("SELECT COUNT(*) FROM erolate_books b JOIN erolate_links l ON l.id=b.link_id "
+                                  "WHERE l.erolate_user_id=559 AND b.book_id=4000 AND b.excluded=0").fetchone()==(1,)
+                assert db.execute("SELECT COUNT(*) FROM erolate_matches WHERE origin='auto'").fetchone()==(1,)
+                assert db.execute("SELECT COUNT(*) FROM erolate_ad_log WHERE status='review'").fetchone()==(1,)
+        except Exception:
+            traceback.print_exc()
+            failures.append("Erolate")
+        try:
+            exercise_public_source_admission(program, root, env, target)
+        except Exception:
+            traceback.print_exc()
+            failures.append("source monitoring")
+        if failures:
+            raise AssertionError("Native workspace acceptance failed: " + ", ".join(failures))
         batch_root = root / "batch-preview"
         batch_root.mkdir()
         exercise_workspace_batch(program, batch_root, env)

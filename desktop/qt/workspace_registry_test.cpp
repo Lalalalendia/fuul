@@ -235,7 +235,15 @@ int runWorkspaceMonitorFlagTest(Window &window, bool reopen) {
     sources->item(monitorRow(),2)->setCheckState(reopen?Qt::Checked:Qt::Unchecked);
     if (!waitFor([&]{
         return ready() && sources->item(monitorRow(),2)->checkState()==(reopen?Qt::Checked:Qt::Unchecked);
-    })) return 146;
+    })) {
+        const int i=monitorRow();
+        auto *label=card->findChild<QLabel*>("card_status");
+        std::fprintf(stderr,"monitor readback: reopen=%d window=%d writer=%d card=%d source=%d row=%d ready=%d check=%d status=%s\n",
+            int(reopen),int(window.loaded()),int(window.fixtureWritable()),int(card->loaded()),
+            int(card->sourceLoaded()),i,int(ready()),i>=0?int(sources->item(i,2)->checkState()):-1,
+            label?qPrintable(label->text()):"(no status)");
+        return 146;
+    }
     card->reject();
     if (!waitFor([&]{return !window.findChild<QDialog*>("project_card");})) return 147;
     std::puts(reopen?"PASS monitor flag reenabled after restart":"PASS monitor flag disabled through project card");

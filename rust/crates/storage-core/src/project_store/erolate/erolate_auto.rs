@@ -34,7 +34,10 @@ fn title_rows(rows: &[Value], id: &str, title: &str) -> Result<Vec<(i64, String)
         .map(|row| {
             Ok((
                 row[id].as_i64().ok_or("missing Erolate title identity")?,
-                row[title].as_str().ok_or("missing Erolate title")?.to_owned(),
+                row[title]
+                    .as_str()
+                    .ok_or("missing Erolate title")?
+                    .to_owned(),
             ))
         })
         .collect()
@@ -76,9 +79,16 @@ fn plan(ledger: &Connection, main: &Connection, owner: i64, link: i64) -> Result
     let books = view::books(ledger, link)?;
     let pairs = pairs(ledger, link)?;
     let candidates = candidate_rows(&projects, &books, &pairs)?;
-    let fingerprint = sha(
-        &json!(["FUUL_EROLATE_AUTO_V1", owner, binding, projects, books, pairs, candidates]).to_string(),
-    );
+    let fingerprint = sha(&json!([
+        "FUUL_EROLATE_AUTO_V1",
+        owner,
+        binding,
+        projects,
+        books,
+        pairs,
+        candidates
+    ])
+    .to_string());
     Ok(json!({
         "status":"REVIEWED","link":link,"fingerprint":fingerprint,
         "candidates":candidates,"remote_requests":0
