@@ -1,0 +1,68 @@
+# FUUL — P09 release freeze (2026-12-17)
+
+Owner decision: do not expand auto-mode further; move to final release. The
+existing author-mode implementation, limits and recovery safeguards remain.
+No new queue features are required. Defects that threaten data, account scope,
+duplicate external effects or safe cancellation remain release blockers.
+This is a scope freeze, not production release authorization or a test waiver.
+
+Candidate: [PR #154](https://github.com/Lalalalendia/fuul/pull/154), previously
+`9fa85f0609bce11bce61bf7fabf134b3690b20e3`, targeting main
+`139cc8bddb2b026ee24665eb2d7f9890101e1bb9`. The current release-freeze commit
+only applies the exact trailing-line rustfmt correction and records this decision.
+New CI must be checked against the exact new SHA.
+
+## Verified baseline for the freeze
+
+- P08N/P08O/P08P: Erolate recorded editor, larger than 32 chapter admission,
+  backup retention and native release acceptance passed on the preceding
+  candidates. P08P architecture debt/fanout/format errors = 0 on `fe6edc81`.
+- On `9fa85f06`, [Repository rules](https://github.com/Lalalalendia/fuul/actions/runs/50051555843)
+  measured 809 Rust files, zero hard debt and exactly one trailing blank-line
+  formatting difference. Clippy correctness is a separate required gate.
+- On the same SHA, [signed updater transaction](https://github.com/Lalalalendia/fuul/actions/runs/50051555901)
+  passed on Windows and Linux; [fixture write](https://github.com/Lalalalendia/fuul/actions/runs/50051555868),
+  [backup policy](https://github.com/Lalalalendia/fuul/actions/runs/50051556007),
+  native Qt updater, Rust reusable core, Python/Rust parity laboratory,
+  project-card read parity and Python visual reference succeeded.
+- [Frozen Windows Python baseline initial](https://github.com/Lalalalendia/fuul/actions/runs/50051556034/job/154298998524)
+  still fails `test_streamed_hashes_zip_and_restore_preserve_wal_commits`:
+  WinError 5 during os.replace of projects.sqlite3.restoretmp. 67 tests
+  passed, one failed in that job. Do not patch the frozen source, skip the
+  assertion, or represent that failure as PASS. Compare the native restore
+  evidence and resolve the treatment of the historical failure explicitly.
+- Native desktop, browser spike and combined native release candidate were
+  still running on that SHA at this snapshot.
+
+## Release critical path (no new product features)
+
+| Gate | Required evidence | Status at freeze |
+|---|---|---|
+| P09-A | Fresh native CI on exact integration head; zero hard architecture or formatting debt; retain the historical baseline report | Pending |
+| P09-B | Ordinary Windows/Linux startup and migration of a closed copy, source unchanged, independent SQLite and backup/restore checks; manual smoke of core translation, source collection and publication workflows on disposable profiles | Partial; prior CI evidence, no real external actions approved here |
+| P09-C | Build final Windows/Linux distribution from one accepted SHA; runtime inventory, licenses, clean-machine startup, stable launcher and worker lifecycle | Partial; current combined workflow is a disposable candidate, Windows compiler runtime and Linux Qt prerequisites must be accounted for |
+| P09-D | Owner-controlled publisher key ceremony, reviewed public-key pin, exact version/tag/history, independently signed six-asset set and draft/promotion review | Blocked: key pin unset, no GitHub releases at audit |
+| P09-E | Production update/rollback across two real installed generations, persistent trust floor, data/profile checkpoint, safe drain and recovery; separately approved activation | Blocked: production channel deliberately disabled |
+| P09-F | Explicit final release approval, immutable release configuration, post-publication verification | Not started |
+
+Existing detailed gates remain in [M10 release operator](M10-release-operator.md),
+[production readiness](M10K-production-readiness.md) and
+[product acceptance](../PRODUCT_ACCEPTANCE.md). The above snapshot does not
+replace those safety contracts. P07 new automation development is removed
+from the critical path; manual core workflows and existing P07 safety tests
+remain required.
+
+## Delivery distinction
+
+The current 0.2.0 build is a candidate, not an authorized tag. A manual
+first-release distribution with automatic updates disabled could be considered
+separately if the owner explicitly accepts that change to the original
+release contract, after distribution, data safety and relevant core gates
+pass. It must not be presented as a fully functioning signed auto-updater.
+Do not create a release/tag, enable the stable channel, install into a real
+profile, publish a chapter, call paid providers or generate a real publisher
+private key in CI or ChatGPT. The owner generates and retains the private key
+outside the repository; only the independently verified public key is pinned.
+
+Until the release gates are satisfied, production remains HOLD. No estimate
+of product completeness is inferred from the number of successful workflows.
