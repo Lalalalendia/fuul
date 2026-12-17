@@ -1,6 +1,6 @@
 //! Signed side-by-side installation: test key never reaches public authority.
-use super::super::manifest::Platform;
 use super::super::bridge::portable::fixture_access::{anchor, Layout};
+use super::super::manifest::Platform;
 use super::super::trust::{
     admit, test_manifest_message, test_package_message, verify_package, VerifiedPackage,
 };

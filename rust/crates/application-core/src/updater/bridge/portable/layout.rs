@@ -99,11 +99,7 @@ fn confirmed_marker(version: Version) -> Vec<u8> {
 }
 
 impl Layout {
-    pub(crate) fn open(
-        root: &Path,
-        platform: Platform,
-        create: bool,
-    ) -> Result<Option<Self>> {
+    pub(crate) fn open(root: &Path, platform: Platform, create: bool) -> Result<Option<Self>> {
         check_root(root, platform)?;
         let store = root.join(STORE);
         if !is_dir(&store)? {
@@ -181,11 +177,7 @@ impl Layout {
         Ok(self.inventory()?.0 <= current)
     }
 
-    pub(crate) fn select(
-        &self,
-        key: &[u8; 32],
-        current: Version,
-    ) -> Result<Option<Candidate>> {
+    pub(crate) fn select(&self, key: &[u8; 32], current: Version) -> Result<Option<Candidate>> {
         let (floor, newest) = self.inventory()?;
         if newest.unwrap_or(current).max(current) < floor {
             return Err("confirmed portable generation missing; refusing downgrade".into());
