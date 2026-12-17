@@ -13,7 +13,26 @@ pub struct AdWrite<'a> {
     main: &'a Connection,
     ledger: Connection,
     proof: receipt::Proof,
-    approval: Option<(String, String)>,
+    approval: Option<Approval>,
+}
+
+struct Approval {
+    mode: String,
+    expected: String,
+    chapter: Option<i64>,
+}
+
+enum Admission<'a> {
+    FullPlan(&'a str),
+    ReviewedTask(&'a Value),
+}
+
+fn validate_admission(admission: Admission<'_>, task: &Value, expected: &str) -> Result<()> {
+    match admission {
+        Admission::FullPlan(fingerprint) if fingerprint == expected => Ok(()),
+        Admission::ReviewedTask(original) if original == task => Ok(()),
+        _ => Err("Erolate reviewed plan or chapter changed".into()),
+    }
 }
 
 fn identity(main: &Connection, owner: i64, project: i64, chapter: i64) -> Result<(i64, i64)> {
@@ -67,13 +86,58 @@ impl<'a> AdWrite<'a> {
         mode: &str,
         expected: &str,
     ) -> Result<Self> {
+        Self::prepare_scoped(
+            root,
+            main,
+            owner,
+            link,
+            project,
+            chapter,
+            mode,
+            Admission::FullPlan(expected),
+        )
+    }
+
+    pub(in crate::project_store) fn prepare_task(
+        root: &Path,
+        main: &'a Connection,
+        owner: i64,
+        link: i64,
+        project: i64,
+        chapter: i64,
+        mode: &str,
+        original: &Value,
+    ) -> Result<Self> {
+        Self::prepare_scoped(
+            root,
+            main,
+            owner,
+            link,
+            project,
+            chapter,
+            mode,
+            Admission::ReviewedTask(original),
+        )
+    }
+
+    fn prepare_scoped(
+        root: &Path,
+        main: &'a Connection,
+        owner: i64,
+        link: i64,
+        project: i64,
+        chapter: i64,
+        mode: &str,
+        admission: Admission<'_>,
+    ) -> Result<Self> {
         let ledger = schema::writable(root, false)?;
         if !schema::ready(&ledger)? {
             return Err("initialize Erolate ledger first".into());
         }
         let (book, site_user) = identity(main, owner, project, chapter)?;
-        let review = plan::plan(main, &ledger, owner, link, mode, &[project])?;
-        if review["fingerprint"] != expected || review["site_user"] != site_user {
+        let scope = matches!(&admission, Admission::ReviewedTask(_)).then_some(chapter);
+        let review = plan::scoped_plan(main, &ledger, owner, link, mode, &[project], scope)?;
+        if review["site_user"] != site_user {
             return Err("Erolate chapter plan changed".into());
         }
         let task = review["tasks"]
@@ -81,6 +145,10 @@ impl<'a> AdWrite<'a> {
             .and_then(|rows| rows.iter().find(|row| row["chapter_id"] == chapter))
             .cloned()
             .ok_or("chapter is not an eligible reviewed task")?;
+        let expected = review["fingerprint"]
+            .as_str()
+            .ok_or("missing Erolate fingerprint")?;
+        validate_admission(admission, &task, expected)?;
         let proof = receipt::Proof {
             owner,
             site_user,
@@ -97,7 +165,11 @@ impl<'a> AdWrite<'a> {
             main,
             ledger,
             proof,
-            approval: Some((mode.to_owned(), expected.to_owned())),
+            approval: Some(Approval {
+                mode: mode.to_owned(),
+                expected: expected.to_owned(),
+                chapter: scope,
+            }),
         })
     }
 
@@ -158,22 +230,24 @@ impl<'a> AdWrite<'a> {
     }
 
     pub fn begin(&mut self, action: &str, after: Vec<String>) -> Result<()> {
-        let (mode, expected) = self
+        let approval = self
             .approval
             .as_ref()
             .ok_or("Erolate write already started")?;
         let tx = self
             .ledger
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let review = plan::plan(
+        let review = plan::scoped_plan(
             self.main,
             &tx,
             self.proof.owner,
             self.proof.link,
-            mode,
+            &approval.mode,
             &[self.proof.project],
+            approval.chapter,
         )?;
-        if review["fingerprint"] != expected.as_str() || review["site_user"] != self.proof.site_user
+        if review["fingerprint"] != approval.expected.as_str()
+            || review["site_user"] != self.proof.site_user
         {
             return Err("Erolate approval became stale before write".into());
         }
@@ -209,5 +283,21 @@ impl<'a> AdWrite<'a> {
             "link_id":self.proof.link,"action":self.proof.action,
             "html_hash":self.proof.task["html_hash"]
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn original_task_admission_rejects_revisions_and_new_chapters() {
+        let task = json!({"chapter_id":2,"project_id":5,"revision":"original","html":"old"});
+        assert!(validate_admission(Admission::ReviewedTask(&task), &task, "new").is_ok());
+        let changed = json!({"chapter_id":2,"project_id":5,"revision":"original","html":"changed"});
+        let new = json!({"chapter_id":3,"project_id":5,"revision":"original","html":"old"});
+        assert!(validate_admission(Admission::ReviewedTask(&task), &changed, "new").is_err());
+        assert!(validate_admission(Admission::ReviewedTask(&task), &new, "new").is_err());
+        assert!(validate_admission(Admission::FullPlan("stale"), &task, "new").is_err());
     }
 }

@@ -3,7 +3,8 @@ use crate::{project_store::base::query, Result};
 use rusqlite::{params, Connection};
 use serde_json::Value;
 
-pub(super) const MAX_TASKS: usize = 32;
+pub const MAX_AD_TASKS: usize = 5000;
+pub const MAX_AD_PROJECTS: usize = 1000;
 
 pub(super) fn valid_mode(mode: &str) -> bool {
     matches!(
@@ -13,9 +14,37 @@ pub(super) fn valid_mode(mode: &str) -> bool {
 }
 
 pub(super) fn targets(conn: &Connection, project: i64, mode: &str) -> Result<Vec<Value>> {
+    select(conn, project, mode, None)
+}
+
+/// First/last modes still select the actual first/last chapter before matching.
+/// All-chapter mode uses a single identity lookup instead of rebuilding the book.
+pub(super) fn selected(
+    conn: &Connection,
+    project: i64,
+    mode: &str,
+    chapter: i64,
+) -> Result<Vec<Value>> {
+    let filter = (mode == "all_chapters").then_some(chapter);
+    let mut rows = select(conn, project, mode, filter)?;
+    rows.retain(|row| row["rulate_chapter_id"] == chapter);
+    Ok(rows)
+}
+
+fn select(
+    conn: &Connection,
+    project: i64,
+    mode: &str,
+    chapter: Option<i64>,
+) -> Result<Vec<Value>> {
     if !valid_mode(mode) {
         return Err("invalid Erolate chapter selection mode".into());
     }
+    let limit = if mode == "all_chapters" && chapter.is_none() {
+        MAX_AD_TASKS + 1
+    } else {
+        1
+    };
     let rows = query(
         conn,
         "SELECT r.rulate_chapter_id,r.toc_order,r.chapter_number,r.chapter_title,
@@ -23,16 +52,17 @@ pub(super) fn targets(conn: &Connection, project: i64, mode: &str) -> Result<Vec
                 COALESCE(r.is_delayed,0) AS is_delayed,p.rulate_book_id
          FROM rulate_chapters r JOIN projects p ON p.id=r.project_id
          WHERE r.project_id=?1 AND r.rulate_chapter_id>0
+         AND (?4 IS NULL OR r.rulate_chapter_id=?4)
          AND (?2='all_chapters' OR COALESCE(r.is_delayed,0)=0)
          AND (?2 NOT IN ('first_free','last_free') OR COALESCE(r.is_paid,0)=0)
          ORDER BY CASE WHEN ?2 IN ('last_free','last_all') THEN r.toc_order END DESC,
                   CASE WHEN ?2 IN ('last_free','last_all') THEN r.rulate_chapter_id END DESC,
                   r.toc_order,r.rulate_chapter_id
          LIMIT ?3",
-        params![project, mode, if mode == "all_chapters" { 33 } else { 1 }],
+        params![project, mode, limit as i64, chapter],
     )?;
-    if rows.len() > MAX_TASKS {
-        return Err("select at most 32 existing Erolate chapter targets per preview".into());
+    if rows.len() > MAX_AD_TASKS {
+        return Err("Erolate preview exceeds 5000 existing chapter targets".into());
     }
     Ok(rows)
 }
@@ -118,7 +148,19 @@ mod tests {
             );
         }
         assert_eq!(targets(&db, 1, "all_chapters").unwrap().len(), 5);
+        assert!(selected(&db, 1, "first_free", 22).unwrap().is_empty());
+        assert_eq!(selected(&db, 1, "last_all", 23).unwrap().len(), 1);
+        assert_eq!(selected(&db, 1, "all_chapters", 24).unwrap().len(), 1);
         assert!(targets(&db, 1, "wrong").is_err());
+        db.execute_batch(
+            "WITH RECURSIVE n(i) AS (SELECT 25 UNION ALL SELECT i+1 FROM n WHERE i<89)
+             INSERT INTO rulate_chapters SELECT 1,i,i,i,'More','',0,0 FROM n;",
+        )
+        .unwrap();
+        let large = targets(&db, 1, "all_chapters").unwrap();
+        assert_eq!(large.len(), 70);
+        assert_eq!(large.last().unwrap()["rulate_chapter_id"], 89);
+        assert_eq!(selected(&db, 1, "all_chapters", 89).unwrap(), large[69..]);
         let mut row = targets(&db, 1, "first_free").unwrap().remove(0);
         row["chapter_url"] = json!("https://tl.rulate.ru/book/99/20");
         assert!(chapter_url(&row).is_err());

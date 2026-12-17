@@ -56,6 +56,32 @@ impl FixtureWriteSession {
         )
     }
 
+    /// Recheck exactly one task from the fully admitted batch, never add new work.
+    pub fn prepare_reviewed_erolate_ad(
+        &mut self,
+        owner: i64,
+        link: i64,
+        project: i64,
+        chapter: i64,
+        mode: &str,
+        task: &Value,
+    ) -> Result<erolate::AdWrite<'_>> {
+        check_workspace_with_writer(&self.root, &self._lease)?;
+        if !self.writes_available() {
+            return Err("workspace recovery required before Erolate write".into());
+        }
+        erolate::AdWrite::prepare_task(
+            &self.root,
+            &self.store.conn,
+            owner,
+            link,
+            project,
+            chapter,
+            mode,
+            task,
+        )
+    }
+
     /// Retained journal reconciliation is a read-back only operation.
     pub fn recover_erolate_ad(
         &mut self,

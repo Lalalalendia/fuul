@@ -91,6 +91,16 @@ fn task(
     ))
 }
 
+const MAX_PLAN_BYTES: usize = 15 * 1024 * 1024;
+
+fn account_row_budget(item: &Value, bytes: &mut usize) -> Result<()> {
+    *bytes += serde_json::to_vec(item)?.len() + 1;
+    if *bytes > MAX_PLAN_BYTES - 4096 {
+        return Err("Erolate preview exceeds 15 MiB; select a smaller scope".into());
+    }
+    Ok(())
+}
+
 pub(super) fn plan(
     main: &Connection,
     ledger: &Connection,
@@ -98,6 +108,20 @@ pub(super) fn plan(
     link: i64,
     mode: &str,
     ids: &[i64],
+) -> Result<Value> {
+    scoped_plan(main, ledger, owner, link, mode, ids, None)
+}
+
+/// The executor may recheck one already approved item without reconstructing
+/// every other chapter in the same book. The full preview remains the admission gate.
+pub(super) fn scoped_plan(
+    main: &Connection,
+    ledger: &Connection,
+    owner: i64,
+    link: i64,
+    mode: &str,
+    ids: &[i64],
+    chapter: Option<i64>,
 ) -> Result<Value> {
     validate_selection(mode, ids)?;
     view::account(main, owner)?;
@@ -113,6 +137,7 @@ pub(super) fn plan(
     let mut tasks = Vec::new();
     let mut skipped = Vec::new();
     let mut total = 0;
+    let mut bytes = 0;
     for pid in ids {
         let project = projects
             .get(pid)
@@ -121,16 +146,20 @@ pub(super) fn plan(
             skipped.push(json!({"project_id":pid,"reason":"NO_ACTIVE_MATCH"}));
             continue;
         };
-        let rows = target::targets(main, *pid, mode)?;
+        let rows = match chapter {
+            Some(id) => target::selected(main, *pid, mode, id)?,
+            None => target::targets(main, *pid, mode)?,
+        };
         total += rows.len();
-        if total > target::MAX_TASKS {
-            return Err("select at most 32 existing Erolate chapter targets per preview".into());
+        if total > target::MAX_AD_TASKS {
+            return Err("Erolate preview exceeds 5000 existing chapter targets".into());
         }
         if rows.is_empty() {
             skipped.push(json!({"project_id":pid,"reason":"NO_ELIGIBLE_CHAPTER"}));
         }
         for row in rows {
             let (item, ready) = task(ledger, link, project, current, &row, &pool)?;
+            account_row_budget(&item, &mut bytes)?;
             if ready {
                 tasks.push(item);
             } else {
@@ -150,11 +179,19 @@ pub(super) fn plan(
         skipped
     ])
     .to_string());
-    Ok(json!({
+    let fingerprint = match chapter {
+        Some(id) => sha(&json!(["FUUL_EROLATE_AD_TASK_PLAN_V1", id, fingerprint]).to_string()),
+        None => fingerprint,
+    };
+    let result = json!({
         "status":"REVIEWED","account":owner,"site_user":site_user,"link_id":link,"mode":mode,
         "pool_size":pool.len(),"tasks":tasks,"skipped":skipped,
         "fingerprint":fingerprint,"remote_requests":0,"remote_writes":0
-    }))
+    });
+    if serde_json::to_vec(&result)?.len() > MAX_PLAN_BYTES {
+        return Err("Erolate preview exceeds 15 MiB; select a smaller scope".into());
+    }
+    Ok(result)
 }
 
 /// Scope must be explicit, bounded and unique. Do not silently truncate plans.
@@ -163,7 +200,7 @@ pub(super) fn validate_selection(mode: &str, ids: &[i64]) -> Result<()> {
     let unique: BTreeSet<_> = ids.iter().copied().collect();
     if !target::valid_mode(mode)
         || ids.is_empty()
-        || ids.len() > target::MAX_TASKS
+        || ids.len() > target::MAX_AD_PROJECTS
         || unique.len() != ids.len()
         || unique.iter().any(|id| *id <= 0)
     {

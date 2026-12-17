@@ -97,6 +97,32 @@ def exercise_ad_preview(call, main, sidecar, owner, link, other_link, foreign_li
         batch({**command,"mode":"wrong"},False)
         batch({**command,"consent":"wrong"},False)
         assert call({**request,"mode":"all_chapters"})==full
+        # More than 32 existing chapters must survive exact preview and admission.
+        large_ids = tuple(range(8799010001, 8799010066))
+        with closing(sqlite3.connect(main)) as db, db:
+            for offset, rid in enumerate(large_ids, 4):
+                db.execute("INSERT INTO rulate_chapters(project_id,toc_order,rulate_chapter_id,chapter_number,"
+                           "chapter_title,chapter_url,is_paid,is_delayed,chapter_html,text_len,sync_status) "
+                           "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                           (project,last+offset,rid,last+offset,f"Fixture {rid}",
+                            f"https://tl.rulate.ru/book/{book}/{rid}",0,0,"<p>Text</p>",4,"synced"))
+        try:
+            large = call({**request,"mode":"all_chapters"})
+            expected_ids = [item["chapter_id"] for item in large["tasks"]]
+            assert len(expected_ids)==len(all_tasks)+len(large_ids)
+            assert expected_ids[-len(large_ids):]==list(large_ids)
+            assert call({**request,"mode":"all_chapters"})==large
+            large_command={**command,"expected":large["fingerprint"]}
+            assert batch(large_command)==[
+                {"event":"erolate_ad_batch_admit","done":0,"total":len(expected_ids)},
+                {"event":"erolate_ad_batch_finished","link":link,"fingerprint":large["fingerprint"],
+                 "total":len(expected_ids),"result":{"status":"CANCELLED","saved":0},"worker_closed":True}]
+            batch(command,False)
+            print("PASS Erolate large preview/admission: exact ordered scope beyond 32 chapters")
+        finally:
+            with closing(sqlite3.connect(main)) as db, db:
+                db.executemany("DELETE FROM rulate_chapters WHERE project_id=? AND rulate_chapter_id=?",
+                               [(project,rid) for rid in large_ids])
         print("PASS Erolate batch admission: exact original scope, cancellation and stale/foreign/duplicate refusal")
         from workspace_erolate_recorded_probe import exercise_recorded
         exercise_recorded(publication, bridge, env, root, owner, link, project, ids, plan)

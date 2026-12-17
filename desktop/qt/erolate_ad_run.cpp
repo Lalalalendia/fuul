@@ -189,7 +189,7 @@ void ErolateWorkspace::runAds(const QJsonObject &plan,const QJsonArray &projects
         || plan["account"].toInteger()!=owner_ || plan["site_user"].toInteger()<=0) return;
     const bool batch=recovery.isEmpty();
     const auto tasks=batch?plan["tasks"].toArray():QJsonArray{recovery};
-    if (tasks.isEmpty() || tasks.size()>32) return;
+    if (tasks.isEmpty() || tasks.size()>5000) return;
     const auto message=batch?
         QString("Разместить проверенные рекламные блоки в %1 главах Rulate? "
         "Платные и отложенные главы из плана также будут обработаны. "

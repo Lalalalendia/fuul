@@ -5,7 +5,13 @@ use fuul_application_core::{
     desktop_job_wire::{acknowledge, emit},
     rulate_publishing::{ads::apply_erolate, PublishClock, RulateBrowser},
 };
-use fuul_storage_core::{project_store::fixture_write::FixtureWriteSession, Result};
+use fuul_storage_core::{
+    project_store::{
+        erolate::{MAX_AD_PROJECTS, MAX_AD_TASKS},
+        fixture_write::FixtureWriteSession,
+    },
+    Result,
+};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{ffi::OsStr, path::Path};
@@ -27,23 +33,9 @@ fn approved(writer: &FixtureWriteSession, session: &Session, req: &Request) -> R
     }
     let tasks = plan["tasks"]
         .as_array()
-        .filter(|rows| !rows.is_empty() && rows.len() <= 32)
+        .filter(|rows| !rows.is_empty() && rows.len() <= MAX_AD_TASKS)
         .ok_or("no eligible reviewed Erolate tasks")?;
     Ok(tasks.clone())
-}
-
-fn current_fingerprint(plan: &Value, task: &Value, site: i64) -> Result<String> {
-    if plan["site_user"] != site
-        || !plan["tasks"]
-            .as_array()
-            .is_some_and(|rows| rows.contains(task))
-    {
-        return Err("reviewed Erolate batch item changed; stop for a new plan".into());
-    }
-    Ok(plan["fingerprint"]
-        .as_str()
-        .ok_or("missing current Erolate fingerprint")?
-        .to_owned())
 }
 
 fn item(
@@ -62,16 +54,17 @@ fn item(
         .ok_or("missing reviewed chapter")?;
     // Earlier verified items may now be skipped. Never admit new or changed
     // tasks: the complete current task must equal the original approved one.
-    let plan = writer.review_erolate_ad_batch(session.owner, req.link, &req.mode, &[project])?;
-    let expected = current_fingerprint(&plan, task, session.site_id)?;
-    let mut write = writer.prepare_erolate_ad(
+    let mut write = writer.prepare_reviewed_erolate_ad(
         session.owner,
         req.link,
         project,
         chapter,
         &req.mode,
-        &expected,
+        task,
     )?;
+    if write.site_user() != session.site_id {
+        return Err("Erolate authenticated account binding changed".into());
+    }
     let mut page = RulateBrowser::new(browser.page()?, write.book(), session.site_id, stop)?;
     apply_erolate(&mut page, &mut write)
 }
@@ -137,7 +130,7 @@ pub(super) fn run(root: &Path, account: &OsStr, driver: &Path) -> Result<()> {
     if req.consent != "APPLY_REVIEWED_EROLATE_AD_BATCH"
         || req.link <= 0
         || req.projects.is_empty()
-        || req.projects.len() > 32
+        || req.projects.len() > MAX_AD_PROJECTS
     {
         return Err("explicit Erolate batch consent required".into());
     }
@@ -235,14 +228,35 @@ mod tests {
     }
 
     #[test]
-    fn completed_predecessor_does_not_authorize_revised_or_new_item() {
-        let task = json!({"chapter_id":2,"project_id":5,"revision":"original","html":"old"});
-        let current = json!({"site_user":7,"fingerprint":"current","tasks":[task]});
-        assert_eq!(current_fingerprint(&current, &task, 7).unwrap(), "current");
-        let mut changed = task.clone();
-        changed["html"] = json!("changed");
-        assert!(current_fingerprint(&current, &changed, 7).is_err());
-        assert!(current_fingerprint(&current, &task, 8).is_err());
-        assert!(current_fingerprint(&json!({"site_user":7,"tasks":[]}), &task, 7).is_err());
+    fn large_batch_stops_at_uncertain_chapter_after_original_limit() {
+        let tasks: Vec<_> = (1..=70)
+            .map(|id| json!({"project_id":5,"chapter_id":id}))
+            .collect();
+        let mut attempted = Vec::new();
+        let mut receipts = Vec::new();
+        let result = ordered(
+            &mut Clock::default(),
+            &tasks,
+            |task| {
+                let id = task["chapter_id"].as_i64().unwrap();
+                attempted.push(id);
+                if id == 34 {
+                    Err("ambiguous response".into())
+                } else {
+                    Ok(json!(id))
+                }
+            },
+            |done, _| {
+                receipts.push(done);
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(attempted, (1..=34).collect::<Vec<_>>());
+        assert_eq!(receipts, (1..=33).collect::<Vec<_>>());
+        assert_eq!(
+            result,
+            json!({"status":"REVIEW_REQUIRED","saved":33,"project":5,"chapter":34})
+        );
     }
 }

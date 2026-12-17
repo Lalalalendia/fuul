@@ -87,7 +87,7 @@ Decision showPlan(const QJsonObject &plan,QWidget *parent) {
     recover->setObjectName("erolate_ad_reconcile");
     apply->setAutoDefault(false);
     recover->setAutoDefault(false);
-    apply->setEnabled(!tasks.isEmpty() && tasks.size()<=32 && plan["site_user"].toInteger()>0);
+    apply->setEnabled(!tasks.isEmpty() && tasks.size()<=5000 && plan["site_user"].toInteger()>0);
     const auto selectedRecovery=[=]{
         const int row=table->currentRow()-tasks.size();
         if (row<0 || row>=skipped.size()) return QJsonObject{};
@@ -117,7 +117,7 @@ Decision showPlan(const QJsonObject &plan,QWidget *parent) {
 void ErolateWorkspace::previewAds() {
     if (!ads_->isEnabled()) return;
     const auto project=selectedProject()["id"].toInteger();
-    QStringList scopes{"Все активные сопоставления (до 32 книг / глав)"};
+    QStringList scopes{"Все активные сопоставления (до 1000 книг, 5000 глав)"};
     if (project>0) scopes.prepend("Только выбранная книга");
     bool ok=false;
     const auto scope=QInputDialog::getItem(this,"Объём плана","Книги:",scopes,0,false,&ok);
@@ -130,8 +130,8 @@ void ErolateWorkspace::previewAds() {
             if (row["active"]==1 && row["excluded"]==0) ids.append(row["project_id"]);
         }
     }
-    if (ids.isEmpty() || ids.size()>32) {
-        status_->setText("Выберите одну книгу или не более 32 активных сопоставлений.");
+    if (ids.isEmpty() || ids.size()>1000) {
+        status_->setText("Выберите одну книгу или не более 1000 активных сопоставлений.");
         return;
     }
     const QStringList names{"Последняя бесплатная","Первая бесплатная",
