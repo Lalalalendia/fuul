@@ -1,6 +1,9 @@
 //! Read-only Erolate migration advertisement plans. No remote or local mutations.
 use super::{erolate_ad_targets as target, erolate_view as view};
-use crate::{project_store::base::{one, query}, Result};
+use crate::{
+    project_store::base::{one, query},
+    Result,
+};
 use fuul_source_core::{advertising::build_notice, chapter_context::sha};
 use rusqlite::Connection;
 use serde_json::{json, Value};

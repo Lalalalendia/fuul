@@ -1,13 +1,13 @@
 //! Explicit recorded lab runner; no ordinary workspace export or remote calls.
 #[path = "rulate_recorded/erolate.rs"]
 mod erolate;
-pub(super) use erolate::run as run_erolate;
 use super::{
     boosty_recorded,
     cli::{now, scope, Args, Request},
     rulate_recorded,
 };
 use chrono::NaiveDateTime;
+pub(super) use erolate::run as run_erolate;
 use fuul_application_core::desktop_job_wire::acknowledge;
 use fuul_storage_core::{
     project_store::{
