@@ -98,10 +98,9 @@ impl Cache {
         let nonce = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
-        let stage = self.parent.join(format!(
-            ".driver-stage-{}-{nonce}",
-            std::process::id()
-        ));
+        let stage = self
+            .parent
+            .join(format!(".driver-stage-{}-{nonce}", std::process::id()));
         private_directory(&stage)?;
         let result = self.write_stage(&stage, driver, bytes);
         if result.is_err() {
@@ -112,7 +111,10 @@ impl Cache {
 
     fn write_stage(&self, stage: &Path, driver: Version, bytes: &[u8]) -> Result<PathBuf> {
         let binary = stage.join(binary_name(self.platform));
-        let mut file = OpenOptions::new().write(true).create_new(true).open(&binary)?;
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&binary)?;
         file.write_all(bytes)?;
         #[cfg(unix)]
         {
@@ -138,7 +140,8 @@ impl Cache {
             // Existing nonempty directories cannot be replaced by rename.
             fs::rename(stage, &self.target)?;
         }
-        self.existing()?.ok_or_else(|| "driver cache installation absent".into())
+        self.existing()?
+            .ok_or_else(|| "driver cache installation absent".into())
     }
 }
 

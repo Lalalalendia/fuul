@@ -1,5 +1,6 @@
 //! Provision a matching ChromeDriver from Google's fixed CfT HTTPS endpoints.
 //! Only the expected executable is extracted; no archive path is trusted.
+#[path = "chrome_driver/cache.rs"]
 mod cache;
 
 use super::paths::directory;
@@ -79,7 +80,10 @@ fn urls(chrome: Version, driver: Version, platform: &str) -> (String, String) {
 
 async fn get(client: &Client, url: &str, max: usize) -> Result<Vec<u8>> {
     let mut response = client.get(url).send().await?.error_for_status()?;
-    if response.content_length().is_some_and(|len| len > max as u64) {
+    if response
+        .content_length()
+        .is_some_and(|len| len > max as u64)
+    {
         return Err("ChromeDriver response exceeds limit".into());
     }
     let mut bytes = Vec::new();
@@ -105,9 +109,9 @@ fn extract(bytes: &[u8], platform: &str) -> Result<Vec<u8>> {
             || !entry.is_file()
             || entry.size() == 0
             || entry.size() > MAX_BINARY
-            || entry.unix_mode().is_some_and(|mode| {
-                mode & 0o170000 != 0 && mode & 0o170000 != 0o100000
-            })
+            || entry
+                .unix_mode()
+                .is_some_and(|mode| mode & 0o170000 != 0 && mode & 0o170000 != 0o100000)
         {
             return Err("unexpected ChromeDriver ZIP entry".into());
         }
@@ -194,10 +198,7 @@ mod tests {
     #[test]
     fn extract_only_expected_file_without_following_paths() {
         let bytes = fixture(&["../../other", "chromedriver-win64/chromedriver.exe"]);
-        assert_eq!(
-            extract(&bytes, "win64").unwrap(),
-            b"fixture executable"
-        );
+        assert_eq!(extract(&bytes, "win64").unwrap(), b"fixture executable");
         assert!(extract(&fixture(&["chromedriver.exe"]), "win64").is_err());
         assert!(extract(&bytes, "linux64").is_err());
     }
