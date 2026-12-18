@@ -128,15 +128,28 @@ mod tests {
         .unwrap();
         assert!(delete_scoped(&conn, 8, 1, "a").is_err());
         assert!(delete_scoped(&conn, 7, 1, "b").is_err());
-        conn.execute("INSERT INTO automation_runs VALUES('paused')", []).unwrap();
+        conn.execute("INSERT INTO automation_runs VALUES('paused')", [])
+            .unwrap();
         assert!(delete_scoped(&conn, 7, 1, "a").is_err());
         conn.execute("DELETE FROM automation_runs", []).unwrap();
-        conn.execute("UPDATE source_chapters SET publish_status='publishing' WHERE project_source_id=11", []).unwrap();
+        conn.execute(
+            "UPDATE source_chapters SET publish_status='publishing' WHERE project_source_id=11",
+            [],
+        )
+        .unwrap();
         assert!(delete_scoped(&conn, 7, 1, "a").is_err());
-        conn.execute("UPDATE source_chapters SET publish_status='' WHERE project_source_id=11", []).unwrap();
+        conn.execute(
+            "UPDATE source_chapters SET publish_status='' WHERE project_source_id=11",
+            [],
+        )
+        .unwrap();
         delete_scoped(&conn, 7, 1, "a").unwrap();
-        let left: i64 = conn.query_row("SELECT id FROM projects", [], |r| r.get(0)).unwrap();
-        let chapter: i64 = conn.query_row("SELECT project_source_id FROM source_chapters", [], |r| r.get(0)).unwrap();
+        let left: i64 = conn
+            .query_row("SELECT id FROM projects", [], |r| r.get(0))
+            .unwrap();
+        let chapter: i64 = conn
+            .query_row("SELECT project_source_id FROM source_chapters", [], |r| r.get(0))
+            .unwrap();
         assert_eq!((left, chapter), (2, 22));
     }
 }

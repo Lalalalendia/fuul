@@ -42,7 +42,7 @@ pub(super) fn reviewed(before: &Value, toc: &[Value]) -> Result<Value> {
     Ok(json!({"fingerprint":fingerprint,"toc":toc,"missing":missing,"source":before["source"]}))
 }
 
-pub(super) fn run(root: &Path, scope: Scope, req: Request) -> Result<()> {
+fn save_requested(req: &Request) -> Result<bool> {
     let save = req.consent == "SAVE_PUBLIC_SOURCE_CATALOG";
     let valid = if save {
         req.queue.is_none()
@@ -54,6 +54,31 @@ pub(super) fn run(root: &Path, scope: Scope, req: Request) -> Result<()> {
     if !valid || !req.indexes.is_empty() {
         return Err("explicit public catalog read required".into());
     }
+    Ok(save)
+}
+
+fn persist_catalog(
+    root: &Path,
+    scope: Scope,
+    before: &Value,
+    toc: &[Value],
+    review: &Value,
+    expected: &str,
+) -> Result<()> {
+    if review["fingerprint"] != expected {
+        return Err("TOC changed after review".into());
+    }
+    let now = chrono::DateTime::<chrono::Utc>::from(SystemTime::now()).to_rfc3339();
+    let mut writer = FixtureWriteSession::open(root, &now)?;
+    let result = writer
+        .workspace_publication_store()?
+        .save_public_toc(scope, before, toc)?;
+    drop(writer);
+    emit(&json!({"status":"TOC_SAVED","source":scope.source,"result":result}))
+}
+
+pub(super) fn run(root: &Path, scope: Scope, req: Request) -> Result<()> {
+    let save = save_requested(&req)?;
     let authorized = req
         .queue
         .as_ref()
@@ -68,16 +93,7 @@ pub(super) fn run(root: &Path, scope: Scope, req: Request) -> Result<()> {
     let toc = runtime.block_on(reader.toc())?;
     let mut review = reviewed(&before, &toc)?;
     if save {
-        if review["fingerprint"] != req.expected {
-            return Err("TOC changed after review".into());
-        }
-        let now = chrono::DateTime::<chrono::Utc>::from(SystemTime::now()).to_rfc3339();
-        let mut writer = FixtureWriteSession::open(root, &now)?;
-        let result = writer
-            .workspace_publication_store()?
-            .save_public_toc(scope, &before, &toc)?;
-        drop(writer);
-        return emit(&json!({"status":"TOC_SAVED","source":scope.source,"result":result}));
+        return persist_catalog(root, scope, &before, &toc, &review, &req.expected);
     }
     if let (Some(approval), Some(indexes)) = (&req.queue, authorized) {
         queue::restrict(&mut review, &indexes, approval)?;
