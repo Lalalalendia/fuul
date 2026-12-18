@@ -113,7 +113,8 @@ QJsonObject Window::accountReport(qint64 account,const QString &kind,const QStri
     updateCounters();
     progress.close();
     if (!ok) {
-        QMessageBox::warning(this,"Отчёт","Не удалось сформировать отчёт. Проверьте базу и путь сохранения.");
+        const auto detail=QString::fromUtf8(process.readAllStandardError()).simplified().left(500);
+        QMessageBox::warning(this,"Отчёт",QString("Не удалось сформировать отчёт. Проверьте базу и путь сохранения.\nКод: %1. %2").arg(process.exitCode()).arg(detail));
         return {};
     }
     return value;

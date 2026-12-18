@@ -104,10 +104,7 @@ impl Session {
         Ok((session, writer))
     }
 
-    pub(super) fn open_account(
-        root: &Path,
-        owner: &OsStr,
-    ) -> Result<(Self, FixtureWriteSession)> {
+    pub(super) fn open_account(root: &Path, owner: &OsStr) -> Result<(Self, FixtureWriteSession)> {
         check(root)?;
         let root = root.canonicalize()?;
         let owner = identity(owner)?;

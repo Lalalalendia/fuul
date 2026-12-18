@@ -3,12 +3,12 @@
 #include <QTemporaryDir>
 #include <QFile>
 #include <QFileDialog>
+#include <QDialogButtonBox>
 #include <QFileInfo>
 #include "window.h"
 #include "project_card.h"
 #include <QDir>
 #include <QPointer>
-#include <QDialogButtonBox>
 #include <QComboBox>
 #include <QJsonDocument>
 #include <QElapsedTimer>
@@ -145,10 +145,15 @@ bool accountReportsContract(Window &window) {
     auto *exportButton=window.findChild<QPushButton*>("export_account_metadata_button");
     auto *active=window.findChild<QCheckBox*>("project_filter_active");
     auto *projects=window.findChild<QTableView*>("projects_table");
-    if (!stats || !exportButton || !active || !projects) return false;
+    if (!stats || !exportButton || !active || !projects) {
+        std::fputs("account reports: missing controls\n",stderr); return false;
+    }
     active->setChecked(false);
     if (!waitFor([&]{return window.loaded() && projects->model()->rowCount()==0
-        && stats->isEnabled() && exportButton->isEnabled();})) return false;
+        && stats->isEnabled() && exportButton->isEnabled();})) {
+        std::fprintf(stderr,"account reports: filter or enable state, rows=%d, stats=%d, export=%d\n",
+            projects->model()->rowCount(),int(stats->isEnabled()),int(exportButton->isEnabled())); return false;
+    }
     bool statsOk=false;
     QTimer inspect;
     inspect.setInterval(30);
@@ -158,15 +163,18 @@ bool accountReportsContract(Window &window) {
             statsOk=table && table->model()->rowCount()==1
                 && table->model()->index(0,1).data().toLongLong()==900005
                 && table->model()->index(0,2).data().toString()=="—";
+            if (!statsOk) std::fprintf(stderr,"account reports: unexpected stats rows=%d\n",table?table->model()->rowCount():-1);
             dialog->reject();
         } else if (auto *box=qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+            std::fprintf(stderr,"account reports: statistics error %s\n",qPrintable(box->text()));
             box->reject();
         }
     });
     inspect.start();
-    QTest::mouseClick(stats,Qt::LeftButton);
+    stats->click();
     inspect.stop();
-    if (!statsOk) return false;
+    if (!statsOk) { std::fputs("account reports: stats action not confirmed\n",stderr); return false; }
+    std::puts("PASS account statistics dialog");
 
     QTemporaryDir directory;
     if (!directory.isValid()) return false;
@@ -178,21 +186,30 @@ bool accountReportsContract(Window &window) {
         if (!chosen) {
             if (auto *dialog=window.findChild<QFileDialog*>("account_metadata_destination")) {
                 if (!dialog->isVisible()) return;
+                // Use the real save control, including QFileDialog validation.
+                auto *box=dialog->findChild<QDialogButtonBox*>();
+                auto *button=box?box->button(QDialogButtonBox::Save):nullptr;
+                if (!button) { dialog->reject(); return; }
+                dialog->setDirectory(directory.path());
+                dialog->selectFile("account.json");
+                if (!button->isEnabled()) return;
                 chosen=true;
-                dialog->selectFile(path);
-                static_cast<QDialog*>(dialog)->accept();
+                button->click();
             }
         } else if (auto *box=qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
             receipt=box->windowTitle()=="Экспорт метаданных";
+            if (!receipt) std::fprintf(stderr,"account reports: export error %s\n",qPrintable(box->text()));
             if (auto *ok=box->button(QMessageBox::Ok)) ok->click();
             else box->reject();
         }
     });
     save.start();
-    QTest::mouseClick(exportButton,Qt::LeftButton);
+    exportButton->click();
     save.stop();
     QFile file(path);
-    if (!chosen || !receipt || !file.open(QIODevice::ReadOnly)) return false;
+    if (!chosen || !receipt || !file.open(QIODevice::ReadOnly)) {
+        std::fprintf(stderr,"account reports: export chosen=%d receipt=%d file=%d\n",int(chosen),int(receipt),int(file.exists())); return false;
+    }
     const auto data=QJsonDocument::fromJson(file.readAll()).object();
     const auto books=data["books"].toArray();
     const bool valid=data["format"]=="rulate_account_metadata" && books.size()==1
@@ -200,7 +217,10 @@ bool accountReportsContract(Window &window) {
         && data["books_with_incomplete_toc"].toInteger()==1;
     active->setChecked(true);
     if (valid) std::puts("PASS account statistics and metadata export ignore project filters");
-    return valid && waitFor([&]{return window.loaded() && projects->model()->rowCount()==1;});
+    else std::fputs("account reports: exported JSON contract failed\n",stderr);
+    const bool restored=waitFor([&]{return window.loaded() && projects->model()->rowCount()==1;});
+    if (!restored) std::fputs("account reports: filter restore failed\n",stderr);
+    return valid && restored;
 }
 }
 

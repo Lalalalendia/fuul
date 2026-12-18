@@ -73,8 +73,10 @@ fn insert_catalog(
             }
         }
     }
-    Ok(json!({"mode":"account_catalog","account_id":account,"observed":books.len(),
-        "added":added,"existing":existing,"foreign":foreign}))
+    Ok(
+        json!({"mode":"account_catalog","account_id":account,"observed":books.len(),
+        "added":added,"existing":existing,"foreign":foreign}),
+    )
 }
 
 impl FixtureWriteSession {
@@ -96,7 +98,6 @@ impl FixtureWriteSession {
         tx.commit()?;
         Ok(result)
     }
-
 
     pub fn manage_workspace_keys(&self, input: &serde_json::Value) -> Result<serde_json::Value> {
         if !self.writes_available() {
@@ -181,7 +182,11 @@ mod tests {
              INSERT INTO projects VALUES(11,'old','Keep title',12,1),(12,'other','Foreign',5,2);",
         )
         .unwrap();
-        let books = vec![(11, "Changed".into()), (12, "Foreign".into()), (13, "New".into())];
+        let books = vec![
+            (11, "Changed".into()),
+            (12, "Foreign".into()),
+            (13, "New".into()),
+        ];
         assert!(insert_catalog(&conn, 1, 102, &books).is_err());
         {
             let tx = conn.transaction().unwrap();
@@ -194,9 +199,17 @@ mod tests {
         assert_eq!(result["foreign"], 1);
         let repeat = insert_catalog(&conn, 1, 101, &books).unwrap();
         assert_eq!(repeat["added"], 0);
-        let total: i64 = conn.query_row("SELECT COUNT(*) FROM projects", [], |r| r.get(0)).unwrap();
+        let total: i64 = conn
+            .query_row("SELECT COUNT(*) FROM projects", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(total, 3);
-        let title: String = conn.query_row("SELECT title_ru FROM projects WHERE rulate_book_id=11", [], |r| r.get(0)).unwrap();
+        let title: String = conn
+            .query_row(
+                "SELECT title_ru FROM projects WHERE rulate_book_id=11",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
         assert_eq!(title, "Keep title");
     }
 

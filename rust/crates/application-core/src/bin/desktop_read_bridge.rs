@@ -206,7 +206,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return publication_once::run();
     }
     if let Some(
-        option @ ("--card-read" | "--card-metrics" | "--card-quick-review" | "--card-chapter"
+        option @ ("--card-read"
+        | "--card-metrics"
+        | "--card-quick-review"
+        | "--card-chapter"
         | "--account-report"),
     ) = mode.as_deref().and_then(std::ffi::OsStr::to_str)
     {

@@ -59,7 +59,9 @@ return {rows,paginated};
 "#;
 
 fn records(snapshot: &Value) -> Result<Vec<(i64, String)>> {
-    let rows = snapshot["rows"].as_array().ok_or("account table not recognized")?;
+    let rows = snapshot["rows"]
+        .as_array()
+        .ok_or("account table not recognized")?;
     if rows.is_empty() || rows.len() > 20_000 {
         return Err("empty or oversized account table".into());
     }
@@ -70,7 +72,11 @@ fn records(snapshot: &Value) -> Result<Vec<(i64, String)>> {
         };
         let raw = row["title"].as_str().unwrap_or("").trim();
         let title = raw.split_once('/').map_or(raw, |(_, right)| {
-            if right.trim().is_empty() { raw } else { right.trim() }
+            if right.trim().is_empty() {
+                raw
+            } else {
+                right.trim()
+            }
         });
         if id > 0 && !title.is_empty() && title.chars().count() <= 500 {
             books.entry(id).or_insert_with(|| title.to_owned());
@@ -83,7 +89,14 @@ fn records(snapshot: &Value) -> Result<Vec<(i64, String)>> {
 }
 
 fn check_page(page: &WebDriver, url: &str, site_id: i64) -> Result<()> {
-    if page.url()?.split(['?', '#']).next().unwrap_or("").trim_end_matches('/') != url {
+    if page
+        .url()?
+        .split(['?', '#'])
+        .next()
+        .unwrap_or("")
+        .trim_end_matches('/')
+        != url
+    {
         return Err("account statistics page not confirmed".into());
     }
     if authenticated_account(page)? != Some(site_id) {
@@ -92,11 +105,7 @@ fn check_page(page: &WebDriver, url: &str, site_id: i64) -> Result<()> {
     Ok(())
 }
 
-fn read_catalog(
-    page: &WebDriver,
-    clock: &mut impl PublishClock,
-    site_id: i64,
-) -> Result<Value> {
+fn read_catalog(page: &WebDriver, clock: &mut impl PublishClock, site_id: i64) -> Result<Value> {
     let url = format!("https://tl.rulate.ru/users/{site_id}/stat");
     page.navigate(&url, 25_000)?;
     check_page(page, &url, site_id)?;
@@ -163,7 +172,10 @@ mod tests {
         let rows = json!({"rows":[null,{"id":"11","title":"Original / Translation"},
             {"id":"11","title":"Duplicate"},{"id":"0","title":"Invalid"},
             {"id":"12","title":"Second"},{"id":"13","title":""}]});
-        assert_eq!(records(&rows).unwrap(), vec![(11,"Translation".into()),(12,"Second".into())]);
+        assert_eq!(
+            records(&rows).unwrap(),
+            vec![(11, "Translation".into()), (12, "Second".into())]
+        );
         assert!(records(&Value::Null).is_err());
     }
 }

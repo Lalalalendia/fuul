@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import sqlite3
 import zipfile
+from contextlib import closing
 
 from full_cycle_app.storage.backup import DatabaseBackupManager
 
@@ -51,7 +52,9 @@ def test_streamed_hashes_zip_and_restore_preserve_wal_commits(tmp_path, monkeypa
     finally:
         conn.close()
     manager.schedule_restore(info.path)
-    with sqlite3.connect(path) as conn:
+    # sqlite3's transaction context commits, but does not close the handle.
+    # Windows refuses atomic replacement of an open database.
+    with closing(sqlite3.connect(path)) as conn, conn:
         conn.execute("UPDATE sample SET value = 'changed later'")
     result = manager.apply_pending_restore()
     assert result["restored"]
