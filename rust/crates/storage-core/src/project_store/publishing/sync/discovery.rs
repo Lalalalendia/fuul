@@ -59,14 +59,22 @@ fn titles(value: &Value) -> Result<Vec<String>> {
 }
 
 impl ProjectStore {
-    pub fn record_rulate_source(&mut self, scope: &SyncScope, observation: &Value) -> Result<Value> {
+    pub fn record_rulate_source(
+        &mut self,
+        scope: &SyncScope,
+        observation: &Value,
+    ) -> Result<Value> {
         let (url, domain) = normalized(
             observation["url"]
                 .as_str()
                 .ok_or("source URL field not observed")?,
         )?;
         let titles = titles(&observation["titles"])?;
-        let status = if url.is_empty() { "empty_source" } else { "found" };
+        let status = if url.is_empty() {
+            "empty_source"
+        } else {
+            "found"
+        };
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -102,13 +110,23 @@ mod tests {
     fn only_observed_http_urls_and_bounded_alternate_titles() {
         assert_eq!(
             normalized(" https://www.101kks.com/book/42.html ").unwrap(),
-            ("https://www.101kks.com/book/42.html".into(), "101kks.com".into())
+            (
+                "https://www.101kks.com/book/42.html".into(),
+                "101kks.com".into()
+            )
         );
         assert_eq!(normalized("").unwrap(), (String::new(), String::new()));
-        for invalid in ["file:///tmp/a", "javascript:alert(1)", "https://u:p@site.test/x"] {
+        for invalid in [
+            "file:///tmp/a",
+            "javascript:alert(1)",
+            "https://u:p@site.test/x",
+        ] {
             assert!(normalized(invalid).is_err());
         }
-        assert_eq!(titles(&json!(["A", "A", " ", "B"])).unwrap(), vec!["A", "B"]);
+        assert_eq!(
+            titles(&json!(["A", "A", " ", "B"])).unwrap(),
+            vec!["A", "B"]
+        );
         assert!(titles(&json!(["A", 2])).is_err());
     }
 }

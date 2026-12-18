@@ -140,18 +140,29 @@ fn project_action(
     id: i64,
     source: i64,
 ) -> Result<bool, String> {
-    let saved = match input["op"].as_str() {
-        Some("file_import") if source == 0 => registry::import_file(writer, (account, id), input)?,
-        Some("project_delete") if source == 0 => delete_control(writer, input, account, id)?,
-        Some("source_add") if source == 0 => add_source_control(writer, input, account, id)?,
-        Some("project_lifecycle") if source == 0 => lifecycle_control(writer, input, account, id)?,
-        Some("glossary_edit") if source == 0 => glossary_control(writer, input, account, id)?,
-        Some("source_monitor_flag") => monitor_flag_control(writer, input, account, id, source)?,
-        Some("chapter_link") => link_control(writer, input, account, id, source, true)?,
-        Some("chapter_unlink") => link_control(writer, input, account, id, source, false)?,
-        _ => return Err("unsupported project control".into()),
-    };
-    Ok(saved)
+    match input["op"].as_str() {
+        Some("source_monitor_flag") => monitor_flag_control(writer, input, account, id, source),
+        Some("chapter_link") => link_control(writer, input, account, id, source, true),
+        Some("chapter_unlink") => link_control(writer, input, account, id, source, false),
+        _ if source == 0 => project_only_action(writer, input, account, id),
+        _ => Err("unsupported project control".into()),
+    }
+}
+
+fn project_only_action(
+    writer: &mut FixtureWriteSession,
+    input: &Value,
+    account: i64,
+    id: i64,
+) -> Result<bool, String> {
+    match input["op"].as_str() {
+        Some("file_import") => registry::import_file(writer, (account, id), input),
+        Some("project_delete") => delete_control(writer, input, account, id),
+        Some("source_add") => add_source_control(writer, input, account, id),
+        Some("project_lifecycle") => lifecycle_control(writer, input, account, id),
+        Some("glossary_edit") => glossary_control(writer, input, account, id),
+        _ => Err("unsupported project control".into()),
+    }
 }
 
 fn delete_control(

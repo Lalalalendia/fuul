@@ -142,7 +142,10 @@ fn book_record(conn: &Connection, account: i64, row: &Value) -> Result<Value> {
     } else {
         url.to_owned()
     };
-    let primary = sources.iter().find(|r| r["primary"] == true).or(sources.first());
+    let primary = sources
+        .iter()
+        .find(|r| r["primary"] == true)
+        .or(sources.first());
     Ok(json!({
         "rulate_book_id":book,"title":row["title_ru"],"url":url,
         "source":primary.map(|r|r["url"].clone()),"sources":sources,
@@ -160,10 +163,13 @@ fn write_metadata(
     out: &mut impl Write,
 ) -> Result<Value> {
     let identity = owner(conn, account)?;
-    let rows = query(conn,
+    let rows = query(
+        conn,
         "SELECT id,rulate_book_id,title_ru,rulate_url,rulate_chapter_count,
          rulate_bookmark_count,rulate_bookmark_checked_at FROM projects WHERE account_id=?1
-         ORDER BY rulate_book_id,id", [account])?;
+         ORDER BY rulate_book_id,id",
+        [account],
+    )?;
     write!(out, "{{\"format\":\"rulate_account_metadata\",\"schema_version\":1,\"exported_at\":{},\"account\":{},\"books\":[\n",
         serde_json::to_string(now)?, serde_json::to_string(&identity)?)?;
     let mut chapters = 0u64;
@@ -171,7 +177,11 @@ fn write_metadata(
     for (index, row) in rows.iter().enumerate() {
         let book = book_record(conn, account, row)?;
         chapters = chapters
-            .checked_add(book["exported_chapter_count"].as_u64().ok_or("missing chapter count")?)
+            .checked_add(
+                book["exported_chapter_count"]
+                    .as_u64()
+                    .ok_or("missing chapter count")?,
+            )
             .ok_or("exported chapter count overflow")?;
         if book["toc_complete"] != true {
             incomplete += 1;
@@ -182,18 +192,25 @@ fn write_metadata(
         serde_json::to_writer(&mut *out, &book)?;
     }
     writeln!(out,"\n],\"book_count\":{},\"exported_chapter_count\":{chapters},\"books_with_incomplete_toc\":{incomplete}}}",rows.len())?;
-    Ok(json!({"status":"EXPORTED","account_id":account,"book_count":rows.len(),
-        "exported_chapter_count":chapters,"books_with_incomplete_toc":incomplete}))
+    Ok(
+        json!({"status":"EXPORTED","account_id":account,"book_count":rows.len(),
+        "exported_chapter_count":chapters,"books_with_incomplete_toc":incomplete}),
+    )
 }
 
 pub fn export(db: &Path, account: i64, requested: &Path, now: &str) -> Result<Value> {
     if !requested.is_absolute()
-        || !requested.extension().and_then(|s| s.to_str())
+        || !requested
+            .extension()
+            .and_then(|s| s.to_str())
             .is_some_and(|s| s.eq_ignore_ascii_case("json"))
     {
         return Err("absolute JSON output required".into());
     }
-    let parent = requested.parent().ok_or("missing output parent")?.canonicalize()?;
+    let parent = requested
+        .parent()
+        .ok_or("missing output parent")?
+        .canonicalize()?;
     let database = db.canonicalize()?;
     if !parent.is_dir() || parent.starts_with(database.parent().ok_or("missing database parent")?) {
         return Err("export outside the profile directory".into());
@@ -272,7 +289,10 @@ mod tests {
         assert_eq!(receipt["book_count"], 2);
         assert_eq!(data["books_with_incomplete_toc"], 2);
         assert_eq!(data["books"][0]["sources"].as_array().unwrap().len(), 1);
-        assert_eq!(data["books"][0]["chapters"][0]["url"], "https://tl.rulate.ru/book/11/7");
+        assert_eq!(
+            data["books"][0]["chapters"][0]["url"],
+            "https://tl.rulate.ru/book/11/7"
+        );
         assert!(data["books"][0]["bookmark_count"].is_null());
         let serialized = String::from_utf8(out).unwrap();
         assert!(!serialized.contains("SECRET"));

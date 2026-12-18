@@ -196,7 +196,7 @@ bool accountReportsContract(Window &window) {
     const auto data=QJsonDocument::fromJson(file.readAll()).object();
     const auto books=data["books"].toArray();
     const bool valid=data["format"]=="rulate_account_metadata" && books.size()==1
-        && books.front().toObject()["rulate_book_id"].toInteger()==900005
+        && books.at(0).toObject()["rulate_book_id"].toInteger()==900005
         && data["books_with_incomplete_toc"].toInteger()==1;
     active->setChecked(true);
     if (valid) std::puts("PASS account statistics and metadata export ignore project filters");
