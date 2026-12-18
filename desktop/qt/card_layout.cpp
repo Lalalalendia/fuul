@@ -180,8 +180,10 @@ QWidget *ProjectCard::buildOverview() {
     loadTranslation_ = pending(sourceActions, "📥 Загрузить перевод");
     loadTranslation_->setObjectName("card_load_translation");
     connect(loadTranslation_, &QPushButton::clicked, this, [this]{exchangeChapters("ready");});
-    for (const QString &title : QStringList{"🔎 Из свойств книги",
-          "Собрать оглавление"}) pending(sourceActions, title);
+    pending(sourceActions,"🔎 Из свойств книги");
+    sourceToc_=pending(sourceActions,"Собрать оглавление");
+    sourceToc_->setObjectName("card_collect_source_toc");
+    connect(sourceToc_,&QPushButton::clicked,this,&ProjectCard::collectSourceToc);
     sourceActions->addStretch();
     sourcesLayout->addLayout(sourceActions);
     sources_ = table("card_sources", {"Источник", "TOC", "Авто", "Source ID", "External ID"}, true, {0});

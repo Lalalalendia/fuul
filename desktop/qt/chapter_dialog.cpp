@@ -136,7 +136,8 @@ void ChapterDialog::updateControls() {
     export_->setEnabled(active&&!editor_->toPlainText().trimmed().isEmpty());
     close_->setEnabled(!saving_);
     const auto copy=!row_["edited_at"].toString().trimmed().isEmpty() ? "ручная копия сохранена" :
-        !row_["normalized_source_text"].toString().isEmpty() ? "нормализованная рабочая копия" : "parser-original";
+        !row_["normalized_source_text"].toString().isEmpty() ? "нормализованная рабочая копия" :
+        row_["parse_status"]=="fuul_toc" ? "текст ещё не собран — можно вставить вручную" : "parser-original";
     status_->setText(QString("Символов: %1 | %2%3%4").arg(editor_->toPlainText().toUcs4().size()).arg(copy)
         .arg(editor_->document()->isModified()?" | есть несохранённые изменения":"")
         .arg(saving_?" | сохранение…":!writable_?" | только чтение":""));

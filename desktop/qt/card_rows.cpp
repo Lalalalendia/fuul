@@ -191,7 +191,7 @@ void ProjectCard::loadSource(const QJsonObject &value) {
         const auto trans = field(row, "translation_status");
         const auto publish = field(row, "publish_status");
         QString saved = !field(row, "edited_at").isEmpty() ? "Отредактирована" :
-                        parse == "saved" ? "Собрана" : parse == "error" ? "Ошибка" : "—";
+                        parse == "saved" ? "Собрана" : parse == "fuul_toc" ? "Только TOC" : parse == "error" ? "Ошибка" : "—";
         QString pub = publish == "published" ? "Выложена" : publish == "failed" ? "Ошибка" :
                       publish == "publishing" ? "В работе" : publish == "stopped" ? "Остановлена" : "—";
         cells(toc_, {n(num(row, "chapter_index")), field(row, "chapter_title"), saved,
@@ -227,7 +227,7 @@ void ProjectCard::loadSource(const QJsonObject &value) {
         if (publish == "published" || publish == "failed" || publish == "publishing" || publish == "stopped")
             toc_->item(index,6)->setForeground(QColor(publish == "published" ? "#218c4f" : publish == "failed" ? "#c23b3b" : "#b27600"));
     }
-    diagnostic(quality_, value["quality"].toObject(), prepared ? "" : "Только сохранённые главы · ");
+    diagnostic(quality_, value["quality"].toObject(), prepared ? "" : "Локальное оглавление · ");
     sourceLoaded_ = true;
     renderRulate(links);
     updateSelection();

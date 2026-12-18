@@ -62,8 +62,8 @@ QJsonArray choosePublicChapters(QWidget *parent,const QJsonObject &review) {
     dialog.setWindowTitle("Оглавление источника");
     dialog.resize(860,550);
     auto *layout=new QVBoxLayout(&dialog);
-    auto *hint=new QLabel(QString("Глав в оглавлении: %1. Отсутствующих записей: %2. "
-        "Выберите до 32 глав. Уже существующие записи не заменяются, даже если текст пуст. "
+    auto *hint=new QLabel(QString("Глав в оглавлении: %1. Доступно для сбора: %2. "
+        "Выберите до 32 глав. Сохранённые тексты не заменяются; пустые строки нового TOC можно заполнить. "
         "При отказе сайта сбор останавливается; автоматического обхода ограничений нет.")
         .arg(rows.size()).arg(missing.size()));
     hint->setWordWrap(true);
@@ -118,6 +118,41 @@ bool Window::publicCollectionAvailable(const QJsonObject &source) const {
     return workspaceRegistry_ && !fixtureMode_ && loaded() && fixtureWritable() && supported(source);
 }
 
+bool Window::syncPublicSourceToc(const QJsonObject &source,qint64 account,qint64 project,QWidget *parent) {
+    if (!publicCollectionAvailable(source) || account<=0 || project<=0
+        || source["project_id"].toInteger()!=project) return false;
+    const auto owners=accounts_->selectionModel()->selectedRows(0);
+    if (owners.size()!=1 || owners.front().data(Qt::UserRole).toLongLong()!=account) return false;
+    const QDir root=QFileInfo(backend_.arguments().front()).dir();
+    const QStringList scope{root.absolutePath(),QString::number(account),QString::number(project),
+        QString::number(source["id"].toInteger())};
+    const auto review=readReview(parent,backend_.program(),scope,"--workspace-source-review",
+                                 {{"consent","READ_PUBLIC_SOURCE_CATALOG"}});
+    const auto hash=review["fingerprint"].toString();
+    const auto rows=review["toc"].toArray();
+    if (hash.size()!=64 || rows.isEmpty() || rows.size()>5000
+        || review["source"].toObject()["id"]!=source["id"]
+        || review["source"].toObject()["source_url"]!=source["source_url"]) {
+        QMessageBox::warning(parent,"Оглавление","Не удалось подтвердить оглавление. Проверьте адрес и сайт.");
+        return false;
+    }
+    if (QMessageBox::question(parent,"Оглавление",
+        QString("Найдено %1 глав. Записать оглавление без загрузки текстов? "
+                "Существующие записи и тексты не изменяются.").arg(rows.size()),
+        QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return false;
+    const auto saved=readReview(parent,backend_.program(),scope,"--workspace-source-review",
+        {{"consent","SAVE_PUBLIC_SOURCE_CATALOG"},{"expected",hash}});
+    const auto result=saved["result"].toObject();
+    if (saved["status"]!="TOC_SAVED" || saved["source"]!=source["id"]
+        || result["toc_count"].toInteger()!=rows.size() || result["added"].toInteger(-1)<0) {
+        QMessageBox::warning(parent,"Оглавление","Запись не подтверждена. Возможно, оглавление изменилось.");
+        return false;
+    }
+    QMessageBox::information(parent,"Оглавление",QString("Глав: %1. Добавлено строк: %2. Тексты не скачивались.")
+        .arg(rows.size()).arg(result["added"].toInteger()));
+    return true;
+}
+
 bool Window::startPublicCollection(const QJsonObject &source,qint64 account,qint64 project,
                                   std::function<void(bool,bool)> done) {
     if (!publicCollectionAvailable(source) || !done || account<=0 || project<=0
@@ -140,7 +175,7 @@ bool Window::startPublicCollection(const QJsonObject &source,qint64 account,qint
         return false;
     }
     if (review["missing"].toArray().isEmpty()) {
-        QMessageBox::information(this,"Сбор","Все записи оглавления уже существуют. Старые главы не заменяются.");
+        QMessageBox::information(this,"Сбор","Нет доступных отсутствующих текстов. Сохранённые главы не заменяются.");
         return false;
     }
     const auto indexes=choosePublicChapters(this,review);

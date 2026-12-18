@@ -173,7 +173,11 @@ fn write_archive(conn: &Connection, scope: Scope, path: &Path, timestamp: &str) 
         "metadata_complete":metadata_complete,"cover_complete":cover_saved,
         "complete":complete,"chapters":chapters
     });
-    member(&mut zip, "manifest.json", &serde_json::to_vec_pretty(&manifest)?)?;
+    member(
+        &mut zip,
+        "manifest.json",
+        &serde_json::to_vec_pretty(&manifest)?,
+    )?;
     zip.finish()?.sync_all()?;
     Ok(result)
 }
@@ -236,10 +240,18 @@ mod tests {
         assert_eq!(result["complete"], false);
         let mut archive = zip::ZipArchive::new(File::open(&path).unwrap()).unwrap();
         let mut body = String::new();
-        archive.by_name("chapters/00001-11.html").unwrap().read_to_string(&mut body).unwrap();
+        archive
+            .by_name("chapters/00001-11.html")
+            .unwrap()
+            .read_to_string(&mut body)
+            .unwrap();
         assert_eq!(body, "<p>rescued</p>");
         body.clear();
-        archive.by_name("chapters/00002-12.html").unwrap().read_to_string(&mut body).unwrap();
+        archive
+            .by_name("chapters/00002-12.html")
+            .unwrap()
+            .read_to_string(&mut body)
+            .unwrap();
         assert_eq!(body, "<p>current</p>");
         assert!(archive.by_name("chapters/00004-14.html").is_ok());
         assert!(archive.by_name("chapters/00003-13.html").is_err());

@@ -27,15 +27,15 @@ void ProjectCard::openSourceChapter(int row,int column) {
     const auto source=chapter["project_source_id"].toInteger();
     const auto index=chapter["chapter_index"].toInteger();
     if (source<=0 || index<=0) return;
-    if (chapter["parse_status"].toString()!="saved") {
+    if (chapter["parse_status"]!="saved" && chapter["parse_status"]!="fuul_toc") {
         QMessageBox::information(this,"Source-глава","Сначала соберите текст этой главы");
         return;
     }
     QList<qint64> indexes;
     for (const auto &v:chapterRows_) {
         const auto item=v.toObject();
-        if (item["parse_status"].toString()=="saved" &&
-            (item["text_len"].toInteger()>0 || item["edited_text_len"].toInteger()>0))
+        if (item["parse_status"]=="fuul_toc" || (item["parse_status"]=="saved" &&
+            (item["text_len"].toInteger()>0 || item["edited_text_len"].toInteger()>0)))
             indexes.append(item["chapter_index"].toInteger());
     }
     if (!indexes.contains(index)) indexes.append(index);

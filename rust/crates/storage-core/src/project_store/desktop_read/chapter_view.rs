@@ -36,7 +36,7 @@ pub(crate) fn source_row(
     identity(source, chapter)?;
     scoped_project(conn, account, project)?;
     let row = one(conn, SOURCE, params![project, source, chapter, MAX_BYTES])?;
-    if row.is_null() || row["parse_status"].as_str() != Some("saved") {
+    if row.is_null() || !matches!(row["parse_status"].as_str(), Some("saved" | "fuul_toc")) {
         return Err("saved source chapter unavailable or oversized".into());
     }
     Ok(row)

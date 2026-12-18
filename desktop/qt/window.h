@@ -40,6 +40,7 @@ public:
     bool configureCollection(const QString &collector, const QString &worker, const QString &origin);
     bool collectionAvailable(const QJsonObject &source) const;
     bool publicCollectionAvailable(const QJsonObject &source) const;
+    bool syncPublicSourceToc(const QJsonObject &source,qint64 account,qint64 project,QWidget *parent);
     bool startPublicCollection(const QJsonObject &source,qint64 account,qint64 project,
                                std::function<void(bool,bool)> done);
     bool configureTranslation(const QString &executor,bool live=false);

@@ -81,7 +81,8 @@ fn dispatch(
     Ok(match (action, consent) {
         ("preview", "READ_EXCHANGE") => workspace_exchange::preview(root, scope, path, now)?,
         ("rulate-book", "EXPORT_RULATE_BOOK") if scope.source == 0 => {
-            let timestamp = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+            let timestamp = chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now())
+                .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
             workspace_exchange::book_rescue::export(root, scope, path, &timestamp)?
         }
         (action @ ("ready-preview" | "ready-import"), consent) => {

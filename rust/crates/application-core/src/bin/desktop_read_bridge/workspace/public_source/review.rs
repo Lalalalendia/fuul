@@ -6,12 +6,15 @@ use fuul_application_core::{
 };
 use fuul_source_core::chapter_context::sha;
 use fuul_storage_core::{
-    project_store::workspace_exchange::{public_source, Scope},
+    project_store::{
+        fixture_write::FixtureWriteSession,
+        workspace_exchange::{public_source, Scope},
+    },
     Result,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::path::Path;
+use std::{path::Path, time::SystemTime};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -40,10 +43,15 @@ pub(super) fn reviewed(before: &Value, toc: &[Value]) -> Result<Value> {
 }
 
 pub(super) fn run(root: &Path, scope: Scope, req: Request) -> Result<()> {
-    if req.consent != "READ_PUBLIC_SOURCE_CATALOG"
-        || !req.expected.is_empty()
-        || !req.indexes.is_empty()
-    {
+    let save = req.consent == "SAVE_PUBLIC_SOURCE_CATALOG";
+    let valid = if save {
+        req.queue.is_none()
+            && req.expected.len() == 64
+            && req.expected.bytes().all(|b| b.is_ascii_hexdigit())
+    } else {
+        req.consent == "READ_PUBLIC_SOURCE_CATALOG" && req.expected.is_empty()
+    };
+    if !valid || !req.indexes.is_empty() {
         return Err("explicit public catalog read required".into());
     }
     let authorized = req
@@ -59,6 +67,18 @@ pub(super) fn run(root: &Path, scope: Scope, req: Request) -> Result<()> {
     let mut reader = Reader::new(book)?;
     let toc = runtime.block_on(reader.toc())?;
     let mut review = reviewed(&before, &toc)?;
+    if save {
+        if review["fingerprint"] != req.expected {
+            return Err("TOC changed after review".into());
+        }
+        let now = chrono::DateTime::<chrono::Utc>::from(SystemTime::now()).to_rfc3339();
+        let mut writer = FixtureWriteSession::open(root, &now)?;
+        let result = writer
+            .workspace_publication_store()?
+            .save_public_toc(scope, &before, &toc)?;
+        drop(writer);
+        return emit(&json!({"status":"TOC_SAVED","source":scope.source,"result":result}));
+    }
     if let (Some(approval), Some(indexes)) = (&req.queue, authorized) {
         queue::restrict(&mut review, &indexes, approval)?;
     }

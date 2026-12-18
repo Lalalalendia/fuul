@@ -132,6 +132,7 @@ impl FixtureWriteSession {
         let changed = tx.execute(
             "UPDATE source_chapters SET edited_source_text=?1,edited_text_len=?2,
                  edited_at=CURRENT_TIMESTAMP,
+                 parse_status=CASE WHEN parse_status='fuul_toc' THEN 'saved' ELSE parse_status END,
                  translation_status=CASE WHEN translated_text<>'' THEN 'stale' ELSE translation_status END,
                  updated_at=CURRENT_TIMESTAMP
              WHERE project_source_id=?3 AND chapter_index=?4",

@@ -55,12 +55,16 @@ void ProjectCard::updateControls() {
         && row>=0 && row<sourceRows_.size()
         && (window->collectionAvailable(sourceRows_[row].toObject())
             || window->publicCollectionAvailable(sourceRows_[row].toObject()));
+    sourceToc_->setEnabled(window && writable && row>=0 && row<sourceRows_.size()
+        && window->publicCollectionAvailable(sourceRows_[row].toObject()));
+    sourceToc_->setToolTip("Сверить и сохранить только оглавление поддерживаемого сайта; без скачивания текстов");
     const auto selected=toc_->selectionModel()->selectedRows(0).size();
     const auto selectedRows=toc_->selectionModel()->selectedRows(0);
     const int chapterRow=selectedRows.size()==1?selectedRows.front().row():-1;
     manualText_->setEnabled(source && chapterRow>=0 && chapterRow<chapterRows_.size()
-        && chapterRows_[chapterRow].toObject()["parse_status"]=="saved");
-    manualText_->setToolTip("Редактировать ручную копию выбранной сохранённой главы");
+        && (chapterRows_[chapterRow].toObject()["parse_status"]=="saved"
+            || chapterRows_[chapterRow].toObject()["parse_status"]=="fuul_toc"));
+    manualText_->setToolTip("Вставить текст главы из оглавления или редактировать сохранённую ручную копию");
     const bool canTranslate=window && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
         && chapterRow>=0 && chapterRow<chapterRows_.size()
         && window->translationAvailable(chapterRows_[chapterRow].toObject(),account_,project_);
@@ -170,6 +174,19 @@ void ProjectCard::submitControl(QJsonObject request,qint64 source) {
     setEnabled(false);
     status_->setText("Сохранение…");
     if (!window->saveProjectControl(request,finish)) finish(false);
+}
+
+void ProjectCard::collectSourceToc() {
+    auto *window=dynamic_cast<Window*>(parentWidget());
+    const auto row=sources_->currentRow();
+    if (!window || !sourceToc_->isEnabled() || row<0 || row>=sourceRows_.size()) return;
+    const auto source=sourceRows_[row].toObject();
+    if (!window->syncPublicSourceToc(source,account_,project_,this)) return;
+    refreshSource_=source["id"].toInteger();
+    loaded_=false;
+    sourceLoaded_=false;
+    updateControls();
+    request();
 }
 
 void ProjectCard::collectText() {
