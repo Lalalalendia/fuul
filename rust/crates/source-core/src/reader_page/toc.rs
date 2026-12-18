@@ -1,4 +1,5 @@
 //! Read-only TOC candidate for known chapter URL shapes. No fetching or writes.
+mod serial;
 use crate::html_dom::{Fragment, Kind};
 use crate::text_whitespace::trim;
 use std::collections::BTreeMap;
@@ -200,7 +201,6 @@ pub fn parse_toc(
     html: &str,
     limit: usize,
 ) -> Result<Vec<TocEntry>, TocError> {
-    let host = origin(layout).ok_or(TocError::Unsupported)?;
     if !digits(book) || limit == 0 || limit > 5000 {
         return Err(TocError::Limit);
     }
@@ -215,6 +215,17 @@ pub fn parse_toc(
             return Err(TocError::Verification);
         }
     }
+    if layout == "greatlyname" {
+        return serial::greatlyname(&dom, book, limit);
+    }
+    if layout == "qidiy" {
+        let urls = catalog_urls(book, html)?;
+        if urls.len() != 1 {
+            return Err(TocError::Unsupported);
+        }
+        return serial::qidiy_page(&dom, book, limit);
+    }
+    let host = origin(layout).ok_or(TocError::Unsupported)?;
     for pass in 0..2 {
         let rows = collect(&dom, layout, book, host, pass, limit)?;
         if !rows.is_empty() {
@@ -222,6 +233,52 @@ pub fn parse_toc(
         }
     }
     Err(TocError::Empty)
+}
+
+/// Positively identify every static catalogue page, in order.
+pub fn catalog_urls(book: &str, html: &str) -> Result<Vec<String>, TocError> {
+    if !digits(book) {
+        return Err(TocError::Unsupported);
+    }
+    serial::catalog_urls(&Fragment::new(html), book)
+}
+
+/// Require exactly the complete catalogue page sequence from the first page.
+/// A missing page, conflict or truncated response never becomes a valid TOC.
+pub fn assemble_catalog(
+    book: &str,
+    pages: &[(&str, &str)],
+    limit: usize,
+) -> Result<Vec<TocEntry>, TocError> {
+    if !digits(book) || limit == 0 || limit > 5000 {
+        return Err(TocError::Limit);
+    }
+    let (_, first) = pages.first().ok_or(TocError::Empty)?;
+    let urls = catalog_urls(book, first)?;
+    if urls.len() != pages.len() {
+        return Err(TocError::Unsupported);
+    }
+    let mut rows = Vec::new();
+    let mut seen = BTreeMap::new();
+    for (&(url, html), expected) in pages.iter().zip(&urls) {
+        if url != expected || catalog_urls(book, html)? != urls {
+            return Err(TocError::Unsupported);
+        }
+        for row in serial::qidiy_page(&Fragment::new(html), book, limit)? {
+            if let Some(title) = seen.get(&row.url) {
+                if title != &row.title {
+                    return Err(TocError::ConflictingTitle);
+                }
+                continue;
+            }
+            if rows.len() == limit {
+                return Err(TocError::Limit);
+            }
+            seen.insert(row.url.clone(), row.title.clone());
+            rows.push(row);
+        }
+    }
+    Ok(rows)
 }
 
 #[cfg(test)]

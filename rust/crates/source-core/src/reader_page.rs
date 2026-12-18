@@ -11,7 +11,7 @@ use crate::text_whitespace::trim;
 pub use metadata::{parse_metadata, BookMetadata};
 pub use pagination::{continuation as next_physical_page, page_limit, PageSnapshot};
 pub use text::clean_for_domain;
-pub use toc::{parse_toc, TocEntry, TocError};
+pub use toc::{assemble_catalog, catalog_urls, parse_toc, TocEntry, TocError};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReaderPage {

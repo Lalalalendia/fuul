@@ -186,7 +186,7 @@ pub(super) fn validate(
     first_url: &str,
     pages: &[PageSnapshot<'_>],
 ) -> Result<(), &'static str> {
-    let Some(&(url, status, html)) = pages.first() else {
+    let Some(&(url, status, _)) = pages.first() else {
         return Err("missing_page");
     };
     if url != first_url || status != 200 {
