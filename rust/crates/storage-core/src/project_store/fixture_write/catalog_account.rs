@@ -206,8 +206,10 @@ impl FixtureWriteSession {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let marked = apply(&tx, change)?;
         tx.commit()?;
-        Ok(json!({"saved":true,"changed":1,"id":change.project,"account":change.new,
-            "ads_marked":marked,"backup":backup_path}))
+        Ok(
+            json!({"saved":true,"changed":1,"id":change.project,"account":change.new,
+            "ads_marked":marked,"backup":backup_path}),
+        )
     }
 }
 
@@ -270,10 +272,20 @@ mod tests {
         assert_eq!(chapter["translated_text"], "Keep me");
         let campaign = one(&conn, "SELECT * FROM rulate_ad_campaigns", []).unwrap();
         assert_eq!(campaign["account_id"], 1);
-        let old = one(&conn, "SELECT * FROM rulate_source_discovery WHERE account_id=1", []).unwrap();
+        let old = one(
+            &conn,
+            "SELECT * FROM rulate_source_discovery WHERE account_id=1",
+            [],
+        )
+        .unwrap();
         assert!(old["project_id"].is_null());
         assert_eq!(old["source_url"], "old");
-        let new = one(&conn, "SELECT * FROM rulate_source_discovery WHERE account_id=2", []).unwrap();
+        let new = one(
+            &conn,
+            "SELECT * FROM rulate_source_discovery WHERE account_id=2",
+            [],
+        )
+        .unwrap();
         assert_eq!(new["project_id"], 7);
         assert!(apply(&conn, change()).is_err());
     }
@@ -281,13 +293,27 @@ mod tests {
     #[test]
     fn unfinished_and_conflicting_assignments_fail_before_mutation() {
         let conn = fixture();
-        conn.execute("UPDATE source_chapters SET publish_error='RULATE_CREATE_UNCERTAIN'", []).unwrap();
+        conn.execute(
+            "UPDATE source_chapters SET publish_error='RULATE_CREATE_UNCERTAIN'",
+            [],
+        )
+        .unwrap();
         assert!(apply(&conn, change()).is_err());
-        conn.execute("UPDATE source_chapters SET publish_error=''", []).unwrap();
-        conn.execute("UPDATE rulate_ad_campaigns SET status='active',end_date='2099-01-01'", []).unwrap();
+        conn.execute("UPDATE source_chapters SET publish_error=''", [])
+            .unwrap();
+        conn.execute(
+            "UPDATE rulate_ad_campaigns SET status='active',end_date='2099-01-01'",
+            [],
+        )
+        .unwrap();
         assert!(apply(&conn, change()).is_err());
-        conn.execute("UPDATE rulate_ad_campaigns SET status='completed'", []).unwrap();
-        conn.execute("UPDATE rulate_source_discovery SET project_id=9 WHERE account_id=2", []).unwrap();
+        conn.execute("UPDATE rulate_ad_campaigns SET status='completed'", [])
+            .unwrap();
+        conn.execute(
+            "UPDATE rulate_source_discovery SET project_id=9 WHERE account_id=2",
+            [],
+        )
+        .unwrap();
         assert!(apply(&conn, change()).is_err());
         let project = one(&conn, "SELECT * FROM projects WHERE id=7", []).unwrap();
         assert_eq!(project["account_id"], 1);
