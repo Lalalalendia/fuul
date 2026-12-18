@@ -111,7 +111,7 @@ fn insert_public_source(conn: &Connection, account: i64, project: i64, raw: &str
     let url = raw.trim();
     let captures = BOOK
         .get_or_init(|| {
-            Regex::new(r"^https://(?:www\.)?(69shuba\.com|101kanshu\.com|101kks\.com)/book/([0-9]{1,20})(?:\.html?|/index\.html|/)?$").unwrap()
+            Regex::new(r"^https://(?:www\.)?(?:(69shuba\.com|101kanshu\.com|101kks\.com|twkan\.com)/book/([0-9]{1,20})(?:\.html?|/index\.html|/)?|(twbook\.cc)/([0-9]{1,20})(?:/dir)?/?)$").unwrap()
         })
         .captures(url)
         .ok_or("unsupported public book URL")?;
@@ -123,8 +123,8 @@ fn insert_public_source(conn: &Connection, account: i64, project: i64, raw: &str
     if account <= 0 || project <= 0 || !valid {
         return Err("project outside account".into());
     }
-    let domain = &captures[1];
-    let external = &captures[2];
+    let domain = captures.get(1).or_else(|| captures.get(3)).ok_or("missing source domain")?.as_str();
+    let external = captures.get(2).or_else(|| captures.get(4)).ok_or("missing source book")?.as_str();
     let exists: bool = conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM project_sources WHERE project_id=?1 AND
          (source_url=?2 OR (domain IN (?3,?4) AND external_book_id=?5)))",
@@ -236,6 +236,10 @@ mod public_source_tests {
         assert!(insert_public_source(&conn, 7, 1, first).is_err());
         assert!(insert_public_source(&conn, 7, 1, "https://www.101kks.com/book/123/").is_err());
         insert_public_source(&conn, 7, 1, "https://69shuba.com/book/456.htm").unwrap();
+        insert_public_source(&conn, 7, 1, "https://twkan.com/book/987.html").unwrap();
+        insert_public_source(&conn, 7, 1, "https://www.twbook.cc/555/").unwrap();
+        assert!(insert_public_source(&conn, 7, 1, "https://twbook.cc/555/dir").is_err());
+        assert!(insert_public_source(&conn, 7, 1, "https://twbook.cc/555/12.html").is_err());
         let counts: (i64, i64, i64, i64) = conn
             .query_row(
                 "SELECT COUNT(*),SUM(is_primary),SUM(auto_check),SUM(source_book_id) FROM project_sources",
@@ -243,6 +247,6 @@ mod public_source_tests {
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )
             .unwrap();
-        assert_eq!(counts, (2, 1, 0, 0));
+        assert_eq!(counts, (4, 1, 0, 0));
     }
 }

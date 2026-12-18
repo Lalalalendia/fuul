@@ -37,7 +37,7 @@ impl Book {
             })
             .ok_or("invalid exact source book URL")?;
         let id = if layout == "twbook" {
-            let path = path.trim_end_matches('/');
+            let path = path.strip_suffix('/').unwrap_or(path);
             path.strip_suffix("/dir").unwrap_or(path)
         } else {
             path.strip_suffix("/index.html")

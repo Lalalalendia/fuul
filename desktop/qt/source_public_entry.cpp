@@ -20,10 +20,11 @@ namespace {
 bool supported(const QJsonObject &source) {
     const auto domain=source["domain"].toString();
     const auto url=source["source_url"].toString();
-    const QRegularExpression book("^https://(?:www\\.)?(69shuba\\.com|101kanshu\\.com|101kks\\.com)/book/[0-9]{1,20}(?:\\.html?|/index\\.html|/)?$");
+    const QRegularExpression book("^https://(?:www\\.)?(?:(69shuba\\.com|101kanshu\\.com|101kks\\.com|twkan\\.com)/book/[0-9]{1,20}(?:\\.html?|/index\\.html|/)?|(twbook\\.cc)/[0-9]{1,20}(?:/dir)?/?)$");
     const auto match=book.match(url);
     const auto host=domain.startsWith("www.")?domain.mid(4):domain;
-    return match.hasMatch() && host==match.captured(1) && source["id"].toInteger()>0
+    const auto matchedHost=match.captured(1).isEmpty()?match.captured(2):match.captured(1);
+    return match.hasMatch() && host==matchedHost && source["id"].toInteger()>0
         && source["catalog_kind"].isNull();
 }
 

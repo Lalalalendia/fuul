@@ -45,7 +45,7 @@ fn twbook_url(href: &str, book: &str) -> Result<Option<String>, TocError> {
         "//twbook.cc",
     ]
     .iter()
-    .find_map(|host| raw.strip_prefix(host));
+    .find_map(|host| raw.strip_prefix(*host));
     let owned;
     let path = if let Some(path) = path {
         path

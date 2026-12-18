@@ -12,10 +12,13 @@ use std::sync::OnceLock;
 fn route(url: &str, domain: &str, external: &str) -> bool {
     static BOOK: OnceLock<Regex> = OnceLock::new();
     BOOK.get_or_init(|| {
-        Regex::new(r"^https://(?:www\.)?(69shuba\.com|101kanshu\.com|101kks\.com)/book/([0-9]{1,20})(?:\.html?|/index\.html|/)?$").unwrap()
+        Regex::new(r"^https://(?:www\.)?(?:(69shuba\.com|101kanshu\.com|101kks\.com|twkan\.com)/book/([0-9]{1,20})(?:\.html?|/index\.html|/)?|(twbook\.cc)/([0-9]{1,20})(?:/dir)?/?)$").unwrap()
     })
     .captures(url)
-    .is_some_and(|c| &c[1] == domain && &c[2] == external)
+    .is_some_and(|c| {
+        c.get(1).or_else(|| c.get(3)).map(|m| m.as_str()) == Some(domain)
+            && c.get(2).or_else(|| c.get(4)).map(|m| m.as_str()) == Some(external)
+    })
 }
 
 fn check_discovery(conn: &Connection, scope: &SyncScope, url: &str, domain: &str) -> Result<()> {
