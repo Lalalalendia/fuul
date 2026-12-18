@@ -25,8 +25,8 @@ fn shuba_path(url: &str) -> Option<(&str, &str, &str)> {
 }
 
 pub fn continuation(layout: &str, url: &str, html: &str) -> Result<Option<String>, &'static str> {
-    // Both 101 layouts own a one-physical-page contract.
-    if matches!(layout, "101kanshu" | "101kks") {
+    // These frozen profiles own a one-physical-page contract.
+    if matches!(layout, "101kanshu" | "101kks" | "twkan" | "twbook") {
         return Ok(None);
     }
     if layout != "69shuba" {

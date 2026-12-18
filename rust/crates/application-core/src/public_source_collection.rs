@@ -1,4 +1,4 @@
-//! Explicit public HTTPS reads for the three already ported source layouts.
+//! Explicit public HTTPS reads for supported source layouts.
 mod http;
 mod identity;
 

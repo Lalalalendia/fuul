@@ -18,26 +18,34 @@ impl Book {
             "69shuba.com" | "www.69shuba.com" => ("69shuba", "https://www.69shuba.com"),
             "101kanshu.com" | "www.101kanshu.com" => ("101kanshu", "https://101kanshu.com"),
             "101kks.com" | "www.101kks.com" => ("101kks", "https://101kks.com"),
+            "twkan.com" | "www.twkan.com" => ("twkan", "https://twkan.com"),
+            "twbook.cc" | "www.twbook.cc" => ("twbook", "https://www.twbook.cc"),
             _ => return Err("unsupported public source domain".into()),
         };
-        let alternate = if layout == "69shuba" {
-            "https://69shuba.com"
-        } else if layout == "101kanshu" {
-            "https://www.101kanshu.com"
-        } else {
-            "https://www.101kks.com"
+        let alternate = match layout {
+            "69shuba" => "https://69shuba.com",
+            "101kanshu" => "https://www.101kanshu.com",
+            "101kks" => "https://www.101kks.com",
+            "twkan" => "https://www.twkan.com",
+            _ => "https://twbook.cc",
         };
         let path = url
             .strip_prefix(host)
             .or_else(|| url.strip_prefix(alternate))
-            .and_then(|path| path.strip_prefix("/book/"))
+            .and_then(|path| {
+                path.strip_prefix(if layout == "twbook" { "/" } else { "/book/" })
+            })
             .ok_or("invalid exact source book URL")?;
-        let id = path
-            .strip_suffix("/index.html")
-            .or_else(|| path.strip_suffix(".html"))
-            .or_else(|| path.strip_suffix(".htm"))
-            .or_else(|| path.strip_suffix('/'))
-            .unwrap_or(path);
+        let id = if layout == "twbook" {
+            let path = path.trim_end_matches('/');
+            path.strip_suffix("/dir").unwrap_or(path)
+        } else {
+            path.strip_suffix("/index.html")
+                .or_else(|| path.strip_suffix(".html"))
+                .or_else(|| path.strip_suffix(".htm"))
+                .or_else(|| path.strip_suffix('/'))
+                .unwrap_or(path)
+        };
         if !digits(id) {
             return Err("unsupported book path".into());
         }
@@ -56,15 +64,19 @@ impl Book {
     }
 
     pub fn toc_url(&self) -> String {
-        if self.layout == "69shuba" {
-            format!("{}/book/{}/", self.host, self.id)
-        } else {
-            format!("{}/ajax_novels/chapterlist/{}.html", self.host, self.id)
+        match self.layout {
+            "69shuba" => format!("{}/book/{}/", self.host, self.id),
+            "twbook" => format!("{}/{}/dir", self.host, self.id),
+            _ => format!("{}/ajax_novels/chapterlist/{}.html", self.host, self.id),
         }
     }
 
     pub fn check_chapter(&self, url: &str) -> Result<()> {
-        let prefix = format!("{}/txt/{}/", self.host, self.id);
+        let prefix = if self.layout == "twbook" {
+            format!("{}/{}/", self.host, self.id)
+        } else {
+            format!("{}/txt/{}/", self.host, self.id)
+        };
         let id = url
             .strip_prefix(prefix.as_str())
             .and_then(|file| {
@@ -83,6 +95,19 @@ impl Book {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restored_books_have_exact_toc_and_chapter_routes() {
+        let kan = Book::parse("twkan.com", "https://www.twkan.com/book/123.html").unwrap();
+        assert_eq!(kan.toc_url(), "https://twkan.com/ajax_novels/chapterlist/123.html");
+        assert!(kan.check_chapter("https://twkan.com/txt/123/2.html").is_ok());
+        let twbook = Book::parse("twbook.cc", "https://twbook.cc/123/dir").unwrap();
+        assert_eq!(twbook.toc_url(), "https://www.twbook.cc/123/dir");
+        assert!(twbook.check_chapter("https://www.twbook.cc/123/2.html").is_ok());
+        assert!(twbook.check_chapter("https://www.twbook.cc/124/2.html").is_err());
+        assert!(Book::parse("twbook.cc", "https://twbook.cc/123/2.html").is_err());
+        assert!(Book::parse("twkan.com", "https://twkan.com.evil.test/book/123.html").is_err());
+    }
 
     #[test]
     fn only_known_exact_book_and_chapter_paths() {

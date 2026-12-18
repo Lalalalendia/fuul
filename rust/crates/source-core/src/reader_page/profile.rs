@@ -16,6 +16,8 @@ pub(super) fn get(layout: &str) -> Option<Rules> {
         "69shuba" => ("69shuba.com", 200, true),
         "101kanshu" => ("101kanshu.com", 200, false),
         "101kks" => ("101kks.com", 600, false),
+        "twkan" => ("twkan.com", 200, false),
+        "twbook" => ("twbook.cc", 600, false),
         _ => return None,
     };
     Some(Rules {
@@ -113,6 +115,10 @@ pub(super) fn container(dom: &Fragment, rules: &Rules) -> Result<usize, bool> {
             ".page-content",
             ".con",
         ]
+    } else if rules.domain == "twkan.com" {
+        &["#txtcontent0", "#txtcontent", ".txtnav"]
+    } else if rules.domain == "twbook.cc" {
+        &[".content"]
     } else {
         &["#txtcontent"]
     };
@@ -130,4 +136,19 @@ pub(super) fn container(dom: &Fragment, rules: &Rules) -> Result<usize, bool> {
         }
     }
     Err(false)
+}
+
+pub(super) fn unavailable_body(raw: &str, rules: &Rules) -> bool {
+    rules.domain == "twbook.cc"
+        && [
+            "努力更新中",
+            "報錯後系統會",
+            "报错后系统会",
+            "小編更新越快",
+            "小编更新越快",
+            "請您先收藏此頁",
+            "请您先收藏此页",
+        ]
+        .iter()
+        .any(|marker| raw.contains(marker))
 }

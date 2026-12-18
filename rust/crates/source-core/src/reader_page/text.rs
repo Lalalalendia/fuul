@@ -232,7 +232,26 @@ fn common_reader(raw: &str) -> String {
     out.join("\n")
 }
 
+fn restored_reader(raw: &str, page_title: &str, domain: &str) -> String {
+    let body = raw.strip_prefix(page_title).unwrap_or(raw);
+    let lines = body.lines().take_while(|line| {
+        domain != "twbook.cc"
+            || ![
+                "溫馨提示: 網站即將改版",
+                "溫馨提示：網站即將改版",
+                "温馨提示: 网站即将改版",
+                "温馨提示：网站即将改版",
+            ]
+            .iter()
+            .any(|marker| line.contains(marker))
+    });
+    common_reader(&lines.collect::<Vec<_>>().join("\n"))
+}
+
 pub(super) fn finish(raw: &str, page_title: &str, title: &str, domain: &str) -> String {
+    if matches!(domain, "twkan.com" | "twbook.cc") {
+        return restored_reader(raw, page_title, domain);
+    }
     let body = if page_title.is_empty() {
         raw
     } else {

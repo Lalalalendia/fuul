@@ -28,14 +28,59 @@ fn origin(layout: &str) -> Option<&'static str> {
         "69shuba" => Some("https://www.69shuba.com"),
         "101kanshu" => Some("https://101kanshu.com"),
         "101kks" => Some("https://101kks.com"),
+        "twkan" => Some("https://twkan.com"),
+        "twbook" => Some("https://www.twbook.cc"),
         _ => None,
     }
 }
 
 // Intentionally limited to reviewed absolute or root-relative chapter links.
 // A cross-book or foreign chapter link cannot be merged into this catalogue.
+fn twbook_url(href: &str, book: &str) -> Result<Option<String>, TocError> {
+    let raw = href.split(['?', '#']).next().unwrap_or("").trim_end_matches('/');
+    let path = [
+        "https://www.twbook.cc",
+        "https://twbook.cc",
+        "//www.twbook.cc",
+        "//twbook.cc",
+    ]
+    .iter()
+    .find_map(|host| raw.strip_prefix(host));
+    let owned;
+    let path = if let Some(path) = path {
+        path
+    } else if raw.starts_with('/') && !raw.starts_with("//") {
+        raw
+    } else if raw.strip_suffix(".html").is_some_and(digits) {
+        owned = format!("/{book}/{raw}");
+        &owned
+    } else {
+        return Ok(None);
+    };
+    let Some((id, file)) = path.strip_prefix('/').and_then(|p| p.split_once('/')) else {
+        return Ok(None);
+    };
+    let Some(chapter) = file.strip_suffix(".html").filter(|id| digits(id)) else {
+        return Ok(None);
+    };
+    if id != book {
+        return if digits(id) {
+            Err(TocError::ForeignChapter)
+        } else {
+            Ok(None)
+        };
+    }
+    Ok(Some(format!("https://www.twbook.cc/{book}/{chapter}.html")))
+}
+
 fn chapter_url(href: &str, host: &str, book: &str) -> Result<Option<String>, TocError> {
-    let path = if let Some(path) = href.strip_prefix(host) {
+    if host == "https://www.twbook.cc" {
+        return twbook_url(href, book);
+    }
+    let alias = (host == "https://twkan.com").then_some("https://www.twkan.com");
+    let path = if let Some(path) = href.strip_prefix(host).or_else(|| {
+        alias.and_then(|alternate| href.strip_prefix(alternate))
+    }) {
         path
     } else if href.starts_with('/') && !href.starts_with("//") {
         href
@@ -89,6 +134,7 @@ fn eligible(dom: &Fragment, id: usize, layout: &str, pass: usize) -> bool {
         "69shuba" if pass == 0 => li_has_number(dom, id),
         "69shuba" => inside_qustime(dom, id),
         "101kanshu" if pass == 0 => dom.parent_named(id, |tag| tag == "li").is_some(),
+        "twkan" => dom.parent_named(id, |tag| tag == "li").is_some(),
         _ => true,
     }
 }
@@ -132,6 +178,16 @@ fn collect(
         seen.insert(url.clone(), title.clone());
         rows.push(TocEntry { title, url });
     }
+    if layout == "twbook" {
+        rows.sort_by_key(|row| {
+            row.url
+                .rsplit('/')
+                .next()
+                .and_then(|file| file.strip_suffix(".html"))
+                .and_then(|id| id.parse::<u128>().ok())
+                .unwrap_or(0)
+        });
+    }
     Ok(rows)
 }
 
@@ -154,6 +210,7 @@ pub fn parse_toc(
         if title.contains("access verification required")
             || title.contains("just a moment")
             || title.contains("verify you are human")
+            || title.contains("checking your browser")
         {
             return Err(TocError::Verification);
         }
@@ -184,6 +241,29 @@ mod tests {
         assert!(rows[1].url.ends_with("/2.html"));
         assert_eq!(rows[0].title, rows[1].title);
         assert_eq!(parse_toc("101kanshu", "123", html, 1), Err(TocError::Limit));
+    }
+
+    #[test]
+    fn restored_toc_routes_preserve_site_order_and_scope() {
+        let kan = concat!(
+            "<ul><li><a href='/txt/123/9.html'>A</a></li>",
+            "<li><a href='https://www.twkan.com/txt/123/2.html'>B</a></li></ul>"
+        );
+        let rows = parse_toc("twkan", "123", kan, 10).unwrap();
+        assert_eq!(rows[0].url, "https://twkan.com/txt/123/9.html");
+        assert_eq!(rows[1].url, "https://twkan.com/txt/123/2.html");
+        let book = concat!(
+            "<a href='/123/10.html'>B</a><a href='2.html'>A</a>",
+            "<a href='https://twbook.cc/123/2.html?ref=toc'>A</a>"
+        );
+        let rows = parse_toc("twbook", "123", book, 10).unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].url, "https://www.twbook.cc/123/2.html");
+        assert_eq!(rows[1].url, "https://www.twbook.cc/123/10.html");
+        assert_eq!(
+            parse_toc("twbook", "123", "<a href='/124/2.html'>X</a>", 10),
+            Err(TocError::ForeignChapter)
+        );
     }
 
     #[test]
