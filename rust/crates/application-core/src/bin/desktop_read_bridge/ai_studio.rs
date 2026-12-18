@@ -165,7 +165,10 @@ fn execute(root: &Path, driver: &Path, req: &Request, stop: &dyn Fn() -> bool) -
     );
     let closed = browser.close().is_ok();
     let error = result.err().map(|error| error.to_string());
-    let saved = receipts.iter().filter(|row| row["database_saved"] == true).count();
+    let saved = receipts
+        .iter()
+        .filter(|row| row["database_saved"] == true)
+        .count();
     Ok(
         json!({"mode":"AI_STUDIO_WEB","status":if error.is_none() && closed {if req.save_to_db {"DATABASE_SAVED"} else {"CANDIDATES_READY"}} else {"REVIEW_REQUIRED"},
         "completed":receipts.len(),"total":chapters.len(),"candidates":receipts,

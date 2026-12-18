@@ -116,7 +116,8 @@ pub(super) fn save(
     model: &str,
     text: &str,
 ) -> Result<()> {
-    let timestamp = chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now()).to_rfc3339();
+    let timestamp =
+        chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now()).to_rfc3339();
     let mut writer = FixtureWriteSession::open(root, &timestamp)?;
     writer.commit_web_translation(source, model, text)?;
     record(

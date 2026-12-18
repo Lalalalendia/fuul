@@ -1,4 +1,6 @@
-use super::*;
+use super::{chapter_view, commit_web_in, prepare_source, web_item, ChapterIdentity};
+use rusqlite::Connection;
+use std::path::Path;
 
 fn fixture() -> Connection {
     let conn = Connection::open_in_memory().unwrap();

@@ -9,7 +9,7 @@ use crate::{
     quality_store::AuditSnapshot,
     Result,
 };
-use fuul_source_core::{chapter_context::sha, ready_translation::text_to_html};
+use fuul_source_core::chapter_context::sha;
 use rusqlite::{Connection, TransactionBehavior};
 use serde_json::{json, Value};
 use std::{
@@ -211,7 +211,23 @@ fn web_item(source: &TranslationSource, model: &str, body: &str) -> Result<Prepa
     if text.is_empty() || text.len() > 500_000 || model.trim().is_empty() || model.len() > 128 {
         return Err("invalid AI Studio translation or model".into());
     }
-    let html = text_to_html(text);
+    let html = text
+        .replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .split("\n\n")
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            format!(
+                "<p>{}</p>",
+                part.replace('&', "&amp;")
+                    .replace('<', "&lt;")
+                    .replace('>', "&gt;")
+                    .replace('\n', "<br />\n")
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
     if html.len() > 1_000_000 {
         return Err("oversized AI Studio translation HTML".into());
     }
