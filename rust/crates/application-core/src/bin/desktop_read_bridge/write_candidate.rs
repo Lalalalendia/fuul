@@ -129,7 +129,14 @@ pub fn project_control(
     if loader.busy() || loader.view().account() != Some(account) {
         return Err("project account is no longer current".into());
     }
-    let saved = project_action(writer, input, account, id, source)?;
+    let saved = if input["op"] == "project_delete" && input["consent"] == "DELETE_LOCAL_PROJECT_BATCH" {
+        if source != 0 {
+            return Err("invalid batch deletion scope".into());
+        }
+        delete_batch_control(writer, loader, input, account, id)?
+    } else {
+        project_action(writer, input, account, id, source)?
+    };
     Ok(json!({"saved":saved,"project_id":id,"source":source}))
 }
 
@@ -163,6 +170,27 @@ fn project_only_action(
         Some("glossary_edit") => glossary_control(writer, input, account, id),
         _ => Err("unsupported project control".into()),
     }
+}
+
+fn delete_batch_control(
+    writer: &mut FixtureWriteSession,
+    loader: &AccountProjectLoader,
+    input: &Value,
+    account: i64,
+    id: i64,
+) -> Result<bool, String> {
+    let ids = chapter_ids(input, "ids")?;
+    let visible = loader
+        .view()
+        .rows()
+        .filter_map(|row| row["id"].as_i64())
+        .collect::<std::collections::BTreeSet<_>>();
+    if ids.first() != Some(&id) || ids.iter().any(|id| !visible.contains(id)) {
+        return Err("batch deletion is outside visible account".into());
+    }
+    let timestamp =
+        chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now()).to_rfc3339();
+    Ok(writer.delete_local_projects(account, &ids, &timestamp).is_ok())
 }
 
 fn delete_control(

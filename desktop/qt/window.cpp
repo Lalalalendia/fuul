@@ -136,7 +136,13 @@ void Window::reply(const QJsonObject &message) {
         // Keep the main table authoritative when lifecycle filters move a row.
         // The flag changes only the card source row. Starting a concurrent
         // account reload here can disable the card during its own readback.
-        if (saved && (operation == "project_lifecycle" || operation == "file_import" || operation == "project_delete")) choose();
+        if (saved && operation=="project_delete") {
+            const auto owners=accounts_->selectionModel()->selectedRows(0);
+            registryAccount_=owners.size()==1?owners.front().data(Qt::UserRole).toLongLong():-1;
+            busy_=true;
+            updateCounters();
+            send({{"op","accounts"}});
+        } else if (saved && (operation == "project_lifecycle" || operation == "file_import")) choose();
         return;
     }
     if (message["epoch"].toInt(-1) != epoch_) {

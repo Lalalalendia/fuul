@@ -2,6 +2,7 @@
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QSpinBox>
 
 namespace {
@@ -48,6 +49,7 @@ void Window::enableWorkspaceRegistry() {
     connect(buttons_.value("books_button"),&QPushButton::clicked,this,[this]{importRulateAccountBooks(false);});
     connect(buttons_.value("full_sync_button"),&QPushButton::clicked,this,[this]{importRulateAccountBooks(true);});
     connect(buttons_.value("sync_button"),&QPushButton::clicked,this,[this]{bulkRulate(false,false,false,true);});
+    connect(buttons_.value("delete_selected_projects_button"),&QPushButton::clicked,this,&Window::deleteSelectedProjects);
     configureSourceMonitor();
     updateRegistryActions();
 }
@@ -58,6 +60,9 @@ void Window::updateRegistryActions() {
     const bool ready = loaded() && fixtureWritable() && projects_->isEnabled();
     const auto owners = accounts_->selectionModel()->selectedRows(0);
     const bool owner = owners.size() == 1 && owners.front().data(Qt::UserRole).toLongLong() > 0;
+    const auto selectedRows=projects_->selectionModel()->selectedRows(0);
+    buttons_.value("delete_selected_projects_button")->setEnabled(ready && owner && !selectedRows.isEmpty() && selectedRows.size()<=512);
+    buttons_.value("delete_selected_projects_button")->setToolTip("Удалить выделенные локальные проекты одной транзакцией после одной проверенной резервной копии");
     bool selected=false,visible=false;
     for (const auto &row:projects_->selectionModel()->selectedRows(0))
         selected |= row.data(Qt::UserRole+1).toBool();
@@ -198,4 +203,42 @@ bool Window::registryReply(const QJsonObject &message) {
     status_->setText("Сохранено — перечитывание данных…");
     send({{"op", "accounts"}});
     return true;
+}
+
+void Window::deleteSelectedProjects() {
+    if (!buttons_.value("delete_selected_projects_button")->isEnabled()) return;
+    const auto owners=accounts_->selectionModel()->selectedRows(0);
+    if (owners.size()!=1) return;
+    const auto account=owners.front().data(Qt::UserRole).toLongLong();
+    const auto selected=projects_->selectionModel()->selectedRows(0);
+    QJsonArray ids;
+    for (const auto &row:selected) {
+        const auto id=row.data(Qt::UserRole).toLongLong();
+        if (id<=0 || ids.contains(QJsonValue(id))) return;
+        ids.append(QJsonValue(id));
+    }
+    if (account<=0 || ids.isEmpty() || ids.size()>512) return;
+    if (QMessageBox::question(this,"Удалить выбранные проекты",
+        QString("Удалить %1 локальных проектов вместе с их локальными переводами и привязками? "
+                "Будет создана одна проверенная резервная копия, затем удаление всей группы. "
+                "Книги на Rulate, Boosty и исходные каталоги не удаляются.").arg(ids.size()),
+        QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return;
+    const auto finish=[this, count=ids.size()](bool saved) {
+        accounts_->setEnabled(!draining_);
+        projects_->setEnabled(!draining_);
+        for (auto *filter:{active_,completed_,archive_}) filter->setEnabled(!draining_);
+        status_->setText(saved?QString("Удалено локальных проектов: %1").arg(count):
+            QString("Удаление отклонено: проверьте резервную копию и незавершённые операции."));
+        updateCounters();
+    };
+    if (!saveProjectControl({{"op","project_delete"},{"account",QJsonValue(account)},
+        {"id",ids.at(0)},{"source",0},{"ids",ids},{"consent","DELETE_LOCAL_PROJECT_BATCH"}},finish)) {
+        finish(false);
+        return;
+    }
+    accounts_->setEnabled(false);
+    projects_->setEnabled(false);
+    for (auto *filter:{active_,completed_,archive_}) filter->setEnabled(false);
+    status_->setText("Проверка резервной копии и удаление выбранных проектов…");
+    updateCounters();
 }
