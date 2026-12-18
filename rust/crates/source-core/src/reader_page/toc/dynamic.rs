@@ -1,5 +1,5 @@
 //! IXDZS dynamic TOCs must be positively complete, never just a latest slice.
-use super::{digits, TocEntry, TocError};
+use super::types::{digits, TocEntry, TocError};
 use crate::html_dom::{Fragment, Kind};
 use regex::Regex;
 use std::{collections::BTreeMap, sync::OnceLock};
@@ -16,9 +16,9 @@ fn number(href: &str, origin: &str, book: &str) -> Option<usize> {
     let href = href.split(['?', '#']).next()?.trim();
     let prefix = format!("/read/{book}/");
     let file = if let Some(path) = href.strip_prefix(origin) {
-        path.strip_prefix(&prefix)?
+        path.strip_prefix(prefix.as_str())?
     } else if href.starts_with('/') {
-        href.strip_prefix(&prefix)?
+        href.strip_prefix(prefix.as_str())?
     } else {
         href
     };

@@ -1,5 +1,5 @@
 //! Site-owned TOC order rules for static multipart readers.
-use super::{digits, TocEntry, TocError};
+use super::types::{digits, TocEntry, TocError};
 use crate::html_dom::{Fragment, Kind};
 use std::collections::BTreeMap;
 

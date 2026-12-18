@@ -30,39 +30,38 @@ fn book_id<'a>(layout: &str, path: &'a str) -> Result<&'a str> {
 }
 
 fn valid_dynamic_chapter(id: &str, url: &str) -> bool {
-    url.ends_with(".html") && id.parse::<usize>().is_ok_and(|n| {
-        n > 0 && n <= 5000 && n.to_string() == id
+    url.ends_with(".html")
+        && id
+            .parse::<usize>()
+            .is_ok_and(|n| n > 0 && n <= 5000 && n.to_string() == id)
+}
+
+fn layout_host(domain: &str) -> Result<(&'static str, &'static str)> {
+    Ok(match domain {
+        "69shuba.com" | "www.69shuba.com" => ("69shuba", "https://www.69shuba.com"),
+        "101kanshu.com" | "www.101kanshu.com" => ("101kanshu", "https://101kanshu.com"),
+        "101kks.com" | "www.101kks.com" => ("101kks", "https://101kks.com"),
+        "twkan.com" | "www.twkan.com" => ("twkan", "https://twkan.com"),
+        "twbook.cc" | "www.twbook.cc" => ("twbook", "https://www.twbook.cc"),
+        "greatlyname.com" | "www.greatlyname.com" => ("greatlyname", "https://www.greatlyname.com"),
+        "qidiy.com" | "www.qidiy.com" => ("qidiy", "https://www.qidiy.com"),
+        "ixdzs.tw" | "www.ixdzs.tw" => ("ixdzs", "https://ixdzs.tw"),
+        "ixdzs8.com" | "www.ixdzs8.com" => ("ixdzs8", "https://ixdzs8.com"),
+        _ => return Err("unsupported public source domain".into()),
     })
 }
 
 impl Book {
     pub fn parse(domain: &str, url: &str) -> Result<Self> {
-        let (layout, host) = match domain {
-            "69shuba.com" | "www.69shuba.com" => ("69shuba", "https://www.69shuba.com"),
-            "101kanshu.com" | "www.101kanshu.com" => ("101kanshu", "https://101kanshu.com"),
-            "101kks.com" | "www.101kks.com" => ("101kks", "https://101kks.com"),
-            "twkan.com" | "www.twkan.com" => ("twkan", "https://twkan.com"),
-            "twbook.cc" | "www.twbook.cc" => ("twbook", "https://www.twbook.cc"),
-            "greatlyname.com" | "www.greatlyname.com" => ("greatlyname", "https://www.greatlyname.com"),
-            "qidiy.com" | "www.qidiy.com" => ("qidiy", "https://www.qidiy.com"),
-            "ixdzs.tw" | "www.ixdzs.tw" => ("ixdzs", "https://ixdzs.tw"),
-            "ixdzs8.com" | "www.ixdzs8.com" => ("ixdzs8", "https://ixdzs8.com"),
-            _ => return Err("unsupported public source domain".into()),
-        };
-        let alternate = match layout {
-            "69shuba" => "https://69shuba.com",
-            "101kanshu" => "https://www.101kanshu.com",
-            "101kks" => "https://www.101kks.com",
-            "twkan" => "https://www.twkan.com",
-            "twbook" => "https://twbook.cc",
-            "greatlyname" => "https://greatlyname.com",
-            "ixdzs" => "https://www.ixdzs.tw",
-            "ixdzs8" => "https://www.ixdzs8.com",
-            _ => "https://qidiy.com",
+        let (layout, host) = layout_host(domain)?;
+        let alternate = if let Some(bare) = host.strip_prefix("https://www.") {
+            format!("https://{bare}")
+        } else {
+            format!("https://www.{}", host.strip_prefix("https://").ok_or("invalid origin")?)
         };
         let path = url
             .strip_prefix(host)
-            .or_else(|| url.strip_prefix(alternate))
+            .or_else(|| url.strip_prefix(alternate.as_str()))
             .and_then(|path| {
                 path.strip_prefix(match layout {
                     "twbook" => "/",

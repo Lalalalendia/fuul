@@ -41,9 +41,7 @@ impl Reader {
     async fn catalog(&mut self) -> Result<Vec<TocEntry>> {
         if let Some(driver) = self.driver.clone() {
             let book = self.book.clone();
-            return Ok(tokio::task::spawn_blocking(move || {
-                dynamic_catalog::capture(&book, driver)
-            }).await??);
+            return dynamic_catalog::capture_async(book, driver).await.map_err(Into::into);
         }
         let html = self.client.read(&self.book.toc_url()).await?;
         if self.book.layout() == "qidiy" {

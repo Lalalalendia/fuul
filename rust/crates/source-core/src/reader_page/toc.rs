@@ -1,30 +1,13 @@
 //! Read-only TOC candidate for known chapter URL shapes. No fetching or writes.
 mod dynamic;
 mod serial;
+mod types;
 pub use dynamic::{dynamic_catalog_bound, parse_dynamic_toc};
+pub use types::{TocEntry, TocError};
+use types::digits;
 use crate::html_dom::{Fragment, Kind};
 use crate::text_whitespace::trim;
 use std::collections::BTreeMap;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TocEntry {
-    pub title: String,
-    pub url: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TocError {
-    Unsupported,
-    Verification,
-    Empty,
-    ForeignChapter,
-    ConflictingTitle,
-    Limit,
-}
-
-fn digits(value: &str) -> bool {
-    !value.is_empty() && value.len() <= 20 && value.bytes().all(|b| b.is_ascii_digit())
-}
 
 fn origin(layout: &str) -> Option<&'static str> {
     match layout {

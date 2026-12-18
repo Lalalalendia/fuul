@@ -1,6 +1,6 @@
 //! Explicit anonymous Chrome transport for dynamic catalogue expansion only.
 //! Never fall back after an HTTP refusal, reuse account profiles or solve challenges.
-use super::Book;
+use super::identity::Book;
 use crate::browser_runtime::{BrowserConfig, BrowserSession, WebDriver};
 use fuul_source_core::reader_page::{dynamic_catalog_bound, parse_dynamic_toc, TocEntry};
 use ring::rand::{SecureRandom, SystemRandom};
@@ -159,4 +159,19 @@ pub(super) fn capture(book: &Book, driver: PathBuf) -> Result<Vec<TocEntry>> {
     browser.close()?;
     fs::remove_dir_all(&directory).map_err(|_| "public browser cleanup failed")?;
     result
+}
+
+/// WebDriver owns a blocking HTTP client and must run outside Tokio's context.
+/// spawn_blocking inherits that context, so use an explicitly owned OS thread.
+pub(super) async fn capture_async(book: Book, driver: PathBuf) -> Result<Vec<TocEntry>> {
+    let (send, receive) = tokio::sync::oneshot::channel();
+    let worker = thread::Builder::new()
+        .name("fuul-public-catalog".into())
+        .spawn(move || {
+            let _ = send.send(capture(&book, driver));
+        })
+        .map_err(|_| "cannot start dynamic catalogue worker")?;
+    let result = receive.await;
+    worker.join().map_err(|_| "dynamic catalogue worker panicked")?;
+    result.map_err(|_| "dynamic catalogue worker exited without a result".into())?
 }
