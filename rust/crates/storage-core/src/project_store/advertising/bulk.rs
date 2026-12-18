@@ -1,5 +1,5 @@
 //! Exact reviewed manual bulk advertisement plan; one target per owner book.
-use super::{maintenance::task_review, pool, AdTask};
+use super::{maintenance::task_review, plan::AdTask, pool};
 use crate::{open_read_only, project_store::ProjectStore, Result};
 use fuul_source_core::chapter_context::sha;
 use serde::Deserialize;

@@ -45,14 +45,16 @@ fn checked<'a>(snapshot: &'a Value, selected: &Selection) -> Result<&'a Value> {
         .iter()
         .find(|row| row["key"] == selected.key)
         .ok_or("catalog selection disappeared")?;
-    if row["project_id"] != selected.project_id
-        || row["china_book_id"] != selected.china_book_id
-        || row["catalog"] != selected.catalog
-        || row["catalog_db_path"] != selected.catalog_db_path
-        || row["catalog_created_at"] != selected.catalog_created_at
-        || row["catalog_cn_title"] != selected.catalog_cn_title
-        || row["rulate_id"] != selected.rulate_id
-    {
+    let identity = json!([
+        selected.project_id, selected.china_book_id, selected.catalog,
+        selected.catalog_db_path, selected.catalog_created_at, selected.catalog_cn_title,
+        selected.rulate_id
+    ]);
+    let actual = json!([
+        row["project_id"], row["china_book_id"], row["catalog"], row["catalog_db_path"],
+        row["catalog_created_at"], row["catalog_cn_title"], row["rulate_id"]
+    ]);
+    if actual != identity {
         return Err("catalog identity changed; refresh the list".into());
     }
     Ok(row)

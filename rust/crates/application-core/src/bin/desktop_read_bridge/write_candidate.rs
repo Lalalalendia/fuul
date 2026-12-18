@@ -129,14 +129,15 @@ pub fn project_control(
     if loader.busy() || loader.view().account() != Some(account) {
         return Err("project account is no longer current".into());
     }
-    let saved = if input["op"] == "project_delete" && input["consent"] == "DELETE_LOCAL_PROJECT_BATCH" {
-        if source != 0 {
-            return Err("invalid batch deletion scope".into());
-        }
-        delete_batch_control(writer, loader, input, account, id)?
-    } else {
-        project_action(writer, input, account, id, source)?
-    };
+    let saved =
+        if input["op"] == "project_delete" && input["consent"] == "DELETE_LOCAL_PROJECT_BATCH" {
+            if source != 0 {
+                return Err("invalid batch deletion scope".into());
+            }
+            delete_batch_control(writer, loader, input, account, id)?
+        } else {
+            project_action(writer, input, account, id, source)?
+        };
     Ok(json!({"saved":saved,"project_id":id,"source":source}))
 }
 
@@ -190,7 +191,9 @@ fn delete_batch_control(
     }
     let timestamp =
         chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now()).to_rfc3339();
-    Ok(writer.delete_local_projects(account, &ids, &timestamp).is_ok())
+    Ok(writer
+        .delete_local_projects(account, &ids, &timestamp)
+        .is_ok())
 }
 
 fn delete_control(

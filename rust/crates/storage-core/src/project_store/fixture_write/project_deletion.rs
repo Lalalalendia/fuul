@@ -2,7 +2,10 @@
 use super::{session::FixtureWriteSession, startup};
 use crate::{archive, project_store::automation_queue, Result};
 use rusqlite::{params, Connection, TransactionBehavior};
-use std::{collections::BTreeSet, time::{SystemTime, UNIX_EPOCH}};
+use std::{
+    collections::BTreeSet,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 const MAX_BATCH: usize = 512;
 
@@ -99,7 +102,9 @@ fn verified_backup(root: &std::path::Path, timestamp: &str) -> Result<()> {
 }
 
 fn batch_entries(conn: &Connection, account: i64, ids: &[i64]) -> Result<Vec<(i64, String)>> {
-    if account <= 0 || ids.is_empty() || ids.len() > MAX_BATCH
+    if account <= 0
+        || ids.is_empty()
+        || ids.len() > MAX_BATCH
         || ids.iter().any(|id| *id <= 0)
         || ids.iter().copied().collect::<BTreeSet<_>>().len() != ids.len()
     {
@@ -218,14 +223,20 @@ mod tests {
         .unwrap();
         assert!(batch_entries(&conn, 7, &[1, 2]).is_err());
         assert!(batch_entries(&conn, 7, &[1, 1]).is_err());
-        conn.execute("UPDATE chapter_ads SET last_error='AD_WRITE_UNCERTAIN'", []).unwrap();
+        conn.execute("UPDATE chapter_ads SET last_error='AD_WRITE_UNCERTAIN'", [])
+            .unwrap();
         assert!(batch_entries(&conn, 7, &[1, 3]).is_err());
-        conn.execute("UPDATE chapter_ads SET last_error=''", []).unwrap();
+        conn.execute("UPDATE chapter_ads SET last_error=''", [])
+            .unwrap();
         let entries = batch_entries(&conn, 7, &[1, 3]).unwrap();
         let tx = conn.unchecked_transaction().unwrap();
         delete_batch(&tx, 7, &entries).unwrap();
         tx.commit().unwrap();
-        let regen: i64 = conn.query_row("SELECT needs_regen FROM chapter_ads WHERE id=1", [], |r| r.get(0)).unwrap();
+        let regen: i64 = conn
+            .query_row("SELECT needs_regen FROM chapter_ads WHERE id=1", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
         assert_eq!(regen, 1);
         let left: i64 = conn
             .query_row("SELECT id FROM projects", [], |r| r.get(0))

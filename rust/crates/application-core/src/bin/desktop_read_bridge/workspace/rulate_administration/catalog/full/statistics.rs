@@ -151,7 +151,8 @@ fn choose_period(
     if clock.stopped() {
         return Err("statistics stopped".into());
     }
-    page.click(&button)
+    page.click(&button)?;
+    Ok(())
 }
 
 fn await_period(
