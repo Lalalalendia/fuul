@@ -80,7 +80,10 @@ fn selected<'a>(snapshot: &'a Value, input: &Value) -> Result<&'a Value> {
         .iter()
         .find(|row| row["key"] == input["selection"]["key"])
         .ok_or("catalog selection disappeared")?;
-    if IDENTITY.iter().any(|key| row[*key] != input["selection"][*key]) {
+    if IDENTITY
+        .iter()
+        .any(|key| row[*key] != input["selection"][*key])
+    {
         return Err("catalog selection changed; refresh".into());
     }
     Ok(row)
@@ -100,7 +103,10 @@ fn original(row: &Value, details: &Value, target: &Target) -> Result<Original> {
     {
         return Err("catalog book identity changed".into());
     }
-    if field(details, "rulate_status").trim().eq_ignore_ascii_case("taken") {
+    if field(details, "rulate_status")
+        .trim()
+        .eq_ignore_ascii_case("taken")
+    {
         return Err("catalog marks book as belonging to another translator".into());
     }
     let remote_url = field(details, "rulate_url").trim();
@@ -253,7 +259,14 @@ fn apply(conn: &Connection, target: &Target, book: &Original, binding: Binding) 
     conn.execute(
         "INSERT INTO book_catalog_links(catalog_kind,catalog_path,catalog_book_id,
          catalog_created_at,catalog_cn_title,project_id) VALUES(?1,?2,?3,?4,?5,?6)",
-        params![book.kind, book.path, book.book, book.created, book.cn, project],
+        params![
+            book.kind,
+            book.path,
+            book.book,
+            book.created,
+            book.cn,
+            project
+        ],
     )?;
     Ok(project)
 }
@@ -280,8 +293,10 @@ impl FixtureWriteSession {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let project = apply(&tx, &target, &book, binding)?;
         tx.commit()?;
-        Ok(json!({"saved":true,"changed":1,"id":project,"account":target.account,
-            "created":binding==Binding::Create,"backup":backup_path}))
+        Ok(
+            json!({"saved":true,"changed":1,"id":project,"account":target.account,
+            "created":binding==Binding::Create,"backup":backup_path}),
+        )
     }
 }
 
@@ -326,9 +341,18 @@ mod tests {
             remote: 11,
             allow_create: false,
         };
-        assert_eq!(review(&conn, &target, &original).unwrap(), Binding::Attach(1));
-        assert_eq!(apply(&conn, &target, &original, Binding::Attach(1)).unwrap(), 1);
-        assert_eq!(review(&conn, &target, &original).unwrap(), Binding::Already(1));
+        assert_eq!(
+            review(&conn, &target, &original).unwrap(),
+            Binding::Attach(1)
+        );
+        assert_eq!(
+            apply(&conn, &target, &original, Binding::Attach(1)).unwrap(),
+            1
+        );
+        assert_eq!(
+            review(&conn, &target, &original).unwrap(),
+            Binding::Already(1)
+        );
         let stored = one(&conn, "SELECT * FROM projects WHERE id=1", []).unwrap();
         assert_eq!(stored["title_ru"], "Existing");
         assert_eq!(stored["rulate_chapter_count"], 44);
@@ -361,6 +385,9 @@ mod tests {
         let tx = conn.transaction().unwrap();
         let project = apply(&tx, &target, &original, Binding::Create).unwrap();
         tx.commit().unwrap();
-        assert_eq!(review(&conn, &target, &original).unwrap(), Binding::Already(project));
+        assert_eq!(
+            review(&conn, &target, &original).unwrap(),
+            Binding::Already(project)
+        );
     }
 }

@@ -248,13 +248,16 @@ bool accountReportsContract(Window &window) {
                 auto *button=box?box->button(QDialogButtonBox::Save):nullptr;
                 if (!button) { dialog->reject(); return; }
                 dialog->setDirectory(directory.path());
-                dialog->selectFile("account.json");
+                auto *name=dialog->findChild<QLineEdit*>("fileNameEdit");
+                if (!name) { dialog->reject(); return; }
+                name->setText(QDir::toNativeSeparators(path));
                 if (!button->isEnabled()) return;
                 chosen=true;
                 button->click();
             }
         } else if (auto *box=qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
-            receipt=box->windowTitle()=="Экспорт метаданных";
+            receipt=box->windowTitle()=="Экспорт метаданных" && box->text().endsWith(path,Qt::CaseInsensitive);
+            if (!receipt) std::fprintf(stderr,"account reports: expected path %s\n",qPrintable(path));
             if (!receipt) std::fprintf(stderr,"account reports: export error %s\n",qPrintable(box->text()));
             if (auto *ok=box->button(QMessageBox::Ok)) ok->click();
             else box->reject();

@@ -3,6 +3,7 @@
 #include <QApplication>
 #include <QDialogButtonBox>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QHeaderView>
 #include <QJsonDocument>
 #include <QMessageBox>
@@ -141,6 +142,10 @@ void Window::exportAccountMetadata() {
     const auto path=destination.selectedFiles().front();
     const auto report=accountReport(account,"export",path);
     if (report["status"]!="EXPORTED") return;
+    if (!QFileInfo(path).isFile() || QFileInfo(path).size()<=0) {
+        QMessageBox::warning(this,"Экспорт метаданных","Файл не найден по выбранному пути.");
+        return;
+    }
     QMessageBox::information(this,"Экспорт метаданных",
         QString("Книг: %1\nГлав: %2\nНеполных оглавлений: %3\n%4")
         .arg(report["book_count"].toInteger()).arg(report["exported_chapter_count"].toInteger())
