@@ -218,7 +218,7 @@ void Window::build() {
     accountRoot->addWidget(split, 1);
     tabs_->addTab(accountTab, "Аккаунты + проекты");
     tabs_->addTab(pending("Erolate"), "Erolate");
-    tabs_->addTab(pending("Сеть переводов"), "Сеть переводов");
+    tabs_->addTab(buildLinkedNetwork(), "Сеть переводов");
 
     auto *bottom = new QHBoxLayout;
     status_ = new QLabel("Загрузка…");

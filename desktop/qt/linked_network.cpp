@@ -1,0 +1,301 @@
+//! Native linked-books tab. Local snapshots and estimates only; no remote writes.
+#include "window.h"
+#include "adaptive_flow.h"
+#include <QApplication>
+#include <QComboBox>
+#include <QElapsedTimer>
+#include <QHeaderView>
+#include <QJsonDocument>
+#include <QMessageBox>
+#include <QProgressDialog>
+#include <QSignalBlocker>
+#include <QTableWidget>
+#include <QVBoxLayout>
+
+namespace {
+QString idsText(const QJsonArray &values) {
+    QStringList text;
+    for (const auto &id:values) text.append(QString::number(id.toInteger()));
+    return text.join(", ");
+}
+
+QTableWidgetItem *cell(const QString &text) {
+    return new QTableWidgetItem(text);
+}
+}
+
+class LinkedNetworkPage final : public QWidget {
+public:
+    using Reader=std::function<QJsonObject(const QJsonObject&)>;
+    explicit LinkedNetworkPage(Reader reader,QWidget *parent=nullptr)
+        : QWidget(parent),read_(std::move(reader)) {
+        setObjectName("linked_network_page");
+        auto *layout=new QVBoxLayout(this);
+        auto *notice=new QLabel("Связанные книги Rulate и Erolate. Локальный расчёт без отправки на сайты. "
+            "Сохранённые снимки могут устареть; перед реальной записью потребуется сверка в браузере.");
+        notice->setWordWrap(true);
+        layout->addWidget(notice);
+        auto *toolbar=new AdaptiveFlow;
+        scopes_=new QComboBox;
+        scopes_->setObjectName("linked_network_scope");
+        toolbar->addWidget(scopes_);
+        refresh_=new QPushButton("Обновить список");
+        refresh_->setObjectName("linked_network_refresh");
+        toolbar->addWidget(refresh_);
+        groups_=new QComboBox;
+        groups_->setObjectName("linked_network_groups");
+        toolbar->addWidget(groups_);
+        restore_=new QPushButton("Выбрать книги сети");
+        restore_->setObjectName("linked_network_restore");
+        toolbar->addWidget(restore_);
+        calculate_=new QPushButton("Рассчитать без отправки");
+        calculate_->setObjectName("linked_network_calculate");
+        toolbar->addWidget(calculate_);
+        layout->addLayout(toolbar);
+        summary_=new QLabel("Выберите аккаунт.");
+        summary_->setObjectName("linked_network_summary");
+        summary_->setTextFormat(Qt::PlainText);
+        summary_->setWordWrap(true);
+        layout->addWidget(summary_);
+        table_=new QTableWidget(0,5);
+        table_->setObjectName("linked_network_books");
+        table_->setHorizontalHeaderLabels({"ID книги","Название","Сохранённые связи","Проверено","Предложено добавить"});
+        table_->setSelectionMode(QAbstractItemView::ExtendedSelection);
+        table_->setSelectionBehavior(QAbstractItemView::SelectRows);
+        table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        table_->setAlternatingRowColors(true);
+        table_->horizontalHeader()->setSectionResizeMode(1,QHeaderView::Stretch);
+        table_->horizontalHeader()->setSectionResizeMode(4,QHeaderView::Stretch);
+        layout->addWidget(table_,1);
+        connect(refresh_,&QPushButton::clicked,this,[this]{refresh();});
+        connect(scopes_,&QComboBox::currentIndexChanged,this,[this]{load();});
+        connect(groups_,&QComboBox::currentIndexChanged,this,[this]{actions();});
+        connect(restore_,&QPushButton::clicked,this,[this]{restore();});
+        connect(calculate_,&QPushButton::clicked,this,[this]{calculate();});
+        connect(table_,&QTableWidget::itemSelectionChanged,this,[this]{clearPlan(); actions();});
+        actions();
+    }
+
+    void ready(bool ready) {
+        ready_=ready;
+        actions();
+    }
+
+    void refresh() {
+        if (!ready_ || busy_) return;
+        busy_=true;
+        actions();
+        const auto old=scopes_->currentData().toJsonObject();
+        const auto result=read_({{"op","scopes"}});
+        {
+            QSignalBlocker blocked(scopes_);
+            scopes_->clear();
+            for (const auto &entry:result["scopes"].toArray()) {
+                const auto row=entry.toObject();
+                scopes_->addItem(row["label"].toString(),QVariant::fromValue(row));
+                if (row["scope"]==old["scope"] && row["site"]==old["site"])
+                    scopes_->setCurrentIndex(scopes_->count()-1);
+            }
+        }
+        busy_=false;
+        if (result["scopes"].isArray()) load();
+        else {
+            reset();
+            summary_->setText("Не удалось прочитать список аккаунтов. Базы не изменены.");
+            actions();
+        }
+    }
+
+private:
+    QJsonObject scope() const { return scopes_->currentData().toJsonObject(); }
+    void actions() {
+        const bool available=ready_ && !busy_;
+        const auto selected=table_->selectionModel()->selectedRows(0).size();
+        const auto count=selected?selected:table_->rowCount();
+        refresh_->setEnabled(available);
+        scopes_->setEnabled(available && scopes_->count()>0);
+        table_->setEnabled(available);
+        groups_->setEnabled(available && groups_->count()>0);
+        restore_->setEnabled(available && groups_->currentIndex()>=0);
+        calculate_->setEnabled(available && count>=2 && count<=1000);
+        calculate_->setToolTip(count>1000?"Выберите не более 1000 книг":"Только локальный предварительный расчёт");
+    }
+
+    void reset() {
+        QSignalBlocker blocked(table_);
+        table_->clearContents();
+        table_->setRowCount(0);
+        groups_->clear();
+    }
+
+    void clearPlan() {
+        for (int i=0;i<table_->rowCount();++i)
+            if (table_->item(i,4)) table_->item(i,4)->setText(QString{});
+        summary_->setText(QString("Книг: %1. Выбрано: %2. Снимки локальные, без проверки сайта.")
+            .arg(table_->rowCount()).arg(table_->selectionModel()->selectedRows(0).size()));
+    }
+
+    void load() {
+        if (busy_ || !ready_) return;
+        reset();
+        const auto current=scope();
+        if (current["scope"].toInteger()<=0) {
+            summary_->setText("Нет зарегистрированных аккаунтов.");
+            actions();
+            return;
+        }
+        busy_=true;
+        actions();
+        const auto result=read_({{"op","catalog"},{"site",current["site"]},{"scope",current["scope"]}});
+        busy_=false;
+        if (result["scope"]!=current["scope"] || result["site"]!=current["site"] || !result["books"].isArray()) {
+            summary_->setText("Не удалось прочитать каталог или сохранённую сеть.");
+            actions();
+            return;
+        }
+        const auto books=result["books"].toArray();
+        {
+            QSignalBlocker blocked(table_);
+            table_->setRowCount(books.size());
+            for (int i=0;i<books.size();++i) {
+                const auto row=books.at(i).toObject();
+                auto *id=cell(QString::number(row["book_id"].toInteger()));
+                id->setData(Qt::UserRole,row["book_id"].toInteger());
+                table_->setItem(i,0,id);
+                table_->setItem(i,1,cell(row["title"].toString()));
+                table_->setItem(i,2,cell(row["observed"].isArray()
+                    ?QString::number(row["observed"].toArray().size())+": "+idsText(row["observed"].toArray())
+                    :"Не проверено"));
+                table_->setItem(i,3,cell(row["checked_at"].toString()));
+                table_->setItem(i,4,cell({}));
+            }
+        }
+        for (const auto &entry:result["groups"].toArray()) {
+            const auto group=entry.toObject();
+            auto name=group["name"].toString();
+            if (name.isEmpty()) name=QString("Группа из %1 книг").arg(group["member_ids"].toArray().size());
+            groups_->addItem(name+" ["+group["status"].toString()+"]",QVariant::fromValue(group));
+        }
+        clearPlan();
+        actions();
+    }
+
+    void restore() {
+        const auto group=groups_->currentData().toJsonObject();
+        QSet<qint64> ids;
+        for (const auto &id:group["member_ids"].toArray()) ids.insert(id.toInteger());
+        QSignalBlocker blocked(table_);
+        table_->clearSelection();
+        int found=0;
+        for (int i=0;i<table_->rowCount();++i) {
+            if (ids.contains(table_->item(i,0)->data(Qt::UserRole).toLongLong())) {
+                table_->selectionModel()->select(table_->model()->index(i,0),
+                    QItemSelectionModel::Select|QItemSelectionModel::Rows);
+                ++found;
+            }
+        }
+        clearPlan();
+        summary_->setText(summary_->text()+QString(" Восстановлено из группы: %1/%2.").arg(found).arg(ids.size()));
+        actions();
+    }
+
+    void calculate() {
+        if (!calculate_->isEnabled()) return;
+        clearPlan();
+        const auto current=scope();
+        QJsonArray ids;
+        for (const auto &row:table_->selectionModel()->selectedRows(0))
+            ids.append(QJsonValue(row.data(Qt::UserRole).toLongLong()));
+        const auto count=ids.isEmpty()?table_->rowCount():ids.size();
+        busy_=true;
+        actions();
+        const auto result=read_({{"op","preview"},{"site",current["site"]},{"scope",current["scope"]},
+            {"selected",ids.isEmpty()?QJsonValue(QJsonValue::Null):QJsonValue(ids)}});
+        busy_=false;
+        if (result["mode"]!="OFFLINE_ESTIMATE" || result["scope"]!=current["scope"]
+            || result["site"]!=current["site"] || result["remote_requests"].toInteger(-1)!=0
+            || result["removals"].toInteger(-1)!=0 || result["books"].toArray().size()!=count) {
+            summary_->setText("Расчёт не подтверждён. Обновите список и повторите.");
+            actions();
+            return;
+        }
+        QHash<qint64,QString> proposals;
+        for (const auto &entry:result["books"].toArray()) {
+            const auto row=entry.toObject();
+            auto text=idsText(row["proposed"].toArray());
+            if (row["occupied"].isNull()) text="? "+text;
+            proposals.insert(row["book_id"].toInteger(),text);
+        }
+        for (int i=0;i<table_->rowCount();++i)
+            table_->item(i,4)->setText(proposals.value(table_->item(i,0)->data(Qt::UserRole).toLongLong()));
+        const auto metrics=result["metrics"].toObject();
+        const auto diameter=metrics["diameter"].isNull()?QString("не связана"):
+            QString::number(metrics["diameter"].toInteger());
+        summary_->setText(QString("ПРЕДВАРИТЕЛЬНО: книг %1; новых связей до %2; удалений 0; "
+            "без снимка %3. Диаметр: %4; среднее %5; недостижимых пар %6. "
+            "Ни одной записи на сайт не отправлено.")
+            .arg(count).arg(result["additions"].toInteger()).arg(result["unknown"].toInteger())
+            .arg(diameter).arg(metrics["mean_distance"].toDouble(),0,'f',3)
+            .arg(metrics["unreachable"].toInteger()));
+        actions();
+    }
+
+    Reader read_;
+    QComboBox *scopes_=nullptr,*groups_=nullptr;
+    QPushButton *refresh_=nullptr,*restore_=nullptr,*calculate_=nullptr;
+    QLabel *summary_=nullptr;
+    QTableWidget *table_=nullptr;
+    bool ready_=false,busy_=false;
+};
+
+QWidget *Window::buildLinkedNetwork() {
+    linkedNetwork_=new LinkedNetworkPage([this](const QJsonObject &request){
+        return linkedNetworkRequest(request);
+    });
+    connect(tabs_,&QTabWidget::currentChanged,this,[this](int index){
+        if (index==3 && workspaceRegistry_ && loaded() && collectionIdle()) linkedNetwork_->refresh();
+    });
+    return linkedNetwork_;
+}
+
+void Window::updateLinkedNetworkActions() {
+    if (linkedNetwork_) linkedNetwork_->ready(workspaceRegistry_ && loaded() && collectionIdle());
+}
+
+QJsonObject Window::linkedNetworkRequest(const QJsonObject &request) {
+    if (!workspaceRegistry_ || !loaded() || !collectionIdle()) return {};
+    const auto input=QJsonDocument(request).toJson(QJsonDocument::Compact)+'\n';
+    if (input.size()>262144) return {};
+    collectionActive_=true;
+    updateCounters();
+    QProgressDialog wait("Локальная сверка сети…",QString(),0,0,this);
+    wait.setCancelButton(nullptr);
+    wait.setWindowModality(Qt::ApplicationModal);
+    wait.setMinimumDuration(0);
+    wait.show();
+    QProcess process;
+    process.start(backend_.program(),{"--linked-network",backend_.arguments().front()});
+    bool ok=process.waitForStarted(5000) && process.write(input)==input.size();
+    process.closeWriteChannel();
+    QByteArray output;
+    QElapsedTimer clock;
+    clock.start();
+    while (process.state()!=QProcess::NotRunning) {
+        process.waitForFinished(100);
+        output+=process.readAllStandardOutput();
+        process.readAllStandardError();
+        if (!ok || output.size()>32*1024*1024 || clock.elapsed()>60000) {
+            ok=false;
+            process.kill();
+            process.waitForFinished(-1);
+        }
+        QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+    }
+    output+=process.readAllStandardOutput();
+    const auto result=ok && process.exitCode()==0 && process.exitStatus()==QProcess::NormalExit
+        && output.size()<=32*1024*1024?QJsonDocument::fromJson(output).object():QJsonObject{};
+    collectionActive_=false;
+    wait.close();
+    updateCounters();
+    return result;
+}

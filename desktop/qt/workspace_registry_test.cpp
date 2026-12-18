@@ -326,6 +326,22 @@ int runWorkspaceRegistryTest(Window &window) {
         || accounts->model()->index(owner,2).data().toInt()!=1) return 109;
     if (!accountReportsContract(window)) return 199;
     if (!catalogContract(window)) return 200;
+    auto *tabs=window.findChild<QTabWidget*>("main_tabs");
+    auto *scopes=window.findChild<QComboBox*>("linked_network_scope");
+    auto *table=window.findChild<QTableWidget*>("linked_network_books");
+    auto *refresh=window.findChild<QPushButton*>("linked_network_refresh");
+    auto *calculate=window.findChild<QPushButton*>("linked_network_calculate");
+    if (!tabs || !scopes || !table || !refresh || !calculate) return 201;
+    tabs->setCurrentIndex(3);
+    if (!waitFor([&]{return refresh->isEnabled() && scopes->count()>=3;})) return 202;
+    const auto ownerIndex=scopes->findText("reference-new");
+    if (ownerIndex<0) return 203;
+    scopes->setCurrentIndex(ownerIndex);
+    if (!waitFor([&]{return table->rowCount()==1 && table->item(0,0)->text()=="900005";})
+        || calculate->isEnabled()) return 204;
+    if (table->item(0,2)->text()!="Не проверено") return 205;
+    tabs->setCurrentIndex(1);
+    std::puts("PASS linked-network local account scope and unknown snapshot");
     return 0;
 }
 
