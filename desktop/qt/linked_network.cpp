@@ -35,8 +35,8 @@ public:
         : QWidget(parent),read_(std::move(reader)) {
         setObjectName("linked_network_page");
         auto *layout=new QVBoxLayout(this);
-        auto *notice=new QLabel("Связанные книги Rulate и Erolate. Локальный расчёт без отправки на сайты. "
-            "Сохранённые снимки могут устареть; перед реальной записью потребуется сверка в браузере.");
+        auto *notice=new QLabel("Связанные книги Rulate и Erolate. Локальный расчёт или чтение в Chrome; "
+            "ссылки на сайтах не изменяются. Свежая сверка действует до смены выбора.");
         notice->setWordWrap(true);
         layout->addWidget(notice);
         auto *toolbar=new AdaptiveFlow;
@@ -66,7 +66,7 @@ public:
         layout->addWidget(summary_);
         table_=new QTableWidget(0,5);
         table_->setObjectName("linked_network_books");
-        table_->setHorizontalHeaderLabels({"ID книги","Название","Сохранённые связи","Проверено","Предложено добавить"});
+        table_->setHorizontalHeaderLabels({"ID книги","Название","Связи (снимок/сверка)","Проверено","Предложено добавить"});
         table_->setSelectionMode(QAbstractItemView::ExtendedSelection);
         table_->setSelectionBehavior(QAbstractItemView::SelectRows);
         table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -138,8 +138,13 @@ private:
     }
 
     void clearPlan() {
-        for (int i=0;i<table_->rowCount();++i)
+        for (int i=0;i<table_->rowCount();++i) {
             if (table_->item(i,4)) table_->item(i,4)->setText(QString{});
+            for (int column : {2,3}) {
+                auto *item=table_->item(i,column);
+                if (item) item->setText(item->data(Qt::UserRole).toString());
+            }
+        }
         summary_->setText(QString("Книг: %1. Выбрано: %2. Снимки локальные, без проверки сайта.")
             .arg(table_->rowCount()).arg(table_->selectionModel()->selectedRows(0).size()));
     }
@@ -176,6 +181,10 @@ private:
                     ?QString::number(row["observed"].toArray().size())+": "+idsText(row["observed"].toArray())
                     :"Не проверено"));
                 table_->setItem(i,3,cell(row["checked_at"].toString()));
+                for (int column : {2,3}) {
+                    auto *item=table_->item(i,column);
+                    item->setData(Qt::UserRole,item->text());
+                }
                 table_->setItem(i,4,cell({}));
             }
         }
@@ -318,13 +327,25 @@ QJsonObject Window::linkedNetworkRequest(const QJsonObject &request) {
     if (!live) process.closeWriteChannel();
     bool stopped=false;
     QElapsedTimer cancellationClock;
-    QByteArray output;
+    QByteArray output,progress;
     QElapsedTimer clock;
     clock.start();
     while (process.state()!=QProcess::NotRunning) {
         process.waitForFinished(100);
         output+=process.readAllStandardOutput();
-        process.readAllStandardError();
+        const auto diagnostics=process.readAllStandardError();
+        if (live && !stopped) {
+            progress+=diagnostics;
+            while (progress.contains('\n')) {
+                const auto end=progress.indexOf('\n');
+                const auto line=progress.left(end).trimmed();
+                progress.remove(0,end+1);
+                const QByteArray prefix("NETWORK_SCAN_PROGRESS ");
+                if (line.startsWith(prefix))
+                    wait.setLabelText("Чтение связанных книг в Chrome: "+QString::fromLatin1(line.mid(prefix.size())));
+            }
+            if (progress.size()>16384) progress.clear();
+        }
         if (live && wait.wasCanceled() && !stopped) {
             stopped=true;
             cancellationClock.start();

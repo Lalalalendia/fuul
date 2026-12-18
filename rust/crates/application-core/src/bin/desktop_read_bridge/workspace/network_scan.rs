@@ -5,7 +5,7 @@ use super::{
     rulate_job::request,
 };
 use fuul_application_core::{browser_runtime::BrowserSession, linked_network_browser};
-use fuul_storage_core::{Result, project_store::linked_network};
+use fuul_storage_core::{project_store::linked_network, Result};
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -53,12 +53,13 @@ pub(super) fn run(root: &Path, driver: &Path) -> Result<()> {
     }
     let mut browser = BrowserSession::launch_saved(config)?;
     let result = (|| -> Result<BTreeMap<i64, Vec<i64>>> {
+        linked_network_browser::authorize(browser.page()?, &req.site, user, &cancelled)?;
         let mut observations = BTreeMap::new();
         for book in selected {
-            let rows = linked_network_browser::read(
-                browser.page()?, &req.site, user, book, &cancelled,
-            )?;
+            let rows =
+                linked_network_browser::read(browser.page()?, &req.site, user, book, &cancelled)?;
             observations.insert(book, rows);
+            eprintln!("NETWORK_SCAN_PROGRESS {}/{}", observations.len(), req.selected.len());
             if observations.len() < req.selected.len() {
                 thread::sleep(Duration::from_millis(500));
             }
@@ -71,7 +72,8 @@ pub(super) fn run(root: &Path, driver: &Path) -> Result<()> {
         return Err("scan cancelled or account binding changed".into());
     }
     let now = chrono::DateTime::<chrono::Utc>::from(SystemTime::now()).to_rfc3339();
-    let result = linked_network::preview_observed(&db, &req.site, req.scope, &observations, &now)?;
+    let result =
+        linked_network::preview_observed(&db, &req.site, req.scope, &observations, &now)?;
     println!("{}", serde_json::to_string(&result)?);
     Ok(())
 }

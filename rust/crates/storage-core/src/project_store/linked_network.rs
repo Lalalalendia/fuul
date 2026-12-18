@@ -123,7 +123,9 @@ fn observed(conn: &Connection, site: &str, scope: i64) -> Result<BTreeMap<i64, V
         let source = row["source_book_id"].as_i64().ok_or("invalid snapshot source")?;
         let ids: Vec<i64> =
             serde_json::from_str(row["target_ids"].as_str().ok_or("invalid snapshot")?)?;
-        if ids.len() > 10_000 || ids.iter().any(|id| *id == 0 || *id == source || *id == i64::MIN) {
+        if ids.len() > 10_000
+            || ids.iter().any(|id| *id == 0 || *id == source || *id == i64::MIN)
+        {
             return Err("invalid saved network snapshot".into());
         }
         row["target_ids"] = json!(ids);
@@ -194,7 +196,9 @@ pub fn browser_binding(db: &Path, site: &str, scope: i64) -> Result<(i64, i64)> 
                 "SELECT rulate_account_id FROM erolate_links WHERE id=?1 AND erolate_user_id>0",
                 [scope],
             )?;
-            link["rulate_account_id"].as_i64().ok_or("unknown Erolate scope")?
+            link["rulate_account_id"]
+                .as_i64()
+                .ok_or("unknown Erolate scope")?
         }
         _ => return Err("unsupported network site".into()),
     };
@@ -203,7 +207,9 @@ pub fn browser_binding(db: &Path, site: &str, scope: i64) -> Result<(i64, i64)> 
         "SELECT site_user_id FROM rulate_accounts WHERE id=?1 AND site_user_id>0",
         [owner],
     )?;
-    let rulate_user = account["site_user_id"].as_i64().ok_or("unknown Rulate owner")?;
+    let rulate_user = account["site_user_id"]
+        .as_i64()
+        .ok_or("unknown Rulate owner")?;
     let user = if site == "rulate" {
         rulate_user
     } else {
@@ -213,7 +219,9 @@ pub fn browser_binding(db: &Path, site: &str, scope: i64) -> Result<(i64, i64)> 
             "SELECT erolate_user_id FROM erolate_links WHERE id=?1 AND rulate_account_id=?2",
             params![scope, owner],
         )?;
-        link["erolate_user_id"].as_i64().ok_or("Erolate scope changed")?
+        link["erolate_user_id"]
+            .as_i64()
+            .ok_or("Erolate scope changed")?
     };
     if owner <= 0 || user <= 0 {
         return Err("invalid network browser binding".into());
@@ -257,7 +265,10 @@ pub fn preview_observed(
     result["scope"] = json!(scope);
     result["verified"] = json!(observations.len());
     result["remote_writes"] = json!(0);
-    result.as_object_mut().ok_or("invalid network plan")?.remove("remote_requests");
+    result
+        .as_object_mut()
+        .ok_or("invalid network plan")?
+        .remove("remote_requests");
     Ok(result)
 }
 

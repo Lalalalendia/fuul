@@ -131,6 +131,35 @@ fn inspect(site: &str, account: i64, book: i64, value: &Value) -> Result<Vec<i64
     Ok(targets)
 }
 
+/// Confirm the selected account before opening any selected editor.
+pub fn authorize(page: &WebDriver, site: &str, account: i64, stop: &dyn Fn() -> bool) -> Result<()> {
+    let domain = host(site)?;
+    if account <= 0 || stop() {
+        return Err("invalid or cancelled network account".into());
+    }
+    page.navigate(&format!("https://{domain}/"), 25_000)?;
+    for _ in 0..20 {
+        if stop() {
+            return Err("network scan cancelled".into());
+        }
+        let value = page.script(DOM, vec![])?;
+        let url = Url::parse(value["url"].as_str().ok_or("missing browser URL")?)
+            .map_err(|_| "invalid browser URL")?;
+        if !origin(&url, domain) || value["blocked"] == true {
+            return Err("network account page unavailable".into());
+        }
+        if let Some(id) = value["account"].as_i64() {
+            return if id == account {
+                Ok(())
+            } else {
+                Err("wrong network account".into())
+            };
+        }
+        thread::sleep(Duration::from_millis(350));
+    }
+    Err("network account identity not confirmed".into())
+}
+
 pub fn read(
     page: &WebDriver,
     site: &str,
@@ -153,9 +182,7 @@ pub fn read(
             first = Some(rows);
             break;
         }
-        if value["blocked"] == true
-            || value["account"].as_i64().is_some_and(|id| id != account)
-        {
+        if value["blocked"] == true || value["account"].as_i64().is_some_and(|id| id != account) {
             return Err("browser blocked or wrong account".into());
         }
         thread::sleep(Duration::from_millis(350));
