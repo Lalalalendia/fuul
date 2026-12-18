@@ -11,6 +11,7 @@ pub(super) struct Snapshot {
     pub models: usize,
     pub text: String,
     pub running: bool,
+    pub run_present: bool,
     pub run_ready: bool,
     pub completion: bool,
     pub blocked: bool,
@@ -20,7 +21,7 @@ pub(super) struct Snapshot {
 
 impl Snapshot {
     pub fn clean_chat(&self) -> bool {
-        self.users == 0 && self.models == 0 && !self.running && self.run_ready
+        self.users == 0 && self.models == 0 && !self.running && self.run_present
     }
 
     pub fn healthy(&self) -> Result<(), String> {
@@ -37,7 +38,7 @@ impl Snapshot {
         self.users == 1
             && self.models == 1
             && !self.running
-            && self.run_ready
+            && self.run_present
             && self.completion
             && !self.text.trim().is_empty()
     }
@@ -85,6 +86,7 @@ mod tests {
             models: 1,
             text: "Translation".into(),
             running: false,
+            run_present: true,
             run_ready: true,
             completion: true,
             blocked: false,
@@ -103,6 +105,7 @@ mod tests {
             .unwrap()
             .is_none());
         sample.running = false;
+        sample.run_ready = false;
         assert!(completion
             .observe(&sample, Duration::from_secs(101))
             .unwrap()
@@ -131,7 +134,7 @@ mod tests {
             s.users = users;
             s.models = models;
             s.running = running;
-            s.run_ready = ready;
+            s.run_present = ready;
             s.completion = done;
             let mut state = Completion::default();
             assert!(state.observe(&s, Duration::ZERO).unwrap().is_none());

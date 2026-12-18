@@ -1,4 +1,6 @@
 //! Local Qt adapter; default query-only, with an explicit disposable write candidate.
+#[path = "desktop_read_bridge/ai_studio.rs"]
+mod ai_studio;
 #[path = "desktop_read_bridge/card_once.rs"]
 mod card_once;
 #[path = "desktop_read_bridge/display.rs"]
@@ -157,6 +159,9 @@ fn database() -> Result<(PathBuf, write_candidate::Mode), String> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mode = std::env::args_os().nth(1);
+    if mode.as_deref().and_then(std::ffi::OsStr::to_str) == Some("--ai-studio-web") {
+        return ai_studio::run();
+    }
     if let Some(
         option @ ("--import-workspace"
         | "--attach-live-workspace"

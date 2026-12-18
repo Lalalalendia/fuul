@@ -23,6 +23,7 @@ return {
     model: modelCards.length===1 ? (modelCards[0].innerText||'').trim() : '',
     users:users.length,models:models.length,text,
     running:stop,
+    run_present:run.length===1,
     run_ready:run.length===1 && !run[0].disabled && run[0].getAttribute('aria-disabled')!=='true',
     completion:!!turn && (Array.from(document.querySelectorAll('.chat-hallucinations-disclaimer')).some(visible) ||
         Array.from(turn.querySelectorAll('button')).filter(visible).some(e=>label(e).some(s=>/^(copy|copy text|копировать)$/i.test(s)))),

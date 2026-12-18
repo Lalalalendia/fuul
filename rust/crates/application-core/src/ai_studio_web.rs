@@ -1,6 +1,9 @@
 //! Native AI Studio Web translation candidate; one click, no hidden retries.
 mod dom;
+mod profile;
 mod state;
+
+pub use profile::launch;
 
 use crate::browser_runtime::WebDriver;
 use reqwest::Url;
@@ -140,7 +143,7 @@ pub fn send_once(
     page.fill(&field, prompt)?;
     dom::check_value(page, &field, prompt)?;
     let current = observe(page)?;
-    if !current.clean_chat() || !model_matches(&current.model, model) {
+    if !current.clean_chat() || !current.run_ready || !model_matches(&current.model, model) {
         return Err("AI Studio editor changed during preparation".into());
     }
     let button = dom::control(page, "run", "")?;
