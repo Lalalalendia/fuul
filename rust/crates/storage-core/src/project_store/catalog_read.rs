@@ -263,3 +263,17 @@ fn read_publication_metadata(c: &Connection, projects: &mut Projects) -> Result<
     }
     Ok(())
 }
+
+pub fn project_owner(root: &Path, project: i64) -> Result<Value> {
+    let c = db(&root.join("projects.sqlite3"))?.ok_or("project database missing")?;
+    let row = super::base::one(
+        &c,
+        "SELECT id AS project_id,COALESCE(account_id,0) AS account_id,rulate_book_id,
+         lifecycle_status FROM projects WHERE id=?1 AND id>0",
+        [project],
+    )?;
+    if row.is_null() {
+        return Err("catalog project no longer exists".into());
+    }
+    Ok(row)
+}

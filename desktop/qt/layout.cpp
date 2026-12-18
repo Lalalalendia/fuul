@@ -204,7 +204,7 @@ void Window::build() {
         layout->addWidget(label, 1);
         return page;
     };
-    tabs_->addTab(pending("Книги"), "Книги");
+    tabs_->addTab(buildBookCatalog(), "Книги");
     auto *accountTab = new QWidget;
     auto *accountRoot = column(accountTab, 4, 8);
     auto *split = new QSplitter(Qt::Horizontal);

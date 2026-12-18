@@ -6,6 +6,8 @@ use fuul_storage_core::project_store::desktop_read::card::{
 use fuul_storage_core::project_store::desktop_read::{chapter_view, metrics, quality_view};
 #[path = "account_report.rs"]
 mod account_report;
+#[path = "book_catalog.rs"]
+mod book_catalog;
 use serde_json::Value;
 use std::{
     ffi::OsString,
@@ -21,6 +23,9 @@ fn number(arg: Option<OsString>) -> Result<i64, Box<dyn std::error::Error>> {
 }
 
 pub(super) fn run(mode: &str) -> Result<(), Box<dyn std::error::Error>> {
+    if mode == "--book-catalog" {
+        return book_catalog::run();
+    }
     if mode == "--account-report" {
         return account_report::run();
     }

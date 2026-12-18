@@ -212,7 +212,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         | "--card-metrics"
         | "--card-quick-review"
         | "--card-chapter"
-        | "--account-report"),
+        | "--account-report"
+        | "--book-catalog"),
     ) = mode.as_deref().and_then(std::ffi::OsStr::to_str)
     {
         return card_once::run(option);

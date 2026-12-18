@@ -18,6 +18,8 @@
 
 class CollectionDialog;
 class QCloseEvent;
+class QComboBox;
+class QLineEdit;
 
 class Window final : public QMainWindow {
 public:
@@ -90,6 +92,14 @@ private:
                          qint64 chapter, const QString &revision, const QString &text, std::function<void(bool)> done);
     void build();
     QWidget *buildAccounts();
+    QWidget *buildBookCatalog();
+    void updateBookCatalogActions();
+    void refreshBookCatalog();
+    void showCatalogDetails();
+    void openCatalogProject();
+    void exportBookCatalog();
+    QJsonObject catalogRequest(const QJsonObject &request);
+    QJsonArray catalogSelection() const;
     QWidget *buildProjects();
     QPushButton *button(const QString &id, const QString &label, QLayout *layout);
     void connectView();
@@ -139,6 +149,14 @@ private:
     bool registryReply(const QJsonObject &message);
 
     QTabWidget *tabs_ = nullptr;
+    QTableView *catalogTable_ = nullptr;
+    QLabel *catalogStatus_ = nullptr;
+    QLineEdit *catalogSearch_ = nullptr;
+    QComboBox *catalogStage_ = nullptr;
+    QPushButton *catalogRefresh_ = nullptr, *catalogExternal_ = nullptr, *catalogClear_ = nullptr;
+    QPushButton *catalogDetails_ = nullptr, *catalogOpen_ = nullptr, *catalogExport_ = nullptr;
+    QString catalogExternalPath_;
+    bool catalogAttempted_ = false, catalogLoaded_ = false;
     QTableView *accounts_ = nullptr;
     QTableView *projects_ = nullptr;
     QStandardItemModel *accountModel_ = nullptr;
