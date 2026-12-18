@@ -104,6 +104,8 @@ fn mutation(input: &Value) -> bool {
                 | "create_account"
                 | "create_project"
                 | "file_import"
+                | "source_add"
+                | "project_delete"
                 | "workspace_keys"
         )
     )
@@ -150,6 +152,22 @@ impl Authority {
             execute(Some(&mut writer), writable)
         } else {
             execute(self.persistent.as_mut(), writable)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn native_project_actions_obtain_writer_but_reads_do_not() {
+        for op in ["source_add", "project_delete", "source_edit", "file_import"] {
+            assert!(mutation(&json!({"op":op})), "{op}");
+        }
+        for op in ["accounts", "choose", "poll", "select_ids"] {
+            assert!(!mutation(&json!({"op":op})), "{op}");
         }
     }
 }

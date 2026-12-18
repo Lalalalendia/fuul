@@ -77,7 +77,9 @@ impl FixtureWriteSession {
         let dir = startup::backup_directory(&self.root)?;
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
         let unique = format!("{}_{nonce}", std::process::id());
-        let stage = self.root.with_file_name(format!("fuul-delete-stage-{unique}"));
+        let stage = self
+            .root
+            .with_file_name(format!("fuul-delete-stage-{unique}"));
         let target = dir.join(format!("db_pre_delete_{unique}.zip"));
         let backup = archive::create_backup(
             &self.root,
@@ -148,7 +150,9 @@ mod tests {
             .query_row("SELECT id FROM projects", [], |r| r.get(0))
             .unwrap();
         let chapter: i64 = conn
-            .query_row("SELECT project_source_id FROM source_chapters", [], |r| r.get(0))
+            .query_row("SELECT project_source_id FROM source_chapters", [], |r| {
+                r.get(0)
+            })
             .unwrap();
         assert_eq!((left, chapter), (2, 22));
     }

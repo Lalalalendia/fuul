@@ -142,25 +142,8 @@ fn project_action(
 ) -> Result<bool, String> {
     let saved = match input["op"].as_str() {
         Some("file_import") if source == 0 => registry::import_file(writer, (account, id), input)?,
-        Some("project_delete") if source == 0 && input["consent"] == "DELETE_LOCAL_PROJECT" => {
-            let timestamp = chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now())
-                .to_rfc3339();
-            writer
-                .delete_local_project(
-                    account,
-                    id,
-                    input["url"].as_str().ok_or("missing project URL")?,
-                    &timestamp,
-                )
-                .is_ok()
-        }
-        Some("source_add") if source == 0 => writer
-            .add_public_source(
-                account,
-                id,
-                input["url"].as_str().ok_or("missing source URL")?,
-            )
-            .is_ok(),
+        Some("project_delete") if source == 0 => delete_control(writer, input, account, id)?,
+        Some("source_add") if source == 0 => add_source_control(writer, input, account, id)?,
         Some("project_lifecycle") if source == 0 => lifecycle_control(writer, input, account, id)?,
         Some("glossary_edit") if source == 0 => glossary_control(writer, input, account, id)?,
         Some("source_monitor_flag") => monitor_flag_control(writer, input, account, id, source)?,
@@ -169,6 +152,42 @@ fn project_action(
         _ => return Err("unsupported project control".into()),
     };
     Ok(saved)
+}
+
+fn delete_control(
+    writer: &mut FixtureWriteSession,
+    input: &Value,
+    account: i64,
+    id: i64,
+) -> Result<bool, String> {
+    if input["consent"] != "DELETE_LOCAL_PROJECT" {
+        return Err("explicit local deletion consent required".into());
+    }
+    let timestamp =
+        chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now()).to_rfc3339();
+    Ok(writer
+        .delete_local_project(
+            account,
+            id,
+            input["url"].as_str().ok_or("missing project URL")?,
+            &timestamp,
+        )
+        .is_ok())
+}
+
+fn add_source_control(
+    writer: &mut FixtureWriteSession,
+    input: &Value,
+    account: i64,
+    id: i64,
+) -> Result<bool, String> {
+    Ok(writer
+        .add_public_source(
+            account,
+            id,
+            input["url"].as_str().ok_or("missing source URL")?,
+        )
+        .is_ok())
 }
 
 fn lifecycle_control(

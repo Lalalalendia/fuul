@@ -158,7 +158,12 @@ fn insert(
 impl ProjectStore {
     /// Persist only new TOC rows. Existing chapter titles, links, IDs and bodies
     /// are not touched. Recheck the complete local catalog in the transaction.
-    pub fn save_public_toc(&mut self, scope: Scope, before: &Value, toc: &[Value]) -> Result<Value> {
+    pub fn save_public_toc(
+        &mut self,
+        scope: Scope,
+        before: &Value,
+        toc: &[Value],
+    ) -> Result<Value> {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
