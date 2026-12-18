@@ -96,10 +96,10 @@ private:
                 && row["event"]=="account_sync_progress" && row["account"].toInteger()==catalogAccount_) {
                 const auto stage=row["stage"].toString();
                 const auto done=row["done"].toInteger(-1), total=row["total"].toInteger(-1);
-                if ((stage!="rulate" && stage!="sources") || done<0 || total<=done
+                if ((stage!="rulate" && stage!="sources" && stage!="source_toc") || done<0 || total<=done
                     || row["project"].toInteger()<=0) { fault(); return; }
                 if (!stopped_) status_->setText(QString("%1: %2/%3 (проект #%4)")
-                    .arg(stage=="rulate"?"Оглавления и метаданные":"Ссылки на оригиналы")
+                    .arg(stage=="rulate"?"Оглавления и метаданные":stage=="sources"?"Ссылки на оригиналы":"Оглавления исходных сайтов")
                     .arg(done+1).arg(total).arg(row["project"].toInteger()));
             } else if (row["event"]=="sync_finished" && terminal_.isEmpty()
                 && row["project"].toInteger(-1)==project_) terminal_=row;
@@ -126,13 +126,16 @@ private:
         const auto total=result["total_projects"].toInteger(-1);
         const auto tocs=result["toc_done"].toInteger(-1);
         const auto sources=result["sources_done"].toInteger(-1);
+        const auto originalsDone=result["source_projects_done"].toInteger(-1);
+        const auto originals=result["originals"].toObject();
         const auto state=result["status"].toString();
         const bool valid=ok && result["mode"]=="account_rulate_sync"
             && result["account_id"].toInteger()==catalogAccount_
             && total>=0 && tocs>=0 && tocs<=total && sources>=0 && sources<=total
+            && originalsDone>=0 && originalsDone<=total && originals["updated"].toInteger(-1)>=0
             && result["added"].toInteger(-1)>=0
             && (state=="FINISHED" || state=="STOPPED" || state=="REVIEW_REQUIRED");
-        completed_=valid && state=="FINISHED" && tocs==total && sources==total;
+        completed_=valid && state=="FINISHED" && tocs==total && sources==total && originalsDone==total;
         if (!valid) {
             status_->setText("Синхронизация не подтверждена. Уже записанные данные сохранены. Проверьте профиль и повторите.");
             return;
@@ -142,8 +145,11 @@ private:
             .arg(completed_?"Этапы Rulate завершены.":state=="STOPPED"?"Остановлено.":"Требуется проверка.");
         if (!completed_ && result["failed_project"].toInteger()>0)
             message+=QString(" Проект #%1, этап %2.").arg(result["failed_project"].toInteger())
-                .arg(result["failed_stage"]=="rulate"?"оглавление":"оригинал");
-        message+=" Сбор статистики и оглавлений исходных сайтов не входит в этот запуск.";
+                .arg(result["failed_stage"]=="rulate"?"оглавление":result["failed_stage"]=="sources"?"оригинал":"TOC источника");
+        message+=QString(" Источников обновлено: %1; новых строк: %2; неподдерживаемых: %3; внешних: %4; без источника: %5.")
+            .arg(originals["updated"].toInteger()).arg(originals["added_chapters"].toInteger())
+            .arg(originals["unsupported"].toInteger()).arg(originals["external"].toInteger()).arg(originals["no_source"].toInteger());
+        message+=" Статистика с сайта пока не входит в этот запуск.";
         status_->setText(message);
     }
 
@@ -366,7 +372,7 @@ void Window::importRulateAccountBooks(bool full) {
         "Импортировать новые книги, обновить оглавления и метаданные всех книг аккаунта "
         "(включая архив), затем прочитать ссылки на оригиналы? Все этапы выполняются "
         "в одном Chrome-профиле. Остановка при первой ошибке. "
-        "Оглавления исходных сайтов и статистика пока не входят в этот запуск. "
+        "Поддерживаемые оригиналы получат оглавление без загрузки текстов. Внешние каталоги и неподдерживаемые сайты пропускаются. Статистика пока отдельно. "
         "Список новых книг ограничен текущей таблицей статистики.":
         "Добавить новые книги из таблицы статистики выбранного Rulate-аккаунта? "
         "Существующие проекты, переводы и владельцы не изменяются. "

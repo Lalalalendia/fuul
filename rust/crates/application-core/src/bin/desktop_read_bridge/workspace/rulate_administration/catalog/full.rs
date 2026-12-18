@@ -1,5 +1,7 @@
 //! One browser lifetime for catalog import, Rulate TOCs and source discovery.
 //! Repeating the operation is safe; no absence-based deletion or publishing.
+#[path = "full/originals.rs"]
+mod originals;
 use fuul_application_core::{
     browser_runtime::WebDriver,
     desktop_job_wire::emit,
@@ -15,6 +17,7 @@ use serde_json::{json, Value};
 enum Stage {
     Toc,
     Sources,
+    SourceToc,
 }
 
 impl Stage {
@@ -22,6 +25,7 @@ impl Stage {
         match self {
             Self::Toc => "rulate",
             Self::Sources => "sources",
+            Self::SourceToc => "source_toc",
         }
     }
 }
@@ -30,6 +34,7 @@ impl Stage {
 struct Progress {
     tocs: usize,
     sources: usize,
+    source_projects: usize,
     interrupted: Option<(i64, Stage)>,
     stopped: bool,
 }
@@ -39,6 +44,7 @@ impl Progress {
         match stage {
             Stage::Toc => self.tocs += 1,
             Stage::Sources => self.sources += 1,
+            Stage::SourceToc => self.source_projects += 1,
         }
     }
 
@@ -53,6 +59,7 @@ impl Progress {
         receipt["total_projects"] = json!(total);
         receipt["toc_done"] = json!(self.tocs);
         receipt["sources_done"] = json!(self.sources);
+        receipt["source_projects_done"] = json!(self.source_projects);
         if let Some((project, stage)) = self.interrupted {
             receipt["failed_project"] = json!(project);
             receipt["failed_stage"] = json!(stage.name());
@@ -67,7 +74,7 @@ fn run_steps(
     mut step: impl FnMut(i64, Stage, usize) -> Result<()>,
 ) -> Progress {
     let mut progress = Progress::default();
-    for stage in [Stage::Toc, Stage::Sources] {
+    for stage in [Stage::Toc, Stage::Sources, Stage::SourceToc] {
         for (index, &project) in projects.iter().enumerate() {
             if stop() || step(project, stage, index).is_err() {
                 progress.interrupted = Some((project, stage));
@@ -102,6 +109,7 @@ fn sync_book(
         Stage::Sources => {
             discover_source(store, &mut browser, clock, &scope)?;
         }
+        Stage::SourceToc => return Err("original catalog requires public reader".into()),
     }
     Ok(())
 }
@@ -117,12 +125,18 @@ pub(super) fn sync(
 ) -> Result<Value> {
     let projects = store.list_project_ids(Some(owner.0))?;
     let total = projects.len();
+    let mut originals = originals::Totals::default();
     let progress = run_steps(&projects, stop, |project, stage, index| {
         emit(&json!({"event":"account_sync_progress","account":owner.0,
             "stage":stage.name(),"project":project,"done":index,"total":total}))?;
+        if stage == Stage::SourceToc {
+            return originals::sync_project(store, clock, owner, project, &mut originals);
+        }
         sync_book(store, page, clock, stop, owner, (project, stage), now)
     });
-    Ok(progress.result(total, receipt))
+    let mut result = progress.result(total, receipt);
+    result["originals"] = originals.receipt();
+    Ok(result)
 }
 
 #[cfg(test)]
@@ -131,7 +145,7 @@ mod tests {
     use std::cell::Cell;
 
     #[test]
-    fn runs_both_stages_and_preserves_partial_counts() {
+    fn runs_stages_and_preserves_partial_counts() {
         let projects = [11, 12, 13];
         let mut visited = Vec::new();
         let progress = run_steps(&projects, &|| false, |id, stage, _| {
@@ -149,7 +163,9 @@ mod tests {
         assert_eq!(result["added"], 2);
         assert_eq!(visited.len(), 5);
         let done = run_steps(&projects, &|| false, |_, _, _| Ok(()));
-        assert_eq!(done.result(3, json!({}))["status"], "FINISHED");
+        let result = done.result(3, json!({}));
+        assert_eq!(result["status"], "FINISHED");
+        assert_eq!(result["source_projects_done"], 3);
     }
 
     #[test]

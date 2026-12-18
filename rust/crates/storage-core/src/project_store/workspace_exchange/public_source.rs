@@ -1,4 +1,6 @@
 //! Source collection is append-only, with exact existing URL/index evidence.
+#[path = "public_source/discovered.rs"]
+mod discovered;
 use super::{files, Scope};
 use crate::{
     open_read_only,
@@ -155,6 +157,43 @@ fn insert(
     Ok(inserted)
 }
 
+fn insert_toc_rows(
+    conn: &Connection,
+    source: i64,
+    toc: &[Value],
+    existing: &BTreeSet<i64>,
+) -> Result<usize> {
+    let mut added = 0;
+    for row in toc {
+        let index = row["index"].as_i64().ok_or("missing chapter index")?;
+        if !existing.contains(&index) {
+            changed(
+                conn.execute(
+                    "INSERT INTO source_chapters(project_source_id,chapter_index,
+                     chapter_title,chapter_url,source_text,text_len,parse_status,parse_error)
+                     VALUES(?1,?2,?3,?4,'',0,'fuul_toc','')",
+                    params![
+                        source,
+                        index,
+                        row["title"].as_str().ok_or("missing title")?,
+                        row["url"].as_str().ok_or("missing URL")?
+                    ],
+                )?,
+                "TOC insert lost",
+            )?;
+            added += 1;
+        }
+    }
+    changed(
+        conn.execute(
+            "UPDATE project_sources SET toc_count=?1,updated_at=CURRENT_TIMESTAMP WHERE id=?2",
+            params![toc.len() as i64, source],
+        )?,
+        "TOC count update lost",
+    )?;
+    Ok(added)
+}
+
 impl ProjectStore {
     /// Persist only new TOC rows. Existing chapter titles, links, IDs and bodies
     /// are not touched. Recheck the complete local catalog in the transaction.
@@ -171,34 +210,7 @@ impl ProjectStore {
             return Err("source changed after TOC review".into());
         }
         let existing = validate_toc(before, toc)?;
-        let mut added = 0;
-        for row in toc {
-            let index = row["index"].as_i64().ok_or("missing chapter index")?;
-            if !existing.contains(&index) {
-                changed(
-                    tx.execute(
-                        "INSERT INTO source_chapters(project_source_id,chapter_index,
-                         chapter_title,chapter_url,source_text,text_len,parse_status,parse_error)
-                         VALUES(?1,?2,?3,?4,'',0,'fuul_toc','')",
-                        params![
-                            scope.source,
-                            index,
-                            row["title"].as_str().ok_or("missing title")?,
-                            row["url"].as_str().ok_or("missing URL")?
-                        ],
-                    )?,
-                    "TOC insert lost",
-                )?;
-                added += 1;
-            }
-        }
-        changed(
-            tx.execute(
-                "UPDATE project_sources SET toc_count=?1,updated_at=CURRENT_TIMESTAMP WHERE id=?2",
-                params![toc.len() as i64, scope.source],
-            )?,
-            "TOC count update lost",
-        )?;
+        let added = insert_toc_rows(&tx, scope.source, toc, &existing)?;
         tx.commit()?;
         Ok(json!({"added":added,"toc_count":toc.len()}))
     }
