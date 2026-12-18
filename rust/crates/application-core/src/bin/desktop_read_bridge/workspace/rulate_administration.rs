@@ -1,4 +1,6 @@
 //! Explicitly scoped Rulate publication, maintenance and synchronization.
+#[path = "rulate_administration/catalog.rs"]
+mod catalog;
 #[path = "rulate_administration/maintenance.rs"]
 mod maintenance;
 #[path = "rulate_publish.rs"]
@@ -15,6 +17,9 @@ use std::{ffi::OsString, path::Path};
 
 pub(super) fn run(mode: &str, args: &[OsString]) -> Result<()> {
     match (mode, args) {
+        ("--rulate-import-books", [root, owner, driver]) => {
+            catalog::run(Path::new(root), owner, Path::new(driver))
+        }
         ("--rulate-ad-settings", [root, owner]) => settings::run(Path::new(root), owner),
         ("--rulate-ads-review", [root, owner, project]) => {
             maintenance::review(Path::new(root), owner, project)

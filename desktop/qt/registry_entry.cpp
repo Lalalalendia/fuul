@@ -45,6 +45,8 @@ void Window::enableWorkspaceRegistry() {
     buttons_.value("bulk_rulate_stop_button")->hide(); // Each running modal worker provides Stop.
     connect(buttons_.value("statistics_button"),&QPushButton::clicked,this,&Window::openAccountStatistics);
     connect(buttons_.value("export_account_metadata_button"),&QPushButton::clicked,this,&Window::exportAccountMetadata);
+    connect(buttons_.value("books_button"),&QPushButton::clicked,this,&Window::importRulateAccountBooks);
+    connect(buttons_.value("sync_button"),&QPushButton::clicked,this,[this]{bulkRulate(false,false,false,true);});
     configureSourceMonitor();
     updateRegistryActions();
 }
@@ -66,6 +68,10 @@ void Window::updateRegistryActions() {
     buttons_.value("export_account_metadata_button")->setEnabled(report);
     buttons_.value("export_account_metadata_button")->setToolTip("JSON всех книг и оглавлений аккаунта без текстов глав и настроек входа");
     const bool remote=ready && owner && workspacePublicationMode() && !fixtureMode_;
+    buttons_.value("books_button")->setEnabled(remote);
+    buttons_.value("books_button")->setToolTip("Добавить новые книги из статистики аккаунта, не меняя существующие проекты");
+    buttons_.value("sync_button")->setEnabled(remote);
+    buttons_.value("sync_button")->setToolTip("Сверить оглавления и метаданные всех книг аккаунта независимо от фильтра");
     buttons_.value("bulk_rulate_chapters_button")->setEnabled(remote && selected);
     buttons_.value("bulk_rulate_metadata_button")->setEnabled(remote && selected);
     buttons_.value("sources_button")->setEnabled(remote && visible);

@@ -23,14 +23,14 @@ namespace {
 class SyncDialog final : public QDialog {
 public:
     SyncDialog(const QString &program,const QStringList &args,qint64 project,QWidget *parent,
-               const QJsonObject &recovery={},bool texts=false,bool openBook=false,bool discovery=false,bool bulk=false)
-        : QDialog(parent),project_(project),recovery_(recovery),texts_(texts),openBook_(openBook),discovery_(discovery),bulk_(bulk) {
+               const QJsonObject &recovery={},bool texts=false,bool openBook=false,bool discovery=false,bool bulk=false,qint64 catalogAccount=0)
+        : QDialog(parent),project_(project),recovery_(recovery),texts_(texts),openBook_(openBook),discovery_(discovery),bulk_(bulk),catalogAccount_(catalogAccount) {
         setObjectName("rulate_toc_sync_dialog");
         resize(480,180);
         setMinimumWidth(380);
-        setWindowTitle(discovery_?"Источник из свойств книги":openBook_?"Открыть Rulate":texts_?"Сбор текстов Rulate":recovery_.isEmpty()?"Оглавление Rulate":"Восстановление ID главы Rulate");
+        setWindowTitle(catalogAccount_>0?"Импорт книг Rulate":discovery_?"Источник из свойств книги":openBook_?"Открыть Rulate":texts_?"Сбор текстов Rulate":recovery_.isEmpty()?"Оглавление Rulate":"Восстановление ID главы Rulate");
         auto *layout=new QVBoxLayout(this);
-        status_=new QLabel(openBook_?"Проверка аккаунта владельца книги…":"Проверка аккаунта и полного оглавления…");
+        status_=new QLabel(catalogAccount_>0?"Проверка аккаунта и списка книг…":openBook_?"Проверка аккаунта владельца книги…":"Проверка аккаунта и полного оглавления…");
         status_->setWordWrap(true);
         status_->setTextFormat(Qt::PlainText);
         layout->addWidget(status_);
@@ -38,7 +38,7 @@ public:
         layout->addWidget(stop_);
         connect(stop_,&QPushButton::clicked,this,&SyncDialog::reject);
         connect(&process_,&QProcess::started,this,[this]{
-            QJsonObject request{{"consent",discovery_?"DISCOVER_RULATE_SOURCE":openBook_?"OPEN_RULATE_BOOK":texts_?"SYNC_RULATE_TEXT_ONLY":
+            QJsonObject request{{"consent",catalogAccount_>0?"IMPORT_RULATE_ACCOUNT_BOOKS":discovery_?"DISCOVER_RULATE_SOURCE":openBook_?"OPEN_RULATE_BOOK":texts_?"SYNC_RULATE_TEXT_ONLY":
                 recovery_.isEmpty()?"SYNC_RULATE_TOC_ONLY":"RECOVER_RULATE_ID_ONLY"},
                 {"now",QDateTime::currentDateTime().toString("yyyy-MM-dd'T'HH:mm:ss")}};
             if (!recovery_.isEmpty()) request["recovery"]=recovery_;
@@ -124,6 +124,17 @@ private:
         if (!failed_ && buffer_.isEmpty() && code==0 && exit==QProcess::NormalExit
             && admitted_ && !auth.isEmpty()) {
             status_->setText(auth);
+        } else if (catalogAccount_>0) {
+            completed_=ok && result["mode"]=="account_catalog" && result["account_id"].toInteger()==catalogAccount_
+                && result["observed"].toInteger()>0 && result["added"].toInteger(-1)>=0
+                && result["existing"].toInteger(-1)>=0 && result["foreign"].toInteger(-1)>=0
+                && result["added"].toInteger()+result["existing"].toInteger()+result["foreign"].toInteger()==result["observed"].toInteger();
+            status_->setText(completed_?QString("Найдено: %1. Добавлено: %2. Уже есть: %3. Чужие/непривязанные: %4. "
+                "Импортированы только подтверждённые строки текущей таблицы; полнота списка не гарантируется. "
+                "Существующие проекты не изменены.")
+                .arg(result["observed"].toInteger()).arg(result["added"].toInteger())
+                .arg(result["existing"].toInteger()).arg(result["foreign"].toInteger()):
+                QString("Импорт не подтверждён. Проверьте авторизацию и список книг в статистике."));
         } else if (discovery_) {
             completed_=ok && !stopped_ && result["mode"]=="discovery"
                 && (result["status"]=="found" || result["status"]=="empty_source");
@@ -170,6 +181,7 @@ private:
     QLabel *status_=nullptr;
     QPushButton *stop_=nullptr;
     bool texts_=false,openBook_=false,opened_=false,discovery_=false,bulk_=false,completed_=false;
+    qint64 catalogAccount_=0;
     bool closed_=false,failed_=false,stopped_=false,admitted_=false;
 };
 }
@@ -248,7 +260,7 @@ bool Window::syncWorkspaceRulate(qint64 account,qint64 project,bool texts,QWidge
 // One admitted account, one driver selection, one browser job at a time.
 // A cancelled/uncertain result stops the entire batch instead of silently
 // advancing to the next project. Each job independently checks the live ID.
-void Window::bulkRulate(bool texts,bool discovery,bool allVisible) {
+void Window::bulkRulate(bool texts,bool discovery,bool allVisible,bool allAccount) {
     if (!workspaceRegistry_ || !workspacePublicationMode() || !fixtureWritable()
         || !loaded() || fixtureMode_ || !projects_->isEnabled()) return;
     const auto owners=accounts_->selectionModel()->selectedRows(0);
@@ -257,7 +269,15 @@ void Window::bulkRulate(bool texts,bool discovery,bool allVisible) {
     if (account<=0) return;
     QList<qint64> ids;
     QModelIndexList rows;
-    if (allVisible) {
+    if (allAccount) {
+        const auto report=accountReport(account,"stats");
+        if (!report["rows"].isArray()) return;
+        for (const auto &entry:report["rows"].toArray()) {
+            const auto row=entry.toObject();
+            const auto id=row["project_id"].toInteger();
+            if (id>0 && row["rulate_book_id"].toInteger()>0 && !ids.contains(id)) ids.append(id);
+        }
+    } else if (allVisible) {
         for (int i=0;i<projectModel_->rowCount();++i) rows.append(projectModel_->index(i,0));
     } else rows=projects_->selectionModel()->selectedRows(0);
     for (const auto &row:rows) {
@@ -270,7 +290,7 @@ void Window::bulkRulate(bool texts,bool discovery,bool allVisible) {
     if (QMessageBox::question(this,"Пакетная работа Rulate",
         QString("%1: %2 книг. %3. Данные на сайте не изменяются. "
                 "Операция остановится при первой ошибке или отмене.")
-            .arg(action).arg(ids.size()).arg(allVisible?"Все книги текущего фильтра":"Только выделенные книги"),
+            .arg(action).arg(ids.size()).arg(allAccount?"Все книги аккаунта":allVisible?"Все книги текущего фильтра":"Только выделенные книги"),
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return;
     const QDir root=QFileInfo(backend_.arguments().front()).dir();
     const auto driver=chooseRulateDriver(root.absolutePath(),this);
@@ -296,4 +316,35 @@ void Window::bulkRulate(bool texts,bool discovery,bool allVisible) {
             .arg(finished).arg(ids.size()).arg(finished==ids.size()?"Готово.":
                 "Остановлено. Остальные книги не обрабатывались."));
     choose();
+}
+
+void Window::importRulateAccountBooks() {
+    if (!workspaceRegistry_ || !workspacePublicationMode() || !fixtureWritable()
+        || !loaded() || fixtureMode_ || !projects_->isEnabled()) return;
+    const auto owners=accounts_->selectionModel()->selectedRows(0);
+    if (owners.size()!=1) return;
+    const auto account=owners.front().data(Qt::UserRole).toLongLong();
+    if (account<=0) return;
+    if (QMessageBox::question(this,"Импорт книг",
+        "Добавить новые книги из таблицы статистики выбранного Rulate-аккаунта? "
+        "Существующие проекты, переводы и владельцы не изменяются. "
+        "При ограниченном периоде или пагинации список может быть неполным.",
+        QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return;
+    const QDir root=QFileInfo(backend_.arguments().front()).dir();
+    const auto driver=chooseRulateDriver(root.absolutePath(),this);
+    if (driver.isEmpty()) return;
+    const QStringList args{"--rulate-import-books",root.absolutePath(),QString::number(account),driver};
+    collectionActive_=true;
+    updateCounters();
+    SyncDialog dialog(backend_.program(),args,0,this,{},false,false,false,false,account);
+    collectionJob_=&dialog;
+    dialog.exec();
+    collectionJob_.clear();
+    collectionActive_=false;
+    // Reread both the account counts and projects, even if a browser close
+    // failed after local persistence. Never fabricate a success receipt.
+    registryAccount_=account;
+    busy_=true;
+    updateCounters();
+    send({{"op","accounts"}});
 }

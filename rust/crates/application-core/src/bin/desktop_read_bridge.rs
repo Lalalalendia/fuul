@@ -164,6 +164,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         | "--rulate-auth"
         | "--rulate-publish"
         | "--rulate-sync-toc"
+        | "--rulate-import-books"
         | "--rulate-ad-settings"
         | "--rulate-ads-review"
         | "--rulate-ads"

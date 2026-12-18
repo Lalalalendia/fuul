@@ -65,6 +65,7 @@ pub(super) fn run(mode: &str) -> Result<()> {
         (
             "--rulate-publish"
             | "--rulate-sync-toc"
+            | "--rulate-import-books"
             | "--rulate-ad-settings"
             | "--rulate-ads-review"
             | "--rulate-ads"

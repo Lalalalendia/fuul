@@ -2,7 +2,9 @@
 //! Never change an existing login's identity or reassign a book.
 use super::session::FixtureWriteSession;
 use crate::Result;
-use rusqlite::params;
+use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
+use serde_json::{json, Value};
+use std::collections::BTreeSet;
 
 fn public_id(url: &str, kind: &str) -> Result<i64> {
     let prefix = format!("https://tl.rulate.ru/{kind}/");
@@ -29,7 +31,73 @@ fn bounded(value: &str, limit: usize, empty: bool) -> Result<&str> {
     Ok(value)
 }
 
+fn insert_catalog(
+    conn: &Connection,
+    account: i64,
+    site_id: i64,
+    books: &[(i64, String)],
+) -> Result<Value> {
+    let owner: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM rulate_accounts WHERE id=?1 AND site_user_id=?2)",
+        params![account, site_id],
+        |r| r.get(0),
+    )?;
+    if !owner || account <= 0 || site_id <= 0 || books.is_empty() || books.len() > 20_000 {
+        return Err("invalid account catalog".into());
+    }
+    let mut ids = BTreeSet::new();
+    let (mut added, mut existing, mut foreign) = (0, 0, 0);
+    for (book, title) in books {
+        if *book <= 0 || !ids.insert(*book) {
+            return Err("invalid or duplicate catalog book ID".into());
+        }
+        let title = bounded(title, 500, false)?;
+        let prior: Option<i64> = conn
+            .query_row(
+                "SELECT COALESCE(account_id,0) FROM projects WHERE rulate_book_id=?1",
+                [book],
+                |r| r.get(0),
+            )
+            .optional()?;
+        match prior {
+            Some(id) if id == account => existing += 1,
+            Some(_) => foreign += 1,
+            None => {
+                let url = format!("https://tl.rulate.ru/book/{book}");
+                conn.execute(
+                    "INSERT INTO projects(rulate_book_id,rulate_url,title_ru,rulate_chapter_count,account_id)
+                     VALUES(?1,?2,?3,0,?4)",
+                    params![book, url, title, account],
+                )?;
+                added += 1;
+            }
+        }
+    }
+    Ok(json!({"mode":"account_catalog","account_id":account,"observed":books.len(),
+        "added":added,"existing":existing,"foreign":foreign}))
+}
+
 impl FixtureWriteSession {
+    /// Add verified catalog entries only. Missing or foreign books never change ownership/state.
+    pub fn import_account_books(
+        &mut self,
+        account: i64,
+        site_id: i64,
+        books: &[(i64, String)],
+    ) -> Result<Value> {
+        if !self.writes_available() {
+            return Err("profile recovery required".into());
+        }
+        let tx = self
+            .store
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let result = insert_catalog(&tx, account, site_id, books)?;
+        tx.commit()?;
+        Ok(result)
+    }
+
+
     pub fn manage_workspace_keys(&self, input: &serde_json::Value) -> Result<serde_json::Value> {
         if !self.writes_available() {
             return Err("profile recovery required".into());
@@ -100,7 +168,37 @@ impl FixtureWriteSession {
 
 #[cfg(test)]
 mod tests {
-    use super::public_id;
+    use super::*;
+
+    #[test]
+    fn catalog_adds_only_missing_books_and_rolls_back_invalid_batch() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE rulate_accounts(id INTEGER,site_user_id INTEGER);
+             INSERT INTO rulate_accounts VALUES(1,101),(2,102);
+             CREATE TABLE projects(rulate_book_id INTEGER UNIQUE,rulate_url TEXT,title_ru TEXT,
+                rulate_chapter_count INTEGER,account_id INTEGER);
+             INSERT INTO projects VALUES(11,'old','Keep title',12,1),(12,'other','Foreign',5,2);",
+        )
+        .unwrap();
+        let books = vec![(11, "Changed".into()), (12, "Foreign".into()), (13, "New".into())];
+        assert!(insert_catalog(&conn, 1, 102, &books).is_err());
+        {
+            let tx = conn.transaction().unwrap();
+            let bad = vec![(15, "Valid".into()), (16, "".into())];
+            assert!(insert_catalog(&tx, 1, 101, &bad).is_err());
+        }
+        let result = insert_catalog(&conn, 1, 101, &books).unwrap();
+        assert_eq!(result["added"], 1);
+        assert_eq!(result["existing"], 1);
+        assert_eq!(result["foreign"], 1);
+        let repeat = insert_catalog(&conn, 1, 101, &books).unwrap();
+        assert_eq!(repeat["added"], 0);
+        let total: i64 = conn.query_row("SELECT COUNT(*) FROM projects", [], |r| r.get(0)).unwrap();
+        assert_eq!(total, 3);
+        let title: String = conn.query_row("SELECT title_ru FROM projects WHERE rulate_book_id=11", [], |r| r.get(0)).unwrap();
+        assert_eq!(title, "Keep title");
+    }
 
     #[test]
     fn exact_public_identity() {

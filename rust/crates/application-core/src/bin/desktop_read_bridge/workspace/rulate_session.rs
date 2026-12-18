@@ -98,9 +98,19 @@ impl Session {
         owner: &OsStr,
         project: &OsStr,
     ) -> Result<(Self, FixtureWriteSession)> {
+        let project = identity(project)?;
+        let (mut session, writer) = Self::open_account(root, owner)?;
+        session.project = project;
+        Ok((session, writer))
+    }
+
+    pub(super) fn open_account(
+        root: &Path,
+        owner: &OsStr,
+    ) -> Result<(Self, FixtureWriteSession)> {
         check(root)?;
         let root = root.canonicalize()?;
-        let (owner, project) = (identity(owner)?, identity(project)?);
+        let owner = identity(owner)?;
         let timestamp = chrono::DateTime::<chrono::Utc>::from(SystemTime::now()).to_rfc3339();
         let writer = FixtureWriteSession::open(&root, &timestamp)?;
         let (login, site_id) = account_identity(&root, owner)?;
@@ -108,7 +118,7 @@ impl Session {
             Self {
                 root,
                 owner,
-                project,
+                project: 0,
                 login,
                 site_id,
             },
