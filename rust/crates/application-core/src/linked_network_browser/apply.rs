@@ -24,7 +24,7 @@ if (field.disabled || field.readOnly || select.disabled || button.disabled ||
     button.hasAttribute('formtarget') || (form.target && form.target !== '_self')) return null;
 const choices = Array.from(select.options).filter(option =>
     !option.disabled && /текущ|current site/i.test(option.textContent || ''));
-if (choices.length !== 1 || !choices[0].value ||
+if (choices.length !== 1 ||
     Array.from(select.options).filter(o=>o.value===choices[0].value).length !== 1) return null;
 if (arguments[1] === 'prepare') {
     select.value = choices[0].value;

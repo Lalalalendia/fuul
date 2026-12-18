@@ -41,13 +41,27 @@ pub(super) fn validate(
         .map(|(&id, row)| (id, row.observed.clone()))
         .collect();
     let plan = linked_network::preview_observed(db, site, scope, &observations, "review")?;
-    for row in plan["books"].as_array().ok_or("missing network plan")? {
+    compare_plan(&rows, &plan)?;
+    Ok(rows)
+}
+
+fn compare_plan(rows: &BTreeMap<i64, Reviewed>, plan: &Value) -> Result<()> {
+    let books = plan["books"].as_array().ok_or("missing network plan")?;
+    let mut matched = BTreeSet::new();
+    for row in books {
         let id = row["book_id"].as_i64().ok_or("missing planned book")?;
-        if row["proposed"] != json!(rows.get(&id).ok_or("unreviewed book")?.proposed) {
-            return Err("network additions differ from the reviewed plan".into());
+        let reviewed = rows.get(&id).ok_or("unreviewed book")?;
+        if !matched.insert(id)
+            || row["proposed"] != json!(reviewed.proposed)
+            || row["observed"] != json!(reviewed.observed)
+        {
+            return Err("network rows differ from the reviewed plan".into());
         }
     }
-    Ok(rows)
+    if matched.len() != rows.len() {
+        return Err("incomplete reviewed network plan".into());
+    }
+    Ok(())
 }
 
 pub(super) fn execute(
@@ -107,4 +121,47 @@ pub(super) fn execute(
         "error":error,"removals":0,"final_plan":final_plan,
         "rescan_required":true
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_exact_reviewed_rows_and_additions_are_admitted() {
+        let rows = BTreeMap::from([
+            (
+                10,
+                Reviewed {
+                    book_id: 10,
+                    observed: vec![-5, 20, 20],
+                    proposed: vec![30],
+                },
+            ),
+            (
+                30,
+                Reviewed {
+                    book_id: 30,
+                    observed: vec![],
+                    proposed: vec![10],
+                },
+            ),
+        ]);
+        let original = json!({"books":[
+            {"book_id":10,"observed":[-5,20,20],"proposed":[30]},
+            {"book_id":30,"observed":[],"proposed":[10]}
+        ]});
+        assert!(compare_plan(&rows, &original).is_ok());
+        let mut changed = original.clone();
+        changed["books"][0]["proposed"] = json!([99]);
+        assert!(compare_plan(&rows, &changed).is_err());
+        let mut changed = original.clone();
+        changed["books"][0]["observed"] = json!([-5, 20]);
+        assert!(compare_plan(&rows, &changed).is_err());
+        let mut changed = original.clone();
+        changed["books"] = json!([original["books"][0]]);
+        assert!(compare_plan(&rows, &changed).is_err());
+        changed["books"] = json!([original["books"][0], original["books"][0]]);
+        assert!(compare_plan(&rows, &changed).is_err());
+    }
 }

@@ -1,4 +1,5 @@
 //! Account-bound linked-network scan and reviewed add-only execution.
+#[path = "network_scan/network_apply.rs"]
 mod network_apply;
 use super::{
     paths::check,
@@ -67,10 +68,11 @@ pub(super) fn run(root: &Path, driver: &Path) -> Result<()> {
         return Err("network selection outside account".into());
     }
     let reviewed = match req.op.as_str() {
-        "scan" if req.reviewed.is_none()
-            && req.consent.is_none()
-            && req.expected_owner.is_none()
-            && req.expected_user.is_none() =>
+        "scan"
+            if req.reviewed.is_none()
+                && req.consent.is_none()
+                && req.expected_owner.is_none()
+                && req.expected_user.is_none() =>
         {
             None
         }
@@ -124,11 +126,18 @@ pub(super) fn run(root: &Path, driver: &Path) -> Result<()> {
                 thread::sleep(Duration::from_millis(500));
             }
         }
-        if cancelled() || linked_network::browser_binding(&db, &req.site, req.scope)? != (owner, user) {
+        if cancelled()
+            || linked_network::browser_binding(&db, &req.site, req.scope)? != (owner, user)
+        {
             return Err("scan cancelled or account binding changed".into());
         }
-        let mut result =
-            linked_network::preview_observed(&db, &req.site, req.scope, &observations, &timestamp())?;
+        let mut result = linked_network::preview_observed(
+            &db,
+            &req.site,
+            req.scope,
+            &observations,
+            &timestamp(),
+        )?;
         result["account_owner"] = json!(owner);
         result["account_user"] = json!(user);
         Ok(result)
