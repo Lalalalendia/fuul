@@ -15,6 +15,7 @@ pub mod desktop_job_wire;
 pub mod desktop_key_review;
 pub mod desktop_live_translation;
 pub mod erolate_catalog;
+pub mod linked_network_browser;
 mod executor;
 pub mod glossary_worker;
 mod key_admission;

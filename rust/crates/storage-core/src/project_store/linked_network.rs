@@ -123,7 +123,7 @@ fn observed(conn: &Connection, site: &str, scope: i64) -> Result<BTreeMap<i64, V
         let source = row["source_book_id"].as_i64().ok_or("invalid snapshot source")?;
         let ids: Vec<i64> =
             serde_json::from_str(row["target_ids"].as_str().ok_or("invalid snapshot")?)?;
-        if ids.len() > 10_000 || ids.iter().any(|id| *id <= 0 || *id == source) {
+        if ids.len() > 10_000 || ids.iter().any(|id| *id == 0 || *id == source || *id == i64::MIN) {
             return Err("invalid saved network snapshot".into());
         }
         row["target_ids"] = json!(ids);
@@ -179,6 +179,88 @@ pub fn catalog(db: &Path, site: &str, scope: i64) -> Result<Value> {
         "sidecar_present":side.is_some(),"remote_requests":0}))
 }
 
+/// Resolve the browser owner and the expected identity on the selected site.
+pub fn browser_binding(db: &Path, site: &str, scope: i64) -> Result<(i64, i64)> {
+    if scope <= 0 {
+        return Err("invalid network scope".into());
+    }
+    let conn = open_read_only(db)?;
+    let owner = match site {
+        "rulate" => scope,
+        "erolate" => {
+            let ledger = sidecar(db, "erolate.sqlite3")?.ok_or("missing Erolate catalog")?;
+            let link = one(
+                &ledger,
+                "SELECT rulate_account_id FROM erolate_links WHERE id=?1 AND erolate_user_id>0",
+                [scope],
+            )?;
+            link["rulate_account_id"].as_i64().ok_or("unknown Erolate scope")?
+        }
+        _ => return Err("unsupported network site".into()),
+    };
+    let account = one(
+        &conn,
+        "SELECT site_user_id FROM rulate_accounts WHERE id=?1 AND site_user_id>0",
+        [owner],
+    )?;
+    let rulate_user = account["site_user_id"].as_i64().ok_or("unknown Rulate owner")?;
+    let user = if site == "rulate" {
+        rulate_user
+    } else {
+        let ledger = sidecar(db, "erolate.sqlite3")?.ok_or("missing Erolate catalog")?;
+        let link = one(
+            &ledger,
+            "SELECT erolate_user_id FROM erolate_links WHERE id=?1 AND rulate_account_id=?2",
+            params![scope, owner],
+        )?;
+        link["erolate_user_id"].as_i64().ok_or("Erolate scope changed")?
+    };
+    if owner <= 0 || user <= 0 {
+        return Err("invalid network browser binding".into());
+    }
+    Ok((owner, user))
+}
+
+/// Build a new estimate from an entire fresh, account-bound browser observation.
+/// No snapshot or group is written; a partial scan cannot become a verified plan.
+pub fn preview_observed(
+    db: &Path,
+    site: &str,
+    scope: i64,
+    observations: &BTreeMap<i64, Vec<i64>>,
+    checked_at: &str,
+) -> Result<Value> {
+    if observations.len() < 2 || observations.len() > 1000 {
+        return Err("incomplete or oversized network scan".into());
+    }
+    let mut catalog = catalog(db, site, scope)?;
+    let books = catalog["books"].as_array_mut().ok_or("missing catalog")?;
+    let selected: Vec<_> = observations.keys().copied().collect();
+    for row in books.iter_mut() {
+        let source = row["book_id"].as_i64().ok_or("invalid book")?;
+        if let Some(targets) = observations.get(&source) {
+            if targets.len() > 10_000
+                || targets.iter().any(|&id| id == 0 || id == source || id == i64::MIN)
+            {
+                return Err("invalid browser rows".into());
+            }
+            row["observed"] = json!(targets);
+            row["checked_at"] = json!(checked_at);
+        }
+    }
+    let mut result = plan::preview(books, Some(selected))?;
+    if result["unknown"] != 0 {
+        return Err("incomplete network observation".into());
+    }
+    result["mode"] = json!("LIVE_OBSERVATION");
+    result["site"] = json!(site);
+    result["scope"] = json!(scope);
+    result["verified"] = json!(observations.len());
+    result["remote_writes"] = json!(0);
+    result.as_object_mut().ok_or("invalid network plan")?.remove("remote_requests");
+    Ok(result)
+}
+
 pub fn preview(db: &Path, site: &str, scope: i64, selected: Option<Vec<i64>>) -> Result<Value> {
     let catalog = catalog(db, site, scope)?;
     let rows = catalog["books"].as_array().ok_or("missing catalog")?;
@@ -199,12 +281,12 @@ mod tests {
             "CREATE TABLE connected_network_snapshot(site TEXT,scope_id INTEGER,
              source_book_id INTEGER,target_ids TEXT,checked_at TEXT);
              INSERT INTO connected_network_snapshot VALUES
-             ('rulate',1,11,'[12,12,99]','old'),('rulate',2,11,'[44]','other'),
+             ('rulate',1,11,'[12,12,99,-12,-11]','old'),('rulate',2,11,'[44]','other'),
              ('erolate',1,11,'[55]','other');",
         )
         .unwrap();
         let data = observed(&conn, "rulate", 1).unwrap();
         assert_eq!(data.len(), 1);
-        assert_eq!(data[&11]["target_ids"], json!([12, 12, 99]));
+        assert_eq!(data[&11]["target_ids"], json!([12, 12, 99, -12, -11]));
     }
 }

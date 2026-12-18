@@ -6,6 +6,8 @@ mod chrome_driver;
 mod copy_workspace;
 #[path = "workspace/live_workspace.rs"]
 mod live_workspace;
+#[path = "workspace/network_scan.rs"]
+mod network_scan;
 #[path = "workspace/paths.rs"]
 mod paths;
 #[path = "workspace/publication_queues.rs"]
@@ -58,6 +60,9 @@ pub(super) fn run(mode: &str) -> Result<()> {
             _,
         ) => {
             return publication_queues::run(mode, &args);
+        }
+        ("--linked-network-scan", [root, driver]) => {
+            return network_scan::run(Path::new(root), Path::new(driver));
         }
         ("--rulate-auth", [root, account, driver]) => {
             return rulate_auth::run(Path::new(root), account, Path::new(driver));

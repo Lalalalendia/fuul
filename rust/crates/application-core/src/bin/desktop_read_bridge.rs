@@ -163,6 +163,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         | "--check-workspace"
         | "--prepare-rulate-driver"
         | "--rulate-auth"
+        | "--linked-network-scan"
         | "--rulate-publish"
         | "--rulate-sync-toc"
         | "--rulate-import-books"

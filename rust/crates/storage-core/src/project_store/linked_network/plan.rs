@@ -123,7 +123,7 @@ pub(super) fn preview(rows: &[Value], selected: Option<Vec<i64>>) -> Result<Valu
         additions += add.len();
         unknown += usize::from(occupied.is_none());
         items.push(json!({"book_id":source,"title":row["title"],"occupied":occupied,
-            "proposed":add,"targets":wanted,"checked_at":row["checked_at"]}));
+            "proposed":add,"targets":wanted,"observed":row["observed"],"checked_at":row["checked_at"]}));
         graph.insert(source, wanted);
     }
     Ok(json!({"mode":"OFFLINE_ESTIMATE","books":items,"additions":additions,
@@ -149,7 +149,7 @@ mod tests {
     #[test]
     fn external_links_and_duplicate_rows_consume_capacity() {
         let rows = vec![
-            json!({"book_id":1,"observed":[99,99,98,97,96,95,94,93]}),
+            json!({"book_id":1,"observed":[99,99,98,97,96,95,-2,-1]}),
             json!({"book_id":2,"observed":[]}),
         ];
         let result = preview(&rows, None).unwrap();
