@@ -109,6 +109,7 @@ fn mutation(input: &Value) -> bool {
                 | "workspace_keys"
                 | "catalog_stage"
                 | "catalog_bind"
+                | "catalog_toc"
         )
     )
 }
@@ -172,6 +173,7 @@ mod tests {
             "file_import",
             "catalog_stage",
             "catalog_bind",
+            "catalog_toc",
         ] {
             assert!(mutation(&json!({"op":op})), "{op}");
         }

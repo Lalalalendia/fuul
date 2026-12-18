@@ -38,6 +38,11 @@ pub(crate) fn create(
     if loader.busy() || !writer.writes_available() {
         return Err("profile unavailable for registration".into());
     }
+    if input["op"] == "catalog_toc" {
+        return writer
+            .attach_catalog_toc(input)
+            .map_err(|_| "external catalog TOC attachment rejected".to_owned());
+    }
     if input["op"] == "catalog_bind" {
         return writer
             .bind_catalog_original(input)

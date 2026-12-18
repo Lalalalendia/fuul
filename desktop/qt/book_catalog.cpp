@@ -150,6 +150,7 @@ QWidget *Window::buildBookCatalog() {
     catalogExport_=make("book_catalog_export","Экспорт JSON");
     catalogChangeStage_=make("book_catalog_change_stage","Изменить этап…");
     catalogBind_=make("book_catalog_bind","Привязать к Rulate…");
+    catalogToc_=make("book_catalog_attach_toc","Подключить оглавление…");
     layout->addLayout(toolbar);
     catalogStatus_=new QLabel("Локальный каталог Full Cycle App и China Manager.");
     catalogStatus_->setObjectName("book_catalog_status");
@@ -195,6 +196,7 @@ QWidget *Window::buildBookCatalog() {
     connect(catalogExport_,&QPushButton::clicked,this,&Window::exportBookCatalog);
     connect(catalogChangeStage_,&QPushButton::clicked,this,&Window::changeCatalogStage);
     connect(catalogBind_,&QPushButton::clicked,this,&Window::bindCatalogOriginal);
+    connect(catalogToc_,&QPushButton::clicked,this,&Window::attachCatalogToc);
     connect(catalogTable_,&QTableView::doubleClicked,this,[this](const QModelIndex &){
         if (catalogOpen_->isEnabled()) openCatalogProject();
         else if (catalogDetails_->isEnabled()) showCatalogDetails();
@@ -227,6 +229,8 @@ void Window::updateBookCatalogActions() {
         && !rows.isEmpty() && rows.size()<=512);
     catalogBind_->setEnabled(ready && catalogLoaded_ && fixtureWritable() && projects_->isEnabled()
         && row["china_book_id"].toInteger()>0);
+    catalogToc_->setEnabled(catalogBind_->isEnabled() && row["project_id"].toInteger()>0
+        && (row["catalog"]=="standalone" || row["catalog"]=="external"));
     if (ready && tabs_->currentIndex()==0 && !catalogAttempted_) {
         catalogAttempted_=true;
         QTimer::singleShot(0,this,[this]{
@@ -456,4 +460,47 @@ void Window::bindCatalogOriginal() {
         {"selection",row},{"external",catalogExternalPath_},
         {"account",QJsonValue(owner->currentData().toLongLong())},
         {"url",url->text().trimmed()},{"allow_create",create->isChecked()}});
+}
+
+void Window::attachCatalogToc() {
+    if (!catalogToc_->isEnabled()) return;
+    const auto selected=catalogSelection();
+    if (selected.size()!=1) return;
+    const auto row=selected.at(0).toObject();
+    const auto result=catalogRequest({{"op","details"},{"selection",row}});
+    if (result["key"]!=row["key"] || !result["book"].isObject()) return;
+    const auto book=result["book"].toObject();
+    QDialog dialog(this);
+    dialog.setWindowTitle("Оглавление China Manager");
+    auto *layout=new QFormLayout(&dialog);
+    auto *notice=new QLabel("Выберите источник уже явно привязанного оригинала. "
+        "Сохраняются только строки оглавления; тексты и переводы не изменяются. "
+        "Изменение ранее подтверждённых глав и смешивание источников запрещены.");
+    notice->setWordWrap(true);
+    layout->addRow(notice);
+    auto *source=new QComboBox;
+    for (const auto &entry:book["sources"].toArray()) {
+        const auto item=entry.toObject();
+        const auto url=item["book_url"].toString();
+        if (!url.isEmpty() && !item["external_book_id"].toVariant().toString().isEmpty())
+            source->addItem(url,url);
+    }
+    if (!source->count()) {
+        QMessageBox::warning(this,"Оглавление","Нет подходящих источников в выбранной книге.");
+        delete source;
+        return;
+    }
+    source->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    source->setMinimumContentsLength(24);
+    layout->addRow("Источник:",source);
+    auto *buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
+    buttons->button(QDialogButtonBox::Ok)->setText("Подключить / обновить");
+    buttons->button(QDialogButtonBox::Ok)->setAutoDefault(false);
+    buttons->button(QDialogButtonBox::Cancel)->setDefault(true);
+    connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+    connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    layout->addRow(buttons);
+    if (dialog.exec()!=QDialog::Accepted) return;
+    submitRegistry({{"op","catalog_toc"},{"consent","ATTACH_EXTERNAL_CATALOG_TOC"},
+        {"selection",row},{"external",catalogExternalPath_},{"source_url",source->currentData().toString()}});
 }

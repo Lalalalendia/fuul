@@ -100,6 +100,7 @@ private:
     void exportBookCatalog();
     void changeCatalogStage();
     void bindCatalogOriginal();
+    void attachCatalogToc();
     QJsonObject catalogRequest(const QJsonObject &request);
     QJsonArray catalogSelection() const;
     QWidget *buildProjects();
@@ -157,7 +158,7 @@ private:
     QComboBox *catalogStage_ = nullptr;
     QPushButton *catalogRefresh_ = nullptr, *catalogExternal_ = nullptr, *catalogClear_ = nullptr;
     QPushButton *catalogDetails_ = nullptr, *catalogOpen_ = nullptr, *catalogExport_ = nullptr;
-    QPushButton *catalogChangeStage_ = nullptr, *catalogBind_ = nullptr;
+    QPushButton *catalogChangeStage_ = nullptr, *catalogBind_ = nullptr, *catalogToc_ = nullptr;
     QString catalogExternalPath_;
     bool catalogAttempted_ = false, catalogLoaded_ = false;
     QTableView *accounts_ = nullptr;
