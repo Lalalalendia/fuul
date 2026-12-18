@@ -38,6 +38,11 @@ pub(crate) fn create(
     if loader.busy() || !writer.writes_available() {
         return Err("profile unavailable for registration".into());
     }
+    if input["op"] == "catalog_account" {
+        return writer
+            .change_catalog_account(input)
+            .map_err(|error| error.to_string());
+    }
     if input["op"] == "catalog_toc" {
         return writer
             .attach_catalog_toc(input)

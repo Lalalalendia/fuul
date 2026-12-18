@@ -110,6 +110,7 @@ fn mutation(input: &Value) -> bool {
                 | "catalog_stage"
                 | "catalog_bind"
                 | "catalog_toc"
+                | "catalog_account"
         )
     )
 }
@@ -174,6 +175,7 @@ mod tests {
             "catalog_stage",
             "catalog_bind",
             "catalog_toc",
+            "catalog_account",
         ] {
             assert!(mutation(&json!({"op":op})), "{op}");
         }
