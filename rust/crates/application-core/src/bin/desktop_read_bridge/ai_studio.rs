@@ -3,7 +3,9 @@
 mod candidate;
 
 use fuul_application_core::ai_studio_web;
-use fuul_storage_core::{workspace_profile, Result};
+use fuul_storage_core::{
+    project_store::fixture_write::TranslationSource, workspace_profile, Result,
+};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
@@ -86,6 +88,48 @@ fn cancellation() -> Arc<AtomicBool> {
     stop
 }
 
+fn process_chapters(
+    browser: &mut fuul_application_core::browser_runtime::BrowserSession,
+    root: &Path,
+    directory: &Path,
+    req: &Request,
+    chapters: &[TranslationSource],
+    stop: &dyn Fn() -> bool,
+    receipts: &mut Vec<Value>,
+) -> Result<()> {
+    for chapter in chapters {
+        let path = candidate::chapter_path(directory, chapter);
+        let prompt = if chapter.text().trim_start().starts_with(chapter.title()) {
+            chapter.text().to_owned()
+        } else {
+            format!("{}\n\n{}", chapter.title(), chapter.text())
+        };
+        let page = browser.page()?;
+        ai_studio_web::prepare(page, &req.model, &req.system_instruction, stop)?;
+        let text = ai_studio_web::send_once(
+            page,
+            &req.model,
+            &prompt,
+            Duration::from_secs(req.timeout),
+            stop,
+            || {
+                if !candidate::unchanged(root, chapter) {
+                    return Err("source or target changed before AI Studio submission".into());
+                }
+                candidate::intent(&path, chapter, &req.model).map_err(|e| e.to_string())
+            },
+        )?;
+        let receipt = candidate::response(&path, root, chapter, &req.model, &text)?;
+        let unchanged = receipt["state"] == "REVIEW_REQUIRED";
+        receipts.push(receipt);
+        eprintln!("AI_STUDIO_PROGRESS {}/{}", receipts.len(), chapters.len());
+        if !unchanged {
+            return Err("source changed during AI Studio translation".into());
+        }
+    }
+    Ok(())
+}
+
 fn execute(
     root: &Path,
     driver: &Path,
@@ -108,28 +152,9 @@ fn execute(
     }
     let mut browser = ai_studio_web::launch(root, driver, &req.profile)?;
     let mut receipts = Vec::new();
-    let result = (|| -> Result<()> {
-        for chapter in &chapters {
-            let path = candidate::chapter_path(&directory, chapter);
-            let prompt = format!("{}\n\n{}", chapter.title(), chapter.text());
-            let page = browser.page()?;
-            ai_studio_web::prepare(page, &req.model, &req.system_instruction, stop)?;
-            let text = ai_studio_web::send_once(
-                page,
-                &req.model,
-                &prompt,
-                Duration::from_secs(req.timeout),
-                stop,
-                || candidate::intent(&path, chapter, &req.model).map_err(|e| e.to_string()),
-            )?;
-            receipts.push(candidate::response(&path, root, chapter, &req.model, &text)?);
-            eprintln!("AI_STUDIO_PROGRESS {}/{}", receipts.len(), chapters.len());
-            if receipts.last().is_some_and(|row| row["state"] != "REVIEW_REQUIRED") {
-                return Err("source changed during AI Studio translation".into());
-            }
-        }
-        Ok(())
-    })();
+    let result = process_chapters(
+        &mut browser, root, &directory, req, &chapters, stop, &mut receipts,
+    );
     let closed = browser.close().is_ok();
     let error = result.err().map(|error| error.to_string());
     Ok(json!({"mode":"AI_STUDIO_WEB","status":if error.is_none() && closed {"CANDIDATES_READY"} else {"REVIEW_REQUIRED"},

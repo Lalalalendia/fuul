@@ -58,6 +58,12 @@ pub(super) fn intent(path: &Path, source: &TranslationSource, model: &str) -> Re
     )
 }
 
+pub(super) fn unchanged(root: &Path, source: &TranslationSource) -> bool {
+    TranslationSource::review(root, source.identity()).is_ok_and(|value| {
+        value.source_hash() == source.source_hash() && value.revisions() == source.revisions()
+    })
+}
+
 pub(super) fn response(
     path: &Path,
     root: &Path,
@@ -65,17 +71,18 @@ pub(super) fn response(
     model: &str,
     text: &str,
 ) -> Result<Value> {
-    let current = TranslationSource::review(root, source.identity());
-    let unchanged = current.is_ok_and(|value| {
-        value.source_hash() == source.source_hash() && value.revisions() == source.revisions()
-    });
+    let unchanged = unchanged(root, source);
     let receipt = json!({
         "state":if unchanged {"REVIEW_REQUIRED"} else {"SOURCE_CHANGED"},
         "binding":binding(source),"model":model,"text":text,"database_saved":false
     });
     record(&path.join("response.json"), &receipt)?;
+    let draft = path.join(format!("Глава {}.txt", source.identity().chapter));
+    let mut file = OpenOptions::new().write(true).create_new(true).open(&draft)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
     Ok(json!({"chapter":source.identity().chapter,"state":receipt["state"],
-        "candidate":path.join("response.json"),"database_saved":false}))
+        "candidate":path.join("response.json"),"draft":draft,"database_saved":false}))
 }
 
 pub(super) fn review(root: &Path, scope: [i64; 3], chapters: &[i64]) -> Result<Vec<TranslationSource>> {

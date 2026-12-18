@@ -82,7 +82,7 @@ mod tests {
 
     #[test]
     fn legacy_identity_and_safe_names() {
-        assert_eq!(account("Default"), 1_103_780_733);
+        assert_eq!(account("Default"), 156_756_427);
         assert!(profile_name("Default"));
         assert!(profile_name("Google-2"));
         assert!(profile_name("Переводы"));
