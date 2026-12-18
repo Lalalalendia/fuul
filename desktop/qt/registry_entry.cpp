@@ -186,7 +186,7 @@ bool Window::registryReply(const QJsonObject &message) {
         updateRegistryActions();
         return true;
     }
-    if (op=="catalog_stage") {
+    if (op=="catalog_stage" || op=="catalog_bind") {
         if (registryOperation_!=op || message["epoch"].toInt(-1)!=epoch_) {
             failure();
             return true;
@@ -197,14 +197,17 @@ bool Window::registryReply(const QJsonObject &message) {
         for (auto *filter:{active_,completed_,archive_}) filter->setEnabled(!draining_);
         const auto value=message["value"].toObject();
         if (!message["ok"].toBool() || !value["saved"].toBool() || value["changed"].toInteger(-1)<0) {
-            catalogStatus_->setText("Этап не сохранён. Обновите каталог и проверьте незавершённые операции.");
+            catalogStatus_->setText(op=="catalog_bind"?
+                "Привязка отклонена. Проверьте владельца, ссылку, существующие связи и незавершённые операции.":
+                "Этап не сохранён. Обновите каталог и проверьте незавершённые операции.");
             updateRegistryActions();
             return true;
         }
         catalogAttempted_=false;
         catalogLoaded_=false;
         const auto owners=accounts_->selectionModel()->selectedRows(0);
-        registryAccount_=owners.size()==1?owners.front().data(Qt::UserRole).toLongLong():-1;
+        registryAccount_=op=="catalog_bind"?value["account"].toInteger(-1):
+            owners.size()==1?owners.front().data(Qt::UserRole).toLongLong():-1;
         busy_=true;
         updateCounters();
         send({{"op","accounts"}});

@@ -1,5 +1,6 @@
 //! Candidate write authority for explicitly disposable, isolated profiles only.
 mod boosty_plan;
+mod catalog_binding;
 mod catalog_selection;
 mod collection;
 mod erolate_write;

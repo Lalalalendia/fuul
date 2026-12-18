@@ -108,6 +108,7 @@ fn mutation(input: &Value) -> bool {
                 | "project_delete"
                 | "workspace_keys"
                 | "catalog_stage"
+                | "catalog_bind"
         )
     )
 }
@@ -170,6 +171,7 @@ mod tests {
             "source_edit",
             "file_import",
             "catalog_stage",
+            "catalog_bind",
         ] {
             assert!(mutation(&json!({"op":op})), "{op}");
         }

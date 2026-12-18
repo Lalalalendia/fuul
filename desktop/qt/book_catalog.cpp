@@ -9,6 +9,7 @@
 #include <QElapsedTimer>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFormLayout>
 #include <QHeaderView>
 #include <QJsonDocument>
 #include <QLineEdit>
@@ -148,6 +149,7 @@ QWidget *Window::buildBookCatalog() {
     catalogDetails_=make("book_catalog_original","Оригинал");
     catalogExport_=make("book_catalog_export","Экспорт JSON");
     catalogChangeStage_=make("book_catalog_change_stage","Изменить этап…");
+    catalogBind_=make("book_catalog_bind","Привязать к Rulate…");
     layout->addLayout(toolbar);
     catalogStatus_=new QLabel("Локальный каталог Full Cycle App и China Manager.");
     catalogStatus_->setObjectName("book_catalog_status");
@@ -192,6 +194,7 @@ QWidget *Window::buildBookCatalog() {
     connect(catalogDetails_,&QPushButton::clicked,this,&Window::showCatalogDetails);
     connect(catalogExport_,&QPushButton::clicked,this,&Window::exportBookCatalog);
     connect(catalogChangeStage_,&QPushButton::clicked,this,&Window::changeCatalogStage);
+    connect(catalogBind_,&QPushButton::clicked,this,&Window::bindCatalogOriginal);
     connect(catalogTable_,&QTableView::doubleClicked,this,[this](const QModelIndex &){
         if (catalogOpen_->isEnabled()) openCatalogProject();
         else if (catalogDetails_->isEnabled()) showCatalogDetails();
@@ -222,6 +225,8 @@ void Window::updateBookCatalogActions() {
     catalogExport_->setEnabled(ready && catalogLoaded_);
     catalogChangeStage_->setEnabled(ready && catalogLoaded_ && fixtureWritable() && projects_->isEnabled()
         && !rows.isEmpty() && rows.size()<=512);
+    catalogBind_->setEnabled(ready && catalogLoaded_ && fixtureWritable() && projects_->isEnabled()
+        && row["china_book_id"].toInteger()>0);
     if (ready && tabs_->currentIndex()==0 && !catalogAttempted_) {
         catalogAttempted_=true;
         QTimer::singleShot(0,this,[this]{
@@ -398,4 +403,57 @@ void Window::changeCatalogStage() {
         return;
     }
     submitRegistry(request);
+}
+
+void Window::bindCatalogOriginal() {
+    if (!catalogBind_->isEnabled()) return;
+    const auto selected=catalogSelection();
+    if (selected.size()!=1) return;
+    const auto row=selected.at(0).toObject();
+    QDialog dialog(this);
+    dialog.setObjectName("book_catalog_bind_dialog");
+    dialog.setWindowTitle("Привязать оригинал к Rulate");
+    auto *layout=new QFormLayout(&dialog);
+    auto *notice=new QLabel("Выберите владельца и точную ссылку на книгу. Привязка локальная: "
+        "владение на сайте не проверяется. Существующие переводы, источники и аккаунты не меняются.");
+    notice->setWordWrap(true);
+    layout->addRow(notice);
+    auto *owner=new QComboBox;
+    owner->setObjectName("book_catalog_bind_owner");
+    owner->addItem("Выберите аккаунт",QVariant{});
+    for (int i=0;i<accountModel_->rowCount();++i) {
+        const auto id=accountModel_->index(i,0).data(Qt::UserRole).toLongLong();
+        if (id<=0) continue;
+        owner->addItem(QString("%1 (#%2)").arg(accountModel_->index(i,1).data().toString()).arg(id),id);
+    }
+    layout->addRow("Аккаунт:",owner);
+    auto *url=new QLineEdit;
+    url->setObjectName("book_catalog_bind_url");
+    url->setPlaceholderText("https://tl.rulate.ru/book/123");
+    url->setMaxLength(2048);
+    if (row["rulate_id"].toInteger()>0)
+        url->setText(QString("https://tl.rulate.ru/book/%1").arg(row["rulate_id"].toInteger()));
+    layout->addRow("Книга Rulate:",url);
+    auto *create=new QCheckBox("Создать новый локальный проект, если книга ещё не зарегистрирована");
+    create->setObjectName("book_catalog_bind_create");
+    layout->addRow(create);
+    auto *buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
+    buttons->button(QDialogButtonBox::Ok)->setText("Сохранить привязку");
+    buttons->button(QDialogButtonBox::Ok)->setAutoDefault(false);
+    buttons->button(QDialogButtonBox::Cancel)->setDefault(true);
+    const auto enable=[=] {
+        buttons->button(QDialogButtonBox::Ok)->setEnabled(owner->currentData().toLongLong()>0
+            && !url->text().trimmed().isEmpty());
+    };
+    connect(owner,&QComboBox::currentIndexChanged,&dialog,enable);
+    connect(url,&QLineEdit::textChanged,&dialog,enable);
+    connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+    connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    layout->addRow(buttons);
+    enable();
+    if (dialog.exec()!=QDialog::Accepted) return;
+    submitRegistry({{"op","catalog_bind"},{"consent","BIND_CATALOG_ORIGINAL"},
+        {"selection",row},{"external",catalogExternalPath_},
+        {"account",QJsonValue(owner->currentData().toLongLong())},
+        {"url",url->text().trimmed()},{"allow_create",create->isChecked()}});
 }

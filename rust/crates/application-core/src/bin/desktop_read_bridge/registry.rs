@@ -38,6 +38,11 @@ pub(crate) fn create(
     if loader.busy() || !writer.writes_available() {
         return Err("profile unavailable for registration".into());
     }
+    if input["op"] == "catalog_bind" {
+        return writer
+            .bind_catalog_original(input)
+            .map_err(|_| "catalog binding rejected; review book and account".to_owned());
+    }
     if input["op"] == "catalog_stage" {
         return writer
             .set_catalog_selection(input)
