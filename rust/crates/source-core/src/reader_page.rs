@@ -9,7 +9,7 @@ mod toc;
 use crate::html_dom::Fragment;
 use crate::text_whitespace::trim;
 pub use metadata::{parse_metadata, BookMetadata};
-pub use pagination::{continuation as next_physical_page, PageSnapshot};
+pub use pagination::{continuation as next_physical_page, page_limit, PageSnapshot};
 pub use text::clean_for_domain;
 pub use toc::{parse_toc, TocEntry, TocError};
 
@@ -71,7 +71,7 @@ pub fn parse(layout: &str, html: &str, title_hint: &str) -> Result<ReaderPage, R
         return Err(ReaderError::Empty);
     }
     let body = text::finish(&raw, &page_title, title, rules.domain);
-    if trim(&body).is_empty() {
+    if trim(&body).is_empty() || (layout == "greatlyname" && body.chars().count() < 40) {
         return Err(ReaderError::Empty);
     }
     let count = body.chars().count();

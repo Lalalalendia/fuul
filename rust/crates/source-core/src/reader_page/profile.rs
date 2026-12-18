@@ -18,6 +18,8 @@ pub(super) fn get(layout: &str) -> Option<Rules> {
         "101kks" => ("101kks.com", 600, false),
         "twkan" => ("twkan.com", 200, false),
         "twbook" => ("twbook.cc", 600, false),
+        "greatlyname" => ("greatlyname.com", 200, false),
+        "qidiy" => ("qidiy.com", 0, false),
         _ => return None,
     };
     Some(Rules {
@@ -79,7 +81,11 @@ fn site_noise(kind: &Kind, rules: &Rules) -> bool {
 
 pub(super) fn remove_noise(dom: &mut Fragment, rules: &Rules) {
     for node in &mut dom.nodes {
-        if common_noise(&node.kind) || site_noise(&node.kind, rules) {
+        let reader_chrome = rules.domain == "greatlyname.com"
+            && ["header", "footer", "nav", "ins"]
+                .iter()
+                .any(|selector| matches(&node.kind, selector));
+        if common_noise(&node.kind) || site_noise(&node.kind, rules) || reader_chrome {
             node.removed = true;
         }
     }
@@ -88,6 +94,8 @@ pub(super) fn remove_noise(dom: &mut Fragment, rules: &Rules) {
 pub(super) fn title(dom: &Fragment, rules: &Rules) -> String {
     let selectors: &[&str] = if rules.shuba {
         &["h1.hide720", "h1", ".chapter-title", ".title"]
+    } else if rules.domain == "qidiy.com" {
+        &["h1.title"]
     } else {
         &["h1"]
     };
@@ -119,6 +127,21 @@ pub(super) fn container(dom: &Fragment, rules: &Rules) -> Result<usize, bool> {
         &["#txtcontent0", "#txtcontent", ".txtnav"]
     } else if rules.domain == "twbook.cc" {
         &[".content"]
+    } else if rules.domain == "greatlyname.com" {
+        &[
+            "#content",
+            "#chaptercontent",
+            "#chapter-content",
+            ".chapter-content",
+            ".read-content",
+            ".readcontent",
+            ".article-content",
+            ".articlebody",
+            ".content",
+            "article",
+        ]
+    } else if rules.domain == "qidiy.com" {
+        &["#content"]
     } else {
         &["#txtcontent"]
     };
