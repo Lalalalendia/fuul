@@ -166,6 +166,9 @@ impl RulateBrowser<'_> {
 }
 
 fn valid_book_suffix(suffix: &str) -> bool {
+    if suffix == "/edit/info" {
+        return true;
+    }
     let Some(rest) = suffix.strip_prefix('/') else {
         return false;
     };
@@ -184,7 +187,7 @@ mod tests {
     use super::valid_book_suffix;
     #[test]
     fn only_exact_chapter_or_edit_paths() {
-        for s in ["/0/edit", "/45", "/45/edit"] {
+        for s in ["/0/edit", "/45", "/45/edit", "/edit/info"] {
             assert!(valid_book_suffix(s), "{s}");
         }
         for s in [
@@ -193,6 +196,7 @@ mod tests {
             "/45/../edit",
             "/45?next=/",
             "/other",
+            "/edit/info/other",
             "//evil.test",
             "/9223372036854775808",
         ] {

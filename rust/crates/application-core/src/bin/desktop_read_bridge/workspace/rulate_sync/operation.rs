@@ -2,7 +2,7 @@
 use super::selection::{Mode, Operation};
 use fuul_application_core::rulate_publishing::{
     recovery::recover_id,
-    sync::{sync_texts, sync_toc, TextSyncPolicy},
+    sync::{discover_source, sync_texts, sync_toc, TextSyncPolicy},
     PublishClock, RulatePage,
 };
 use fuul_storage_core::{project_store::ProjectStore, Result};
@@ -18,6 +18,7 @@ impl Operation {
     ) -> Result<Value> {
         match self.mode {
             Mode::Open => Err("manual book opening requires an owned browser".into()),
+            Mode::Discover => discover_source(store, page, clock, &self.scope),
             Mode::Toc => sync_toc(store, page, clock, &self.scope, now, false),
             Mode::Text => {
                 sync_toc(store, page, clock, &self.scope, now, false)?;

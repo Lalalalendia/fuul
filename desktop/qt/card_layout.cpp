@@ -182,7 +182,9 @@ QWidget *ProjectCard::buildOverview() {
     loadTranslation_ = pending(sourceActions, "📥 Загрузить перевод");
     loadTranslation_->setObjectName("card_load_translation");
     connect(loadTranslation_, &QPushButton::clicked, this, [this]{exchangeChapters("ready");});
-    pending(sourceActions,"🔎 Из свойств книги");
+    discoverSource_=pending(sourceActions,"🔎 Из свойств книги");
+    discoverSource_->setObjectName("card_discover_source");
+    connect(discoverSource_,&QPushButton::clicked,this,&ProjectCard::discoverSource);
     sourceToc_=pending(sourceActions,"Собрать оглавление");
     sourceToc_->setObjectName("card_collect_source_toc");
     connect(sourceToc_,&QPushButton::clicked,this,&ProjectCard::collectSourceToc);

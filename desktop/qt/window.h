@@ -32,7 +32,7 @@ public:
     bool publicationLabMode() const { return !publicationLab_.isEmpty(); }
     bool workspacePublicationMode() const { return !workspacePublication_.isEmpty(); }
     bool openWorkspacePublication(qint64 account,qint64 project,qint64 source,const QJsonArray &indexes,QWidget *parent);
-    bool syncWorkspaceRulate(qint64 account,qint64 project,bool texts,QWidget *parent,bool openBook=false);
+    bool syncWorkspaceRulate(qint64 account,qint64 project,bool texts,QWidget *parent,bool openBook=false,bool discovery=false);
     void openWorkspaceKeys(QWidget *parent=nullptr);
     bool maintainWorkspaceAds(qint64 account,qint64 project,const QJsonArray &ids,QWidget *parent);
     bool reuploadWorkspaceRulate(qint64 account,qint64 project,const QJsonArray &ids,bool file,QWidget *parent);
@@ -108,6 +108,7 @@ private:
     void updateCounters();
     void continueManagedDrain();
     void updateRegistryActions();
+    void bulkRulate(bool texts,bool discovery,bool allVisible);
     void configureWorkspaceTranslation();
     void configureWorkspacePublication();
     void openWorkspaceBoosty();

@@ -20,6 +20,7 @@ pub(super) enum Mode {
     Toc,
     Text,
     Open,
+    Discover,
     Recover(PublicationPlan, i64),
 }
 
@@ -42,6 +43,7 @@ impl Request {
         }
         let mode = match (self.consent.as_str(), self.recovery) {
             ("OPEN_RULATE_BOOK", None) => Mode::Open,
+            ("DISCOVER_RULATE_SOURCE", None) => Mode::Discover,
             ("SYNC_RULATE_TOC_ONLY", None) => Mode::Toc,
             ("SYNC_RULATE_TEXT_ONLY", None) => Mode::Text,
             ("RECOVER_RULATE_ID_ONLY", Some(selection)) => Mode::Recover(

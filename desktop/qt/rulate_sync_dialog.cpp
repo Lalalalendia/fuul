@@ -23,12 +23,12 @@ namespace {
 class SyncDialog final : public QDialog {
 public:
     SyncDialog(const QString &program,const QStringList &args,qint64 project,QWidget *parent,
-               const QJsonObject &recovery={},bool texts=false,bool openBook=false)
-        : QDialog(parent),project_(project),recovery_(recovery),texts_(texts),openBook_(openBook) {
+               const QJsonObject &recovery={},bool texts=false,bool openBook=false,bool discovery=false,bool bulk=false)
+        : QDialog(parent),project_(project),recovery_(recovery),texts_(texts),openBook_(openBook),discovery_(discovery),bulk_(bulk) {
         setObjectName("rulate_toc_sync_dialog");
         resize(480,180);
         setMinimumWidth(380);
-        setWindowTitle(openBook_?"Открыть Rulate":texts_?"Сбор текстов Rulate":recovery_.isEmpty()?"Оглавление Rulate":"Восстановление ID главы Rulate");
+        setWindowTitle(discovery_?"Источник из свойств книги":openBook_?"Открыть Rulate":texts_?"Сбор текстов Rulate":recovery_.isEmpty()?"Оглавление Rulate":"Восстановление ID главы Rulate");
         auto *layout=new QVBoxLayout(this);
         status_=new QLabel(openBook_?"Проверка аккаунта владельца книги…":"Проверка аккаунта и полного оглавления…");
         status_->setWordWrap(true);
@@ -38,7 +38,7 @@ public:
         layout->addWidget(stop_);
         connect(stop_,&QPushButton::clicked,this,&SyncDialog::reject);
         connect(&process_,&QProcess::started,this,[this]{
-            QJsonObject request{{"consent",openBook_?"OPEN_RULATE_BOOK":texts_?"SYNC_RULATE_TEXT_ONLY":
+            QJsonObject request{{"consent",discovery_?"DISCOVER_RULATE_SOURCE":openBook_?"OPEN_RULATE_BOOK":texts_?"SYNC_RULATE_TEXT_ONLY":
                 recovery_.isEmpty()?"SYNC_RULATE_TOC_ONLY":"RECOVER_RULATE_ID_ONLY"},
                 {"now",QDateTime::currentDateTime().toString("yyyy-MM-dd'T'HH:mm:ss")}};
             if (!recovery_.isEmpty()) request["recovery"]=recovery_;
@@ -56,6 +56,7 @@ public:
         process_.start(program,args);
     }
 
+    bool completed() const { return completed_; }
     void reject() override {
         if (closed_) { QDialog::reject(); return; }
         stopped_=true;
@@ -123,6 +124,12 @@ private:
         if (!failed_ && buffer_.isEmpty() && code==0 && exit==QProcess::NormalExit
             && admitted_ && !auth.isEmpty()) {
             status_->setText(auth);
+        } else if (discovery_) {
+            completed_=ok && !stopped_ && result["mode"]=="discovery"
+                && (result["status"]=="found" || result["status"]=="empty_source");
+            status_->setText(completed_?(result["status"]=="found"?
+                "Оригинал найден: "+result["url"].toString():QString("В свойствах книги ссылка отсутствует.")):
+                QString("Поле оригинала недоступно. Предыдущие данные не изменены."));
         } else if (openBook_) {
             status_->setText(ok && opened_ && result["mode"]=="open" ?
                 "Браузер закрыт. Автоматические изменения книги не выполнялись." :
@@ -139,6 +146,7 @@ private:
             const auto attempted=result["attempted"].toInteger(-1);
             const bool read=ok && result["mode"]=="text" && result["project_id"].toInteger()==project_
                 && done>=0 && attempted>=done && (outcome=="FINISHED" || outcome=="STOPPED" || outcome=="REVIEW_REQUIRED");
+            completed_=read && !stopped_ && outcome=="FINISHED";
             status_->setText(read?QString("Сохранено новых текстов: %1 из %2. %3")
                 .arg(done).arg(attempted).arg(outcome=="FINISHED"?"Сбор завершён.":
                     outcome=="STOPPED"?"Остановлено.":"Требуется проверка."):
@@ -146,12 +154,14 @@ private:
         } else {
             const bool synced=ok && count>=0 && result["removed"].isArray()
                 && result["removed"].toArray().isEmpty() && result["released"].toInteger(-1)==0;
+            completed_=synced && !stopped_;
             status_->setText(synced?QString("Оглавление обновлено. Глав: %1. Ничего не удалено.").arg(count):
                 "Сверка не подтверждена. Проверьте аккаунт и профиль, полноту оглавления и локальные данные. "
                 "Автоматическое удаление отключено.");
         }
         stop_->setText("Закрыть");
         stop_->setEnabled(true);
+        if (bulk_ && completed_) QDialog::accept();
     }
     qint64 project_;
     QProcess process_;
@@ -159,7 +169,7 @@ private:
     QJsonObject terminal_,recovery_;
     QLabel *status_=nullptr;
     QPushButton *stop_=nullptr;
-    bool texts_=false,openBook_=false,opened_=false;
+    bool texts_=false,openBook_=false,opened_=false,discovery_=false,bulk_=false,completed_=false;
     bool closed_=false,failed_=false,stopped_=false,admitted_=false;
 };
 }
@@ -211,13 +221,14 @@ bool runRulateReceiptRecovery(const QString &program,const QStringList &scope,qi
     return true;
 }
 
-bool Window::syncWorkspaceRulate(qint64 account,qint64 project,bool texts,QWidget *parent,bool openBook) {
+bool Window::syncWorkspaceRulate(qint64 account,qint64 project,bool texts,QWidget *parent,bool openBook,bool discovery) {
     if (!workspacePublicationMode() || !fixtureWritable() || !loaded() || fixtureMode_
         || account<=0 || project<=0) return false;
     const auto owners=accounts_->selectionModel()->selectedRows(0);
     if (owners.size()!=1 || owners.front().data(Qt::UserRole).toLongLong()!=account) return false;
     const QDir root=QFileInfo(backend_.arguments().front()).dir();
-    if (!openBook && QMessageBox::question(parent,"Rulate",texts?
+    if (!openBook && QMessageBox::question(parent,"Rulate",discovery?
+        "Прочитать ссылку на оригинал и альтернативные названия в свойствах книги? Книга на сайте не изменяется.":texts?
         "Обновить оглавление и собрать только отсутствующие тексты с сайта через выбранный аккаунт?":
         "Обновить оглавление выбранной книги? Главы на сайте не изменяются.",
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return false;
@@ -226,10 +237,63 @@ bool Window::syncWorkspaceRulate(qint64 account,qint64 project,bool texts,QWidge
     const QStringList args{"--rulate-sync-toc",root.absolutePath(),QString::number(account),
         QString::number(project),driver};
     collectionActive_=true;
-    SyncDialog dialog(backend_.program(),args,project,parent,{},texts,openBook);
+    SyncDialog dialog(backend_.program(),args,project,parent,{},texts,openBook,discovery);
     collectionJob_=&dialog;
     dialog.exec();
     collectionJob_.clear();
     collectionActive_=false;
     return true;
+}
+
+// One admitted account, one driver selection, one browser job at a time.
+// A cancelled/uncertain result stops the entire batch instead of silently
+// advancing to the next project. Each job independently checks the live ID.
+void Window::bulkRulate(bool texts,bool discovery,bool allVisible) {
+    if (!workspaceRegistry_ || !workspacePublicationMode() || !fixtureWritable()
+        || !loaded() || fixtureMode_ || !projects_->isEnabled()) return;
+    const auto owners=accounts_->selectionModel()->selectedRows(0);
+    if (owners.size()!=1) return;
+    const auto account=owners.front().data(Qt::UserRole).toLongLong();
+    if (account<=0) return;
+    QList<qint64> ids;
+    QModelIndexList rows;
+    if (allVisible) {
+        for (int i=0;i<projectModel_->rowCount();++i) rows.append(projectModel_->index(i,0));
+    } else rows=projects_->selectionModel()->selectedRows(0);
+    for (const auto &row:rows) {
+        const auto id=row.data(Qt::UserRole).toLongLong();
+        if (id>0 && row.data(Qt::UserRole+1).toBool() && !ids.contains(id)) ids.append(id);
+    }
+    if (ids.isEmpty()) return;
+    const auto action=discovery?"Прочитать свойства и ссылки на оригиналы":texts?
+        "Собрать отсутствующие тексты":"Обновить оглавления, жанры и теги";
+    if (QMessageBox::question(this,"Пакетная работа Rulate",
+        QString("%1: %2 книг. %3. Данные на сайте не изменяются. "
+                "Операция остановится при первой ошибке или отмене.")
+            .arg(action).arg(ids.size()).arg(allVisible?"Все книги текущего фильтра":"Только выделенные книги"),
+        QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return;
+    const QDir root=QFileInfo(backend_.arguments().front()).dir();
+    const auto driver=chooseRulateDriver(root.absolutePath(),this);
+    if (driver.isEmpty()) return;
+    collectionActive_=true;
+    updateCounters();
+    int finished=0;
+    for (const auto project:ids) {
+        const QStringList args{"--rulate-sync-toc",root.absolutePath(),QString::number(account),
+            QString::number(project),driver};
+        SyncDialog dialog(backend_.program(),args,project,this,{},texts,false,discovery,true);
+        dialog.setWindowTitle(QString("%1 — книга %2/%3 (проект #%4)")
+            .arg(action).arg(finished+1).arg(ids.size()).arg(project));
+        collectionJob_=&dialog;
+        dialog.exec();
+        collectionJob_.clear();
+        if (!dialog.completed()) break;
+        ++finished;
+    }
+    collectionActive_=false;
+    QMessageBox::information(this,"Пакетная работа Rulate",
+        QString("Подтверждённо завершено книг: %1/%2. %3")
+            .arg(finished).arg(ids.size()).arg(finished==ids.size()?"Готово.":
+                "Остановлено. Остальные книги не обрабатывались."));
+    choose();
 }

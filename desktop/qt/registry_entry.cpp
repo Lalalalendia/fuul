@@ -39,6 +39,10 @@ void Window::enableWorkspaceRegistry() {
     connect(buttons_.value("erolate_button"), &QPushButton::clicked, this, &Window::openWorkspaceErolate);
     connect(buttons_.value("auto_mode_button"), &QPushButton::clicked, this, &Window::openWorkspaceAutomation);
     connect(buttons_.value("auto_log_button"), &QPushButton::clicked, this, &Window::openWorkspaceAutomationLog);
+    connect(buttons_.value("bulk_rulate_chapters_button"),&QPushButton::clicked,this,[this]{bulkRulate(true,false,false);});
+    connect(buttons_.value("bulk_rulate_metadata_button"),&QPushButton::clicked,this,[this]{bulkRulate(false,false,false);});
+    connect(buttons_.value("sources_button"),&QPushButton::clicked,this,[this]{bulkRulate(false,true,true);});
+    buttons_.value("bulk_rulate_stop_button")->hide(); // Each running modal worker provides Stop.
     configureSourceMonitor();
     updateRegistryActions();
 }
@@ -49,6 +53,18 @@ void Window::updateRegistryActions() {
     const bool ready = loaded() && fixtureWritable() && projects_->isEnabled();
     const auto owners = accounts_->selectionModel()->selectedRows(0);
     const bool owner = owners.size() == 1 && owners.front().data(Qt::UserRole).toLongLong() > 0;
+    bool selected=false,visible=false;
+    for (const auto &row:projects_->selectionModel()->selectedRows(0))
+        selected |= row.data(Qt::UserRole+1).toBool();
+    for (int i=0;i<projectModel_->rowCount();++i)
+        visible |= projectModel_->index(i,0).data(Qt::UserRole+1).toBool();
+    const bool remote=ready && owner && workspacePublicationMode() && !fixtureMode_;
+    buttons_.value("bulk_rulate_chapters_button")->setEnabled(remote && selected);
+    buttons_.value("bulk_rulate_metadata_button")->setEnabled(remote && selected);
+    buttons_.value("sources_button")->setEnabled(remote && visible);
+    buttons_.value("bulk_rulate_chapters_button")->setToolTip("Собрать недостающие тексты выделенных книг; остановка в окне операции");
+    buttons_.value("bulk_rulate_metadata_button")->setToolTip("Обновить полное оглавление и доступные жанры/теги выделенных книг");
+    buttons_.value("sources_button")->setToolTip("Найти оригиналы в свойствах всех книг текущего фильтра выбранного аккаунта");
     buttons_.value("auto_mode_button")->setEnabled(owner && (ready || (loaded() && autoBatchRecoveryOnly())));
     buttons_.value("auto_log_button")->setEnabled(loaded() && owner && !collectionActive_ && !draining_);
     buttons_.value("erolate_button")->setEnabled(ready && owner);

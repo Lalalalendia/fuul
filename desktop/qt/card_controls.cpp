@@ -94,6 +94,8 @@ void ProjectCard::updateControls() {
     openRulate_->setToolTip("Открыть книгу через сохранённый Chrome-профиль её владельца после проверки ID аккаунта");
     exportBook_->setEnabled(writable && window->workspaceRegistry() && account_>0 && project_>0);
     exportBook_->setToolTip("Сохранить локальные тексты, историю, метаданные и обложку в ZIP без запросов к Rulate");
+    discoverSource_->setEnabled(rulateRead);
+    discoverSource_->setToolTip("Прочитать поле оригинала в свойствах книги через аккаунт владельца");
     rulateToc_->setEnabled(rulateRead);
     rulateTexts_->setEnabled(rulateRead);
     rulateAds_->setEnabled(rulateRead);
@@ -152,10 +154,15 @@ void ProjectCard::deleteProject() {
 void ProjectCard::addPublicSource() {
     if (!addSource_->isEnabled()) return;
     bool ok=false;
+    QString suggested;
+    for (const auto &value:sourceRows_) {
+        const auto row=value.toObject();
+        if (row["discovered_only"].toInteger()!=0) { suggested=row["source_url"].toString(); break; }
+    }
     const auto url=QInputDialog::getText(this,"Добавить источник",
         "Ссылка на книгу: 69shuba.com, 101kanshu.com или 101kks.com.\n"
         "Только привязка. Оглавление и тексты собираются отдельно.",
-        QLineEdit::Normal,QString(),&ok).trimmed();
+        QLineEdit::Normal,suggested,&ok).trimmed();
     if (!ok || url.isEmpty()) return;
     submitControl({{"op","source_add"},{"source",0},{"url",url}},selectedSource());
 }
@@ -205,6 +212,17 @@ void ProjectCard::submitControl(QJsonObject request,qint64 source) {
     setEnabled(false);
     status_->setText("Сохранение…");
     if (!window->saveProjectControl(request,finish)) finish(false);
+}
+
+void ProjectCard::discoverSource() {
+    auto *window=dynamic_cast<Window*>(parentWidget());
+    if (!window || !discoverSource_->isEnabled()) return;
+    if (!window->syncWorkspaceRulate(account_,project_,false,this,false,true)) return;
+    refreshSource_=selectedSource();
+    loaded_=false;
+    sourceLoaded_=false;
+    updateControls();
+    request();
 }
 
 void ProjectCard::collectSourceToc() {
