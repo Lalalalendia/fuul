@@ -1,5 +1,7 @@
 //! A fresh plan is validated against the current local catalog before opening Chrome.
-use fuul_application_core::{browser_runtime::WebDriver, linked_network_apply, linked_network_browser};
+use fuul_application_core::{
+    browser_runtime::WebDriver, linked_network_apply, linked_network_browser,
+};
 use fuul_storage_core::{project_store::linked_network, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
