@@ -1,5 +1,5 @@
 //! Account-scoped daily statistics, durable upsert and monotone history state.
-use super::{scope, SyncScope};
+use super::scope::{self, SyncScope};
 use crate::{project_store::ProjectStore, Result};
 use rusqlite::{params, Connection, TransactionBehavior};
 use std::collections::BTreeSet;
@@ -29,8 +29,13 @@ fn valid_date(s: &str) -> bool {
         2 => 28,
         _ => return false,
     };
-    *year >= 2000 && *year <= 9999 && *day > 0 && *day <= last
-        && s.bytes().enumerate().all(|(i, b)| i == 4 || i == 7 || b.is_ascii_digit())
+    *year >= 2000
+        && *year <= 9999
+        && *day > 0
+        && *day <= last
+        && s.bytes()
+            .enumerate()
+            .all(|(i, b)| i == 4 || i == 7 || b.is_ascii_digit())
 }
 
 fn validate(rows: &[DailyStat]) -> Result<()> {
@@ -65,7 +70,17 @@ fn write(conn: &Connection, project: i64, full: bool, rows: &[DailyStat]) -> Res
     for row in rows {
         let c = row.counts;
         statement.execute(params![
-            project, row.date, c[0], c[1], c[2], c[3], row.money[0], row.money[1], c[4], c[5], c[6]
+            project,
+            row.date,
+            c[0],
+            c[1],
+            c[2],
+            c[3],
+            row.money[0],
+            row.money[1],
+            c[4],
+            c[5],
+            c[6]
         ])?;
     }
     conn.execute(
@@ -131,19 +146,37 @@ mod tests {
              full_history_synced INTEGER,last_synced_at TEXT,last_error TEXT,updated_at TEXT);",
         )
         .unwrap();
-        write(&conn, 7, true, &[row("2024-02-29", 5.0), row("2026-12-01", 7.0)]).unwrap();
+        write(
+            &conn,
+            7,
+            true,
+            &[row("2024-02-29", 5.0), row("2026-12-01", 7.0)],
+        )
+        .unwrap();
         write(&conn, 7, false, &[row("2026-12-01", -2.0)]).unwrap();
         assert!(write(&conn, 7, false, &[row("2026-02-29", 99.0)]).is_err());
-        assert!(write(&conn, 7, false, &[row("2026-12-01", 0.0), row("2026-12-01", 1.0)]).is_err());
-        let (count, sum): (i64, f64) = conn.query_row(
-            "SELECT COUNT(*),SUM(income) FROM rulate_daily_stats WHERE project_id=7", [],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        ).unwrap();
+        assert!(write(
+            &conn,
+            7,
+            false,
+            &[row("2026-12-01", 0.0), row("2026-12-01", 1.0)]
+        )
+        .is_err());
+        let (count, sum): (i64, f64) = conn
+            .query_row(
+                "SELECT COUNT(*),SUM(income) FROM rulate_daily_stats WHERE project_id=7",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
         assert_eq!((count, sum), (2, 3.0));
-        let full: i64 = conn.query_row(
-            "SELECT full_history_synced FROM rulate_stats_sync_state WHERE project_id=7", [],
-            |r| r.get(0),
-        ).unwrap();
+        let full: i64 = conn
+            .query_row(
+                "SELECT full_history_synced FROM rulate_stats_sync_state WHERE project_id=7",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
         assert_eq!(full, 1);
     }
 }

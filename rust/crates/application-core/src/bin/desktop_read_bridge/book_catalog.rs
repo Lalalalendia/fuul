@@ -26,8 +26,12 @@ struct Selection {
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
     Portfolio,
-    Details { selection: Selection },
-    Project { selection: Selection },
+    Details {
+        selection: Selection,
+    },
+    Project {
+        selection: Selection,
+    },
     Export {
         target: PathBuf,
         selection: Option<Vec<Selection>>,
@@ -57,8 +61,14 @@ fn checked<'a>(snapshot: &'a Value, selected: &Selection) -> Result<&'a Value> {
 fn details(root: &Path, external: Option<&Path>, selection: &Selection) -> Result<Value> {
     let snapshot = catalog_ops::portfolio(root, external)?;
     let row = checked(&snapshot, selection)?;
-    let book = catalog_ops::details(root, selection.china_book_id, &selection.catalog, external, 300)?
-        .ok_or("catalog book unavailable")?;
+    let book = catalog_ops::details(
+        root,
+        selection.china_book_id,
+        &selection.catalog,
+        external,
+        300,
+    )?
+    .ok_or("catalog book unavailable")?;
     if book["created_at"] != selection.catalog_created_at
         || book["cn_title"].as_str().unwrap_or("") != selection.catalog_cn_title
     {
@@ -86,7 +96,10 @@ fn export(
     if !target.is_absolute() {
         return Err("absolute export path required".into());
     }
-    let parent = target.parent().ok_or("missing export parent")?.canonicalize()?;
+    let parent = target
+        .parent()
+        .ok_or("missing export parent")?
+        .canonicalize()?;
     if parent.starts_with(root) {
         return Err("export outside the profile".into());
     }
@@ -127,7 +140,8 @@ fn request() -> Result<Request> {
 pub(super) fn run() -> Result<()> {
     let mut args = std::env::args_os().skip(2);
     let db = PathBuf::from(args.next().ok_or("missing project database")?);
-    if !db.is_absolute() || !db.is_file()
+    if !db.is_absolute()
+        || !db.is_file()
         || db.file_name().and_then(|n| n.to_str()) != Some("projects.sqlite3")
     {
         return Err("existing absolute project database required".into());
@@ -136,7 +150,9 @@ pub(super) fn run() -> Result<()> {
     let root = db.parent().ok_or("missing profile directory")?;
     let external = args.next().map(PathBuf::from);
     if args.next().is_some()
-        || external.as_ref().is_some_and(|p| !p.is_absolute() || !p.is_file())
+        || external
+            .as_ref()
+            .is_some_and(|p| !p.is_absolute() || !p.is_file())
     {
         return Err("invalid external catalog path".into());
     }

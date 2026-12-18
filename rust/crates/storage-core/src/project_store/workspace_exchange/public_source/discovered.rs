@@ -43,7 +43,13 @@ fn check_discovery(conn: &Connection, scope: &SyncScope, url: &str, domain: &str
     Ok(())
 }
 
-fn ensure_new(conn: &Connection, project: i64, url: &str, domain: &str, external: &str) -> Result<()> {
+fn ensure_new(
+    conn: &Connection,
+    project: i64,
+    url: &str,
+    domain: &str,
+    external: &str,
+) -> Result<()> {
     let identity = source_url_identity(url)?;
     let mut statement = conn.prepare(
         "SELECT source_url,domain,external_book_id FROM project_sources WHERE project_id=?1",
@@ -100,15 +106,37 @@ mod tests {
 
     #[test]
     fn exact_route_and_aliases() {
-        assert!(route("https://www.101kks.com/book/42.html", "101kks.com", "42"));
-        assert!(!route("https://101kks.com.evil.test/book/42", "101kks.com", "42"));
+        assert!(route(
+            "https://www.101kks.com/book/42.html",
+            "101kks.com",
+            "42"
+        ));
+        assert!(!route(
+            "https://101kks.com.evil.test/book/42",
+            "101kks.com",
+            "42"
+        ));
         let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch(
             "CREATE TABLE project_sources(project_id INTEGER,source_url TEXT,domain TEXT,external_book_id TEXT);
              INSERT INTO project_sources VALUES(1,'https://101kks.com/book/42/','101kks.com','42');",
         )
         .unwrap();
-        assert!(ensure_new(&conn, 1, "https://www.101kks.com/book/42.html", "101kks.com", "42").is_err());
-        assert!(ensure_new(&conn, 2, "https://www.101kks.com/book/42.html", "101kks.com", "42").is_ok());
+        assert!(ensure_new(
+            &conn,
+            1,
+            "https://www.101kks.com/book/42.html",
+            "101kks.com",
+            "42"
+        )
+        .is_err());
+        assert!(ensure_new(
+            &conn,
+            2,
+            "https://www.101kks.com/book/42.html",
+            "101kks.com",
+            "42"
+        )
+        .is_ok());
     }
 }

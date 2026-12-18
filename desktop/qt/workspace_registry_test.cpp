@@ -140,6 +140,34 @@ bool selectNewAccount(Window &window,QTableView *accounts,QTableView *projects,i
 }
 
 namespace {
+bool catalogContract(Window &window) {
+    auto *tabs=window.findChild<QTabWidget*>("main_tabs");
+    auto *table=window.findChild<QTableView*>("book_catalog_table");
+    auto *search=window.findChild<QLineEdit*>("book_catalog_search");
+    auto *stage=window.findChild<QComboBox*>("book_catalog_stage");
+    auto *refresh=window.findChild<QPushButton*>("book_catalog_refresh");
+    auto *open=window.findChild<QPushButton*>("book_catalog_open");
+    auto *exportButton=window.findChild<QPushButton*>("book_catalog_export");
+    if (!tabs || !table || !search || !stage || !refresh || !open || !exportButton) return false;
+    tabs->setCurrentIndex(0);
+    if (!waitFor([&]{return refresh->isEnabled() && exportButton->isEnabled()
+        && rowFor(table,0,"Новый проект")>=0;})) return false;
+    const auto all=table->model()->rowCount();
+    search->setText("900005");
+    if (table->model()->rowCount()!=1 || table->model()->index(0,0).data().toString()!="Новый проект")
+        return false;
+    table->selectRow(0);
+    if (!open->isEnabled()) return false;
+    stage->setCurrentIndex(stage->findData("excluded"));
+    if (table->model()->rowCount()!=0 || open->isEnabled()) return false;
+    stage->setCurrentIndex(stage->findData("all"));
+    search->clear();
+    const bool restored=table->model()->rowCount()==all;
+    tabs->setCurrentIndex(1);
+    if (restored) std::puts("PASS native Books catalog, identity search and funnel filter");
+    return restored;
+}
+
 bool accountReportsContract(Window &window) {
     auto *stats=window.findChild<QPushButton*>("statistics_button");
     auto *exportButton=window.findChild<QPushButton*>("export_account_metadata_button");
@@ -265,6 +293,7 @@ int runWorkspaceRegistryTest(Window &window) {
         || projects->model()->index(0,1).data().toString()!="Новый проект"
         || accounts->model()->index(owner,2).data().toInt()!=1) return 109;
     if (!accountReportsContract(window)) return 199;
+    if (!catalogContract(window)) return 200;
     return 0;
 }
 

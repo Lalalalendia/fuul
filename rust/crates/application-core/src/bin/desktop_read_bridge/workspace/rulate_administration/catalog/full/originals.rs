@@ -86,7 +86,10 @@ pub(super) fn sync_project(
             let toc = read_toc(book.clone(), clock)?;
             store.save_discovered_public_toc(&scope, url, (domain(&book), book.id()), &toc)?
         } else {
-            let source = row["id"].as_i64().filter(|id| *id > 0).ok_or("invalid source ID")?;
+            let source = row["id"]
+                .as_i64()
+                .filter(|id| *id > 0)
+                .ok_or("invalid source ID")?;
             let scope = Scope {
                 account: owner.0,
                 project,

@@ -138,7 +138,9 @@ pub(super) fn sync(
         emit(&json!({"event":"account_sync_progress","account":owner.0,
             "stage":stage.name(),"project":project,"done":index,"total":total}))?;
         match stage {
-            Stage::SourceToc => originals::sync_project(store, clock, owner, project, &mut originals),
+            Stage::SourceToc => {
+                originals::sync_project(store, clock, owner, project, &mut originals)
+            }
             Stage::Stats => {
                 let scope = store.sync_scope(project, owner.0)?;
                 if scope.site_user != owner.1 {
