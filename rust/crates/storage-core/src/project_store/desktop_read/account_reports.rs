@@ -170,8 +170,12 @@ fn write_metadata(
     let mut incomplete = 0usize;
     for (index, row) in rows.iter().enumerate() {
         let book = book_record(conn, account, row)?;
-        chapters += book["exported_chapter_count"].as_u64().unwrap_or(0);
-        incomplete += usize::from(book["toc_complete"] != true);
+        chapters = chapters
+            .checked_add(book["exported_chapter_count"].as_u64().ok_or("missing chapter count")?)
+            .ok_or("exported chapter count overflow")?;
+        if book["toc_complete"] != true {
+            incomplete += 1;
+        }
         if index != 0 {
             out.write_all(b",\n")?;
         }
@@ -199,13 +203,18 @@ pub fn export(db: &Path, account: i64, requested: &Path, now: &str) -> Result<Va
     let tx = conn.unchecked_transaction()?;
     let mut receipt = Value::Null;
     atomic_output(&target, |file| {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+        }
         let mut out = BufWriter::new(file);
         receipt = write_metadata(&tx, account, now, &mut out)?;
         out.flush()?;
         out.get_ref().sync_all()?;
+        tx.commit()?;
         Ok(())
     })?;
-    tx.commit()?;
     Ok(receipt)
 }
 

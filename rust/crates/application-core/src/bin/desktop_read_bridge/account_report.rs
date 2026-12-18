@@ -15,19 +15,16 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
         .ok_or("invalid account")?
         .parse()?;
     let operation = args.next().ok_or("missing report operation")?;
-    let value = match operation.to_str() {
-        Some("stats") => account_reports::statistics(&db, account)?,
-        Some("export") => {
-            let path = PathBuf::from(args.next().ok_or("missing output file")?);
+    let value = match (operation.to_str(), args.next(), args.next()) {
+        (Some("stats"), None, None) => account_reports::statistics(&db, account)?,
+        (Some("export"), Some(path), None) => {
+            let path = PathBuf::from(path);
             let now = chrono::DateTime::<chrono::Utc>::from(SystemTime::now())
                 .to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
             account_reports::export(&db, account, &path, &now)?
         }
         _ => return Err("invalid report operation".into()),
     };
-    if args.next().is_some() {
-        return Err("unexpected report arguments".into());
-    }
     println!("{}", serde_json::to_string(&value)?);
     Ok(())
 }

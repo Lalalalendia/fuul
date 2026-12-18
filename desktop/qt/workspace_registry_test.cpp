@@ -2,6 +2,7 @@
 #include "rulate_driver_choice.h"
 #include <QTemporaryDir>
 #include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
 #include "window.h"
 #include "project_card.h"
@@ -138,6 +139,71 @@ bool selectNewAccount(Window &window,QTableView *accounts,QTableView *projects,i
 }
 }
 
+namespace {
+bool accountReportsContract(Window &window) {
+    auto *stats=window.findChild<QPushButton*>("statistics_button");
+    auto *exportButton=window.findChild<QPushButton*>("export_account_metadata_button");
+    auto *active=window.findChild<QCheckBox*>("project_filter_active");
+    auto *projects=window.findChild<QTableView*>("projects_table");
+    if (!stats || !exportButton || !active || !projects) return false;
+    active->setChecked(false);
+    if (!waitFor([&]{return window.loaded() && projects->model()->rowCount()==0
+        && stats->isEnabled() && exportButton->isEnabled();})) return false;
+    bool statsOk=false;
+    QTimer inspect;
+    inspect.setInterval(30);
+    QObject::connect(&inspect,&QTimer::timeout,&window,[&]{
+        if (auto *dialog=window.findChild<QDialog*>("account_statistics_dialog")) {
+            auto *table=dialog->findChild<QTableView*>("account_statistics_table");
+            statsOk=table && table->model()->rowCount()==1
+                && table->model()->index(0,1).data().toLongLong()==900005
+                && table->model()->index(0,2).data().toString()=="—";
+            dialog->reject();
+        } else if (auto *box=qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+            box->reject();
+        }
+    });
+    inspect.start();
+    QTest::mouseClick(stats,Qt::LeftButton);
+    inspect.stop();
+    if (!statsOk) return false;
+
+    QTemporaryDir directory;
+    if (!directory.isValid()) return false;
+    const auto path=directory.filePath("account.json");
+    bool chosen=false,receipt=false;
+    QTimer save;
+    save.setInterval(30);
+    QObject::connect(&save,&QTimer::timeout,&window,[&]{
+        if (!chosen) {
+            if (auto *dialog=window.findChild<QFileDialog*>("account_metadata_destination")) {
+                if (!dialog->isVisible()) return;
+                chosen=true;
+                dialog->selectFile(path);
+                static_cast<QDialog*>(dialog)->accept();
+            }
+        } else if (auto *box=qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+            receipt=box->windowTitle()=="Экспорт метаданных";
+            if (auto *ok=box->button(QMessageBox::Ok)) ok->click();
+            else box->reject();
+        }
+    });
+    save.start();
+    QTest::mouseClick(exportButton,Qt::LeftButton);
+    save.stop();
+    QFile file(path);
+    if (!chosen || !receipt || !file.open(QIODevice::ReadOnly)) return false;
+    const auto data=QJsonDocument::fromJson(file.readAll()).object();
+    const auto books=data["books"].toArray();
+    const bool valid=data["format"]=="rulate_account_metadata" && books.size()==1
+        && books.front().toObject()["rulate_book_id"].toInteger()==900005
+        && data["books_with_incomplete_toc"].toInteger()==1;
+    active->setChecked(true);
+    if (valid) std::puts("PASS account statistics and metadata export ignore project filters");
+    return valid && waitFor([&]{return window.loaded() && projects->model()->rowCount()==1;});
+}
+}
+
 int runWorkspaceRegistryTest(Window &window) {
     if (!driverApprovalContract()) return 115;
     if (!openAccounts(window)) return 101;
@@ -178,6 +244,7 @@ int runWorkspaceRegistryTest(Window &window) {
     if (projects->model()->index(0,4).data().toInt()!=900005
         || projects->model()->index(0,1).data().toString()!="Новый проект"
         || accounts->model()->index(owner,2).data().toInt()!=1) return 109;
+    if (!accountReportsContract(window)) return 199;
     return 0;
 }
 

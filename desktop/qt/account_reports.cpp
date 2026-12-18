@@ -17,7 +17,8 @@ qint64 selectedOwner(QTableView *accounts) {
 }
 QStandardItem *reportCell(const QJsonValue &value,const QString &key,bool unknown) {
     auto *item=new QStandardItem;
-    if (unknown && key.startsWith("income_")) {
+    if (unknown && (key.startsWith("income_") || key=="views_30d"
+        || key=="purchases_30d" || key=="subscriptions_30d")) {
         item->setText("—");
     } else if (key.startsWith("income_")) {
         item->setData(value.toDouble(),Qt::DisplayRole);
@@ -104,7 +105,7 @@ QJsonObject Window::accountReport(qint64 account,const QString &kind,const QStri
         QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
     }
     const auto bytes=process.readAllStandardOutput();
-    const auto doc=QJsonDocument::fromJson(bytes);
+    const auto doc=bytes.size()<=64*1024*1024?QJsonDocument::fromJson(bytes):QJsonDocument{};
     const auto value=doc.object();
     ok=ok && process.exitCode()==0 && process.exitStatus()==QProcess::NormalExit
         && bytes.size()<=64*1024*1024 && value["account_id"].toInteger()==account;
@@ -127,9 +128,16 @@ void Window::openAccountStatistics() {
 void Window::exportAccountMetadata() {
     if (!buttons_.value("export_account_metadata_button")->isEnabled()) return;
     const auto account=selectedOwner(accounts_);
-    const auto path=QFileDialog::getSaveFileName(this,"Экспорт всех книг аккаунта",
-        QString("rulate-account-%1.json").arg(account),"JSON (*.json)");
-    if (path.isEmpty()) return;
+    QFileDialog destination(this,"Экспорт всех книг аккаунта");
+    destination.setObjectName("account_metadata_destination");
+    destination.setOption(QFileDialog::DontUseNativeDialog);
+    destination.setAcceptMode(QFileDialog::AcceptSave);
+    destination.setFileMode(QFileDialog::AnyFile);
+    destination.setNameFilter("JSON (*.json)");
+    destination.setDefaultSuffix("json");
+    destination.selectFile(QString("rulate-account-%1.json").arg(account));
+    if (destination.exec()!=QDialog::Accepted || destination.selectedFiles().size()!=1) return;
+    const auto path=destination.selectedFiles().front();
     const auto report=accountReport(account,"export",path);
     if (report["status"]!="EXPORTED") return;
     QMessageBox::information(this,"Экспорт метаданных",
