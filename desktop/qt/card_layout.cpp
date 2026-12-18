@@ -203,7 +203,9 @@ QWidget *ProjectCard::buildRulate() {
     rulateTexts_->setObjectName("card_rulate_sync_texts");
     connect(rulateToc_,&QPushButton::clicked,this,[this]{syncRulate(false);});
     connect(rulateTexts_,&QPushButton::clicked,this,[this]{syncRulate(true);});
-    pending(actions,"📦 Экспорт книги");
+    exportBook_=pending(actions,"📦 Экспорт книги");
+    exportBook_->setObjectName("card_export_rulate_book");
+    connect(exportBook_,&QPushButton::clicked,this,&ProjectCard::exportRulateBook);
     actions->addWidget(new QLabel("Стоп — в окне сбора"));
     actions->addStretch();
     link_ = pending(actions, "🔗 Связать с выбранными в «Источник»");

@@ -84,6 +84,8 @@ void ProjectCard::updateControls() {
     const bool rulateRead=writable && publicationWorkspace && account_>0 && project_>0;
     openRulate_->setEnabled(rulateRead && url_->text().startsWith("https://tl.rulate.ru/book/"));
     openRulate_->setToolTip("Открыть книгу через сохранённый Chrome-профиль её владельца после проверки ID аккаунта");
+    exportBook_->setEnabled(writable && window->workspaceRegistry() && account_>0 && project_>0);
+    exportBook_->setToolTip("Сохранить локальные тексты, историю, метаданные и обложку в ZIP без запросов к Rulate");
     rulateToc_->setEnabled(rulateRead);
     rulateTexts_->setEnabled(rulateRead);
     rulateAds_->setEnabled(rulateRead);

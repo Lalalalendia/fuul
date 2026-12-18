@@ -55,6 +55,7 @@ private:
     void importFile();
     void addPublicSource();
     void exchangeChapters(const QString &kind);
+    void exportRulateBook();
     void generateGlossary();
     void translateSelected();
     void translateBatchSelected(Window &window);
@@ -93,7 +94,7 @@ private:
     QPushButton *readyImport_ = nullptr;
     QPushButton *rulateToc_ = nullptr, *rulateTexts_ = nullptr;
     QPushButton *reuploadFile_ = nullptr, *reuploadLinked_ = nullptr;
-    QPushButton *rulateAds_ = nullptr;
+    QPushButton *rulateAds_ = nullptr, *exportBook_ = nullptr;
     QTableWidget *sources_ = nullptr, *rulate_ = nullptr, *toc_ = nullptr;
     QTabWidget *tabs_ = nullptr, *workspace_ = nullptr;
     GlossaryPage *glossary_ = nullptr;

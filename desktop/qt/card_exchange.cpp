@@ -128,6 +128,34 @@ QJsonObject run(QWidget *parent,const QString &backend,const QStringList &args) 
 }
 }
 
+void ProjectCard::exportRulateBook() {
+    if (!exportBook_->isEnabled()) return;
+    auto path=QFileDialog::getSaveFileName(this,"Сохранить личную копию Rulate",
+        QString("rulate-project-%1.zip").arg(project_),"Архив Rulate (*.zip)",nullptr,
+        QFileDialog::DontConfirmOverwrite);
+    if (path.isEmpty()) return;
+    if (!path.endsWith(".zip",Qt::CaseInsensitive)) path+=".zip";
+    const QStringList args{"--workspace-chapter-exchange",QFileInfo(database_).dir().absolutePath(),
+        QString::number(account_),QString::number(project_),"0","rulate-book",path,
+        QDateTime::currentDateTime().toString("yyyy-MM-dd'T'HH:mm:ss"),"-","EXPORT_RULATE_BOOK"};
+    controlPending_=true;
+    updateControls();
+    const auto receipt=run(this,backend_,args);
+    controlPending_=false;
+    updateControls();
+    if (receipt["status"]!="EXPORTED" || receipt["kind"]!="rulate-book") {
+        QMessageBox::warning(this,"Архив Rulate","Экспорт не подтверждён: "+receipt["bridge_error"].toString());
+        return;
+    }
+    const auto result=receipt["result"].toObject();
+    const auto message=QString("Архив: %1\nТексты глав: %2\nОтсутствуют: %3\nОбложка: %4\nМетаданные: %5\n%6")
+        .arg(result["complete"].toBool()?"ПОЛНЫЙ":"НЕПОЛНЫЙ")
+        .arg(result["chapters_saved"].toInteger()).arg(result["chapters_missing"].toInteger())
+        .arg(result["cover_saved"].toBool()?"сохранена":"не скачана")
+        .arg(result["metadata_complete"].toBool()?"проверены":"неполные").arg(path);
+    QMessageBox::information(this,"Архив Rulate",message);
+}
+
 void ProjectCard::exchangeChapters(const QString &kind) {
     auto *window=dynamic_cast<Window*>(parentWidget());
     if (!window || !window->workspaceRegistry() || !window->fixtureWritable()

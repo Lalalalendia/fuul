@@ -1,4 +1,5 @@
 //! Scoped original ZIP/DOCX exchange on an isolated ordinary workspace.
+pub mod book_rescue;
 mod files;
 pub mod public_source;
 pub mod ready;
