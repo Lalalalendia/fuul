@@ -248,7 +248,7 @@ int runCardTest(Window &window, const QString &output, bool write, bool translat
     // Connected actions must be present and correctly gated in read-only fixtures.
     for (const auto &name:QStringList{"card_open_rulate","card_add_source","card_load_translation",
                                       "card_manual_text","card_api_keys","card_publish",
-                                      "card_export_rulate_book","card_collect_source_toc"}) {
+                                      "card_export_rulate_book","card_collect_source_toc","card_delete_project"}) {
         auto *action=card->findChild<QPushButton*>(name);
         if (!action || action->toolTip().contains("ещё не подключено") ||
             (!window.fixtureWritable() && action->isEnabled())) return 39;

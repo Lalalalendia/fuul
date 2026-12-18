@@ -6,6 +6,7 @@ mod exchange;
 pub mod local_file;
 mod monitor_write;
 mod project_controls;
+mod project_deletion;
 mod publication_lab;
 mod quality;
 mod registry;

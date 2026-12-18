@@ -20,7 +20,7 @@ fn absent(path: &Path) -> Result<()> {
     }
 }
 
-fn backup_directory(root: &Path) -> Result<std::path::PathBuf> {
+pub(super) fn backup_directory(root: &Path) -> Result<std::path::PathBuf> {
     let backup_dir = root.join("db_backups");
     if !backup_dir.exists() {
         fs::create_dir(&backup_dir)?;

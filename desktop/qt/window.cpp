@@ -120,7 +120,7 @@ void Window::reply(const QJsonObject &message) {
     }
     const bool projectControl = operation == "project_lifecycle" ||
         operation == "chapter_link" || operation == "chapter_unlink" || operation == "glossary_edit" || operation == "file_import"
-        || operation == "source_monitor_flag" || operation == "source_add";
+        || operation == "source_monitor_flag" || operation == "source_add" || operation == "project_delete";
     if (operation == "source_edit" || operation == "translation_edit" || projectControl) {
         if (!sourceEditDone_) return;
         auto done = std::move(sourceEditDone_);
@@ -136,7 +136,7 @@ void Window::reply(const QJsonObject &message) {
         // Keep the main table authoritative when lifecycle filters move a row.
         // The flag changes only the card source row. Starting a concurrent
         // account reload here can disable the card during its own readback.
-        if (saved && (operation == "project_lifecycle" || operation == "file_import")) choose();
+        if (saved && (operation == "project_lifecycle" || operation == "file_import" || operation == "project_delete")) choose();
         return;
     }
     if (message["epoch"].toInt(-1) != epoch_) {
@@ -291,8 +291,8 @@ bool Window::saveChapterEdit(const QString &operation,qint64 account,qint64 proj
 bool Window::saveProjectControl(QJsonObject request,std::function<void(bool)> done) {
     const auto op=request["op"].toString();
     if (op!="project_lifecycle" && op!="chapter_link" && op!="chapter_unlink" && op!="glossary_edit" && op!="file_import"
-        && op!="source_monitor_flag" && op!="source_add") return false;
-    if ((op=="file_import" || op=="source_monitor_flag" || op=="source_add") && !workspaceRegistry_) return false;
+        && op!="source_monitor_flag" && op!="source_add" && op!="project_delete") return false;
+    if ((op=="file_import" || op=="source_monitor_flag" || op=="source_add" || op=="project_delete") && !workspaceRegistry_) return false;
     return submitFixtureWrite(request,std::move(done));
 }
 

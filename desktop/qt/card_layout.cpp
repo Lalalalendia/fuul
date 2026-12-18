@@ -165,7 +165,9 @@ QWidget *ProjectCard::buildOverview() {
         if (window && openRulate_->isEnabled()) window->syncWorkspaceRulate(account_,project_,false,this,true);
     });
     actions->addStretch();
-    pending(actions, "Удалить проект");
+    deleteProject_=pending(actions,"Удалить проект");
+    deleteProject_->setObjectName("card_delete_project");
+    connect(deleteProject_,&QPushButton::clicked,this,&ProjectCard::deleteProject);
     info->addRow(actions);
     top->addWidget(infoGroup, 2);
     auto *sourceGroup = new QGroupBox;

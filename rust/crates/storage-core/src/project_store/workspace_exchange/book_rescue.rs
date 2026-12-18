@@ -226,13 +226,23 @@ mod tests {
             .duration_since(SystemTime::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let path = std::env::temp_dir().join(format!("fuul-rescue-{}-{nonce}.zip", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("fuul-rescue-{}-{nonce}.zip", std::process::id()));
         let scope = Scope {
             account: 7,
             project: 1,
             source: 0,
         };
-        assert!(write_archive(&conn, Scope { account: 8, ..scope }, &path, "now").is_err());
+        assert!(write_archive(
+            &conn,
+            Scope {
+                account: 8,
+                ..scope
+            },
+            &path,
+            "now"
+        )
+        .is_err());
         assert!(!path.exists());
         let result = write_archive(&conn, scope, &path, "now").unwrap();
         assert_eq!(result["chapters_saved"], 3);

@@ -142,6 +142,18 @@ fn project_action(
 ) -> Result<bool, String> {
     let saved = match input["op"].as_str() {
         Some("file_import") if source == 0 => registry::import_file(writer, (account, id), input)?,
+        Some("project_delete") if source == 0 && input["consent"] == "DELETE_LOCAL_PROJECT" => {
+            let timestamp = chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now())
+                .to_rfc3339();
+            writer
+                .delete_local_project(
+                    account,
+                    id,
+                    input["url"].as_str().ok_or("missing project URL")?,
+                    &timestamp,
+                )
+                .is_ok()
+        }
         Some("source_add") if source == 0 => writer
             .add_public_source(
                 account,

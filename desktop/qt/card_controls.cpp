@@ -1,5 +1,7 @@
 #include "project_card.h"
 #include "window.h"
+#include "card_glossary.h"
+#include <QMessageBox>
 #include "publication_dialog.h"
 #include <QPushButton>
 #include <QInputDialog>
@@ -33,6 +35,8 @@ void ProjectCard::updateControls() {
     const bool writable=window && window->fixtureWritable() && loaded_ && !failed_ && !controlPending_;
     lifecycle_->setEnabled(writable && states.contains(lifecycleState_));
     importFile_->setEnabled(writable && window->workspaceRegistry() && account_ > 0);
+    deleteProject_->setEnabled(importFile_->isEnabled());
+    deleteProject_->setToolTip("Удалить только локальный проект после проверенной резервной копии. Книга на Rulate останется.");
     addSource_->setEnabled(importFile_->isEnabled());
     addSource_->setToolTip("Привязать новый URL поддерживаемого оригинала без загрузки и перезаписи глав");
     apiKeys_->setEnabled(importFile_->isEnabled());
@@ -116,6 +120,33 @@ void ProjectCard::updateControls() {
     lifecycle_->setToolTip(writable?"Локальное состояние проекта":"Только чтение");
     for (auto *button:{link_,unlink_})
         button->setToolTip(writable?"Ручная связь сохранённых глав; без действий на сайте":"Только чтение");
+}
+
+void ProjectCard::deleteProject() {
+    auto *window=dynamic_cast<Window*>(parentWidget());
+    if (!window || !deleteProject_->isEnabled() || !glossary_->canClose()) return;
+    if (QMessageBox::question(this,"Удалить локальный проект",
+        QString("Удалить проект #%1 и его локальные привязки, переводы и оглавление? "
+                "Перед удалением FUUL создаст проверенную резервную копию базы. "
+                "Книга на Rulate, Boosty и исходные каталоги не удаляются.").arg(project_),
+        QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return;
+    controlPending_=true;
+    updateControls();
+    setEnabled(false);
+    status_->setText("Проверка и резервная копия перед удалением…");
+    const auto finish=[self=QPointer<ProjectCard>(this)](bool saved) {
+        if (!self) return;
+        self->controlPending_=false;
+        self->setEnabled(true);
+        if (saved) {
+            self->QDialog::accept();
+            return;
+        }
+        self->status_->setText("Удаление отклонено: проверьте резервное копирование, очередь и незавершённые операции.");
+        self->updateControls();
+    };
+    if (!window->saveProjectControl({{"op","project_delete"},{"account",account_},{"id",project_},
+        {"source",0},{"url",url_->text()},{"consent","DELETE_LOCAL_PROJECT"}},finish)) finish(false);
 }
 
 void ProjectCard::addPublicSource() {
