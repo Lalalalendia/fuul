@@ -2,6 +2,7 @@
 mod boosty_plan;
 mod catalog_binding;
 mod catalog_selection;
+mod catalog_source;
 mod collection;
 mod erolate_write;
 mod exchange;
