@@ -1,5 +1,7 @@
 //! Read the existing linked-translations editor via the authenticated Chrome profile.
-//! Never submit, remove, or otherwise mutate a remote connection.
+//! The separate add-only adapter requires exact before/after observations.
+mod apply;
+pub use apply::add_checked;
 use crate::browser_runtime::WebDriver;
 use reqwest::Url;
 use serde_json::Value;
