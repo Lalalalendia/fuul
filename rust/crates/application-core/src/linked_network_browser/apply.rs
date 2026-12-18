@@ -37,11 +37,7 @@ return button;
 "#;
 
 fn expected_after(before: &[i64], source: i64, target: i64) -> Result<Vec<i64>> {
-    if source <= 0
-        || target <= 0
-        || source == target
-        || before.contains(&target)
-        || before.len() >= 8
+    if source <= 0 || target <= 0 || source == target || before.contains(&target) || before.len() >= 8
     {
         return Err("invalid or full related-book editor".into());
     }
@@ -58,7 +54,18 @@ fn check_before(actual: &[i64], expected: &[i64]) -> Result<()> {
     Ok(())
 }
 
-pub fn add_checked(
+fn check_current(
+    page: &WebDriver,
+    site: &str,
+    account: i64,
+    source: i64,
+    before: &[i64],
+) -> Result<()> {
+    let current = inspect(site, account, source, &page.script(DOM, vec![])?)?;
+    check_before(&current, before)
+}
+
+fn prepare_button(
     page: &WebDriver,
     site: &str,
     account: i64,
@@ -66,14 +73,12 @@ pub fn add_checked(
     target: i64,
     before: &[i64],
     stop: &dyn Fn() -> bool,
-) -> Result<Vec<i64>> {
+) -> Result<Value> {
     let expected = connected_url(site, source)?;
-    let wanted = expected_after(before, source, target)?;
     if stop() {
         return Err("network application cancelled".into());
     }
-    let current = inspect(site, account, source, &page.script(DOM, vec![])?)?;
-    check_before(&current, before)?;
+    check_current(page, site, account, source, before)?;
     let field = page.script(
         SELECT,
         vec![json!(expected.as_str()), json!("prepare"), Value::Null],
@@ -82,8 +87,7 @@ pub fn add_checked(
         return Err("related-book form or current-site option not confirmed".into());
     }
     page.fill(&field, &target.to_string())?;
-    let current = inspect(site, account, source, &page.script(DOM, vec![])?)?;
-    check_before(&current, before)?;
+    check_current(page, site, account, source, before)?;
     let button = page.script(
         SELECT,
         vec![
@@ -96,6 +100,20 @@ pub fn add_checked(
     if button.is_null() || stop() || !exact_editor(&actual, &expected) {
         return Err("related-book submission not admitted".into());
     }
+    Ok(button)
+}
+
+pub fn add_checked(
+    page: &WebDriver,
+    site: &str,
+    account: i64,
+    source: i64,
+    target: i64,
+    before: &[i64],
+    stop: &dyn Fn() -> bool,
+) -> Result<Vec<i64>> {
+    let wanted = expected_after(before, source, target)?;
+    let button = prepare_button(page, site, account, source, target, before, stop)?;
     // A failed WebDriver response may still mean that the server committed.
     // Always reconcile by reading, never retry the click.
     let _submitted = page.click(&button);

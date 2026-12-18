@@ -97,7 +97,7 @@ fn target_id(base: &Url, href: &str) -> Result<i64> {
     Ok(if local { id } else { -id })
 }
 
-fn inspect(site: &str, account: i64, book: i64, value: &Value) -> Result<Vec<i64>> {
+fn check_editor(site: &str, account: i64, book: i64, value: &Value) -> Result<Url> {
     let expected = connected_url(site, book)?;
     let url = Url::parse(value["url"].as_str().ok_or("missing editor URL")?)
         .map_err(|_| "invalid editor URL")?;
@@ -117,6 +117,11 @@ fn inspect(site: &str, account: i64, book: i64, value: &Value) -> Result<Vec<i64
     if value["form_action"] == "" || !exact_editor(&action, &expected) {
         return Err("wrong related-book form".into());
     }
+    Ok(url)
+}
+
+fn inspect(site: &str, account: i64, book: i64, value: &Value) -> Result<Vec<i64>> {
+    let url = check_editor(site, account, book, value)?;
     let rows = value["rows"].as_array().ok_or("missing connected rows")?;
     if rows.len() > 10_000 {
         return Err("oversized related-book table".into());
