@@ -295,7 +295,9 @@ QWidget *ProjectCard::buildSource() {
     layout->addLayout(parse);
     auto *translate = new QHBoxLayout;
     translate->addWidget(new QLabel("Перевод:"));
-    combo(translate, {"Gemini API", "AI Studio Web"});
+    translationBackend_=combo(translate, {"Gemini API", "AI Studio Web"});
+    translationBackend_->setObjectName("card_translation_backend");
+    connect(translationBackend_,&QComboBox::currentIndexChanged,this,[this]{updateControls();});
     translate->addStretch();
     translate_ = pending(translate, "▶ Перевести выбранные");
     translate_->setObjectName("card_translate_source");

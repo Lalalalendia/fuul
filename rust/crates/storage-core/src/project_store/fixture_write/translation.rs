@@ -11,7 +11,7 @@ use crate::{
 };
 use fuul_source_core::chapter_context::sha;
 use rusqlite::{Connection, TransactionBehavior};
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -205,3 +205,84 @@ impl FixtureWriteSession {
         Ok(revision)
     }
 }
+
+fn web_item(source: &TranslationSource, model: &str, body: &str) -> Result<PreparedTranslation> {
+    let text = body.trim();
+    if text.is_empty() || text.len() > 500_000 || model.trim().is_empty() || model.len() > 128 {
+        return Err("invalid AI Studio translation or model".into());
+    }
+    let html = text
+        .replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .split("\n\n")
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            format!(
+                "<p>{}</p>",
+                part.replace('&', "&amp;")
+                    .replace('<', "&lt;")
+                    .replace('>', "&gt;")
+                    .replace('\n', "<br />\n")
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    if html.len() > 1_000_000 {
+        return Err("oversized AI Studio translation HTML".into());
+    }
+    Ok(PreparedTranslation {
+        chapter_index: source.identity.chapter,
+        html,
+        text: text.to_owned(),
+        status: "translated".into(),
+        error: String::new(),
+        source_hash: source.hash.clone(),
+        quality_status: String::new(),
+        quality: json!({"source":"ai_studio_web","model":model,"review_required":true}),
+        revision_id: 0,
+    })
+}
+
+fn commit_web_in(
+    conn: &mut Connection,
+    source: &TranslationSource,
+    item: &PreparedTranslation,
+) -> Result<()> {
+    let key = source.identity;
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let (current, target) = source_and_target(&tx, key)?;
+    if target["translation_status"] == "translating"
+        || chapter_view::revision(&current)? != source.source_revision
+        || chapter_view::revision(&target)? != source.target_revision
+        || sha(working_text(&current)) != source.hash
+    {
+        return Err("source, target or translation ownership changed".into());
+    }
+    if write_prepared_in(&tx, key.source, key.chapter, item)? != 1 {
+        return Err("AI Studio translation lost target ownership".into());
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+impl FixtureWriteSession {
+    /// Save a browser-completed plain-text response as a legacy, unreviewed translation.
+    /// No deterministic quality receipt or manual-edit authority is synthesized.
+    pub fn commit_web_translation(
+        &mut self,
+        source: &TranslationSource,
+        model: &str,
+        body: &str,
+    ) -> Result<()> {
+        if source.root != self.root || !self.writes_available() {
+            return Err("AI Studio writer unavailable or workspace changed".into());
+        }
+        let item = web_item(source, model, body)?;
+        commit_web_in(&mut self.store.conn, source, &item)
+    }
+}
+
+#[cfg(test)]
+#[path = "translation/web_tests.rs"]
+mod web_tests;

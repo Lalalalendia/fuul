@@ -61,6 +61,7 @@ private:
     void exportRulateBook();
     void generateGlossary();
     void translateSelected();
+    void translateAiStudio(Window &window);
     void translateBatchSelected(Window &window);
     void reviewBatchSelected();
     void recoverBatchSelected();
@@ -86,7 +87,7 @@ private:
     QLabel *id_ = nullptr, *url_ = nullptr, *count_ = nullptr, *owner_ = nullptr;
     QLabel *sync_ = nullptr, *cover_ = nullptr, *status_ = nullptr, *quality_ = nullptr;
     QLabel *numbering_ = nullptr, *selection_ = nullptr;
-    QComboBox *lifecycle_ = nullptr;
+    QComboBox *lifecycle_ = nullptr, *translationBackend_ = nullptr;
     QString lifecycleState_;
     bool controlPending_ = false;
     QPushButton *link_ = nullptr, *unlink_ = nullptr, *collect_ = nullptr, *preview_ = nullptr;
