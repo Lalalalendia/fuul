@@ -69,6 +69,8 @@ pub(super) fn run(mode: &str) -> Result<()> {
             | "--rulate-ad-settings"
             | "--rulate-ads-review"
             | "--rulate-ads"
+            | "--rulate-bulk-ads-review"
+            | "--rulate-bulk-ads"
             | "--rulate-reupload-review"
             | "--rulate-reupload",
             _,

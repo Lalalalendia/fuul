@@ -168,6 +168,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         | "--rulate-ad-settings"
         | "--rulate-ads-review"
         | "--rulate-ads"
+        | "--rulate-bulk-ads-review"
+        | "--rulate-bulk-ads"
         | "--rulate-reupload-review"
         | "--rulate-reupload"
         | "--workspace-auto"

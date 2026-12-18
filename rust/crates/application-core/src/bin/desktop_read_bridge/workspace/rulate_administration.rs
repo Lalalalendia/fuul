@@ -1,4 +1,6 @@
 //! Explicitly scoped Rulate publication, maintenance and synchronization.
+#[path = "rulate_administration/bulk_ads.rs"]
+mod bulk_ads;
 #[path = "rulate_administration/catalog.rs"]
 mod catalog;
 #[path = "rulate_administration/maintenance.rs"]
@@ -21,6 +23,10 @@ pub(super) fn run(mode: &str, args: &[OsString]) -> Result<()> {
             catalog::run(Path::new(root), owner, Path::new(driver))
         }
         ("--rulate-ad-settings", [root, owner]) => settings::run(Path::new(root), owner),
+        ("--rulate-bulk-ads-review", [root, owner]) => bulk_ads::review(Path::new(root), owner),
+        ("--rulate-bulk-ads", [root, owner, driver]) => {
+            bulk_ads::run(Path::new(root), owner, Path::new(driver))
+        }
         ("--rulate-ads-review", [root, owner, project]) => {
             maintenance::review(Path::new(root), owner, project)
         }

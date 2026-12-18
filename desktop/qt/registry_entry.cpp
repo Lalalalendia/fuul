@@ -50,6 +50,8 @@ void Window::enableWorkspaceRegistry() {
     connect(buttons_.value("full_sync_button"),&QPushButton::clicked,this,[this]{importRulateAccountBooks(true);});
     connect(buttons_.value("sync_button"),&QPushButton::clicked,this,[this]{bulkRulate(false,false,false,true);});
     connect(buttons_.value("delete_selected_projects_button"),&QPushButton::clicked,this,&Window::deleteSelectedProjects);
+    connect(buttons_.value("bulk_ads_button"),&QPushButton::clicked,this,&Window::bulkWorkspaceAds);
+    buttons_.value("bulk_ads_stop_button")->hide(); // The actual job has cooperative Stop.
     configureSourceMonitor();
     updateRegistryActions();
 }
@@ -80,6 +82,8 @@ void Window::updateRegistryActions() {
     buttons_.value("full_sync_button")->setToolTip("Книги, оглавления Rulate, ссылки, TOC поддерживаемых оригиналов и статистика.");
     buttons_.value("sync_button")->setEnabled(remote);
     buttons_.value("sync_button")->setToolTip("Сверить оглавления и метаданные всех книг аккаунта независимо от фильтра");
+    buttons_.value("bulk_ads_button")->setEnabled(remote && selected && selectedRows.size()<=128);
+    buttons_.value("bulk_ads_button")->setToolTip("Выбрать до четырёх рекламируемых книг и разместить в первой или последней главе выделенных проектов");
     buttons_.value("bulk_rulate_chapters_button")->setEnabled(remote && selected);
     buttons_.value("bulk_rulate_metadata_button")->setEnabled(remote && selected);
     buttons_.value("sources_button")->setEnabled(remote && visible);

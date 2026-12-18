@@ -41,7 +41,7 @@ fn targets(
     Ok(rows)
 }
 
-fn task_review(store: &ProjectStore, task: &AdTask) -> Result<Value> {
+pub(super) fn task_review(store: &ProjectStore, task: &AdTask) -> Result<Value> {
     let prior = one(
         &store.conn,
         "SELECT id,ad_html,needs_regen,last_error,last_action FROM chapter_ads

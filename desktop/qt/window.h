@@ -109,6 +109,7 @@ private:
     void continueManagedDrain();
     void updateRegistryActions();
     void deleteSelectedProjects();
+    void bulkWorkspaceAds();
     void openAccountStatistics();
     void exportAccountMetadata();
     QJsonObject accountReport(qint64 account,const QString &kind,const QString &path={});

@@ -3,6 +3,11 @@
 #include "rulate_driver_choice.h"
 #include <QCloseEvent>
 #include <QDialogButtonBox>
+#include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QLineEdit>
+#include <QFormLayout>
+#include <QListWidget>
 #include <QDir>
 #include <QFileInfo>
 #include <QHeaderView>
@@ -18,9 +23,7 @@ QByteArray wire(const QJsonObject &request) {
     return QJsonDocument(request).toJson(QJsonDocument::Compact)+'\n';
 }
 
-QJsonObject preview(const QString &program,const QStringList &scope,const QJsonObject &selection) {
-    auto args=scope;
-    args.prepend("--rulate-ads-review");
+QJsonObject readReview(const QString &program,QStringList args,const QJsonObject &selection) {
     QProcess process;
     process.start(program,args);
     if (!process.waitForStarted(5000)) return {};
@@ -29,7 +32,15 @@ QJsonObject preview(const QString &program,const QStringList &scope,const QJsonO
     process.closeWriteChannel();
     if (!process.waitForFinished(60000)) { process.kill(); process.waitForFinished(2000); return {}; }
     if (process.exitCode()!=0 || process.exitStatus()!=QProcess::NormalExit) return {};
-    return QJsonDocument::fromJson(process.readAllStandardOutput()).object();
+    const auto bytes=process.readAllStandardOutput();
+    if (bytes.size()>8*1024*1024) return {};
+    return QJsonDocument::fromJson(bytes).object();
+}
+
+QJsonObject preview(const QString &program,const QStringList &scope,const QJsonObject &selection) {
+    auto args=scope;
+    args.prepend("--rulate-ads-review");
+    return readReview(program,args,selection);
 }
 
 bool approve(QWidget *parent,const QJsonObject &review) {
@@ -154,6 +165,9 @@ private:
             QString("Подтверждено %1 из %2. %3").arg(done_).arg(total_).arg(state=="FINISHED"?"Завершено.":
                 state=="STOPPED"?"Остановлено.":"Требуется сверка рекламного фрагмента."):
             QString("Результат не подтверждён. Проверьте сайт и локальный журнал перед повтором."));
+        const auto failure=result["failed"].toObject();
+        if (settled && !failure.isEmpty())
+            status_->setText(status_->text()+QString(" Проект #%1, глава #%2.").arg(failure["project"].toInteger()).arg(failure["chapter"].toInteger()));
         stop_->setText("Закрыть");
         stop_->setEnabled(true);
     }
@@ -208,4 +222,166 @@ bool Window::maintainWorkspaceAds(qint64 account,qint64 project,const QJsonArray
     collectionUncertain_=job.uncertain();
     collectionActive_=false;
     return true;
+}
+
+namespace {
+QJsonObject bulkSelection(QWidget *parent,const QJsonArray &owners,const QJsonArray &pool) {
+    QDialog dialog(parent);
+    dialog.setObjectName("bulk_ads_selection");
+    dialog.setWindowTitle("Массовая реклама Rulate");
+    dialog.resize(780,570);
+    auto *layout=new QVBoxLayout(&dialog);
+    auto *hint=new QLabel(QString("Книг для размещения: %1. Выберите от одной до четырёх рекламируемых книг.").arg(owners.size()));
+    hint->setWordWrap(true);
+    layout->addWidget(hint);
+    auto *search=new QLineEdit;
+    search->setPlaceholderText("Поиск по названию");
+    layout->addWidget(search);
+    auto *list=new QListWidget;
+    list->setObjectName("bulk_ads_pool");
+    list->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    layout->addWidget(list,1);
+    for (const auto &entry:pool) {
+        const auto row=entry.toObject();
+        if (row["id"].toInteger()<=0 || row["rulate_book_id"].toInteger()<=0
+            || row["ads_excluded"].toInteger()!=0 || row["cover_url"].toString().trimmed().isEmpty()
+            || row["title_ru"].toString().trimmed().isEmpty()) continue;
+        auto name=row["ad_title"].toString().trimmed();
+        if (name.isEmpty()) name=row["title_ru"].toString();
+        auto *item=new QListWidgetItem(name,list);
+        item->setData(Qt::UserRole,row["id"].toInteger());
+        item->setFlags(item->flags()|Qt::ItemIsUserCheckable);
+        item->setCheckState(Qt::Unchecked);
+    }
+    QObject::connect(search,&QLineEdit::textChanged,&dialog,[=](const QString &text){
+        for (int i=0;i<list->count();++i)
+            list->item(i)->setHidden(!list->item(i)->text().contains(text,Qt::CaseInsensitive));
+    });
+    auto *form=new QFormLayout;
+    auto *position=new QComboBox;
+    position->addItem("Первая глава","first");
+    position->addItem("Последняя глава","last");
+    auto *delay=new QDoubleSpinBox;
+    delay->setRange(0,120);
+    delay->setDecimals(1);
+    delay->setValue(3.0);
+    delay->setSuffix(" с");
+    form->addRow("Размещение:",position);
+    form->addRow("Пауза между книгами:",delay);
+    layout->addLayout(form);
+    auto *buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
+    buttons->button(QDialogButtonBox::Ok)->setText("Проверить план");
+    layout->addWidget(buttons);
+    const auto collect=[=] {
+        QJsonArray ids;
+        for (int i=0;i<list->count();++i)
+            if (list->item(i)->checkState()==Qt::Checked)
+                ids.append(QJsonValue(list->item(i)->data(Qt::UserRole).toLongLong()));
+        return ids;
+    };
+    QObject::connect(list,&QListWidget::itemChanged,&dialog,[=]{
+        const auto size=collect().size();
+        buttons->button(QDialogButtonBox::Ok)->setEnabled(size>=1 && size<=4);
+    });
+    buttons->button(QDialogButtonBox::Ok)->setEnabled(false);
+    QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+    QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    if (dialog.exec()!=QDialog::Accepted) return {};
+    const auto ids=collect();
+    if (ids.isEmpty() || ids.size()>4) return {};
+    return {{"owners",owners},{"advertised",ids},{"position",position->currentData().toString()},
+        {"delay_seconds",delay->value()}};
+}
+
+bool approveBulk(QWidget *parent,const QJsonObject &review) {
+    const auto rows=review["items"].toArray(), skipped=review["skipped"].toArray();
+    QDialog dialog(parent);
+    dialog.setObjectName("bulk_ads_review");
+    dialog.setWindowTitle("Точный план массовой рекламы");
+    dialog.resize(900,480);
+    auto *layout=new QVBoxLayout(&dialog);
+    auto *hint=new QLabel(QString("Будет обработано %1 глав. Пропущено проектов: %2. "
+        "Изменяется только рекламный фрагмент; ошибка или отмена остановит весь пакет.").arg(rows.size()).arg(skipped.size()));
+    hint->setWordWrap(true);
+    layout->addWidget(hint);
+    auto *table=new QTableWidget(rows.size()+skipped.size(),4);
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->setHorizontalHeaderLabels({"Проект","Книга Rulate","Глава","Реклама / причина пропуска"});
+    table->horizontalHeader()->setSectionResizeMode(3,QHeaderView::Stretch);
+    int index=0;
+    for (const auto &entry:rows) {
+        const auto row=entry.toObject();
+        QStringList cards;
+        for (const auto &card:row["cards"].toArray()) cards.append(card.toObject()["title"].toString());
+        table->setItem(index,0,new QTableWidgetItem(QString::number(row["owner"].toInteger())));
+        table->setItem(index,1,new QTableWidgetItem(QString::number(row["book"].toInteger())));
+        table->setItem(index,2,new QTableWidgetItem(row["title"].toString()));
+        table->setItem(index++,3,new QTableWidgetItem(cards.join("; ")));
+    }
+    for (const auto &entry:skipped) {
+        const auto row=entry.toObject();
+        table->setItem(index,0,new QTableWidgetItem(QString::number(row["project_id"].toInteger())));
+        table->setItem(index++,3,new QTableWidgetItem("Пропуск: "+row["reason"].toString()));
+    }
+    layout->addWidget(table,1);
+    auto *buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
+    buttons->button(QDialogButtonBox::Ok)->setText("Применить на Rulate");
+    buttons->button(QDialogButtonBox::Ok)->setAutoDefault(false);
+    buttons->button(QDialogButtonBox::Cancel)->setDefault(true);
+    layout->addWidget(buttons);
+    QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+    QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    return dialog.exec()==QDialog::Accepted;
+}
+}
+
+void Window::bulkWorkspaceAds() {
+    if (!buttons_.value("bulk_ads_button")->isEnabled() || !workspacePublicationMode()
+        || !fixtureWritable() || !loaded() || fixtureMode_) return;
+    const auto owners=accounts_->selectionModel()->selectedRows(0);
+    if (owners.size()!=1) return;
+    const auto account=owners.front().data(Qt::UserRole).toLongLong();
+    QJsonArray projects;
+    for (const auto &row:projects_->selectionModel()->selectedRows(0)) {
+        const auto id=row.data(Qt::UserRole).toLongLong();
+        if (row.data(Qt::UserRole+1).toBool() && id>0 && !projects.contains(QJsonValue(id)))
+            projects.append(QJsonValue(id));
+    }
+    if (account<=0 || projects.isEmpty() || projects.size()>128) return;
+    const QDir root=QFileInfo(backend_.arguments().front()).dir();
+    const QStringList scope{root.absolutePath(),QString::number(account)};
+    auto args=scope;
+    args.prepend("--rulate-ad-settings");
+    const auto pool=readReview(backend_.program(),args,{{"action","read"}});
+    if (pool["account"].toInteger()!=account || !pool["projects"].isArray()) {
+        QMessageBox::warning(this,"Реклама","Не удалось прочитать локальный рекламный пул.");
+        return;
+    }
+    const auto selection=bulkSelection(this,projects,pool["projects"].toArray());
+    if (selection.isEmpty()) return;
+    args=scope;
+    args.prepend("--rulate-bulk-ads-review");
+    const auto review=readReview(backend_.program(),args,selection);
+    const auto total=review["items"].toArray().size();
+    if (review["account"].toInteger()!=account || review["ready"]!=QJsonValue(true)
+        || review["fingerprint"].toString().size()!=64 || total<=0 || total>projects.size()) {
+        QMessageBox::warning(this,"Реклама","Нет подтверждённого плана. Проверьте оглавления, обложки и незавершённые операции.");
+        return;
+    }
+    if (!approveBulk(this,review)) return;
+    const auto driver=chooseRulateDriver(root.absolutePath(),this);
+    if (driver.isEmpty()) return;
+    args=scope;
+    args.prepend("--rulate-bulk-ads");
+    args.append(driver);
+    collectionActive_=true;
+    updateCounters();
+    AdJob job(backend_.program(),args,{{"selection",selection},{"expected",review["fingerprint"]},
+        {"consent","APPLY_BULK_RULATE_ADS"}},0,total,this);
+    collectionJob_=&job;
+    job.exec();
+    collectionJob_.clear();
+    collectionUncertain_=job.uncertain();
+    collectionActive_=false;
+    choose();
 }
