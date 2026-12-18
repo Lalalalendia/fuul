@@ -47,9 +47,11 @@ pub(super) fn run() -> Result<()> {
     let result = match request()? {
         Request::Scopes => linked_network::scopes(&db)?,
         Request::Catalog { site, scope } => linked_network::catalog(&db, &site, scope)?,
-        Request::Preview { site, scope, selected } => {
-            linked_network::preview(&db, &site, scope, selected)?
-        }
+        Request::Preview {
+            site,
+            scope,
+            selected,
+        } => linked_network::preview(&db, &site, scope, selected)?,
     };
     println!("{}", serde_json::to_string(&result)?);
     Ok(())

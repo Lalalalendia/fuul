@@ -86,7 +86,11 @@ fn metrics(graph: &Graph) -> Value {
         unreachable += missing;
     }
     let pairs = graph.len() * (graph.len() - 1) - unreachable;
-    let mean = if pairs == 0 { 0.0 } else { distance_sum as f64 / pairs as f64 };
+    let mean = if pairs == 0 {
+        0.0
+    } else {
+        distance_sum as f64 / pairs as f64
+    };
     json!({"diameter":if unreachable==0{Some(diameter)}else{None},
         "mean_distance":(mean*1000.0).round()/1000.0,"unreachable":unreachable})
 }
@@ -94,7 +98,12 @@ fn metrics(graph: &Graph) -> Value {
 fn targets(row: &Value, ideal: &BTreeSet<i64>) -> Result<(BTreeSet<i64>, Vec<i64>, Option<usize>)> {
     let physical = row["observed"]
         .as_array()
-        .map(|entries| entries.iter().map(|id| id.as_i64().ok_or("invalid observed ID")).collect::<std::result::Result<Vec<_>, _>>())
+        .map(|entries| {
+            entries
+                .iter()
+                .map(|id| id.as_i64().ok_or("invalid observed ID"))
+                .collect::<std::result::Result<Vec<_>, _>>()
+        })
         .transpose()?;
     let occupied = physical.as_ref().map(Vec::len);
     let mut wanted: BTreeSet<_> = physical.unwrap_or_default().into_iter().collect();
@@ -126,8 +135,10 @@ pub(super) fn preview(rows: &[Value], selected: Option<Vec<i64>>) -> Result<Valu
             "proposed":add,"targets":wanted,"observed":row["observed"],"checked_at":row["checked_at"]}));
         graph.insert(source, wanted);
     }
-    Ok(json!({"mode":"OFFLINE_ESTIMATE","books":items,"additions":additions,
-        "unknown":unknown,"removals":0,"metrics":metrics(&graph),"remote_requests":0}))
+    Ok(
+        json!({"mode":"OFFLINE_ESTIMATE","books":items,"additions":additions,
+        "unknown":unknown,"removals":0,"metrics":metrics(&graph),"remote_requests":0}),
+    )
 }
 
 #[cfg(test)]

@@ -97,7 +97,9 @@ fn erolate_books(db: &Path, conn: &Connection, scope: i64) -> Result<Vec<Value>>
         "SELECT rulate_account_id FROM erolate_links WHERE id=?1 AND erolate_user_id>0",
         [scope],
     )?;
-    let owner = link["rulate_account_id"].as_i64().ok_or("unknown Erolate scope")?;
+    let owner = link["rulate_account_id"]
+        .as_i64()
+        .ok_or("unknown Erolate scope")?;
     if one(conn, "SELECT id FROM rulate_accounts WHERE id=?1", [owner])?.is_null() {
         return Err("Erolate account binding missing".into());
     }
@@ -120,11 +122,15 @@ fn observed(conn: &Connection, site: &str, scope: i64) -> Result<BTreeMap<i64, V
          WHERE site=?1 AND scope_id=?2 ORDER BY source_book_id LIMIT 5001",
         params![site, scope],
     )?)? {
-        let source = row["source_book_id"].as_i64().ok_or("invalid snapshot source")?;
+        let source = row["source_book_id"]
+            .as_i64()
+            .ok_or("invalid snapshot source")?;
         let ids: Vec<i64> =
             serde_json::from_str(row["target_ids"].as_str().ok_or("invalid snapshot")?)?;
         if ids.len() > 10_000
-            || ids.iter().any(|id| *id == 0 || *id == source || *id == i64::MIN)
+            || ids
+                .iter()
+                .any(|id| *id == 0 || *id == source || *id == i64::MIN)
         {
             return Err("invalid saved network snapshot".into());
         }
@@ -174,11 +180,17 @@ pub fn catalog(db: &Path, site: &str, scope: i64) -> Result<Value> {
     for row in &mut books {
         let id = row["book_id"].as_i64().ok_or("invalid book")?;
         let snapshot = snapshots.get(&id);
-        row["observed"] = snapshot.map(|r| r["target_ids"].clone()).unwrap_or(Value::Null);
-        row["checked_at"] = snapshot.map(|r| r["checked_at"].clone()).unwrap_or(Value::Null);
+        row["observed"] = snapshot
+            .map(|r| r["target_ids"].clone())
+            .unwrap_or(Value::Null);
+        row["checked_at"] = snapshot
+            .map(|r| r["checked_at"].clone())
+            .unwrap_or(Value::Null);
     }
-    Ok(json!({"site":site,"scope":scope,"books":books,"groups":groups,
-        "sidecar_present":side.is_some(),"remote_requests":0}))
+    Ok(
+        json!({"site":site,"scope":scope,"books":books,"groups":groups,
+        "sidecar_present":side.is_some(),"remote_requests":0}),
+    )
 }
 
 /// Resolve the browser owner and the expected identity on the selected site.
@@ -248,7 +260,9 @@ pub fn preview_observed(
         let source = row["book_id"].as_i64().ok_or("invalid book")?;
         if let Some(targets) = observations.get(&source) {
             if targets.len() > 10_000
-                || targets.iter().any(|&id| id == 0 || id == source || id == i64::MIN)
+                || targets
+                    .iter()
+                    .any(|&id| id == 0 || id == source || id == i64::MIN)
             {
                 return Err("invalid browser rows".into());
             }

@@ -132,7 +132,12 @@ fn inspect(site: &str, account: i64, book: i64, value: &Value) -> Result<Vec<i64
 }
 
 /// Confirm the selected account before opening any selected editor.
-pub fn authorize(page: &WebDriver, site: &str, account: i64, stop: &dyn Fn() -> bool) -> Result<()> {
+pub fn authorize(
+    page: &WebDriver,
+    site: &str,
+    account: i64,
+    stop: &dyn Fn() -> bool,
+) -> Result<()> {
     let domain = host(site)?;
     if account <= 0 || stop() {
         return Err("invalid or cancelled network account".into());

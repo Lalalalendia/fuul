@@ -59,7 +59,11 @@ pub(super) fn run(root: &Path, driver: &Path) -> Result<()> {
             let rows =
                 linked_network_browser::read(browser.page()?, &req.site, user, book, &cancelled)?;
             observations.insert(book, rows);
-            eprintln!("NETWORK_SCAN_PROGRESS {}/{}", observations.len(), req.selected.len());
+            eprintln!(
+                "NETWORK_SCAN_PROGRESS {}/{}",
+                observations.len(),
+                req.selected.len()
+            );
             if observations.len() < req.selected.len() {
                 thread::sleep(Duration::from_millis(500));
             }
@@ -72,8 +76,7 @@ pub(super) fn run(root: &Path, driver: &Path) -> Result<()> {
         return Err("scan cancelled or account binding changed".into());
     }
     let now = chrono::DateTime::<chrono::Utc>::from(SystemTime::now()).to_rfc3339();
-    let result =
-        linked_network::preview_observed(&db, &req.site, req.scope, &observations, &now)?;
+    let result = linked_network::preview_observed(&db, &req.site, req.scope, &observations, &now)?;
     println!("{}", serde_json::to_string(&result)?);
     Ok(())
 }
