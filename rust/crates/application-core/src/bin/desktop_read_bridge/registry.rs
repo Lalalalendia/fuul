@@ -38,6 +38,11 @@ pub(crate) fn create(
     if loader.busy() || !writer.writes_available() {
         return Err("profile unavailable for registration".into());
     }
+    if input["op"] == "catalog_stage" {
+        return writer
+            .set_catalog_selection(input)
+            .map_err(|_| "catalog selection unavailable or changed".to_owned());
+    }
     if input["op"] == "workspace_keys" {
         return writer
             .manage_workspace_keys(input)

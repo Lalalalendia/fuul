@@ -147,6 +147,7 @@ QWidget *Window::buildBookCatalog() {
     catalogOpen_=make("book_catalog_open","Открыть проект");
     catalogDetails_=make("book_catalog_original","Оригинал");
     catalogExport_=make("book_catalog_export","Экспорт JSON");
+    catalogChangeStage_=make("book_catalog_change_stage","Изменить этап…");
     layout->addLayout(toolbar);
     catalogStatus_=new QLabel("Локальный каталог Full Cycle App и China Manager.");
     catalogStatus_->setObjectName("book_catalog_status");
@@ -190,6 +191,7 @@ QWidget *Window::buildBookCatalog() {
     connect(catalogOpen_,&QPushButton::clicked,this,&Window::openCatalogProject);
     connect(catalogDetails_,&QPushButton::clicked,this,&Window::showCatalogDetails);
     connect(catalogExport_,&QPushButton::clicked,this,&Window::exportBookCatalog);
+    connect(catalogChangeStage_,&QPushButton::clicked,this,&Window::changeCatalogStage);
     connect(catalogTable_,&QTableView::doubleClicked,this,[this](const QModelIndex &){
         if (catalogOpen_->isEnabled()) openCatalogProject();
         else if (catalogDetails_->isEnabled()) showCatalogDetails();
@@ -218,6 +220,8 @@ void Window::updateBookCatalogActions() {
     catalogDetails_->setEnabled(ready && catalogLoaded_ && row["china_book_id"].toInteger()>0);
     catalogOpen_->setEnabled(ready && catalogLoaded_ && row["project_id"].toInteger()>0);
     catalogExport_->setEnabled(ready && catalogLoaded_);
+    catalogChangeStage_->setEnabled(ready && catalogLoaded_ && fixtureWritable() && projects_->isEnabled()
+        && !rows.isEmpty() && rows.size()<=512);
     if (ready && tabs_->currentIndex()==0 && !catalogAttempted_) {
         catalogAttempted_=true;
         QTimer::singleShot(0,this,[this]{
@@ -352,4 +356,46 @@ void Window::exportBookCatalog() {
         return;
     }
     QMessageBox::information(this,"Экспорт",QString("Книг: %1\n%2").arg(result["count"].toInteger()).arg(path));
+}
+
+void Window::changeCatalogStage() {
+    if (!catalogChangeStage_->isEnabled()) return;
+    QJsonArray rows;
+    for (const auto &index:catalogTable_->selectionModel()->selectedRows(0)) {
+        const auto row=index.data(Qt::UserRole).toJsonObject();
+        auto selected=identity(row);
+        selected["funnel_explicit"]=row["funnel_explicit"];
+        selected["lifecycle_status"]=row["lifecycle_status"];
+        rows.append(selected);
+    }
+    if (rows.isEmpty() || rows.size()>512) return;
+    QDialog dialog(this);
+    dialog.setObjectName("book_catalog_change_stage_dialog");
+    dialog.setWindowTitle("Этап отбора книг");
+    auto *layout=new QVBoxLayout(&dialog);
+    auto *hint=new QLabel(QString("Книг: %1. При выборе этапа «Активная» существующие проекты активируются, "
+        "при остальных этапах — архивируются, как в прежней версии. Переводы не удаляются. "
+        "Перед изменением создаётся одна резервная копия projects.sqlite3.").arg(rows.size()));
+    hint->setWordWrap(true);
+    layout->addWidget(hint);
+    auto *stage=new QComboBox;
+    stage->setObjectName("book_catalog_new_stage");
+    for (int i=1;i<catalogStage_->count();++i)
+        stage->addItem(catalogStage_->itemText(i),catalogStage_->itemData(i));
+    layout->addWidget(stage);
+    auto *buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
+    buttons->button(QDialogButtonBox::Ok)->setText("Сохранить");
+    buttons->button(QDialogButtonBox::Ok)->setAutoDefault(false);
+    buttons->button(QDialogButtonBox::Cancel)->setDefault(true);
+    connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+    connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    layout->addWidget(buttons);
+    if (dialog.exec()!=QDialog::Accepted) return;
+    const QJsonObject request{{"op","catalog_stage"},{"consent","SET_BOOK_FUNNEL_STAGE"},
+        {"stage",stage->currentData().toString()},{"external",catalogExternalPath_},{"selection",rows}};
+    if (QJsonDocument(request).toJson(QJsonDocument::Compact).size()>250000) {
+        QMessageBox::warning(this,"Каталог","Слишком большая выборка. Выберите меньше книг.");
+        return;
+    }
+    submitRegistry(request);
 }

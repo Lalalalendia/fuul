@@ -107,6 +107,7 @@ fn mutation(input: &Value) -> bool {
                 | "source_add"
                 | "project_delete"
                 | "workspace_keys"
+                | "catalog_stage"
         )
     )
 }
@@ -163,7 +164,9 @@ mod tests {
 
     #[test]
     fn native_project_actions_obtain_writer_but_reads_do_not() {
-        for op in ["source_add", "project_delete", "source_edit", "file_import"] {
+        for op in [
+            "source_add", "project_delete", "source_edit", "file_import", "catalog_stage",
+        ] {
             assert!(mutation(&json!({"op":op})), "{op}");
         }
         for op in ["accounts", "choose", "poll", "select_ids"] {

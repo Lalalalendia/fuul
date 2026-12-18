@@ -163,9 +163,38 @@ bool catalogContract(Window &window) {
     stage->setCurrentIndex(stage->findData("all"));
     search->clear();
     const bool restored=table->model()->rowCount()==all;
+    if (!restored) return false;
+    auto *change=window.findChild<QPushButton*>("book_catalog_change_stage");
+    search->setText("900005");
+    table->selectRow(0);
+    if (!change || !change->isEnabled()) return false;
+    const auto setStage=[&](const QString &target) {
+        QTimer timer;
+        timer.setInterval(30);
+        QObject::connect(&timer,&QTimer::timeout,&window,[&]{
+            auto *dialog=window.findChild<QDialog*>("book_catalog_change_stage_dialog");
+            if (!dialog || !dialog->isVisible()) return;
+            auto *combo=dialog->findChild<QComboBox*>("book_catalog_new_stage");
+            if (!combo) { dialog->reject(); return; }
+            combo->setCurrentIndex(combo->findData(target));
+            dialog->accept();
+        });
+        timer.start();
+        change->click();
+        timer.stop();
+    };
+    setStage("selected");
+    if (!waitFor([&]{return window.loaded() && table->model()->rowCount()==1
+        && table->model()->index(0,2).data().toString()=="Отобрана";})) return false;
+    table->selectRow(0);
+    if (!change->isEnabled()) return false;
+    setStage("active");
+    if (!waitFor([&]{return window.loaded() && table->model()->rowCount()==1
+        && table->model()->index(0,2).data().toString()=="Активная";})) return false;
+    search->clear();
     tabs->setCurrentIndex(1);
-    if (restored) std::puts("PASS native Books catalog, identity search and funnel filter");
-    return restored;
+    std::puts("PASS native Books catalog, identity search, filter and persisted funnel stage");
+    return true;
 }
 
 bool accountReportsContract(Window &window) {

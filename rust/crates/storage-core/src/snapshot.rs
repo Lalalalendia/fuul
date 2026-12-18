@@ -136,7 +136,7 @@ pub(crate) fn copy_pages(src: &Connection, dst: &mut Connection) -> Result<()> {
     Ok(())
 }
 
-fn snapshot_one(source: &Path, target: &Path) -> Result<()> {
+pub(crate) fn snapshot_one(source: &Path, target: &Path) -> Result<()> {
     let src = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     snapshot_connection(src, target)
 }

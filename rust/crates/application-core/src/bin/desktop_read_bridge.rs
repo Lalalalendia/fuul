@@ -128,7 +128,7 @@ fn execute(
         | "source_add"
         | "project_delete"
         | "source_monitor_flag" => write_candidate::project_control(writer, loader, input),
-        "create_account" | "create_project" | "workspace_keys" => {
+        "create_account" | "create_project" | "workspace_keys" | "catalog_stage" => {
             write_candidate::create_registry(writer, loader, input)
         }
         "poll" if loader.poll() => view(loader, input),

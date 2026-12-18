@@ -186,6 +186,30 @@ bool Window::registryReply(const QJsonObject &message) {
         updateRegistryActions();
         return true;
     }
+    if (op=="catalog_stage") {
+        if (registryOperation_!=op || message["epoch"].toInt(-1)!=epoch_) {
+            failure();
+            return true;
+        }
+        registryOperation_.clear();
+        accounts_->setEnabled(!draining_);
+        projects_->setEnabled(!draining_);
+        for (auto *filter:{active_,completed_,archive_}) filter->setEnabled(!draining_);
+        const auto value=message["value"].toObject();
+        if (!message["ok"].toBool() || !value["saved"].toBool() || value["changed"].toInteger(-1)<0) {
+            catalogStatus_->setText("Этап не сохранён. Обновите каталог и проверьте незавершённые операции.");
+            updateRegistryActions();
+            return true;
+        }
+        catalogAttempted_=false;
+        catalogLoaded_=false;
+        const auto owners=accounts_->selectionModel()->selectedRows(0);
+        registryAccount_=owners.size()==1?owners.front().data(Qt::UserRole).toLongLong():-1;
+        busy_=true;
+        updateCounters();
+        send({{"op","accounts"}});
+        return true;
+    }
     if (op != "create_account" && op != "create_project") return false;
     if (registryOperation_ != op || message["epoch"].toInt(-1) != epoch_) {
         failure();
