@@ -140,8 +140,7 @@ fn check_choice(conn: &Connection, choice: &Choice) -> Result<()> {
 }
 
 fn changed(choice: &Choice, stage: &str) -> bool {
-    choice.previous != stage
-        || (choice.kind == "project" && choice.lifecycle != lifecycle(stage))
+    choice.previous != stage || (choice.kind == "project" && choice.lifecycle != lifecycle(stage))
 }
 
 fn apply(conn: &Connection, choices: &[Choice], stage: &str) -> Result<usize> {
@@ -155,7 +154,14 @@ fn apply(conn: &Connection, choices: &[Choice], stage: &str) -> Result<usize> {
              catalog_created_at,catalog_cn_title,stage) VALUES(?1,?2,?3,?4,?5,?6)
              ON CONFLICT(catalog_kind,catalog_path,catalog_book_id) DO UPDATE SET
              stage=excluded.stage,updated_at=CURRENT_TIMESTAMP",
-            params![choice.kind, choice.path, choice.book, choice.created, choice.title, stage],
+            params![
+                choice.kind,
+                choice.path,
+                choice.book,
+                choice.created,
+                choice.title,
+                stage
+            ],
         )?;
         if choice.kind == "project" {
             conn.execute(
@@ -168,7 +174,7 @@ fn apply(conn: &Connection, choices: &[Choice], stage: &str) -> Result<usize> {
     Ok(count)
 }
 
-fn backup(root: &Path) -> Result<PathBuf> {
+pub(super) fn backup(root: &Path) -> Result<PathBuf> {
     let dir = root.join("book_link_backups");
     if !dir.exists() {
         let mut builder = fs::DirBuilder::new();
@@ -196,13 +202,16 @@ fn backup(root: &Path) -> Result<PathBuf> {
 }
 
 fn check_stage(stage: &str) -> Result<()> {
-    if !matches!(stage, "found" | "selected" | "active" | "excluded" | "paused") {
+    if !matches!(
+        stage,
+        "found" | "selected" | "active" | "excluded" | "paused"
+    ) {
         return Err("unknown book funnel stage".into());
     }
     Ok(())
 }
 
-fn check_queue(conn: &Connection, root: &Path) -> Result<()> {
+pub(super) fn check_queue(conn: &Connection, root: &Path) -> Result<()> {
     automation_queue::require_no_retained_batch(&root.join("projects.sqlite3"))?;
     let active: bool = conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM automation_runs WHERE status IN ('running','paused','failed'))",
@@ -215,18 +224,31 @@ fn check_queue(conn: &Connection, root: &Path) -> Result<()> {
     Ok(())
 }
 
+pub(super) fn external_path(input: &Value) -> Result<Option<&Path>> {
+    let external = input["external"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .map(Path::new);
+    if external.is_some_and(|p| !p.is_absolute() || !p.is_file()) {
+        return Err("external catalog unavailable".into());
+    }
+    Ok(external)
+}
+
+fn stage_request(input: &Value) -> Result<(&str, Option<&Path>, &[Value])> {
+    let stage = input["stage"].as_str().ok_or("missing stage")?;
+    check_stage(stage)?;
+    let external = external_path(input)?;
+    let selected = input["selection"].as_array().ok_or("missing selection")?;
+    Ok((stage, external, selected))
+}
+
 impl FixtureWriteSession {
     pub fn set_catalog_selection(&mut self, input: &Value) -> Result<Value> {
         if !self.writes_available() || input["consent"] != "SET_BOOK_FUNNEL_STAGE" {
             return Err("catalog write is not admitted".into());
         }
-        let stage = input["stage"].as_str().ok_or("missing stage")?;
-        check_stage(stage)?;
-        let external = input["external"].as_str().filter(|s| !s.is_empty()).map(Path::new);
-        if external.is_some_and(|p| !p.is_absolute() || !p.is_file()) {
-            return Err("external catalog unavailable".into());
-        }
-        let selected = input["selection"].as_array().ok_or("missing selection")?;
+        let (stage, external, selected) = stage_request(input)?;
         let choices = plan(&portfolio(&self.root, external)?, selected)?;
         for choice in &choices {
             check_choice(&self.store.conn, choice)?;
@@ -237,7 +259,11 @@ impl FixtureWriteSession {
         check_queue(&self.store.conn, &self.root)?;
         let backup_path = backup(&self.root)?;
         let fresh = plan(&portfolio(&self.root, external)?, selected)?;
-        if choices.iter().map(Choice::key).ne(fresh.iter().map(Choice::key)) {
+        if choices
+            .iter()
+            .map(Choice::key)
+            .ne(fresh.iter().map(Choice::key))
+        {
             return Err("catalog identity changed during backup".into());
         }
         let tx = self
@@ -285,17 +311,20 @@ mod tests {
         .unwrap();
         let original = Choice::new(&candidate()).unwrap();
         let project = Choice::new(&json!({"project_id":1,"rulate_id":99,
-            "lifecycle_status":"active","funnel_explicit":""})).unwrap();
+            "lifecycle_status":"active","funnel_explicit":""}))
+        .unwrap();
         let choices = vec![original, project];
         let tx = conn.unchecked_transaction().unwrap();
         assert_eq!(apply(&tx, &choices, "selected").unwrap(), 2);
         tx.commit().unwrap();
         assert!(apply(&conn, &choices, "active").is_err());
-        let row: (String, String) = conn.query_row(
-            "SELECT lifecycle_status,stage FROM projects WHERE id=1",
-            [],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        ).unwrap();
+        let row: (String, String) = conn
+            .query_row(
+                "SELECT lifecycle_status,stage FROM projects WHERE id=1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
         assert_eq!(row, ("archive".into(), "translated".into()));
     }
 }

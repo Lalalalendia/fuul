@@ -32,9 +32,9 @@ QJsonObject readReview(const QString &program,QStringList args,const QJsonObject
     process.closeWriteChannel();
     if (!process.waitForFinished(60000)) { process.kill(); process.waitForFinished(2000); return {}; }
     if (process.exitCode()!=0 || process.exitStatus()!=QProcess::NormalExit) return {};
-    const auto bytes=process.readAllStandardOutput();
-    if (bytes.size()>8*1024*1024) return {};
-    return QJsonDocument::fromJson(bytes).object();
+    const auto output=process.readAllStandardOutput();
+    if (output.size()>8*1024*1024) return {};
+    return QJsonDocument::fromJson(output).object();
 }
 
 QJsonObject preview(const QString &program,const QStringList &scope,const QJsonObject &selection) {
