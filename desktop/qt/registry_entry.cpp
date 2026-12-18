@@ -72,7 +72,7 @@ void Window::updateRegistryActions() {
     buttons_.value("books_button")->setEnabled(remote);
     buttons_.value("books_button")->setToolTip("Добавить новые книги из статистики аккаунта, не меняя существующие проекты");
     buttons_.value("full_sync_button")->setEnabled(remote);
-    buttons_.value("full_sync_button")->setToolTip("Книги, оглавления Rulate, ссылки и TOC поддерживаемых оригиналов. Статистика пока отдельно.");
+    buttons_.value("full_sync_button")->setToolTip("Книги, оглавления Rulate, ссылки, TOC поддерживаемых оригиналов и статистика.");
     buttons_.value("sync_button")->setEnabled(remote);
     buttons_.value("sync_button")->setToolTip("Сверить оглавления и метаданные всех книг аккаунта независимо от фильтра");
     buttons_.value("bulk_rulate_chapters_button")->setEnabled(remote && selected);

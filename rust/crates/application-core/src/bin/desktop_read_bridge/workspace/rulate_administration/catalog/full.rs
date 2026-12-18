@@ -2,6 +2,8 @@
 //! Repeating the operation is safe; no absence-based deletion or publishing.
 #[path = "full/originals.rs"]
 mod originals;
+#[path = "full/statistics.rs"]
+mod statistics;
 use fuul_application_core::{
     browser_runtime::WebDriver,
     desktop_job_wire::emit,
@@ -18,6 +20,7 @@ enum Stage {
     Toc,
     Sources,
     SourceToc,
+    Stats,
 }
 
 impl Stage {
@@ -26,6 +29,7 @@ impl Stage {
             Self::Toc => "rulate",
             Self::Sources => "sources",
             Self::SourceToc => "source_toc",
+            Self::Stats => "stats",
         }
     }
 }
@@ -35,6 +39,7 @@ struct Progress {
     tocs: usize,
     sources: usize,
     source_projects: usize,
+    stats: usize,
     interrupted: Option<(i64, Stage)>,
     stopped: bool,
 }
@@ -45,6 +50,7 @@ impl Progress {
             Stage::Toc => self.tocs += 1,
             Stage::Sources => self.sources += 1,
             Stage::SourceToc => self.source_projects += 1,
+            Stage::Stats => self.stats += 1,
         }
     }
 
@@ -60,6 +66,7 @@ impl Progress {
         receipt["toc_done"] = json!(self.tocs);
         receipt["sources_done"] = json!(self.sources);
         receipt["source_projects_done"] = json!(self.source_projects);
+        receipt["stats_done"] = json!(self.stats);
         if let Some((project, stage)) = self.interrupted {
             receipt["failed_project"] = json!(project);
             receipt["failed_stage"] = json!(stage.name());
@@ -74,7 +81,7 @@ fn run_steps(
     mut step: impl FnMut(i64, Stage, usize) -> Result<()>,
 ) -> Progress {
     let mut progress = Progress::default();
-    for stage in [Stage::Toc, Stage::Sources, Stage::SourceToc] {
+    for stage in [Stage::Toc, Stage::Sources, Stage::SourceToc, Stage::Stats] {
         for (index, &project) in projects.iter().enumerate() {
             if stop() || step(project, stage, index).is_err() {
                 progress.interrupted = Some((project, stage));
@@ -109,7 +116,7 @@ fn sync_book(
         Stage::Sources => {
             discover_source(store, &mut browser, clock, &scope)?;
         }
-        Stage::SourceToc => return Err("original catalog requires public reader".into()),
+        Stage::SourceToc | Stage::Stats => return Err("stage requires a separate reader".into()),
     }
     Ok(())
 }
@@ -126,16 +133,26 @@ pub(super) fn sync(
     let projects = store.list_project_ids(Some(owner.0))?;
     let total = projects.len();
     let mut originals = originals::Totals::default();
+    let mut stat_rows = 0usize;
     let progress = run_steps(&projects, stop, |project, stage, index| {
         emit(&json!({"event":"account_sync_progress","account":owner.0,
             "stage":stage.name(),"project":project,"done":index,"total":total}))?;
-        if stage == Stage::SourceToc {
-            return originals::sync_project(store, clock, owner, project, &mut originals);
+        match stage {
+            Stage::SourceToc => originals::sync_project(store, clock, owner, project, &mut originals),
+            Stage::Stats => {
+                let scope = store.sync_scope(project, owner.0)?;
+                if scope.site_user != owner.1 {
+                    return Err("statistics account binding changed".into());
+                }
+                stat_rows += statistics::sync(store, page, clock, &scope)?;
+                Ok(())
+            }
+            _ => sync_book(store, page, clock, stop, owner, (project, stage), now),
         }
-        sync_book(store, page, clock, stop, owner, (project, stage), now)
     });
     let mut result = progress.result(total, receipt);
     result["originals"] = originals.receipt();
+    result["stats_rows"] = json!(stat_rows);
     Ok(result)
 }
 
@@ -166,6 +183,7 @@ mod tests {
         let result = done.result(3, json!({}));
         assert_eq!(result["status"], "FINISHED");
         assert_eq!(result["source_projects_done"], 3);
+        assert_eq!(result["stats_done"], 3);
     }
 
     #[test]
