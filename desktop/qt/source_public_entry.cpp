@@ -20,10 +20,13 @@ namespace {
 bool supported(const QJsonObject &source) {
     const auto domain=source["domain"].toString();
     const auto url=source["source_url"].toString();
-    const QRegularExpression book("^https://(?:www\\.)?(?:(69shuba\\.com|101kanshu\\.com|101kks\\.com|twkan\\.com)/book/[0-9]{1,20}(?:\\.html?|/index\\.html|/)?|(twbook\\.cc)/[0-9]{1,20}(?:/dir)?/?)$");
+    const QRegularExpression book("^https://(?:www\\.)?(?:(69shuba\\.com|101kanshu\\.com|101kks\\.com|twkan\\.com)/book/[0-9]{1,20}(?:\\.html?|/index\\.html|/)?|(twbook\\.cc)/[0-9]{1,20}(?:/dir)?/?|(greatlyname\\.com)/shu/[0-9]{1,20}\\.html/?|(qidiy\\.com)/book/[0-9]{1,20}/?)$");
     const auto match=book.match(url);
     const auto host=domain.startsWith("www.")?domain.mid(4):domain;
-    const auto matchedHost=match.captured(1).isEmpty()?match.captured(2):match.captured(1);
+    QString matchedHost;
+    for (int i=1;i<=4;++i) {
+        if (!match.captured(i).isEmpty()) { matchedHost=match.captured(i); break; }
+    }
     return match.hasMatch() && host==matchedHost && source["id"].toInteger()>0
         && source["catalog_kind"].isNull();
 }
