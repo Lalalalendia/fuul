@@ -142,9 +142,9 @@ fn operate(
     let page = browser.page()?;
     linked_network_browser::authorize(page, &req.site, binding.1, stop)?;
     match reviewed {
-        Some(reviewed) => network_apply::execute(
-            page, db, &req.site, req.scope, binding, reviewed, stop,
-        ),
+        Some(reviewed) => {
+            network_apply::execute(page, db, &req.site, req.scope, binding, reviewed, stop)
+        }
         None => scan_books(page, db, req, binding, selected, stop),
     }
 }

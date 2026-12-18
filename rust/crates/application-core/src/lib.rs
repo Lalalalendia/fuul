@@ -18,6 +18,7 @@ pub mod erolate_catalog;
 mod executor;
 pub mod glossary_worker;
 mod key_admission;
+pub mod linked_network_apply;
 pub mod linked_network_browser;
 mod model_state;
 mod policy;

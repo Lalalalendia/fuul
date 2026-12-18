@@ -1,5 +1,5 @@
 //! A fresh plan is validated against the current local catalog before opening Chrome.
-use fuul_application_core::{browser_runtime::WebDriver, linked_network_browser};
+use fuul_application_core::{browser_runtime::WebDriver, linked_network_apply, linked_network_browser};
 use fuul_storage_core::{project_store::linked_network, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -92,7 +92,7 @@ pub(super) fn execute(
                 if stop() || linked_network::browser_binding(db, site, scope)? != binding {
                     return Err("network application cancelled or account changed".into());
                 }
-                actual = linked_network_browser::add_checked(
+                actual = linked_network_apply::add_checked(
                     page, site, binding.1, source, target, &actual, stop,
                 )?;
                 confirmed += 1;

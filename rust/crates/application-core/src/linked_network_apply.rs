@@ -1,6 +1,8 @@
 //! Single add-only submission with conservative read-back. No deletion or retry.
-use super::{connected_url, exact_editor, inspect, read, Result, DOM};
-use crate::browser_runtime::WebDriver;
+use crate::{
+    browser_runtime::WebDriver,
+    linked_network_browser::{connected_url, exact_editor, inspect, read, Result, DOM},
+};
 use reqwest::Url;
 use serde_json::{json, Value};
 
@@ -37,7 +39,11 @@ return button;
 "#;
 
 fn expected_after(before: &[i64], source: i64, target: i64) -> Result<Vec<i64>> {
-    if source <= 0 || target <= 0 || source == target || before.contains(&target) || before.len() >= 8
+    if source <= 0
+        || target <= 0
+        || source == target
+        || before.contains(&target)
+        || before.len() >= 8
     {
         return Err("invalid or full related-book editor".into());
     }

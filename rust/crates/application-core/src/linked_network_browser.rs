@@ -1,15 +1,13 @@
 //! Read the existing linked-translations editor via the authenticated Chrome profile.
 //! The separate add-only adapter requires exact before/after observations.
-mod apply;
-pub use apply::add_checked;
 use crate::browser_runtime::WebDriver;
 use reqwest::Url;
 use serde_json::Value;
 use std::{thread, time::Duration};
 
-type Result<T> = std::result::Result<T, String>;
+pub(crate) type Result<T> = std::result::Result<T, String>;
 
-const DOM: &str = r#"
+pub(crate) const DOM: &str = r#"
 const forms = document.querySelectorAll('form#form-edit');
 const tables = document.querySelectorAll('.for_table_container table');
 const form = forms.length === 1 ? forms[0] : null;
@@ -62,7 +60,7 @@ fn origin(url: &Url, domain: &str) -> bool {
         && url.password().is_none()
 }
 
-fn connected_url(site: &str, book: i64) -> Result<Url> {
+pub(crate) fn connected_url(site: &str, book: i64) -> Result<Url> {
     if book <= 0 {
         return Err("invalid network book".into());
     }
@@ -70,7 +68,7 @@ fn connected_url(site: &str, book: i64) -> Result<Url> {
         .map_err(|error| error.to_string())
 }
 
-fn exact_editor(url: &Url, expected: &Url) -> bool {
+pub(crate) fn exact_editor(url: &Url, expected: &Url) -> bool {
     origin(url, expected.host_str().unwrap_or(""))
         && url.path().trim_end_matches('/') == expected.path()
         && url.query().is_none()
@@ -120,7 +118,7 @@ fn check_editor(site: &str, account: i64, book: i64, value: &Value) -> Result<Ur
     Ok(url)
 }
 
-fn inspect(site: &str, account: i64, book: i64, value: &Value) -> Result<Vec<i64>> {
+pub(crate) fn inspect(site: &str, account: i64, book: i64, value: &Value) -> Result<Vec<i64>> {
     let url = check_editor(site, account, book, value)?;
     let rows = value["rows"].as_array().ok_or("missing connected rows")?;
     if rows.len() > 10_000 {
