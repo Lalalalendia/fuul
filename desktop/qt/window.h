@@ -112,7 +112,7 @@ private:
     void exportAccountMetadata();
     QJsonObject accountReport(qint64 account,const QString &kind,const QString &path={});
     void bulkRulate(bool texts,bool discovery,bool allVisible,bool allAccount=false);
-    void importRulateAccountBooks();
+    void importRulateAccountBooks(bool full=false);
     void configureWorkspaceTranslation();
     void configureWorkspacePublication();
     void openWorkspaceBoosty();

@@ -1,4 +1,6 @@
 //! Read the authenticated account's statistics table. Import only positively observed books.
+#[path = "catalog/full.rs"]
+mod full;
 use super::super::{
     rulate_job::{local_time, request},
     rulate_session::{AuthFailure, Session},
@@ -131,10 +133,12 @@ fn read_catalog(page: &WebDriver, clock: &mut impl PublishClock, site_id: i64) -
 
 pub(super) fn run(root: &Path, owner: &OsStr, driver: &Path) -> Result<()> {
     let req: Request = request()?;
-    if req.consent != "IMPORT_RULATE_ACCOUNT_BOOKS" {
-        return Err("explicit account import consent required".into());
-    }
-    local_time(&req.now)?;
+    let synchronize = match req.consent.as_str() {
+        "IMPORT_RULATE_ACCOUNT_BOOKS" => false,
+        "SYNC_RULATE_ACCOUNT_CATALOG" => true,
+        _ => return Err("explicit account import consent required".into()),
+    };
+    let now = local_time(&req.now)?;
     let (session, mut writer) = Session::open_account(root, owner)?;
     if !acknowledge("sync_toc", 0, 1)? {
         return emit(&json!({"event":"sync_finished","status":"CANCELLED","project":0}));
@@ -148,6 +152,17 @@ pub(super) fn run(root: &Path, owner: &OsStr, driver: &Path) -> Result<()> {
         let mut receipt = writer.import_account_books(session.owner, session.site_id, &books)?;
         receipt["paginated"] = snapshot["paginated"].clone();
         receipt["raw_rows"] = json!(snapshot["rows"].as_array().map_or(0, Vec::len));
+        if synchronize {
+            return full::sync(
+                writer.workspace_publication_store()?,
+                browser.page()?,
+                clock,
+                stop,
+                (session.owner, session.site_id),
+                now,
+                receipt,
+            );
+        }
         Ok(receipt)
     });
     match result {

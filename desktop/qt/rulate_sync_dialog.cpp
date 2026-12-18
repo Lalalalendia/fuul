@@ -23,12 +23,12 @@ namespace {
 class SyncDialog final : public QDialog {
 public:
     SyncDialog(const QString &program,const QStringList &args,qint64 project,QWidget *parent,
-               const QJsonObject &recovery={},bool texts=false,bool openBook=false,bool discovery=false,bool bulk=false,qint64 catalogAccount=0)
-        : QDialog(parent),project_(project),recovery_(recovery),texts_(texts),openBook_(openBook),discovery_(discovery),bulk_(bulk),catalogAccount_(catalogAccount) {
+               const QJsonObject &recovery={},bool texts=false,bool openBook=false,bool discovery=false,bool bulk=false,qint64 catalogAccount=0,bool fullAccount=false)
+        : QDialog(parent),project_(project),recovery_(recovery),texts_(texts),openBook_(openBook),discovery_(discovery),bulk_(bulk),catalogAccount_(catalogAccount),fullAccount_(fullAccount) {
         setObjectName("rulate_toc_sync_dialog");
         resize(480,180);
         setMinimumWidth(380);
-        setWindowTitle(catalogAccount_>0?"Импорт книг Rulate":discovery_?"Источник из свойств книги":openBook_?"Открыть Rulate":texts_?"Сбор текстов Rulate":recovery_.isEmpty()?"Оглавление Rulate":"Восстановление ID главы Rulate");
+        setWindowTitle(fullAccount_?"Синхронизация Rulate":catalogAccount_>0?"Импорт книг Rulate":discovery_?"Источник из свойств книги":openBook_?"Открыть Rulate":texts_?"Сбор текстов Rulate":recovery_.isEmpty()?"Оглавление Rulate":"Восстановление ID главы Rulate");
         auto *layout=new QVBoxLayout(this);
         status_=new QLabel(catalogAccount_>0?"Проверка аккаунта и списка книг…":openBook_?"Проверка аккаунта владельца книги…":"Проверка аккаунта и полного оглавления…");
         status_->setWordWrap(true);
@@ -38,7 +38,7 @@ public:
         layout->addWidget(stop_);
         connect(stop_,&QPushButton::clicked,this,&SyncDialog::reject);
         connect(&process_,&QProcess::started,this,[this]{
-            QJsonObject request{{"consent",catalogAccount_>0?"IMPORT_RULATE_ACCOUNT_BOOKS":discovery_?"DISCOVER_RULATE_SOURCE":openBook_?"OPEN_RULATE_BOOK":texts_?"SYNC_RULATE_TEXT_ONLY":
+            QJsonObject request{{"consent",fullAccount_?"SYNC_RULATE_ACCOUNT_CATALOG":catalogAccount_>0?"IMPORT_RULATE_ACCOUNT_BOOKS":discovery_?"DISCOVER_RULATE_SOURCE":openBook_?"OPEN_RULATE_BOOK":texts_?"SYNC_RULATE_TEXT_ONLY":
                 recovery_.isEmpty()?"SYNC_RULATE_TOC_ONLY":"RECOVER_RULATE_ID_ONLY"},
                 {"now",QDateTime::currentDateTime().toString("yyyy-MM-dd'T'HH:mm:ss")}};
             if (!recovery_.isEmpty()) request["recovery"]=recovery_;
@@ -92,6 +92,15 @@ private:
                 opened_=true;
                 status_->setText("Книга открыта в профиле владельца. Для завершения нажмите «Закрыть Chrome» здесь.");
                 stop_->setText("Закрыть Chrome");
+            } else if (fullAccount_ && admitted_ && terminal_.isEmpty()
+                && row["event"]=="account_sync_progress" && row["account"].toInteger()==catalogAccount_) {
+                const auto stage=row["stage"].toString();
+                const auto done=row["done"].toInteger(-1), total=row["total"].toInteger(-1);
+                if ((stage!="rulate" && stage!="sources") || done<0 || total<=done
+                    || row["project"].toInteger()<=0) { fault(); return; }
+                if (!stopped_) status_->setText(QString("%1: %2/%3 (проект #%4)")
+                    .arg(stage=="rulate"?"Оглавления и метаданные":"Ссылки на оригиналы")
+                    .arg(done+1).arg(total).arg(row["project"].toInteger()));
             } else if (row["event"]=="sync_finished" && terminal_.isEmpty()
                 && row["project"].toInteger(-1)==project_) terminal_=row;
             else fault();
@@ -113,6 +122,31 @@ private:
         if (reason=="CANCELLED") return "Операция остановлена до сбора данных.";
         return "Проверка авторизации не пройдена. Сбор не начинался.";
     }
+    void showFullAccount(bool ok,const QJsonObject &result) {
+        const auto total=result["total_projects"].toInteger(-1);
+        const auto tocs=result["toc_done"].toInteger(-1);
+        const auto sources=result["sources_done"].toInteger(-1);
+        const auto state=result["status"].toString();
+        const bool valid=ok && result["mode"]=="account_rulate_sync"
+            && result["account_id"].toInteger()==catalogAccount_
+            && total>=0 && tocs>=0 && tocs<=total && sources>=0 && sources<=total
+            && result["added"].toInteger(-1)>=0
+            && (state=="FINISHED" || state=="STOPPED" || state=="REVIEW_REQUIRED");
+        completed_=valid && state=="FINISHED" && tocs==total && sources==total;
+        if (!valid) {
+            status_->setText("Синхронизация не подтверждена. Уже записанные данные сохранены. Проверьте профиль и повторите.");
+            return;
+        }
+        QString message=QString("Добавлено книг: %1. Оглавления: %2/%3. Оригиналы: %4/%3. %5")
+            .arg(result["added"].toInteger()).arg(tocs).arg(total).arg(sources)
+            .arg(completed_?"Этапы Rulate завершены.":state=="STOPPED"?"Остановлено.":"Требуется проверка.");
+        if (!completed_ && result["failed_project"].toInteger()>0)
+            message+=QString(" Проект #%1, этап %2.").arg(result["failed_project"].toInteger())
+                .arg(result["failed_stage"]=="rulate"?"оглавление":"оригинал");
+        message+=" Сбор статистики и оглавлений исходных сайтов не входит в этот запуск.";
+        status_->setText(message);
+    }
+
     void finished(int code,QProcess::ExitStatus exit) {
         consume();
         closed_=true;
@@ -124,6 +158,8 @@ private:
         if (!failed_ && buffer_.isEmpty() && code==0 && exit==QProcess::NormalExit
             && admitted_ && !auth.isEmpty()) {
             status_->setText(auth);
+        } else if (fullAccount_) {
+            showFullAccount(ok,result);
         } else if (catalogAccount_>0) {
             completed_=ok && result["mode"]=="account_catalog" && result["account_id"].toInteger()==catalogAccount_
                 && result["observed"].toInteger()>0 && result["added"].toInteger(-1)>=0
@@ -182,6 +218,7 @@ private:
     QPushButton *stop_=nullptr;
     bool texts_=false,openBook_=false,opened_=false,discovery_=false,bulk_=false,completed_=false;
     qint64 catalogAccount_=0;
+    bool fullAccount_=false;
     bool closed_=false,failed_=false,stopped_=false,admitted_=false;
 };
 }
@@ -318,17 +355,23 @@ void Window::bulkRulate(bool texts,bool discovery,bool allVisible,bool allAccoun
     choose();
 }
 
-void Window::importRulateAccountBooks() {
+void Window::importRulateAccountBooks(bool full) {
     if (!workspaceRegistry_ || !workspacePublicationMode() || !fixtureWritable()
         || !loaded() || fixtureMode_ || !projects_->isEnabled()) return;
     const auto owners=accounts_->selectionModel()->selectedRows(0);
     if (owners.size()!=1) return;
     const auto account=owners.front().data(Qt::UserRole).toLongLong();
     if (account<=0) return;
-    if (QMessageBox::question(this,"Импорт книг",
+    const QString message=full?
+        "Импортировать новые книги, обновить оглавления и метаданные всех книг аккаунта "
+        "(включая архив), затем прочитать ссылки на оригиналы? Все этапы выполняются "
+        "в одном Chrome-профиле. Остановка при первой ошибке. "
+        "Оглавления исходных сайтов и статистика пока не входят в этот запуск. "
+        "Список новых книг ограничен текущей таблицей статистики.":
         "Добавить новые книги из таблицы статистики выбранного Rulate-аккаунта? "
         "Существующие проекты, переводы и владельцы не изменяются. "
-        "При ограниченном периоде или пагинации список может быть неполным.",
+        "При ограниченном периоде или пагинации список может быть неполным.";
+    if (QMessageBox::question(this,full?"Синхронизация Rulate":"Импорт книг",message,
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return;
     const QDir root=QFileInfo(backend_.arguments().front()).dir();
     const auto driver=chooseRulateDriver(root.absolutePath(),this);
@@ -336,7 +379,7 @@ void Window::importRulateAccountBooks() {
     const QStringList args{"--rulate-import-books",root.absolutePath(),QString::number(account),driver};
     collectionActive_=true;
     updateCounters();
-    SyncDialog dialog(backend_.program(),args,0,this,{},false,false,false,false,account);
+    SyncDialog dialog(backend_.program(),args,0,this,{},false,false,false,false,account,full);
     collectionJob_=&dialog;
     dialog.exec();
     collectionJob_.clear();
