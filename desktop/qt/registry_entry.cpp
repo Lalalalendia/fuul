@@ -43,6 +43,8 @@ void Window::enableWorkspaceRegistry() {
     connect(buttons_.value("bulk_rulate_metadata_button"),&QPushButton::clicked,this,[this]{bulkRulate(false,false,false);});
     connect(buttons_.value("sources_button"),&QPushButton::clicked,this,[this]{bulkRulate(false,true,true);});
     buttons_.value("bulk_rulate_stop_button")->hide(); // Each running modal worker provides Stop.
+    connect(buttons_.value("statistics_button"),&QPushButton::clicked,this,&Window::openAccountStatistics);
+    connect(buttons_.value("export_account_metadata_button"),&QPushButton::clicked,this,&Window::exportAccountMetadata);
     configureSourceMonitor();
     updateRegistryActions();
 }
@@ -58,6 +60,11 @@ void Window::updateRegistryActions() {
         selected |= row.data(Qt::UserRole+1).toBool();
     for (int i=0;i<projectModel_->rowCount();++i)
         visible |= projectModel_->index(i,0).data(Qt::UserRole+1).toBool();
+    const bool report=loaded() && owner && collectionIdle() && projects_->isEnabled();
+    buttons_.value("statistics_button")->setEnabled(report);
+    buttons_.value("statistics_button")->setToolTip("Сохранённая статистика всех книг аккаунта независимо от фильтра");
+    buttons_.value("export_account_metadata_button")->setEnabled(report);
+    buttons_.value("export_account_metadata_button")->setToolTip("JSON всех книг и оглавлений аккаунта без текстов глав и настроек входа");
     const bool remote=ready && owner && workspacePublicationMode() && !fixtureMode_;
     buttons_.value("bulk_rulate_chapters_button")->setEnabled(remote && selected);
     buttons_.value("bulk_rulate_metadata_button")->setEnabled(remote && selected);

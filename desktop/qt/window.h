@@ -108,6 +108,9 @@ private:
     void updateCounters();
     void continueManagedDrain();
     void updateRegistryActions();
+    void openAccountStatistics();
+    void exportAccountMetadata();
+    QJsonObject accountReport(qint64 account,const QString &kind,const QString &path={});
     void bulkRulate(bool texts,bool discovery,bool allVisible);
     void configureWorkspaceTranslation();
     void configureWorkspacePublication();

@@ -1,4 +1,6 @@
 //! Local Qt adapter; default query-only, with an explicit disposable write candidate.
+#[path = "desktop_read_bridge/account_report.rs"]
+mod account_report;
 #[path = "desktop_read_bridge/card_once.rs"]
 mod card_once;
 #[path = "desktop_read_bridge/display.rs"]
@@ -156,6 +158,9 @@ fn database() -> Result<(PathBuf, write_candidate::Mode), String> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mode = std::env::args_os().nth(1);
+    if mode.as_deref().and_then(std::ffi::OsStr::to_str) == Some("--account-report") {
+        return account_report::run();
+    }
     if let Some(
         option @ ("--import-workspace"
         | "--attach-live-workspace"
