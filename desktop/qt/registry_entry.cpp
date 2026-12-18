@@ -186,7 +186,7 @@ bool Window::registryReply(const QJsonObject &message) {
         updateRegistryActions();
         return true;
     }
-    if (op=="catalog_stage" || op=="catalog_bind" || op=="catalog_toc") {
+    if (op=="catalog_stage" || op=="catalog_bind" || op=="catalog_toc" || op=="catalog_account") {
         if (registryOperation_!=op || message["epoch"].toInt(-1)!=epoch_) {
             failure();
             return true;
@@ -200,6 +200,7 @@ bool Window::registryReply(const QJsonObject &message) {
             catalogStatus_->setText(op=="catalog_bind"?
                 "Привязка отклонена. Проверьте владельца, ссылку, существующие связи и незавершённые операции.":
                 op=="catalog_toc"?"Оглавление не подключено. Проверьте явную привязку, источник и неизменность старых глав.":
+                op=="catalog_account"?"Аккаунт не изменён. Проверьте право доступа, платные кампании и незавершённые операции.":
                 "Этап не сохранён. Обновите каталог и проверьте незавершённые операции.");
             updateRegistryActions();
             return true;
@@ -207,7 +208,7 @@ bool Window::registryReply(const QJsonObject &message) {
         catalogAttempted_=false;
         catalogLoaded_=false;
         const auto owners=accounts_->selectionModel()->selectedRows(0);
-        registryAccount_=(op=="catalog_bind" || op=="catalog_toc")?value["account"].toInteger(-1):
+        registryAccount_=(op=="catalog_bind" || op=="catalog_toc" || op=="catalog_account")?value["account"].toInteger(-1):
             owners.size()==1?owners.front().data(Qt::UserRole).toLongLong():-1;
         busy_=true;
         updateCounters();

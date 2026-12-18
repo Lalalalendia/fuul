@@ -151,6 +151,7 @@ QWidget *Window::buildBookCatalog() {
     catalogChangeStage_=make("book_catalog_change_stage","Изменить этап…");
     catalogBind_=make("book_catalog_bind","Привязать к Rulate…");
     catalogToc_=make("book_catalog_attach_toc","Подключить оглавление…");
+    catalogAccount_=make("book_catalog_account","Аккаунт доступа…");
     layout->addLayout(toolbar);
     catalogStatus_=new QLabel("Локальный каталог Full Cycle App и China Manager.");
     catalogStatus_->setObjectName("book_catalog_status");
@@ -197,6 +198,7 @@ QWidget *Window::buildBookCatalog() {
     connect(catalogChangeStage_,&QPushButton::clicked,this,&Window::changeCatalogStage);
     connect(catalogBind_,&QPushButton::clicked,this,&Window::bindCatalogOriginal);
     connect(catalogToc_,&QPushButton::clicked,this,&Window::attachCatalogToc);
+    connect(catalogAccount_,&QPushButton::clicked,this,&Window::changeCatalogAccount);
     connect(catalogTable_,&QTableView::doubleClicked,this,[this](const QModelIndex &){
         if (catalogOpen_->isEnabled()) openCatalogProject();
         else if (catalogDetails_->isEnabled()) showCatalogDetails();
@@ -231,6 +233,9 @@ void Window::updateBookCatalogActions() {
         && row["china_book_id"].toInteger()>0);
     catalogToc_->setEnabled(catalogBind_->isEnabled() && row["project_id"].toInteger()>0
         && (row["catalog"]=="standalone" || row["catalog"]=="external"));
+    catalogAccount_->setEnabled(ready && catalogLoaded_ && fixtureWritable() && projects_->isEnabled()
+        && rows.size()==1 && row["project_id"].toInteger()>0 && row["rulate_id"].toInteger()>0
+        && !catalogTable_->selectionModel()->selectedRows(0).front().data(Qt::UserRole).toJsonObject()["needs_review"].toBool());
     if (ready && tabs_->currentIndex()==0 && !catalogAttempted_) {
         catalogAttempted_=true;
         QTimer::singleShot(0,this,[this]{
@@ -503,4 +508,60 @@ void Window::attachCatalogToc() {
     if (dialog.exec()!=QDialog::Accepted) return;
     submitRegistry({{"op","catalog_toc"},{"consent","ATTACH_EXTERNAL_CATALOG_TOC"},
         {"selection",row},{"external",catalogExternalPath_},{"source_url",source->currentData().toString()}});
+}
+
+void Window::changeCatalogAccount() {
+    if (!catalogAccount_->isEnabled()) return;
+    const auto selected=catalogSelection();
+    if (selected.size()!=1) return;
+    const auto row=selected.at(0).toObject();
+    const auto project=catalogRequest({{"op","project"},{"selection",row}});
+    const auto previous=project["account_id"].toInteger(-1);
+    if (previous<0 || project["project_id"]!=row["project_id"]
+        || project["rulate_book_id"]!=row["rulate_id"]) {
+        QMessageBox::warning(this,"Аккаунт книги","Проект изменился. Обновите каталог.");
+        return;
+    }
+    QDialog dialog(this);
+    dialog.setObjectName("book_catalog_account_dialog");
+    dialog.setWindowTitle("Аккаунт доступа к книге Rulate");
+    auto *layout=new QFormLayout(&dialog);
+    auto *notice=new QLabel("Назначается только локальный аккаунт доступа. Книга на Rulate, "
+        "тексты, переводы, главы и история остаются прежними. Активные платные кампании "
+        "и незавершённые операции блокируют смену. Рекламные вставки потребуют сверки. "
+        "Перед записью создаётся проверенная резервная копия базы.");
+    notice->setWordWrap(true);
+    layout->addRow(notice);
+    auto *owner=new QComboBox;
+    owner->setObjectName("book_catalog_account_owner");
+    owner->addItem("Выберите аккаунт",QVariant{});
+    for (int i=0;i<accountModel_->rowCount();++i) {
+        const auto id=accountModel_->index(i,0).data(Qt::UserRole).toLongLong();
+        if (id<=0) continue;
+        owner->addItem(QString("%1 (#%2)").arg(accountModel_->index(i,1).data().toString()).arg(id),id);
+        if (id==previous) owner->setCurrentIndex(owner->count()-1);
+    }
+    layout->addRow("Аккаунт:",owner);
+    auto *confirm=new QCheckBox("Я проверил право нового аккаунта изменять эту же книгу на Rulate");
+    confirm->setObjectName("book_catalog_account_confirm");
+    layout->addRow(confirm);
+    auto *buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
+    buttons->button(QDialogButtonBox::Ok)->setText("Назначить");
+    buttons->button(QDialogButtonBox::Ok)->setAutoDefault(false);
+    buttons->button(QDialogButtonBox::Cancel)->setDefault(true);
+    const auto enable=[=] {
+        const auto next=owner->currentData().toLongLong();
+        buttons->button(QDialogButtonBox::Ok)->setEnabled(next>0 && next!=previous && confirm->isChecked());
+    };
+    connect(owner,&QComboBox::currentIndexChanged,&dialog,enable);
+    connect(confirm,&QCheckBox::toggled,&dialog,enable);
+    connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+    connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    layout->addRow(buttons);
+    enable();
+    if (dialog.exec()!=QDialog::Accepted || !buttons->button(QDialogButtonBox::Ok)->isEnabled()) return;
+    submitRegistry({{"op","catalog_account"},{"consent","CHANGE_BOOK_ACCESS_ACCOUNT"},
+        {"selection",row},{"external",catalogExternalPath_},
+        {"expected_account",QJsonValue(previous)},{"account",QJsonValue(owner->currentData().toLongLong())},
+        {"access_confirmed",confirm->isChecked()}});
 }
