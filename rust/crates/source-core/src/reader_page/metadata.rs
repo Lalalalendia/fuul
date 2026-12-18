@@ -227,7 +227,7 @@ fn unavailable_status(layout: &str, html: &str) -> Option<&'static str> {
 
 /// Restricted book-root metadata candidate; no URL fetching or catalogue writes.
 pub fn parse_metadata(layout: &str, html: &str) -> BookMetadata {
-    if !matches!(layout, "69shuba" | "101kanshu" | "101kks" | "twkan" | "twbook" | "greatlyname" | "qidiy") {
+    if !matches!(layout, "69shuba" | "101kanshu" | "101kks" | "twkan" | "twbook" | "greatlyname" | "qidiy" | "ixdzs8" | "ixdzs") {
         return BookMetadata::unavailable("unsupported");
     }
     if let Some(status) = unavailable_status(layout, html) {

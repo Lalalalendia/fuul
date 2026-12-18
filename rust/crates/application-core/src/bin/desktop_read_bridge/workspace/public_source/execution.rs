@@ -38,7 +38,7 @@ pub(super) async fn capture(
     before: &Value,
     req: &Request,
 ) -> Result<(Vec<Value>, Vec<Value>, bool, String)> {
-    let mut reader = match Reader::new(book) {
+    let mut reader = match Reader::with_driver(book, req.browser_driver.clone()) {
         Ok(reader) => reader,
         Err(error) => return Ok((vec![], vec![], false, diagnostic(&error.to_string()))),
     };
@@ -117,6 +117,9 @@ pub(super) fn collect(root: &Path, scope: Scope, req: Request) -> Result<()> {
     admit_queue(root, store, scope, &req)?;
     let before = store.public_source_snapshot(scope)?;
     let book = book(&before)?;
+    if req.queue.is_some() && book.is_dynamic() {
+        return Err("dynamic sources require manual collection".into());
+    }
     let total = req.indexes.len();
     if !acknowledge("source_collection", 0, total)? {
         return terminal(scope, "CANCELLED", total, Value::Null);

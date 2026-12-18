@@ -122,7 +122,34 @@ fn serial_continuation(
     Ok(found)
 }
 
+fn ixdzs_continuation(html: &str) -> Result<Option<String>, &'static str> {
+    let dom = Fragment::new(html);
+    for id in dom.order(dom.root()) {
+        let Kind::Tag(tag, _, _) = &dom.nodes[id].kind else {
+            continue;
+        };
+        if tag == "a"
+            && ["下一页", "下一頁", "下页", "下頁"].contains(&dom.text(id, " ").as_str())
+        {
+            // The old profiles do not establish an exact physical-page route.
+            // Never guess or concatenate the following logical chapter.
+            return Err("unconfirmed_ixdzs_continuation");
+        }
+    }
+    let body = dom.text(dom.root(), " ");
+    if ["本章未完，请点击下一页继续阅读", "本章未完，請點擊下一頁繼續閱讀"]
+        .iter()
+        .any(|marker| body.contains(marker))
+    {
+        return Err("unconfirmed_ixdzs_continuation");
+    }
+    Ok(None)
+}
+
 pub fn continuation(layout: &str, url: &str, html: &str) -> Result<Option<String>, &'static str> {
+    if matches!(layout, "ixdzs" | "ixdzs8") {
+        return ixdzs_continuation(html);
+    }
     if serial_route(layout).is_some() {
         return serial_continuation(layout, url, html);
     }
@@ -222,6 +249,14 @@ pub(super) fn validate(
 #[cfg(test)]
 mod tests {
     use super::{continuation, validate};
+
+    #[test]
+    fn ixdzs_logical_next_chapter_is_never_a_continuation() {
+        for layout in ["ixdzs", "ixdzs8"] {
+            assert_eq!(continuation(layout, "", "<a href='p2.html'>下一章</a>"), Ok(None));
+            assert!(continuation(layout, "", "<a href='p1_2.html'>下一頁</a>").is_err());
+        }
+    }
 
     #[test]
     fn serial_chapter_never_crosses_book_or_chapter_and_requires_all_pages() {

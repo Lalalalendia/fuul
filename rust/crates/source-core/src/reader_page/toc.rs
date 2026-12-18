@@ -1,5 +1,7 @@
 //! Read-only TOC candidate for known chapter URL shapes. No fetching or writes.
+mod dynamic;
 mod serial;
+pub use dynamic::{dynamic_catalog_bound, parse_dynamic_toc};
 use crate::html_dom::{Fragment, Kind};
 use crate::text_whitespace::trim;
 use std::collections::BTreeMap;

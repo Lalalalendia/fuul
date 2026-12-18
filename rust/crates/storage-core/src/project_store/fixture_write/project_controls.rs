@@ -111,7 +111,7 @@ fn insert_public_source(conn: &Connection, account: i64, project: i64, raw: &str
     let url = raw.trim();
     let captures = BOOK
         .get_or_init(|| {
-            Regex::new(r"^https://(?:www\.)?(?:(69shuba\.com|101kanshu\.com|101kks\.com|twkan\.com)/book/([0-9]{1,20})(?:\.html?|/index\.html|/)?|(twbook\.cc)/([0-9]{1,20})(?:/dir)?/?|(greatlyname\.com)/shu/([0-9]{1,20})\.html/?|(qidiy\.com)/book/([0-9]{1,20})/?)$").unwrap()
+            Regex::new(r"^https://(?:www\.)?(?:(69shuba\.com|101kanshu\.com|101kks\.com|twkan\.com)/book/([0-9]{1,20})(?:\.html?|/index\.html|/)?|(twbook\.cc)/([0-9]{1,20})(?:/dir)?/?|(greatlyname\.com)/shu/([0-9]{1,20})\.html/?|(qidiy\.com)/book/([0-9]{1,20})/?|(ixdzs\.tw|ixdzs8\.com)/read/([0-9]{1,20})/?)$").unwrap()
         })
         .captures(url)
         .ok_or("unsupported public book URL")?;
@@ -123,9 +123,9 @@ fn insert_public_source(conn: &Connection, account: i64, project: i64, raw: &str
     if account <= 0 || project <= 0 || !valid {
         return Err("project outside account".into());
     }
-    let domain = [1, 3, 5, 7].into_iter().find_map(|i| captures.get(i))
+    let domain = [1, 3, 5, 7, 9].into_iter().find_map(|i| captures.get(i))
         .ok_or("missing source domain")?.as_str();
-    let external = [2, 4, 6, 8].into_iter().find_map(|i| captures.get(i))
+    let external = [2, 4, 6, 8, 10].into_iter().find_map(|i| captures.get(i))
         .ok_or("missing source book")?.as_str();
     let exists: bool = conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM project_sources WHERE project_id=?1 AND
@@ -245,6 +245,10 @@ mod public_source_tests {
         insert_public_source(&conn, 7, 1, "https://greatlyname.com/shu/99.html").unwrap();
         insert_public_source(&conn, 7, 1, "https://www.qidiy.com/book/101/").unwrap();
         assert!(insert_public_source(&conn, 7, 1, "https://qidiy.com/book/101_2/").is_err());
+        insert_public_source(&conn, 7, 1, "https://ixdzs.tw/read/101/").unwrap();
+        insert_public_source(&conn, 7, 1, "https://ixdzs8.com/read/101/").unwrap();
+        assert!(insert_public_source(&conn, 7, 1, "https://www.ixdzs8.com/read/101").is_err());
+        assert!(insert_public_source(&conn, 7, 1, "https://ixdzs.tw/read/101/p2.html").is_err());
         let counts: (i64, i64, i64, i64) = conn
             .query_row(
                 "SELECT COUNT(*),SUM(is_primary),SUM(auto_check),SUM(source_book_id) FROM project_sources",
@@ -252,6 +256,6 @@ mod public_source_tests {
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )
             .unwrap();
-        assert_eq!(counts, (6, 1, 0, 0));
+        assert_eq!(counts, (8, 1, 0, 0));
     }
 }

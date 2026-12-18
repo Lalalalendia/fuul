@@ -20,6 +20,8 @@ pub(super) fn get(layout: &str) -> Option<Rules> {
         "twbook" => ("twbook.cc", 600, false),
         "greatlyname" => ("greatlyname.com", 200, false),
         "qidiy" => ("qidiy.com", 0, false),
+        "ixdzs8" => ("ixdzs8.com", 200, false),
+        "ixdzs" => ("ixdzs.tw", 200, false),
         _ => return None,
     };
     Some(Rules {
@@ -70,7 +72,7 @@ fn site_noise(kind: &Kind, rules: &Rules) -> bool {
         return false;
     };
     let classes = attr(attrs, "class");
-    if rules.shuba {
+    if rules.shuba || rules.domain == "ixdzs.tw" {
         return ["ads", "google_ads", "ad_"]
             .iter()
             .any(|s| attr(attrs, "id").contains(s) || classes.contains(s));
@@ -92,7 +94,7 @@ pub(super) fn remove_noise(dom: &mut Fragment, rules: &Rules) {
 }
 
 pub(super) fn title(dom: &Fragment, rules: &Rules) -> String {
-    let selectors: &[&str] = if rules.shuba {
+    let selectors: &[&str] = if rules.shuba || rules.domain == "ixdzs.tw" {
         &["h1.hide720", "h1", ".chapter-title", ".title"]
     } else if rules.domain == "qidiy.com" {
         &["h1.title"]
@@ -142,6 +144,10 @@ pub(super) fn container(dom: &Fragment, rules: &Rules) -> Result<usize, bool> {
         ]
     } else if rules.domain == "qidiy.com" {
         &["#content"]
+    } else if rules.domain == "ixdzs8.com" {
+        &["section", ".page-content"]
+    } else if rules.domain == "ixdzs.tw" {
+        &[".page-content", "section"]
     } else {
         &["#txtcontent"]
     };

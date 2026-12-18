@@ -1,4 +1,5 @@
 //! Explicit public HTTPS reads for supported source layouts.
+mod dynamic_catalog;
 mod http;
 mod identity;
 
@@ -8,30 +9,53 @@ use fuul_source_core::reader_page::{
 };
 pub use identity::Book;
 use serde_json::{json, Value};
+use std::path::PathBuf;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 pub struct Reader {
     client: http::Client,
     book: Book,
+    driver: Option<PathBuf>,
 }
 
 impl Reader {
     pub fn new(book: Book) -> Result<Self> {
+        Self::with_driver(book, None)
+    }
+
+    pub fn with_driver(book: Book, driver: Option<PathBuf>) -> Result<Self> {
+        if book.is_dynamic() != driver.is_some() {
+            return Err("dynamic source requires explicit ChromeDriver selection; no automatic fallback".into());
+        }
+        if driver.as_ref().is_some_and(|path| !path.is_absolute() || !path.is_file()) {
+            return Err("invalid explicit ChromeDriver path".into());
+        }
         Ok(Self {
             client: http::Client::new()?,
             book,
+            driver,
         })
     }
 
-    pub async fn toc(&mut self) -> Result<Vec<Value>> {
+    async fn catalog(&mut self) -> Result<Vec<TocEntry>> {
+        if let Some(driver) = self.driver.clone() {
+            let book = self.book.clone();
+            return Ok(tokio::task::spawn_blocking(move || {
+                dynamic_catalog::capture(&book, driver)
+            }).await??);
+        }
         let html = self.client.read(&self.book.toc_url()).await?;
-        let rows = if self.book.layout() == "qidiy" {
-            self.qidiy_toc(html).await?
+        if self.book.layout() == "qidiy" {
+            self.qidiy_toc(html).await
         } else {
             parse_toc(self.book.layout(), self.book.id(), &html, 5000)
-                .map_err(|error| format!("catalog refused: {error:?}"))?
-        };
+                .map_err(|error| format!("catalog refused: {error:?}").into())
+        }
+    }
+
+    pub async fn toc(&mut self) -> Result<Vec<Value>> {
+        let rows = self.catalog().await?;
         Ok(rows
             .into_iter()
             .enumerate()

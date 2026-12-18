@@ -265,7 +265,10 @@ fn restored_reader(raw: &str, page_title: &str, domain: &str) -> String {
 }
 
 pub(super) fn finish(raw: &str, page_title: &str, title: &str, domain: &str) -> String {
-    if matches!(domain, "twkan.com" | "twbook.cc" | "greatlyname.com" | "qidiy.com") {
+    if matches!(
+        domain,
+        "twkan.com" | "twbook.cc" | "greatlyname.com" | "qidiy.com" | "ixdzs8.com" | "ixdzs.tw"
+    ) {
         return restored_reader(raw, page_title, domain);
     }
     let body = if page_title.is_empty() {

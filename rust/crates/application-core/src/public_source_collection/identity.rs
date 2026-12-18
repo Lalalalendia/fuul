@@ -17,7 +17,7 @@ fn book_id<'a>(layout: &str, path: &'a str) -> Result<&'a str> {
     let id = match layout {
         "twbook" => path_without_slash.strip_suffix("/dir").unwrap_or(path_without_slash),
         "greatlyname" => path_without_slash.strip_suffix(".html").ok_or("unsupported book path")?,
-        "qidiy" => path_without_slash,
+        "qidiy" | "ixdzs" | "ixdzs8" => path_without_slash,
         _ => path.strip_suffix("/index.html")
             .or_else(|| path.strip_suffix(".html"))
             .or_else(|| path.strip_suffix(".htm"))
@@ -27,6 +27,12 @@ fn book_id<'a>(layout: &str, path: &'a str) -> Result<&'a str> {
         return Err("unsupported book path".into());
     }
     Ok(id)
+}
+
+fn valid_dynamic_chapter(id: &str, url: &str) -> bool {
+    url.ends_with(".html") && id.parse::<usize>().is_ok_and(|n| {
+        n > 0 && n <= 5000 && n.to_string() == id
+    })
 }
 
 impl Book {
@@ -39,6 +45,8 @@ impl Book {
             "twbook.cc" | "www.twbook.cc" => ("twbook", "https://www.twbook.cc"),
             "greatlyname.com" | "www.greatlyname.com" => ("greatlyname", "https://www.greatlyname.com"),
             "qidiy.com" | "www.qidiy.com" => ("qidiy", "https://www.qidiy.com"),
+            "ixdzs.tw" | "www.ixdzs.tw" => ("ixdzs", "https://ixdzs.tw"),
+            "ixdzs8.com" | "www.ixdzs8.com" => ("ixdzs8", "https://ixdzs8.com"),
             _ => return Err("unsupported public source domain".into()),
         };
         let alternate = match layout {
@@ -48,6 +56,8 @@ impl Book {
             "twkan" => "https://www.twkan.com",
             "twbook" => "https://twbook.cc",
             "greatlyname" => "https://greatlyname.com",
+            "ixdzs" => "https://www.ixdzs.tw",
+            "ixdzs8" => "https://www.ixdzs8.com",
             _ => "https://qidiy.com",
         };
         let path = url
@@ -57,6 +67,7 @@ impl Book {
                 path.strip_prefix(match layout {
                     "twbook" => "/",
                     "greatlyname" => "/shu/",
+                    "ixdzs" | "ixdzs8" => "/read/",
                     _ => "/book/",
                 })
             })
@@ -76,12 +87,17 @@ impl Book {
         &self.id
     }
 
+    pub fn is_dynamic(&self) -> bool {
+        matches!(self.layout, "ixdzs" | "ixdzs8")
+    }
+
     pub fn toc_url(&self) -> String {
         match self.layout {
             "69shuba" => format!("{}/book/{}/", self.host, self.id),
             "twbook" => format!("{}/{}/dir", self.host, self.id),
             "greatlyname" => format!("{}/shu/{}.html", self.host, self.id),
             "qidiy" => format!("{}/book/{}/", self.host, self.id),
+            "ixdzs" | "ixdzs8" => format!("{}/read/{}/", self.host, self.id),
             _ => format!("{}/ajax_novels/chapterlist/{}.html", self.host, self.id),
         }
     }
@@ -91,6 +107,7 @@ impl Book {
             "twbook" => format!("{}/{}/", self.host, self.id),
             "greatlyname" => format!("{}/shu/{}/", self.host, self.id),
             "qidiy" => format!("{}/book/{}/", self.host, self.id),
+            "ixdzs" | "ixdzs8" => format!("{}/read/{}/p", self.host, self.id),
             _ => format!("{}/txt/{}/", self.host, self.id),
         };
         let id = url
@@ -101,8 +118,8 @@ impl Book {
             })
             .filter(|id| digits(id))
             .ok_or("chapter outside exact selected book")?;
-        if id.is_empty() {
-            return Err("empty chapter identity".into());
+        if self.is_dynamic() && !valid_dynamic_chapter(id, url) {
+            return Err("invalid dynamic chapter identity".into());
         }
         Ok(())
     }
@@ -135,6 +152,19 @@ mod tests {
         assert_eq!(qi.toc_url(), "https://www.qidiy.com/book/42/");
         assert!(qi.check_chapter("https://www.qidiy.com/book/42/7.html").is_ok());
         assert!(qi.check_chapter("https://www.qidiy.com/book/42/7/2.html").is_err());
+    }
+
+    #[test]
+    fn dynamic_books_require_exact_book_and_chapter_identity() {
+        for (domain, host) in [("ixdzs.tw", "https://ixdzs.tw"), ("ixdzs8.com", "https://ixdzs8.com")] {
+            let book = Book::parse(domain, &format!("{host}/read/42/")).unwrap();
+            assert!(book.is_dynamic());
+            assert!(book.check_chapter(&format!("{host}/read/42/p1.html")).is_ok());
+            assert!(book.check_chapter(&format!("{host}/read/43/p1.html")).is_err());
+            assert!(book.check_chapter(&format!("{host}/read/42/p0.html")).is_err());
+            assert!(book.check_chapter(&format!("{host}/read/42/p1_2.html")).is_err());
+            assert!(Book::parse(domain, &format!("{host}/read/42/p1.html")).is_err());
+        }
     }
 
     #[test]

@@ -2,6 +2,7 @@
 #include "window.h"
 #include "automation_source.h"
 #include "collection_dialog.h"
+#include "rulate_driver_choice.h"
 #include <QApplication>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -20,22 +21,38 @@ namespace {
 bool supported(const QJsonObject &source) {
     const auto domain=source["domain"].toString();
     const auto url=source["source_url"].toString();
-    const QRegularExpression book("^https://(?:www\\.)?(?:(69shuba\\.com|101kanshu\\.com|101kks\\.com|twkan\\.com)/book/[0-9]{1,20}(?:\\.html?|/index\\.html|/)?|(twbook\\.cc)/[0-9]{1,20}(?:/dir)?/?|(greatlyname\\.com)/shu/[0-9]{1,20}\\.html/?|(qidiy\\.com)/book/[0-9]{1,20}/?)$");
+    const QRegularExpression book("^https://(?:www\\.)?(?:(69shuba\\.com|101kanshu\\.com|101kks\\.com|twkan\\.com)/book/[0-9]{1,20}(?:\\.html?|/index\\.html|/)?|(twbook\\.cc)/[0-9]{1,20}(?:/dir)?/?|(greatlyname\\.com)/shu/[0-9]{1,20}\\.html/?|(qidiy\\.com)/book/[0-9]{1,20}/?|(ixdzs\\.tw|ixdzs8\\.com)/read/[0-9]{1,20}/?)$");
     const auto match=book.match(url);
     const auto host=domain.startsWith("www.")?domain.mid(4):domain;
     QString matchedHost;
-    for (int i=1;i<=4;++i) {
+    for (int i=1;i<=5;++i) {
         if (!match.captured(i).isEmpty()) { matchedHost=match.captured(i); break; }
     }
     return match.hasMatch() && host==matchedHost && source["id"].toInteger()>0
         && source["catalog_kind"].isNull();
 }
 
+bool dynamicSource(const QJsonObject &source) {
+    auto domain=source["domain"].toString();
+    if (domain.startsWith("www.")) domain=domain.mid(4);
+    return domain=="ixdzs.tw" || domain=="ixdzs8.com";
+}
+
+bool addBrowserDriver(const QJsonObject &source,const QString &root,QWidget *parent,QJsonObject &request) {
+    if (!dynamicSource(source)) return true;
+    const auto driver=chooseRulateDriver(root,parent);
+    if (driver.isEmpty()) return false;
+    request["browser_driver"]=driver;
+    return true;
+}
+
 QJsonObject readReview(QWidget *parent,const QString &program,const QStringList &scope,
                        const QString &mode,const QJsonObject &request) {
     auto args=scope;
     args.prepend(mode);
-    QProgressDialog wait("Читается открытое оглавление выбранной книги…",QString(),0,0,parent);
+    QProgressDialog wait(request.contains("browser_driver")
+        ?QString("Раскрывается полное оглавление в Chrome…")
+        :QString("Читается открытое оглавление выбранной книги…"),QString(),0,0,parent);
     wait.setCancelButton(nullptr);
     wait.setWindowModality(Qt::ApplicationModal);
     wait.setMinimumDuration(0);
@@ -130,8 +147,9 @@ bool Window::syncPublicSourceToc(const QJsonObject &source,qint64 account,qint64
     const QDir root=QFileInfo(backend_.arguments().front()).dir();
     const QStringList scope{root.absolutePath(),QString::number(account),QString::number(project),
         QString::number(source["id"].toInteger())};
-    const auto review=readReview(parent,backend_.program(),scope,"--workspace-source-review",
-                                 {{"consent","READ_PUBLIC_SOURCE_CATALOG"}});
+    QJsonObject request{{"consent","READ_PUBLIC_SOURCE_CATALOG"}};
+    if (!addBrowserDriver(source,root.absolutePath(),parent,request)) return false;
+    const auto review=readReview(parent,backend_.program(),scope,"--workspace-source-review",request);
     const auto hash=review["fingerprint"].toString();
     const auto rows=review["toc"].toArray();
     if (hash.size()!=64 || rows.isEmpty() || rows.size()>5000
@@ -144,8 +162,9 @@ bool Window::syncPublicSourceToc(const QJsonObject &source,qint64 account,qint64
         QString("Найдено %1 глав. Записать оглавление без загрузки текстов? "
                 "Существующие записи и тексты не изменяются.").arg(rows.size()),
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return false;
-    const auto saved=readReview(parent,backend_.program(),scope,"--workspace-source-review",
-        {{"consent","SAVE_PUBLIC_SOURCE_CATALOG"},{"expected",hash}});
+    request["consent"]="SAVE_PUBLIC_SOURCE_CATALOG";
+    request["expected"]=hash;
+    const auto saved=readReview(parent,backend_.program(),scope,"--workspace-source-review",request);
     const auto result=saved["result"].toObject();
     if (saved["status"]!="TOC_SAVED" || saved["source"]!=source["id"]
         || result["toc_count"].toInteger()!=rows.size() || result["added"].toInteger(-1)<0) {
@@ -164,14 +183,18 @@ bool Window::startPublicCollection(const QJsonObject &source,qint64 account,qint
     const auto owners=accounts_->selectionModel()->selectedRows(0);
     if (owners.size()!=1 || owners.front().data(Qt::UserRole).toLongLong()!=account) return false;
     if (QMessageBox::question(this,"Читать открытый источник",
-        "Запросить оглавление указанного сайта? Используется обычный HTTPS-запрос без аккаунта, cookies "
-        "и обхода ограничений. Собирайте только материалы, которые вам разрешено использовать.",
+        dynamicSource(source)
+            ?QString("Раскрыть полное оглавление в отдельном Chrome без входа в аккаунт? "
+                     "Тексты читаются обычным HTTPS; при отказе сбор остановится.")
+            :QString("Запросить оглавление указанного сайта? Используется обычный HTTPS-запрос без аккаунта, cookies "
+                     "и обхода ограничений. Собирайте только материалы, которые вам разрешено использовать."),
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return false;
     const QDir root=QFileInfo(backend_.arguments().front()).dir();
     const QStringList scope{root.absolutePath(),QString::number(account),QString::number(project),
         QString::number(source["id"].toInteger())};
-    const auto review=readReview(this,backend_.program(),scope,"--workspace-source-review",
-                                 {{"consent","READ_PUBLIC_SOURCE_CATALOG"}});
+    QJsonObject payload{{"consent","READ_PUBLIC_SOURCE_CATALOG"}};
+    if (!addBrowserDriver(source,root.absolutePath(),this,payload)) return false;
+    const auto review=readReview(this,backend_.program(),scope,"--workspace-source-review",payload);
     const auto fingerprint=review["fingerprint"].toString();
     if (fingerprint.size()!=64 || review["source"].toObject()["id"]!=source["id"]
         || review["source"].toObject()["source_url"]!=source["source_url"]) {
@@ -186,8 +209,10 @@ bool Window::startPublicCollection(const QJsonObject &source,qint64 account,qint
     if (indexes.isEmpty()) return false;
     auto args=scope;
     args.prepend("--workspace-source-collect");
-    const auto request=QJsonDocument(QJsonObject{{"consent","COLLECT_APPROVED_PUBLIC_SOURCE"},
-        {"expected",fingerprint},{"indexes",indexes}}).toJson(QJsonDocument::Compact);
+    payload["consent"]="COLLECT_APPROVED_PUBLIC_SOURCE";
+    payload["expected"]=fingerprint;
+    payload["indexes"]=indexes;
+    const auto request=QJsonDocument(payload).toJson(QJsonDocument::Compact);
     return startOwnedJob(backend_.program(),args,indexes.size(),0,std::move(done),request);
 }
 
