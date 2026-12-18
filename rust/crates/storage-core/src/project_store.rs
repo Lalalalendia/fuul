@@ -247,6 +247,7 @@ pub mod automation_queue;
 pub mod boosty;
 pub mod desktop_read;
 pub mod erolate;
+pub mod linked_network;
 
 mod exchange_ops;
 mod glossary_ops;
