@@ -60,6 +60,7 @@ void Window::updateRegistryActions() {
     if (!workspaceRegistry_) return;
     updateSourceMonitorAction();
     updateBookCatalogActions();
+    updateLinkedNetworkActions();
     const bool ready = loaded() && fixtureWritable() && projects_->isEnabled();
     const auto owners = accounts_->selectionModel()->selectedRows(0);
     const bool owner = owners.size() == 1 && owners.front().data(Qt::UserRole).toLongLong() > 0;

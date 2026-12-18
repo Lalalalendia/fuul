@@ -5,6 +5,8 @@ mod automation;
 mod boosty;
 #[path = "erolate_jobs.rs"]
 mod erolate_jobs;
+#[path = "network_scan.rs"]
+mod network_scan;
 #[path = "public_source.rs"]
 mod public_source;
 
@@ -13,6 +15,9 @@ use std::{ffi::OsString, path::Path};
 
 pub(super) fn run(mode: &str, args: &[OsString]) -> Result<()> {
     match (mode, args) {
+        ("--linked-network-scan", [root, driver]) => {
+            network_scan::run(Path::new(root), Path::new(driver))
+        }
         ("--workspace-boosty-accounts", [root]) => boosty::accounts(Path::new(root)),
         (
             "--workspace-erolate"

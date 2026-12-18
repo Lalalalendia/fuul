@@ -17,6 +17,7 @@
 #include <functional>
 
 class CollectionDialog;
+class LinkedNetworkPage;
 class QCloseEvent;
 class QComboBox;
 class QLineEdit;
@@ -93,6 +94,9 @@ private:
     void build();
     QWidget *buildAccounts();
     QWidget *buildBookCatalog();
+    QWidget *buildLinkedNetwork();
+    void updateLinkedNetworkActions();
+    QJsonObject linkedNetworkRequest(const QJsonObject &request);
     void updateBookCatalogActions();
     void refreshBookCatalog();
     void showCatalogDetails();
@@ -153,6 +157,7 @@ private:
     bool registryReply(const QJsonObject &message);
 
     QTabWidget *tabs_ = nullptr;
+    LinkedNetworkPage *linkedNetwork_ = nullptr;
     QTableView *catalogTable_ = nullptr;
     QLabel *catalogStatus_ = nullptr;
     QLineEdit *catalogSearch_ = nullptr;

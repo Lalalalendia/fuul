@@ -53,6 +53,7 @@ pub(super) fn run(mode: &str) -> Result<()> {
             | "--workspace-source-monitor"
             | "--workspace-source-monitor-tick"
             | "--workspace-source-collect"
+            | "--linked-network-scan"
             | "--workspace-auto-source-review"
             | "--workspace-auto-source-collect",
             _,

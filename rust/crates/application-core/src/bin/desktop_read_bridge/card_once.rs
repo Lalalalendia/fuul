@@ -8,6 +8,8 @@ use fuul_storage_core::project_store::desktop_read::{chapter_view, metrics, qual
 mod account_report;
 #[path = "book_catalog.rs"]
 mod book_catalog;
+#[path = "linked_network.rs"]
+mod linked_network;
 use serde_json::Value;
 use std::{
     ffi::OsString,
@@ -23,6 +25,9 @@ fn number(arg: Option<OsString>) -> Result<i64, Box<dyn std::error::Error>> {
 }
 
 pub(super) fn run(mode: &str) -> Result<(), Box<dyn std::error::Error>> {
+    if mode == "--linked-network" {
+        return linked_network::run();
+    }
     if mode == "--book-catalog" {
         return book_catalog::run();
     }

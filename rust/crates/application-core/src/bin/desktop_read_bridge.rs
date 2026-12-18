@@ -163,6 +163,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         | "--check-workspace"
         | "--prepare-rulate-driver"
         | "--rulate-auth"
+        | "--linked-network-scan"
         | "--rulate-publish"
         | "--rulate-sync-toc"
         | "--rulate-import-books"
@@ -214,7 +215,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         | "--card-quick-review"
         | "--card-chapter"
         | "--account-report"
-        | "--book-catalog"),
+        | "--book-catalog"
+        | "--linked-network"),
     ) = mode.as_deref().and_then(std::ffi::OsStr::to_str)
     {
         return card_once::run(option);
