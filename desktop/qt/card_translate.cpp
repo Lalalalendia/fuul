@@ -43,7 +43,13 @@ void ProjectCard::translateAiStudio(Window &window) {
     if (!window.aiStudioAvailable() || !window.aiStudioSelection(chapters,selectedSource())) return;
     controlPending_=true;
     updateControls();
-    window.runAiStudio(account_,project_,selectedSource(),chapters,this);
+    const auto source=selectedSource();
+    window.runAiStudio(account_,project_,source,chapters,this);
     controlPending_=false;
+    qualityPages_->invalidate();
+    refreshSource_=source;
+    loaded_=false;
+    sourceLoaded_=false;
     updateControls();
+    request();
 }

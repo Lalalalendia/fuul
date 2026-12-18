@@ -1,6 +1,6 @@
 //! Read selected source revisions and persist a one-shot intent and response.
 use fuul_storage_core::{
-    project_store::fixture_write::{ChapterIdentity, TranslationSource},
+    project_store::fixture_write::{ChapterIdentity, FixtureWriteSession, TranslationSource},
     Result,
 };
 use serde_json::{json, Value};
@@ -51,7 +51,8 @@ fn binding(source: &TranslationSource) -> Value {
 }
 
 pub(super) fn intent(path: &Path, source: &TranslationSource, model: &str) -> Result<()> {
-    fs::create_dir(path).map_err(|_| "retained AI Studio attempt exists; review before resending")?;
+    fs::create_dir(path)
+        .map_err(|_| "retained AI Studio attempt exists; review before resending")?;
     record(
         &path.join("intent.json"),
         &json!({"state":"SUBMIT_INTENT","binding":binding(source),"model":model}),
@@ -78,14 +79,23 @@ pub(super) fn response(
     });
     record(&path.join("response.json"), &receipt)?;
     let draft = path.join(format!("Глава {}.txt", source.identity().chapter));
-    let mut file = OpenOptions::new().write(true).create_new(true).open(&draft)?;
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&draft)?;
     file.write_all(text.as_bytes())?;
     file.sync_all()?;
-    Ok(json!({"chapter":source.identity().chapter,"state":receipt["state"],
-        "candidate":path.join("response.json"),"draft":draft,"database_saved":false}))
+    Ok(
+        json!({"chapter":source.identity().chapter,"state":receipt["state"],
+        "candidate":path.join("response.json"),"draft":draft,"database_saved":false}),
+    )
 }
 
-pub(super) fn review(root: &Path, scope: [i64; 3], chapters: &[i64]) -> Result<Vec<TranslationSource>> {
+pub(super) fn review(
+    root: &Path,
+    scope: [i64; 3],
+    chapters: &[i64],
+) -> Result<Vec<TranslationSource>> {
     let mut result = Vec::new();
     for &chapter in chapters {
         let key = ChapterIdentity {
@@ -97,4 +107,20 @@ pub(super) fn review(root: &Path, scope: [i64; 3], chapters: &[i64]) -> Result<V
         result.push(TranslationSource::review(root, key)?);
     }
     Ok(result)
+}
+
+pub(super) fn save(
+    path: &Path,
+    root: &Path,
+    source: &TranslationSource,
+    model: &str,
+    text: &str,
+) -> Result<()> {
+    let timestamp = chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now()).to_rfc3339();
+    let mut writer = FixtureWriteSession::open(root, &timestamp)?;
+    writer.commit_web_translation(source, model, text)?;
+    record(
+        &path.join("database_saved.json"),
+        &json!({"state":"DATABASE_SAVED","binding":binding(source),"quality_review_required":true}),
+    )
 }

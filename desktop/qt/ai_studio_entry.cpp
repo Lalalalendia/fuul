@@ -3,6 +3,7 @@
 #include "workspace_legacy_profile.h"
 #include "rulate_driver_choice.h"
 #include <QComboBox>
+#include <QCheckBox>
 #include <QDesktopServices>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -24,7 +25,7 @@ QJsonObject options(const QString &root,int count,QWidget *parent) {
     dialog.setWindowTitle("AI Studio Web");
     auto *form=new QFormLayout(&dialog);
     auto *notice=new QLabel(QString("Отправить %1 выбранных глав в Google AI Studio. "
-        "Используется видимый Chrome. Готовые ответы сохраняются в локальные черновики для проверки.").arg(count));
+        "Используется видимый Chrome. Готовые ответы сохраняются в локальные черновики и, при выборе, в БД без отметки о проверке качества.").arg(count));
     notice->setWordWrap(true);
     form->addRow(notice);
     auto *profile=new QComboBox;
@@ -46,6 +47,9 @@ QJsonObject options(const QString &root,int count,QWidget *parent) {
     timeout->setValue(600);
     timeout->setSuffix(" с");
     form->addRow("Таймаут главы",timeout);
+    auto *save=new QCheckBox("Сохранять завершённые переводы в БД");
+    save->setChecked(true);
+    form->addRow(save);
     auto *buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
     buttons->button(QDialogButtonBox::Ok)->setText("Отправить");
     QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
@@ -54,7 +58,8 @@ QJsonObject options(const QString &root,int count,QWidget *parent) {
     dialog.resize(620,380);
     if (dialog.exec()!=QDialog::Accepted) return {};
     return {{"profile",profile->currentText().trimmed()},{"model",model->currentText().trimmed()},
-        {"system_instruction",prompt->toPlainText()},{"timeout",timeout->value()}};
+        {"system_instruction",prompt->toPlainText()},{"timeout",timeout->value()},
+        {"save_to_db",save->isChecked()}};
 }
 
 QJsonObject execute(const QString &program,const QStringList &args,const QByteArray &input,
@@ -164,14 +169,15 @@ void Window::runAiStudio(qint64 account,qint64 project,qint64 source,const QJson
         chapters.size(),request["timeout"].toInt(),parent);
     collectionActive_=false;
     updateCounters();
-    const bool confirmed=result["mode"]=="AI_STUDIO_WEB" && result["database_saved"]==false;
-    const auto message=confirmed?QString("Черновики: %1/%2. %3\n%4")
-        .arg(result["completed"].toInteger()).arg(chapters.size())
-        .arg(result["status"]=="CANDIDATES_READY"?"Готово к проверке.":"Требуется проверка.")
+    const bool confirmed=result["mode"]=="AI_STUDIO_WEB" && result["saved"].isDouble();
+    const auto message=confirmed?QString("Ответов: %1/%2. Сохранено в БД: %3. %4\n%5")
+        .arg(result["completed"].toInteger()).arg(chapters.size()).arg(result["saved"].toInteger())
+        .arg(result["status"]=="DATABASE_SAVED"?"Переводы сохранены, качество не проверено.":
+            (result["status"]=="CANDIDATES_READY"?"Готово к проверке.":"Требуется проверка."))
         .arg(result["error"].toString().left(300)):
         QString("Отчёт не получен. Не повторяйте отправку до проверки сохранённых намерений.");
     QMessageBox box(QMessageBox::Information,"AI Studio Web",
-        message+"\nПереводы в БД не изменены.",QMessageBox::Ok,parent);
+        message+"\nЧерновики сохранены отдельно; существующие переводы не перезаписываются.",QMessageBox::Ok,parent);
     box.setTextFormat(Qt::PlainText);
     auto *open=box.addButton("Папка черновиков",QMessageBox::ActionRole);
     box.exec();

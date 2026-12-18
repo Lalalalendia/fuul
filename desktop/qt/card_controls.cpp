@@ -92,7 +92,7 @@ void ProjectCard::updateControls() {
         (canBatch?"Записанный пакет; возобновление по журналу":"Выберите все главы подготовленного пакета")):(canTranslate?(window->liveTranslationPilot()?
         "Gemini: испытание одной главы с явным подтверждением":"Испытание одной главы на записанном ответе, без Gemini API"):
         "Рабочий перевод пока не допущен"));
-    if (web) translate_->setToolTip("AI Studio Web: перевод выбранных глав через Chrome; результат в локальных черновиках");
+    if (web) translate_->setToolTip("AI Studio Web: перевод через Chrome; черновики и сохранение в БД без перезаписи");
     const bool publicationLab=window && window->publicationLabMode();
     const bool publicationWorkspace=window && window->workspacePublicationMode();
     const bool rulateRead=writable && publicationWorkspace && account_>0 && project_>0;

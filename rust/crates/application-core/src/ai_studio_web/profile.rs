@@ -10,7 +10,9 @@ type Result<T> = std::result::Result<T, String>;
 
 fn ordinary_dir(path: &Path) -> Result<PathBuf> {
     let meta = fs::symlink_metadata(path).map_err(|_| "AI Studio directory missing")?;
-    let canonical = path.canonicalize().map_err(|_| "AI Studio directory unavailable")?;
+    let canonical = path
+        .canonicalize()
+        .map_err(|_| "AI Studio directory unavailable")?;
     if !meta.is_dir() || meta.file_type().is_symlink() || canonical != path {
         return Err("redirected AI Studio directory".into());
     }
@@ -64,7 +66,9 @@ pub fn launch(root: &Path, driver: &Path, name: &str) -> Result<BrowserSession> 
         }
         Err(_) => return Err("AI Studio profile unavailable".into()),
     }
-    let driver = driver.canonicalize().map_err(|_| "ChromeDriver unavailable")?;
+    let driver = driver
+        .canonicalize()
+        .map_err(|_| "ChromeDriver unavailable")?;
     let config = BrowserConfig {
         driver,
         chrome: None,

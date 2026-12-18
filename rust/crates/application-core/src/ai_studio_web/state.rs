@@ -116,7 +116,9 @@ mod tests {
             .unwrap()
             .is_none());
         assert_eq!(
-            completion.observe(&sample, Duration::from_secs(109)).unwrap(),
+            completion
+                .observe(&sample, Duration::from_secs(109))
+                .unwrap(),
             Some("Translation!".into())
         );
     }
@@ -138,7 +140,10 @@ mod tests {
             s.completion = done;
             let mut state = Completion::default();
             assert!(state.observe(&s, Duration::ZERO).unwrap().is_none());
-            assert!(state.observe(&s, Duration::from_secs(1800)).unwrap().is_none());
+            assert!(state
+                .observe(&s, Duration::from_secs(1800))
+                .unwrap()
+                .is_none());
         }
         let mut s = snapshot();
         s.blocked = true;

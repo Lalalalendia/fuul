@@ -32,6 +32,8 @@ struct Request {
     model: String,
     system_instruction: String,
     timeout: u64,
+    #[serde(default)]
+    save_to_db: bool,
 }
 
 fn request() -> Result<Request> {
@@ -51,7 +53,9 @@ fn request() -> Result<Request> {
 fn validate(req: &Request) -> Result<()> {
     let unique: BTreeSet<_> = req.chapters.iter().copied().collect();
     if req.consent != "SEND_SELECTED_CHAPTERS_TO_AI_STUDIO"
-        || [req.account, req.project, req.source].iter().any(|&id| id <= 0)
+        || [req.account, req.project, req.source]
+            .iter()
+            .any(|&id| id <= 0)
         || unique.is_empty()
         || unique.len() > 32
         || unique.len() != req.chapters.len()
@@ -126,21 +130,19 @@ fn process_chapters(
         if !unchanged {
             return Err("source changed during AI Studio translation".into());
         }
+        if req.save_to_db {
+            candidate::save(&path, root, chapter, &req.model, &text)?;
+            if let Some(receipt) = receipts.last_mut() {
+                receipt["state"] = json!("DATABASE_SAVED");
+                receipt["database_saved"] = json!(true);
+            }
+        }
     }
     Ok(())
 }
 
-fn execute(
-    root: &Path,
-    driver: &Path,
-    req: &Request,
-    stop: &dyn Fn() -> bool,
-) -> Result<Value> {
-    let chapters = candidate::review(
-        root,
-        [req.account, req.project, req.source],
-        &req.chapters,
-    )?;
+fn execute(root: &Path, driver: &Path, req: &Request, stop: &dyn Fn() -> bool) -> Result<Value> {
+    let chapters = candidate::review(root, [req.account, req.project, req.source], &req.chapters)?;
     let directory = candidate::directory(root)?;
     for chapter in &chapters {
         if candidate::chapter_path(&directory, chapter).exists() {
@@ -153,16 +155,25 @@ fn execute(
     let mut browser = ai_studio_web::launch(root, driver, &req.profile)?;
     let mut receipts = Vec::new();
     let result = process_chapters(
-        &mut browser, root, &directory, req, &chapters, stop, &mut receipts,
+        &mut browser,
+        root,
+        &directory,
+        req,
+        &chapters,
+        stop,
+        &mut receipts,
     );
     let closed = browser.close().is_ok();
     let error = result.err().map(|error| error.to_string());
-    Ok(json!({"mode":"AI_STUDIO_WEB","status":if error.is_none() && closed {"CANDIDATES_READY"} else {"REVIEW_REQUIRED"},
+    let saved = receipts.iter().filter(|row| row["database_saved"] == true).count();
+    Ok(
+        json!({"mode":"AI_STUDIO_WEB","status":if error.is_none() && closed {if req.save_to_db {"DATABASE_SAVED"} else {"CANDIDATES_READY"}} else {"REVIEW_REQUIRED"},
         "completed":receipts.len(),"total":chapters.len(),"candidates":receipts,
-        "error":error,"browser_closed":closed,"automatic_retry":false,"database_saved":false}))
+        "error":error,"browser_closed":closed,"automatic_retry":false,"saved":saved,"database_saved":saved>0}),
+    )
 }
 
-pub(super) fn run() -> Result<()> {
+pub(crate) fn run() -> Result<()> {
     let (root, driver) = arguments()?;
     let req = request()?;
     let stop = cancellation();
