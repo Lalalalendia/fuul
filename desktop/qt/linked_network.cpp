@@ -9,6 +9,8 @@
 #include <QMessageBox>
 #include <QProgressDialog>
 #include <QSignalBlocker>
+#include <QSet>
+#include <utility>
 #include <QTableWidget>
 #include <QVBoxLayout>
 
