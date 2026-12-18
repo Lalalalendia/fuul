@@ -120,7 +120,7 @@ void Window::reply(const QJsonObject &message) {
     }
     const bool projectControl = operation == "project_lifecycle" ||
         operation == "chapter_link" || operation == "chapter_unlink" || operation == "glossary_edit" || operation == "file_import"
-        || operation == "source_monitor_flag";
+        || operation == "source_monitor_flag" || operation == "source_add";
     if (operation == "source_edit" || operation == "translation_edit" || projectControl) {
         if (!sourceEditDone_) return;
         auto done = std::move(sourceEditDone_);
@@ -291,8 +291,8 @@ bool Window::saveChapterEdit(const QString &operation,qint64 account,qint64 proj
 bool Window::saveProjectControl(QJsonObject request,std::function<void(bool)> done) {
     const auto op=request["op"].toString();
     if (op!="project_lifecycle" && op!="chapter_link" && op!="chapter_unlink" && op!="glossary_edit" && op!="file_import"
-        && op!="source_monitor_flag") return false;
-    if ((op=="file_import" || op=="source_monitor_flag") && !workspaceRegistry_) return false;
+        && op!="source_monitor_flag" && op!="source_add") return false;
+    if ((op=="file_import" || op=="source_monitor_flag" || op=="source_add") && !workspaceRegistry_) return false;
     return submitFixtureWrite(request,std::move(done));
 }
 

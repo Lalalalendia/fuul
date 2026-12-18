@@ -2,6 +2,8 @@
 #include "window.h"
 #include "publication_dialog.h"
 #include <QPushButton>
+#include <QInputDialog>
+#include <QLineEdit>
 #include <QSignalBlocker>
 
 namespace {
@@ -31,6 +33,10 @@ void ProjectCard::updateControls() {
     const bool writable=window && window->fixtureWritable() && loaded_ && !failed_ && !controlPending_;
     lifecycle_->setEnabled(writable && states.contains(lifecycleState_));
     importFile_->setEnabled(writable && window->workspaceRegistry() && account_ > 0);
+    addSource_->setEnabled(importFile_->isEnabled());
+    addSource_->setToolTip("Привязать новый URL поддерживаемого оригинала без загрузки и перезаписи глав");
+    apiKeys_->setEnabled(importFile_->isEnabled());
+    apiKeys_->setToolTip("Открыть локальные настройки ключей Gemini");
     importFile_->setToolTip("TXT/EPUB: новый локальный источник с предпросмотром, без перезаписи глав");
     const bool source=writable && sourceLoaded_ && selectedSource()>0;
     const bool exchange=source && window->workspaceRegistry() && account_>0;
@@ -39,6 +45,8 @@ void ProjectCard::updateControls() {
         button->setToolTip("Совместимый ZIP/DOCX выбранного источника, без запросов к сайтам");
     }
     readyImport_->setToolTip("TXT/DOCX/EPUB: готовый перевод без Gemini, с проверкой конфликтов");
+    loadTranslation_->setEnabled(exchange);
+    loadTranslation_->setToolTip(readyImport_->toolTip());
     const bool remote=source && !rulate_->selectionModel()->selectedRows(0).isEmpty();
     link_->setEnabled(remote && !toc_->selectionModel()->selectedRows(0).isEmpty());
     unlink_->setEnabled(remote);
@@ -50,6 +58,9 @@ void ProjectCard::updateControls() {
     const auto selected=toc_->selectionModel()->selectedRows(0).size();
     const auto selectedRows=toc_->selectionModel()->selectedRows(0);
     const int chapterRow=selectedRows.size()==1?selectedRows.front().row():-1;
+    manualText_->setEnabled(source && chapterRow>=0 && chapterRow<chapterRows_.size()
+        && chapterRows_[chapterRow].toObject()["parse_status"]=="saved");
+    manualText_->setToolTip("Редактировать ручную копию выбранной сохранённой главы");
     const bool canTranslate=window && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
         && chapterRow>=0 && chapterRow<chapterRows_.size()
         && window->translationAvailable(chapterRows_[chapterRow].toObject(),account_,project_);
@@ -71,6 +82,8 @@ void ProjectCard::updateControls() {
     const bool publicationLab=window && window->publicationLabMode();
     const bool publicationWorkspace=window && window->workspacePublicationMode();
     const bool rulateRead=writable && publicationWorkspace && account_>0 && project_>0;
+    openRulate_->setEnabled(rulateRead && url_->text().startsWith("https://tl.rulate.ru/book/"));
+    openRulate_->setToolTip("Открыть книгу через сохранённый Chrome-профиль её владельца после проверки ID аккаунта");
     rulateToc_->setEnabled(rulateRead);
     rulateTexts_->setEnabled(rulateRead);
     rulateAds_->setEnabled(rulateRead);
@@ -85,6 +98,8 @@ void ProjectCard::updateControls() {
     preview_->setEnabled(loaded_ && sourceLoaded_ && !failed_ && !controlPending_
         && selectedSource()>0 && account_>0
         && ((publicationLab||publicationWorkspace)?window->collectionIdle():(selected>0 && selected<=256)));
+    publish_->setEnabled(preview_->isEnabled() && publicationWorkspace);
+    publish_->setToolTip("Открыть рабочий план выкладки с проверкой и подтверждением");
     preview_->setText(publicationLab?"Rulate / Boosty — испытание":
         (publicationWorkspace?"Rulate / Boosty — подготовка":"Проверить план выкладки"));
     preview_->setToolTip(publicationLab?"Только изолированное испытание на имитируемых ответах":
@@ -95,6 +110,17 @@ void ProjectCard::updateControls() {
     lifecycle_->setToolTip(writable?"Локальное состояние проекта":"Только чтение");
     for (auto *button:{link_,unlink_})
         button->setToolTip(writable?"Ручная связь сохранённых глав; без действий на сайте":"Только чтение");
+}
+
+void ProjectCard::addPublicSource() {
+    if (!addSource_->isEnabled()) return;
+    bool ok=false;
+    const auto url=QInputDialog::getText(this,"Добавить источник",
+        "Ссылка на книгу: 69shuba.com, 101kanshu.com или 101kks.com.\n"
+        "Только привязка. Оглавление и тексты собираются отдельно.",
+        QLineEdit::Normal,QString(),&ok).trimmed();
+    if (!ok || url.isEmpty()) return;
+    submitControl({{"op","source_add"},{"source",0},{"url",url}},selectedSource());
 }
 
 void ProjectCard::changeLifecycle(int index) {

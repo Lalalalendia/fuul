@@ -245,6 +245,13 @@ int runCardTest(Window &window, const QString &output, bool write, bool translat
         rulate->item(0,4)->text() != "#2, #4") return 36;
     const QStringList labels{"Проект","Реклама","Статистика","Задачи","Глоссарий","Единообразие","Перепроверка","Логи"};
     for (int i = 0; i < labels.size(); ++i) if (cardTabs->tabText(i) != labels[i]) return 37;
+    // Connected actions must be present and correctly gated in read-only fixtures.
+    for (const auto &name:QStringList{"card_open_rulate","card_add_source","card_load_translation",
+                                      "card_manual_text","card_api_keys","card_publish"}) {
+        auto *action=card->findChild<QPushButton*>(name);
+        if (!action || action->toolTip().contains("ещё не подключено") ||
+            (!window.fixtureWritable() && action->isEnabled())) return 39;
+    }
     if (!shot(card, output, "card_00_project_rulate")) return 38;
     if (glossaryWrite) {
         const auto code=runGlossaryCardActions(card,cardTabs,output);

@@ -53,6 +53,7 @@ private:
     void changeLinks(bool add);
     void collectText();
     void importFile();
+    void addPublicSource();
     void exchangeChapters(const QString &kind);
     void generateGlossary();
     void translateSelected();
@@ -86,7 +87,8 @@ private:
     bool controlPending_ = false;
     QPushButton *link_ = nullptr, *unlink_ = nullptr, *collect_ = nullptr, *preview_ = nullptr;
     QPushButton *translate_ = nullptr, *batchReview_ = nullptr, *batchRecovery_ = nullptr;
-    QPushButton *importFile_ = nullptr;
+    QPushButton *importFile_ = nullptr, *addSource_ = nullptr, *loadTranslation_ = nullptr;
+    QPushButton *openRulate_ = nullptr, *manualText_ = nullptr, *apiKeys_ = nullptr, *publish_ = nullptr;
     QPushButton *exportSource_ = nullptr, *exportTranslation_ = nullptr, *reimport_ = nullptr;
     QPushButton *readyImport_ = nullptr;
     QPushButton *rulateToc_ = nullptr, *rulateTexts_ = nullptr;

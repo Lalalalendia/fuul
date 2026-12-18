@@ -44,9 +44,9 @@ QString authLabel(const QJsonObject &key) {
 }
 }
 
-void Window::openWorkspaceKeys() {
+void Window::openWorkspaceKeys(QWidget *parent) {
     if (!workspaceRegistry_ || !loaded() || !fixtureWritable()) return;
-    QDialog dialog(this);
+    QDialog dialog(parent?parent:this);
     dialog.setObjectName("workspace_keys_dialog");
     dialog.setWindowTitle("Настройки Gemini");
     dialog.resize(650,440);

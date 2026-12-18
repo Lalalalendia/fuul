@@ -17,6 +17,7 @@ impl Operation {
         now: chrono::NaiveDateTime,
     ) -> Result<Value> {
         match self.mode {
+            Mode::Open => Err("manual book opening requires an owned browser".into()),
             Mode::Toc => sync_toc(store, page, clock, &self.scope, now, false),
             Mode::Text => {
                 sync_toc(store, page, clock, &self.scope, now, false)?;

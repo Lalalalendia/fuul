@@ -33,7 +33,7 @@ void Window::enableWorkspaceRegistry() {
     buttons_.value("ads_settings_button")->show();
     connect(buttons_.value("ads_settings_button"), &QPushButton::clicked, this, &Window::openWorkspaceAdSettings);
     connect(buttons_.value("add_project_button"), &QPushButton::clicked, this, &Window::registerProject);
-    connect(buttons_.value("settings_button"), &QPushButton::clicked, this, &Window::openWorkspaceKeys);
+    connect(buttons_.value("settings_button"), &QPushButton::clicked, this, [this]{openWorkspaceKeys();});
     connect(buttons_.value("boosty_button"), &QPushButton::clicked, this, &Window::openWorkspaceBoosty);
     buttons_.value("erolate_button")->show();
     connect(buttons_.value("erolate_button"), &QPushButton::clicked, this, &Window::openWorkspaceErolate);

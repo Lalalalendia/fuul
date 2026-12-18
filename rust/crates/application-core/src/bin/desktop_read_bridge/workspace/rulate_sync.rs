@@ -13,9 +13,9 @@ use fuul_application_core::{
     rulate_publishing::RulateBrowser,
 };
 use fuul_storage_core::Result;
-use selection::Request;
+use selection::{Mode, Request};
 use serde_json::json;
-use std::{ffi::OsStr, path::Path};
+use std::{ffi::OsStr, path::Path, thread, time::Duration};
 
 pub(super) fn run(root: &Path, owner: &OsStr, project: &OsStr, driver: &Path) -> Result<()> {
     let req: Request = request()?;
@@ -28,6 +28,18 @@ pub(super) fn run(root: &Path, owner: &OsStr, project: &OsStr, driver: &Path) ->
         return emit(&json!({"event":"sync_finished","status":"CANCELLED","project":project}));
     }
     let result = session.with_browser(driver, |browser, clock, stop| {
+        if matches!(&operation.mode, Mode::Open) {
+            if stop() {
+                return Err(AuthFailure::Cancelled.into());
+            }
+            let url = format!("https://tl.rulate.ru/book/{}", operation.scope.book);
+            browser.page()?.navigate(&url, 25_000)?;
+            emit(&json!({"event":"book_opened","project":project}))?;
+            while !stop() {
+                thread::sleep(Duration::from_millis(200));
+            }
+            return Ok(json!({"mode":"open"}));
+        }
         let mut page =
             RulateBrowser::new(browser.page()?, operation.scope.book, session.site_id, stop)?;
         operation.execute(store, &mut page, clock, now)

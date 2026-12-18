@@ -52,12 +52,6 @@ QComboBox *combo(QLayout *layout, const QStringList &values) {
     layout->addWidget(c);
     return c;
 }
-void check(QLayout *layout, const QString &label, bool checked) {
-    auto *c = new QCheckBox(label);
-    c->setChecked(checked);
-    c->setEnabled(false);
-    layout->addWidget(c);
-}
 }
 
 void ProjectCard::build() {
@@ -164,7 +158,12 @@ QWidget *ProjectCard::buildOverview() {
     info->addRow("Обложка:", cover_);
     info->addRow("Состояние проекта:", lifecycle_);
     auto *actions = new QHBoxLayout;
-    pending(actions, "Открыть Rulate");
+    openRulate_ = pending(actions, "Открыть Rulate");
+    openRulate_->setObjectName("card_open_rulate");
+    connect(openRulate_, &QPushButton::clicked, this, [this] {
+        auto *window=dynamic_cast<Window*>(parentWidget());
+        if (window && openRulate_->isEnabled()) window->syncWorkspaceRulate(account_,project_,false,this,true);
+    });
     actions->addStretch();
     pending(actions, "Удалить проект");
     info->addRow(actions);
@@ -172,11 +171,16 @@ QWidget *ProjectCard::buildOverview() {
     auto *sourceGroup = new QGroupBox;
     auto *sourcesLayout = new QVBoxLayout(sourceGroup);
     auto *sourceActions = new QHBoxLayout;
-    pending(sourceActions, "➕ Добавить источник");
+    addSource_ = pending(sourceActions, "➕ Добавить источник");
+    addSource_->setObjectName("card_add_source");
+    connect(addSource_, &QPushButton::clicked, this, &ProjectCard::addPublicSource);
     importFile_ = pending(sourceActions, "📂 Загрузить из файла");
     importFile_->setObjectName("card_import_source_file");
     connect(importFile_, &QPushButton::clicked, this, &ProjectCard::importFile);
-    for (const QString &title : QStringList{"📥 Загрузить перевод", "🔎 Из свойств книги",
+    loadTranslation_ = pending(sourceActions, "📥 Загрузить перевод");
+    loadTranslation_->setObjectName("card_load_translation");
+    connect(loadTranslation_, &QPushButton::clicked, this, [this]{exchangeChapters("ready");});
+    for (const QString &title : QStringList{"🔎 Из свойств книги",
           "Собрать оглавление"}) pending(sourceActions, title);
     sourceActions->addStretch();
     sourcesLayout->addLayout(sourceActions);
@@ -200,7 +204,7 @@ QWidget *ProjectCard::buildRulate() {
     connect(rulateToc_,&QPushButton::clicked,this,[this]{syncRulate(false);});
     connect(rulateTexts_,&QPushButton::clicked,this,[this]{syncRulate(true);});
     pending(actions,"📦 Экспорт книги");
-    pending(actions,"⏹ Стоп Rulate");
+    actions->addWidget(new QLabel("Стоп — в окне сбора"));
     actions->addStretch();
     link_ = pending(actions, "🔗 Связать с выбранными в «Источник»");
     link_->setObjectName("card_link_chapters");
@@ -273,8 +277,13 @@ QWidget *ProjectCard::buildSource() {
     });
     collect_ = pending(parse, "Собрать текст");
     collect_->setObjectName("card_collect_source");
-    pending(parse, "Ручной текст");
-    pending(parse, "Стоп (текст)");
+    manualText_ = pending(parse, "Ручной текст");
+    manualText_->setObjectName("card_manual_text");
+    connect(manualText_, &QPushButton::clicked, this, [this] {
+        const auto rows=toc_->selectionModel()->selectedRows(0);
+        if (manualText_->isEnabled() && rows.size()==1) openSourceChapter(rows.front().row(),1);
+    });
+    parse->addWidget(new QLabel("Стоп — в окне сбора"));
     layout->addLayout(parse);
     auto *translate = new QHBoxLayout;
     translate->addWidget(new QLabel("Перевод:"));
@@ -282,7 +291,12 @@ QWidget *ProjectCard::buildSource() {
     translate->addStretch();
     translate_ = pending(translate, "▶ Перевести выбранные");
     translate_->setObjectName("card_translate_source");
-    pending(translate, "＋ API ключи");
+    apiKeys_ = pending(translate, "＋ API ключи");
+    apiKeys_->setObjectName("card_api_keys");
+    connect(apiKeys_, &QPushButton::clicked, this, [this] {
+        auto *window=dynamic_cast<Window*>(parentWidget());
+        if (window && apiKeys_->isEnabled()) window->openWorkspaceKeys(this);
+    });
     batchReview_ = pending(translate, "Квоты Gemini");
     batchReview_->setObjectName("card_batch_key_review");
     batchRecovery_ = pending(translate, "Восстановление Gemini");
@@ -294,31 +308,19 @@ QWidget *ProjectCard::buildSource() {
         batchReview_->hide();
         batchRecovery_->hide();
     }
-    pending(translate, "Стоп перевод");
+    translate->addWidget(new QLabel("Стоп — в окне перевода"));
     layout->addLayout(translate);
     auto *publish = new QHBoxLayout;
-    publish->addWidget(new QLabel("Выкладка:"));
-    combo(publish, {"Выбранные главы", "Вся книга"});
-    check(publish, "Отложенная", true);
-    check(publish, "На подписку", true);
-    publish->addWidget(new QLabel("Реклама:"));
-    check(publish, "в бесплатные", true);
-    check(publish, "в платные", false);
-    publish->addStretch();
-    pending(publish, "🚀 Выложить");
-    pending(publish, "⏹ Стоп выкладки");
+    auto *publishHint = new QLabel("Выбор глав, подписка, отложка, реклама и ритм — в окне выкладки.");
+    publishHint->setWordWrap(true);
+    publish->addWidget(publishHint,1);
+    publish_ = pending(publish, "🚀 Выложить");
+    publish_->setObjectName("card_publish");
+    connect(publish_, &QPushButton::clicked, this, &ProjectCard::previewPublication);
+    publish->addWidget(new QLabel("Стоп — в окне выкладки"));
     layout->addLayout(publish);
     auto *timing = new QHBoxLayout;
-    timing->addWidget(new QLabel("Ритм выкладки:"));
-    combo(timing, {"Пауза между главами", "Равномерно за период"});
-    timing->addWidget(new QLabel("Пауза:"));
-    auto *delay = new QDoubleSpinBox;
-    delay->setDecimals(1);
-    delay->setRange(0, 31536000);
-    delay->setValue(0.5);
-    delay->setSuffix(" с");
-    delay->setEnabled(false);
-    timing->addWidget(delay);
+    timing->addWidget(new QLabel("Проверка плана:"));
     timing->addStretch();
     preview_ = pending(timing, "Проверить план выкладки");
     preview_->setObjectName("card_publication_preview");

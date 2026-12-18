@@ -1,8 +1,9 @@
 //! Scoped local project-card writes. No source collection or remote publication.
 use super::session::FixtureWriteSession;
 use crate::Result;
+use regex::Regex;
 use rusqlite::{params, Connection, TransactionBehavior};
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, sync::OnceLock};
 
 const MAX_SELECTION: usize = 512;
 const MAX_PAIRS: usize = 4096;
@@ -105,7 +106,59 @@ fn remove_links(
     Ok(())
 }
 
+fn insert_public_source(conn: &Connection, account: i64, project: i64, raw: &str) -> Result<()> {
+    static BOOK: OnceLock<Regex> = OnceLock::new();
+    let url = raw.trim();
+    let captures = BOOK
+        .get_or_init(|| {
+            Regex::new(r"^https://(?:www\.)?(69shuba\.com|101kanshu\.com|101kks\.com)/book/([0-9]{1,20})(?:\.html?|/index\.html|/)?$").unwrap()
+        })
+        .captures(url)
+        .ok_or("unsupported public book URL")?;
+    let valid: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM projects WHERE id=?1 AND account_id=?2)",
+        params![project, account],
+        |row| row.get(0),
+    )?;
+    if account <= 0 || project <= 0 || !valid {
+        return Err("project outside account".into());
+    }
+    let domain = &captures[1];
+    let external = &captures[2];
+    let exists: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM project_sources WHERE project_id=?1 AND
+         (source_url=?2 OR (domain IN (?3,?4) AND external_book_id=?5)))",
+        params![project, url, domain, format!("www.{domain}"), external],
+        |row| row.get(0),
+    )?;
+    if exists {
+        return Err("source already bound".into());
+    }
+    // A public URL is not a local catalog book. Never invent a catalog ID,
+    // reset an existing primary source or silently enable background checks.
+    conn.execute(
+        "INSERT INTO project_sources(project_id,source_book_id,source_url,domain,external_book_id,
+         toc_count,is_primary,auto_check) VALUES(?1,0,?2,?3,?4,0,
+         NOT EXISTS(SELECT 1 FROM project_sources WHERE project_id=?1),0)",
+        params![project, url, domain, external],
+    )?;
+    Ok(())
+}
+
 impl FixtureWriteSession {
+    pub fn add_public_source(&mut self, account: i64, project: i64, url: &str) -> Result<()> {
+        if !self.writes_available() {
+            return Err("profile recovery required".into());
+        }
+        let tx = self
+            .store
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        insert_public_source(&tx, account, project, url)?;
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Compare the loaded lifecycle under the same immediate transaction.
     /// Preserve the original separate technical pipeline state.
     pub fn set_project_lifecycle(
@@ -158,5 +211,38 @@ impl FixtureWriteSession {
         }
         tx.commit()?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod public_source_tests {
+    use super::*;
+
+    #[test]
+    fn add_source_checks_scope_and_never_replaces_existing_binding() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE projects(id INTEGER PRIMARY KEY,account_id INTEGER);
+             CREATE TABLE project_sources(project_id INTEGER,source_book_id INTEGER,
+             source_url TEXT,domain TEXT,external_book_id TEXT,toc_count INTEGER,
+             is_primary INTEGER,auto_check INTEGER);
+             INSERT INTO projects VALUES(1,7);",
+        )
+        .unwrap();
+        let first = "https://101kks.com/book/123.html";
+        assert!(insert_public_source(&conn, 8, 1, first).is_err());
+        assert!(insert_public_source(&conn, 7, 1, "https://example.test/book/123").is_err());
+        insert_public_source(&conn, 7, 1, first).unwrap();
+        assert!(insert_public_source(&conn, 7, 1, first).is_err());
+        assert!(insert_public_source(&conn, 7, 1, "https://www.101kks.com/book/123/").is_err());
+        insert_public_source(&conn, 7, 1, "https://69shuba.com/book/456.htm").unwrap();
+        let counts: (i64, i64, i64, i64) = conn
+            .query_row(
+                "SELECT COUNT(*),SUM(is_primary),SUM(auto_check),SUM(source_book_id) FROM project_sources",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .unwrap();
+        assert_eq!(counts, (2, 1, 0, 0));
     }
 }

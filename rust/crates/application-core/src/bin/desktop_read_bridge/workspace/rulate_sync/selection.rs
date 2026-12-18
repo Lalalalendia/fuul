@@ -19,6 +19,7 @@ pub(super) struct Request {
 pub(super) enum Mode {
     Toc,
     Text,
+    Open,
     Recover(PublicationPlan, i64),
 }
 
@@ -40,6 +41,7 @@ impl Request {
             return Err("account binding changed".into());
         }
         let mode = match (self.consent.as_str(), self.recovery) {
+            ("OPEN_RULATE_BOOK", None) => Mode::Open,
             ("SYNC_RULATE_TOC_ONLY", None) => Mode::Toc,
             ("SYNC_RULATE_TEXT_ONLY", None) => Mode::Text,
             ("RECOVER_RULATE_ID_ONLY", Some(selection)) => Mode::Recover(

@@ -129,8 +129,8 @@ void ProjectCard::loadProject(const QJsonObject &value) {
             numbering["label"].toString());
     status_->setText(dynamic_cast<Window*>(parentWidget()) &&
         dynamic_cast<Window*>(parentWidget())->fixtureWritable()
-        ? "Изолированный профиль — локальные действия доступны"
-        : "Режим чтения — действия не подключены");
+        ? "Локальные действия доступны"
+        : "Режим чтения — изменения недоступны");
     renderRulate({});
     chooseSource();
 }

@@ -142,6 +142,9 @@ fn project_action(
 ) -> Result<bool, String> {
     let saved = match input["op"].as_str() {
         Some("file_import") if source == 0 => registry::import_file(writer, (account, id), input)?,
+        Some("source_add") if source == 0 => writer
+            .add_public_source(account, id, input["url"].as_str().ok_or("missing source URL")?)
+            .is_ok(),
         Some("project_lifecycle") if source == 0 => lifecycle_control(writer, input, account, id)?,
         Some("glossary_edit") if source == 0 => glossary_control(writer, input, account, id)?,
         Some("source_monitor_flag") => monitor_flag_control(writer, input, account, id, source)?,
