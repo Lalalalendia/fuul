@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
     paths:
+      - 'tools/migration/update/**'
+      - '.github/workflows/m10-release-candidate.yml'
       - 'tools/migration/parity/**'
       - '.github/workflows/parity-lab.yml'
       - 'src/full_cycle_app/sources/parsers/domain_health.py'

@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
     paths:
+      - 'tools/migration/update/**'
+      - '.github/workflows/m10-release-candidate.yml'
       - 'tools/migration/*.py'
       - 'tools/migration/requirements-reviewed.txt'
       - 'docs/registry/**'
@@ -55,7 +57,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: python-baseline-${{ matrix.os }}-${{ matrix.batch }}
+          name: python-baseline-${{ matrix.os }}-${{ matrix.batch }}-attempt-${{ github.run_attempt }}
           path: baseline-evidence/
           if-no-files-found: warn
           retention-days: 30

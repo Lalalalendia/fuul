@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
     paths:
+      - 'tools/migration/update/**'
+      - '.github/workflows/m10-release-candidate.yml'
       - 'rust/**'
       - 'tools/migration/parity/run_*.py'
       - 'tools/migration/audit_baseline.py'
