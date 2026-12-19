@@ -37,6 +37,9 @@ pub(super) async fn chapter(
     url: &str,
     title: &str,
 ) -> Result<ReaderPage> {
+    if book.browser_only() {
+        return Err("this profile requires visible Chrome".into());
+    }
     let mut next = Some(url.to_owned());
     let mut parts = Vec::new();
     let mut size = 0usize;

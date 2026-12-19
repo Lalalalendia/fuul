@@ -40,7 +40,9 @@ impl Reader {
         {
             return Err("invalid explicit ChromeDriver path".into());
         }
-        let fiction = if book.layout() == "fictionzone" {
+        let fiction = if book.layout() == "fictionzone"
+            || book.profile_book().is_some_and(|profile| profile.browser_only())
+        {
             let driver = driver
                 .clone()
                 .ok_or("explicit FictionZone ChromeDriver required")?;
@@ -174,9 +176,6 @@ impl Reader {
         let url = entry["url"].as_str().ok_or("missing chapter URL")?;
         let title = entry["title"].as_str().ok_or("missing chapter title")?;
         self.book.check_chapter(url)?;
-        if let Some(book) = self.book.profile_book() {
-            return profile_collection::chapter(&mut self.client, book, url, title).await;
-        }
         if let Some(browser) = &self.fiction {
             let page = browser.chapter(url, title).await?;
             let count = page.text.chars().count();
@@ -190,6 +189,9 @@ impl Reader {
                 text: page.text,
                 warning,
             });
+        }
+        if let Some(book) = self.book.profile_book() {
+            return profile_collection::chapter(&mut self.client, book, url, title).await;
         }
         let layout = self.book.layout();
         if layout == "ffxs8" {

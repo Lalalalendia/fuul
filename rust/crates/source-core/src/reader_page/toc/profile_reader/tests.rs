@@ -47,11 +47,12 @@ fn only_confirmed_routes_are_network_candidates() {
         bound += 1;
         assert_eq!(b.id(), "42");
         assert_eq!(b.domain(), p.domain);
-        assert!(b.logical(&format!("{}{}42/7.html", p.origin, p.prefix)));
+        let directory = b.directory();
+        assert!(b.logical(&format!("{}{directory}7.html", p.origin)));
         assert!(!b.logical(&format!("{}{}43/7.html", p.origin, p.prefix)));
-        assert!(!b.logical(&format!("{}{}42/7_2.html", p.origin, p.prefix)));
+        assert!(!b.logical(&format!("{}{directory}7_2.html", p.origin)));
     }
-    assert_eq!(bound, 11);
+    assert_eq!(bound, 13);
 }
 
 #[test]
@@ -123,8 +124,50 @@ fn sudugu_requires_paged_catalogue_and_same_chapter_dash_parts() {
     let url = "https://www.sudugu.org/42/7.html";
     assert!(!book.logical("https://www.sudugu.org/42/7-2.html"));
     assert_eq!(
-        continuation(&book, url, "<a href='7-2.html'>下一页</a>").unwrap().as_deref(),
+        continuation(&book, url, "<a href='7-2.html'>下一页</a>")
+            .unwrap()
+            .as_deref(),
         Some("https://www.sudugu.org/42/7-2.html")
     );
     assert!(continuation(&book, url, "<a href='8-2.html'>下一页</a>").is_err());
+}
+
+#[test]
+fn banxia_routes_and_browser_snapshots_are_exact_and_fail_closed() {
+    use super::{banxia_catalog, banxia_chapter};
+    use serde_json::json;
+    for (book_url, chapter_url, other_url) in [
+        ("https://www.banxianovel.com/book/42.html",
+         "https://www.banxianovel.com/read/42/718.html",
+         "https://www.banxianovel.com/read/43/718.html"),
+        ("https://www.banxiatw.com/banxia/42.html",
+         "https://www.banxiatw.com/banxiachapter/42/718.html",
+         "https://www.banxiatw.com/banxiachapter/43/718.html"),
+    ] {
+        let b = ProfileBook::parse(book_url).unwrap();
+        assert!(b.browser_only());
+        assert!(b.logical(chapter_url));
+        assert!(!b.logical(other_url));
+        assert!(ProfileBook::parse(chapter_url).is_err());
+        let mut snapshot = json!({"blocked":false,"restricted":false,"ready":true,
+            "complete":true,"count":1,"rows":[{"url":chapter_url,"title":"第一章"}]});
+        assert_eq!(banxia_catalog(&b, &snapshot).unwrap().len(), 1);
+        snapshot["count"] = json!(2);
+        assert!(banxia_catalog(&b, &snapshot).is_err());
+        snapshot["count"] = json!(1);
+        snapshot["rows"][0]["url"] = json!(other_url);
+        assert!(banxia_catalog(&b, &snapshot).is_err());
+    }
+    let prose = "正文保持原有内容。".repeat(12);
+    let mut snapshot = json!({"blocked":false,"restricted":false,"ready":true,
+        "complete":true,"normal_order":true,"title":"第一章","text":prose});
+    assert_eq!(banxia_chapter(&snapshot,"第一章").unwrap().text,prose);
+    snapshot["normal_order"] = json!(false);
+    assert!(banxia_chapter(&snapshot,"第一章").is_err());
+    snapshot["normal_order"] = json!(true);
+    snapshot["title"] = json!("第一章（1）");
+    assert!(banxia_chapter(&snapshot,"第一章").is_err());
+    snapshot["title"] = json!("第一章");
+    snapshot["text"] = json!(format!("{prose}\n本章未完"));
+    assert!(banxia_chapter(&snapshot,"第一章").is_err());
 }

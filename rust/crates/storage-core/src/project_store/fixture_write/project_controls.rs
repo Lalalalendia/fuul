@@ -302,6 +302,8 @@ mod public_source_tests {
             "https://quanben5.com/n/test-book/",
             "https://shubaowb.com/novel/42/dir/1.html",
             "https://www.sudugu.org/42/",
+            "https://www.banxianovel.com/book/42.html",
+            "https://www.banxiatw.com/banxia/42.html",
         ] {
             insert_public_source(&conn, 7, 1, url).unwrap();
         }
@@ -317,6 +319,6 @@ mod public_source_tests {
         assert!(
             insert_public_source(&conn, 7, 1, "https://shubaowb.com/novel/42/dir/2.html").is_err()
         );
-        assert_eq!(counts, (26, 1, 0, 0));
+        assert_eq!(counts, (28, 1, 0, 0));
     }
 }
