@@ -170,6 +170,36 @@ class ReleaseGateTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     draft.command(["gh", "api", "--method", "POST", "repos/" + ci.REPO + "/git/refs"], settings_read=True)
 
+    def test_personal_acceptance_only_checks_current_workflows(self):
+        with patch.object(ci, "get_runs", return_value={"status": "completed", "conclusion": "success", "id": 1}) as runs:
+            ci.current_acceptance(SHA)
+            self.assertEqual([call.args[0] for call in runs.call_args_list], list(ci.REQUIRED))
+        with patch.object(ci, "get_runs", return_value={"status": "completed", "conclusion": "failure", "id": 1}):
+            with self.assertRaises(ValueError):
+                ci.current_acceptance(SHA)
+
+    def test_personal_preflight_without_settings_token(self):
+        refs = (SHA + "\trefs/heads/main\n").encode("ascii")
+        with patch.dict(os.environ, {"FUUL_RELEASE_SETTINGS_TOKEN": ""}), patch.object(ci, "api", return_value=[]) as api, patch.object(ci, "command", return_value=refs):
+            self.assertFalse(ci.remote_preflight(SHA, "0.2.0", "0.0.0", check_policy=False))
+            api.assert_called_once_with("/releases?per_page=100", paginate=True)
+
+    def test_plain_disposable_key_cleanup(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "fixture.pem"
+            subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(source)],
+                           check=True, timeout=30)
+            secrets = {"RUNNER_TEMP": temp, "FUUL_PUBLISHER_PRIVATE_KEY": source.read_text(encoding="ascii"),
+                       "FUUL_PUBLISHER_KEY_PASSWORD": ""}
+            with patch.dict(os.environ, secrets):
+                with ci.local_signer() as (key, exported):
+                    directory = key.parent
+                    self.assertEqual(public_der(source, private=True), public_der(exported))
+                    self.assertNotIn("FUUL_PUBLISHER_PRIVATE_KEY", os.environ)
+                self.assertFalse(directory.exists())
+            self.assertEqual({p.name for p in root.iterdir()}, {"fixture.pem"})
+
     def test_encrypted_disposable_key_cleanup(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
