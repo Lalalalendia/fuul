@@ -131,11 +131,8 @@ fn process_chapters(
             return Err("source changed during AI Studio translation".into());
         }
         if req.save_to_db {
-            candidate::save(&path, root, chapter, &req.model, &text)?;
-            if let Some(receipt) = receipts.last_mut() {
-                receipt["state"] = json!("DATABASE_SAVED");
-                receipt["database_saved"] = json!(true);
-            }
+            let receipt = receipts.last_mut().ok_or("missing response receipt")?;
+            candidate::save(&path, root, chapter, &req.model, &text, receipt)?;
         }
     }
     Ok(())

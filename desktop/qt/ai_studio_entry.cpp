@@ -137,6 +137,7 @@ bool Window::aiStudioSelection(const QJsonArray &chapters,qint64 source) const {
         const auto id=row["chapter_index"].toInteger();
         if (id<=0 || seen.contains(id) || row["project_source_id"].toInteger()!=source
             || row["parse_status"]!="saved" || row["working_text_len"].toInteger()<=0
+            || row["translation_status"]=="translating"
             || row["translated_text_len"].toInteger()!=0 || !row["publish_status"].toString().isEmpty())
             return false;
         seen.insert(id);

@@ -103,6 +103,9 @@ fn prepare_source(
     key: ChapterIdentity,
 ) -> Result<TranslationSource> {
     let (source, target) = source_and_target(conn, key)?;
+    if target["translation_status"] == "translating" {
+        return Err("target already belongs to an active translation".into());
+    }
     let text = working_text(&source);
     if clean(text).is_empty() || text.len() > 200_000 {
         return Err("empty or oversized source text".into());

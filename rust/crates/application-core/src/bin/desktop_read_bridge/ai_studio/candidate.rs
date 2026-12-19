@@ -109,19 +109,58 @@ pub(super) fn review(
     Ok(result)
 }
 
+// The database commit is authoritative. A failed auxiliary receipt must
+// never report a committed translation as unsaved.
+fn confirm_saved(
+    receipt: &mut Value,
+    persist: impl FnOnce() -> Result<()>,
+) -> Result<()> {
+    receipt["state"] = json!("DATABASE_SAVED");
+    receipt["database_saved"] = json!(true);
+    persist().map_err(|error| {
+        format!("translation saved in database, but local receipt failed: {error}").into()
+    })
+}
+
 pub(super) fn save(
     path: &Path,
     root: &Path,
     source: &TranslationSource,
     model: &str,
     text: &str,
+    receipt: &mut Value,
 ) -> Result<()> {
     let timestamp =
         chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now()).to_rfc3339();
     let mut writer = FixtureWriteSession::open(root, &timestamp)?;
     writer.commit_web_translation(source, model, text)?;
-    record(
-        &path.join("database_saved.json"),
-        &json!({"state":"DATABASE_SAVED","binding":binding(source),"quality_review_required":true}),
-    )
+    confirm_saved(receipt, || {
+        record(
+            &path.join("database_saved.json"),
+            &json!({"state":"DATABASE_SAVED","binding":binding(source),"quality_review_required":true}),
+        )
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{confirm_saved, json};
+
+    #[test]
+    fn database_success_survives_auxiliary_receipt_failure() {
+        let mut receipt = json!({"state":"REVIEW_REQUIRED","database_saved":false});
+        let error = confirm_saved(&mut receipt, || Err("simulated receipt failure".into()))
+            .unwrap_err();
+        assert_eq!(receipt["state"], "DATABASE_SAVED");
+        assert_eq!(receipt["database_saved"], true);
+        assert!(error.to_string().contains("translation saved in database"));
+    }
+
+    #[test]
+    fn successful_receipt_reports_confirmed_database_commit() {
+        let mut receipt = json!({"state":"REVIEW_REQUIRED","database_saved":false});
+        confirm_saved(&mut receipt, || Ok(())).unwrap();
+        assert_eq!(receipt["state"], "DATABASE_SAVED");
+        assert_eq!(receipt["database_saved"], true);
+    }
 }
