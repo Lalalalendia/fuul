@@ -1,0 +1,61 @@
+use super::{catalog, continuation, parse_body, profile, ProfileBook, PROFILES};
+
+fn element(selector: &str, body: &str) -> String {
+    let end = selector.find(['.', '#']).unwrap_or(selector.len());
+    let name = if end == 0 { "div" } else { &selector[..end] };
+    let rest = &selector[end..];
+    let attrs = if let Some(id) = rest.strip_prefix('#') {
+        format!(" id='{id}'")
+    } else if rest.starts_with('.') {
+        format!(" class='{}'", rest[1..].replace('.', " "))
+    } else { String::new() };
+    format!("<{name}{attrs}>{body}</{name}>")
+}
+
+#[test]
+fn all_fifteen_profiles_extract_their_legacy_title_and_body() {
+    assert_eq!(PROFILES.len(), 15);
+    let prose = "正常正文，保留原始文字。".repeat(12);
+    for p in PROFILES {
+        let html = format!("{}{}", element(p.titles[0], "第一章"),
+            element(p.bodies[0], &format!("<p>{prose}</p><div class='ads'>广告</div>")));
+        let page = parse_body(p, &html, "第一章").unwrap_or_else(|e| panic!("{}: {e}",p.domain));
+        assert_eq!(page.text, prose, "{}",p.domain);
+        assert!(parse_body(p, &html, "第二章").is_err());
+    }
+}
+
+#[test]
+fn only_eight_legacy_defined_routes_are_network_candidates() {
+    let mut bound = 0;
+    for p in PROFILES {
+        let raw = format!("{}{}42{}", p.origin, p.prefix, p.suffix);
+        let result = ProfileBook::parse(&raw);
+        if p.prefix.is_empty() { assert!(result.is_err()); continue; }
+        let b = result.unwrap();
+        bound += 1;
+        assert_eq!(b.id(), "42");
+        assert_eq!(b.domain(), p.domain);
+        assert!(b.logical(&format!("{}{}42/7.html",p.origin,p.prefix)));
+        assert!(!b.logical(&format!("{}{}43/7.html",p.origin,p.prefix)));
+        assert!(!b.logical(&format!("{}{}42/7_2.html",p.origin,p.prefix)));
+    }
+    assert_eq!(bound, 8);
+}
+
+#[test]
+fn catalogue_and_pages_require_exact_scope_and_positive_completion() {
+    let b = ProfileBook::parse("https://biquge.tw/book/42.html").unwrap();
+    let html = "<ul id='allchapter'><li><a href='/book/42/7.html'>第一章</a></li><li><a href='/book/42/9.html'>作者通知</a></li></ul>";
+    assert_eq!(catalog(&b,html).unwrap().len(),2);
+    assert!(catalog(&b,&format!("{html}<a id='loadmore'>更多</a>")).is_err());
+    assert!(catalog(&b,&html.replace("/42/9","/43/9")).is_err());
+    let url = "https://biquge.tw/book/42/7.html";
+    let next = "<p>(第1/2页)</p><a id='next_url' href='/book/42/7_2.html'>下一頁</a>";
+    assert_eq!(continuation(&b,url,next).unwrap().as_deref(),Some("https://biquge.tw/book/42/7_2.html"));
+    assert!(continuation(&b,url,&next.replace("7_2","8")).is_err());
+    assert!(continuation(&b,url,"<p>(第1/2页)</p>").is_err());
+    assert!(continuation(&b,url,"<a href='https://evil.example/7_2.html'>下一頁</a>").is_err());
+    assert_eq!(continuation(&b,url,"<a id='next_url' href='8.html'>下一章</a>").unwrap(),None);
+    assert!(profile("unknown.test").is_none());
+}

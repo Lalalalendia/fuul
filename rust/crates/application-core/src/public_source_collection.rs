@@ -3,6 +3,7 @@ mod dynamic_catalog;
 mod fiction_browser;
 mod http;
 mod identity;
+mod profile_collection;
 
 use fuul_source_core::reader_page::{
     assemble, assemble_catalog, catalog_urls, next_physical_page, page_limit, parse, parse_toc,
@@ -66,6 +67,9 @@ impl Reader {
                 .map_err(Into::into);
         }
         let html = self.client.read(&self.book.toc_url()).await?;
+        if let Some(book) = self.book.profile_book() {
+            return Ok(fuul_source_core::profile_reader::catalog(book, &html)?);
+        }
         match self.book.layout() {
             "qidiy" => self.qidiy_toc(html).await,
             "ffxs8" => self.ebook_toc(&html).await,
@@ -170,6 +174,9 @@ impl Reader {
         let url = entry["url"].as_str().ok_or("missing chapter URL")?;
         let title = entry["title"].as_str().ok_or("missing chapter title")?;
         self.book.check_chapter(url)?;
+        if let Some(book) = self.book.profile_book() {
+            return profile_collection::chapter(&mut self.client, book, url, title).await;
+        }
         if let Some(browser) = &self.fiction {
             let page = browser.chapter(url, title).await?;
             let count = page.text.chars().count();

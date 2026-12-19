@@ -1,4 +1,6 @@
 //! Only exact source-book routes of supported original layouts are admitted.
+use fuul_source_core::profile_reader::{profile, ProfileBook};
+
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 #[derive(Clone, Debug)]
@@ -6,6 +8,7 @@ pub struct Book {
     layout: &'static str,
     host: &'static str,
     id: String,
+    profile: Option<ProfileBook>,
 }
 
 fn digits(value: &str) -> bool {
@@ -104,6 +107,18 @@ fn layout_host(domain: &str) -> Result<(&'static str, &'static str)> {
 
 impl Book {
     pub fn parse(domain: &str, url: &str) -> Result<Self> {
+        if let Some(spec) = profile(domain) {
+            let book = ProfileBook::parse(url)?;
+            if book.domain() != spec.domain {
+                return Err("public profile domain changed".into());
+            }
+            return Ok(Self {
+                layout: spec.domain,
+                host: spec.origin,
+                id: book.id().to_owned(),
+                profile: Some(book),
+            });
+        }
         let (layout, host) = layout_host(domain)?;
         if layout == "xqishuta" {
             return Self::parse_xq(url, host);
@@ -137,6 +152,7 @@ impl Book {
             layout,
             host,
             id: id.into(),
+            profile: None,
         })
     }
 
@@ -152,7 +168,12 @@ impl Book {
             layout: "xqishuta",
             host,
             id: id.into(),
+            profile: None,
         })
+    }
+
+    pub(super) fn profile_book(&self) -> Option<&ProfileBook> {
+        self.profile.as_ref()
     }
 
     pub fn layout(&self) -> &'static str {
@@ -167,10 +188,13 @@ impl Book {
     }
 
     pub fn requires_manual_collection(&self) -> bool {
-        self.is_dynamic() || self.layout == "ffxs8"
+        self.is_dynamic() || self.layout == "ffxs8" || self.profile.is_some()
     }
 
     pub fn toc_url(&self) -> String {
+        if let Some(book) = &self.profile {
+            return book.url();
+        }
         match self.layout {
             "69shuba" => format!("{}/book/{}/", self.host, self.id),
             "twbook" | "timotxt" => format!("{}/{}/dir", self.host, self.id),
@@ -188,6 +212,13 @@ impl Book {
     }
 
     pub fn check_chapter(&self, url: &str) -> Result<()> {
+        if let Some(book) = &self.profile {
+            return if book.logical(url) {
+                Ok(())
+            } else {
+                Err("unconfirmed profile logical chapter".into())
+            };
+        }
         if self.layout == "xqishuta" {
             if !fuul_source_core::reader_page::xq_logical_chapter(&self.id, url) {
                 return Err("unconfirmed Xqishuta logical chapter".into());

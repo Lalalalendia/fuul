@@ -106,23 +106,17 @@ fn remove_links(
     Ok(())
 }
 
-fn insert_public_source(conn: &Connection, account: i64, project: i64, raw: &str) -> Result<()> {
+fn public_source_binding(url: &str) -> Result<(String, String)> {
+    if let Ok(book) = fuul_source_core::profile_reader::ProfileBook::parse(url) {
+        return Ok((book.domain().to_owned(), book.id().to_owned()));
+    }
     static BOOK: OnceLock<Regex> = OnceLock::new();
-    let url = raw.trim();
     let captures = BOOK
         .get_or_init(|| {
             Regex::new(r"^https://(?:www\.)?(?:(69shuba\.com|101kanshu\.com|101kks\.com|twkan\.com)/book/([0-9]{1,20})(?:\.html?|/index\.html|/)?|(twbook\.cc|timotxt\.com)/([0-9]{1,20})(?:/dir)?/?|(greatlyname\.com)/shu/([0-9]{1,20})\.html/?|(qidiy\.com)/book/([0-9]{1,20})/?|(ixdzs\.tw|ixdzs8\.com)/read/([0-9]{1,20})/?|(quanben-xiaoshuo\.com)/n/([A-Za-z0-9_-]{1,128})(?:/xiaoshuo\.html)?/?|(nana00\.com)/(xs[0-9]{1,20})/?|(ttks\.tw)/novel/chapters/([A-Za-z0-9_-]{1,128})(?:/index\.html)?/?|(ffxs8\.com)/trxs/([0-9]{1,20})\.html/?|(fictionzone\.net)/novel/([a-z0-9-]{1,128})/?|((?:m\.)?xqishuta\.net)/Shtml([0-9]{1,20})\.html/?)$").unwrap()
         })
         .captures(url)
         .ok_or("unsupported public book URL")?;
-    let valid: bool = conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM projects WHERE id=?1 AND account_id=?2)",
-        params![project, account],
-        |row| row.get(0),
-    )?;
-    if account <= 0 || project <= 0 || !valid {
-        return Err("project outside account".into());
-    }
     let domain = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21]
         .into_iter()
         .find_map(|i| captures.get(i))
@@ -133,6 +127,20 @@ fn insert_public_source(conn: &Connection, account: i64, project: i64, raw: &str
         .find_map(|i| captures.get(i))
         .ok_or("missing source book")?
         .as_str();
+    Ok((domain.to_owned(), external.to_owned()))
+}
+
+fn insert_public_source(conn: &Connection, account: i64, project: i64, raw: &str) -> Result<()> {
+    let url = raw.trim();
+    let (domain, external) = public_source_binding(url)?;
+    let valid: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM projects WHERE id=?1 AND account_id=?2)",
+        params![project, account],
+        |row| row.get(0),
+    )?;
+    if account <= 0 || project <= 0 || !valid {
+        return Err("project outside account".into());
+    }
     let exists: bool = conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM project_sources WHERE project_id=?1 AND
          (source_url=?2 OR (domain IN (?3,?4) AND external_book_id=?5)))",
@@ -282,6 +290,20 @@ mod public_source_tests {
         assert!(
             insert_public_source(&conn, 7, 1, "https://m.xqishuta.net/Shtml42_2.html").is_err()
         );
+        for url in [
+            "https://biquge.tw/book/42.html",
+            "https://www.pinellianovel.com/books/test-book.html",
+            "https://seyuwen.com/book/test-book/",
+            "https://www.westnovel.com/dd/test-book/",
+            "https://xxbiqu.com/book/test-book/",
+            "https://wtr-lab.com/en/novel/42",
+            "https://m.u9mm.com/novel/test-book.html",
+            "https://m.po18cg.com/novel/test-book.html",
+        ] {
+            insert_public_source(&conn, 7, 1, url).unwrap();
+        }
+        assert!(insert_public_source(&conn, 7, 1, "https://biquge.tw/book/42/7.html").is_err());
+        assert!(insert_public_source(&conn, 7, 1, "https://5scw.com/book/42/").is_err());
         let counts: (i64, i64, i64, i64) = conn
             .query_row(
                 "SELECT COUNT(*),SUM(is_primary),SUM(auto_check),SUM(source_book_id) FROM project_sources",
@@ -289,6 +311,6 @@ mod public_source_tests {
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )
             .unwrap();
-        assert_eq!(counts, (15, 1, 0, 0));
+        assert_eq!(counts, (23, 1, 0, 0));
     }
 }

@@ -1,0 +1,46 @@
+//! Bounded HTTP collection for reviewed static legacy profiles.
+use super::http;
+use fuul_source_core::{
+    profile_reader::{continuation, parse_body, ProfileBook},
+    reader_page::ReaderPage,
+};
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+pub(super) async fn chapter(
+    client: &mut http::Client,
+    book: &ProfileBook,
+    url: &str,
+    title: &str,
+) -> Result<ReaderPage> {
+    let mut next = Some(url.to_owned());
+    let mut parts = Vec::new();
+    let mut size = 0usize;
+    let mut page_title = title.to_owned();
+    while let Some(current) = next {
+        if parts.len() >= book.spec().pages {
+            return Err("profile chapter continuation limit".into());
+        }
+        let html = client.read(&current).await?;
+        let page = parse_body(book.spec(), &html, &page_title)?;
+        page_title = page.title;
+        size = size.saturating_add(page.text.len() + 1);
+        if size > 2 * 1024 * 1024 {
+            return Err("profile chapter exceeds storage limit".into());
+        }
+        next = continuation(book, &current, &html)?;
+        parts.push(page.text);
+    }
+    let text = parts.join("\n");
+    let count = text.chars().count();
+    let warning = if count < book.spec().minimum {
+        format!("short chapter accepted: {count} < {}", book.spec().minimum)
+    } else {
+        String::new()
+    };
+    Ok(ReaderPage {
+        title: page_title,
+        text,
+        warning,
+    })
+}

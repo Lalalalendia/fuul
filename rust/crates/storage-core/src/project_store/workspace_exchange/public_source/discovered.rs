@@ -10,6 +10,10 @@ use serde_json::{json, Value};
 use std::sync::OnceLock;
 
 fn route(url: &str, domain: &str, external: &str) -> bool {
+    if let Ok(book) = fuul_source_core::profile_reader::ProfileBook::parse(url) {
+        return book.domain() == domain.strip_prefix("www.").unwrap_or(domain)
+            && book.id() == external;
+    }
     static BOOK: OnceLock<Regex> = OnceLock::new();
     BOOK.get_or_init(|| {
         Regex::new(r"^https://(?:www\.)?(?:(69shuba\.com|101kanshu\.com|101kks\.com|twkan\.com)/book/([0-9]{1,20})(?:\.html?|/index\.html|/)?|(twbook\.cc|timotxt\.com)/([0-9]{1,20})(?:/dir)?/?|(greatlyname\.com)/shu/([0-9]{1,20})\.html/?|(qidiy\.com)/book/([0-9]{1,20})/?|(ixdzs\.tw|ixdzs8\.com)/read/([0-9]{1,20})/?|(quanben-xiaoshuo\.com)/n/([A-Za-z0-9_-]{1,128})(?:/xiaoshuo\.html)?/?|(nana00\.com)/(xs[0-9]{1,20})/?|(ttks\.tw)/novel/chapters/([A-Za-z0-9_-]{1,128})(?:/index\.html)?/?|(ffxs8\.com)/trxs/([0-9]{1,20})\.html/?|(fictionzone\.net)/novel/([a-z0-9-]{1,128})/?|((?:m\.)?xqishuta\.net)/Shtml([0-9]{1,20})\.html/?)$").unwrap()
