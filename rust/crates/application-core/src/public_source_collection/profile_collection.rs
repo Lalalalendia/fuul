@@ -1,11 +1,27 @@
 //! Bounded HTTP collection for reviewed static legacy profiles.
 use super::http;
 use fuul_source_core::{
-    profile_reader::{continuation, parse_body, ProfileBook},
-    reader_page::ReaderPage,
+    profile_reader::{self, continuation, parse_body, ProfileBook, ShubaCatalog},
+    reader_page::{ReaderPage, TocEntry},
 };
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+pub(super) async fn catalog(
+    client: &mut http::Client,
+    book: &ProfileBook,
+    first: &str,
+) -> Result<Vec<TocEntry>> {
+    if book.domain() != "shubaowb.com" {
+        return Ok(profile_reader::catalog(book, first)?);
+    }
+    let mut scan = ShubaCatalog::new(book, first)?;
+    while let Some(url) = scan.next_url() {
+        let html = client.read(&url).await?;
+        scan.observe(&url, &html)?;
+    }
+    Ok(scan.finish()?)
+}
 
 pub(super) async fn chapter(
     client: &mut http::Client,

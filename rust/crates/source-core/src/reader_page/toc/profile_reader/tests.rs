@@ -34,7 +34,7 @@ fn all_fifteen_profiles_extract_their_legacy_title_and_body() {
 }
 
 #[test]
-fn only_eight_legacy_defined_routes_are_network_candidates() {
+fn only_confirmed_routes_are_network_candidates() {
     let mut bound = 0;
     for p in PROFILES {
         let raw = format!("{}{}42{}", p.origin, p.prefix, p.suffix);
@@ -51,7 +51,7 @@ fn only_eight_legacy_defined_routes_are_network_candidates() {
         assert!(!b.logical(&format!("{}{}43/7.html", p.origin, p.prefix)));
         assert!(!b.logical(&format!("{}{}42/7_2.html", p.origin, p.prefix)));
     }
-    assert_eq!(bound, 8);
+    assert_eq!(bound, 10);
 }
 
 #[test]
@@ -80,4 +80,24 @@ fn catalogue_and_pages_require_exact_scope_and_positive_completion() {
         None
     );
     assert!(profile("unknown.test").is_none());
+}
+
+#[test]
+fn shuba_walks_only_complete_advertised_directory_pages() {
+    use super::ShubaCatalog;
+    let book = ProfileBook::parse("https://shubaowb.com/novel/42/dir/1.html").unwrap();
+    let pager = "<select><option value='1'>1</option><option value='2'>2</option></select>";
+    let first = format!("{pager}<a href='../1.html'>One</a><a href='/novel/42/2.html'>Two</a>");
+    let second = format!("{pager}<a href='../3.html'>Three</a><a href='/novel/43/4.html'>Foreign</a>");
+    let mut scan = ShubaCatalog::new(&book, &first).unwrap();
+    let next = scan.next_url().unwrap();
+    assert_eq!(next, "https://shubaowb.com/novel/42/dir/2.html");
+    scan.observe(&next, &second).unwrap();
+    let rows = scan.finish().unwrap();
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[2].title, "Three");
+    assert!(ShubaCatalog::new(&book, &first).unwrap().finish().is_err());
+    let mut scan = ShubaCatalog::new(&book, &first).unwrap();
+    assert!(scan.observe(&next, &second.replace("3.html", "4.html")).is_err());
+    assert!(ShubaCatalog::new(&book, &first.replace("value='2'", "value='3'")).is_err());
 }

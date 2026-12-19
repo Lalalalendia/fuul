@@ -55,10 +55,15 @@ fn id_for<'a>(spec: &Profile, path: &'a str) -> Option<&'a str> {
     };
     let id = if spec.suffix == ".html" {
         id.strip_suffix(".html")?
+    } else if spec.domain == "shubaowb.com" {
+        id.strip_suffix("/dir/1.html")?
     } else {
         id
     };
-    if !slug(id) || spec.domain == "wtr-lab.com" && !id.bytes().all(|b| b.is_ascii_digit()) {
+    if !slug(id)
+        || matches!(spec.domain, "wtr-lab.com" | "shubaowb.com")
+            && !id.bytes().all(|b| b.is_ascii_digit())
+    {
         return None;
     }
     Some(id)
@@ -101,7 +106,7 @@ impl ProfileBook {
         )
     }
 
-    fn directory(&self) -> String {
+    pub(super) fn directory(&self) -> String {
         format!("{}{}/", self.spec.prefix, self.id)
     }
 
@@ -148,6 +153,11 @@ impl ProfileBook {
             format!("{}{}", self.spec.origin, strip_host(self.spec, href)?)
         } else if href.starts_with('/') && !href.starts_with("//") {
             format!("{}{href}", self.spec.origin)
+        } else if self.domain() == "shubaowb.com"
+            && base.starts_with(&format!("{}{}dir/", self.origin(), self.directory()))
+            && href.starts_with("../")
+        {
+            format!("{}{}{}", self.origin(), self.directory(), &href[3..])
         } else {
             if href.starts_with('/')
                 || href.contains(':')

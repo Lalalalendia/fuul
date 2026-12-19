@@ -20,14 +20,14 @@ const NAV: &[&str] = &[
     "加入書籤",
 ];
 
-fn attr<'a>(kind: &'a Kind, name: &str) -> &'a str {
+pub(super) fn attr<'a>(kind: &'a Kind, name: &str) -> &'a str {
     match kind {
         Kind::Tag(_, attrs, _) => attrs.get(name).map(String::as_str).unwrap_or(""),
         _ => "",
     }
 }
 
-fn selector(kind: &Kind, value: &str) -> bool {
+pub(super) fn selector(kind: &Kind, value: &str) -> bool {
     let Kind::Tag(tag, _, _) = kind else {
         return false;
     };
@@ -48,7 +48,7 @@ fn selector(kind: &Kind, value: &str) -> bool {
         .all(|class| attr(kind, "class").split_whitespace().any(|s| s == class))
 }
 
-fn hidden(kind: &Kind) -> bool {
+pub(super) fn hidden(kind: &Kind) -> bool {
     matches!(kind, Kind::Tag(_, attrs, _) if attrs.contains_key("hidden")
         || attrs.get("aria-hidden").is_some_and(|v| v == "true")
         || attrs.get("style").is_some_and(|s| s.replace(' ', "").to_lowercase().contains("display:none")))
@@ -60,7 +60,7 @@ fn active(kind: &Kind) -> bool {
         || attrs.get("aria-disabled").is_some_and(|v| v == "true"))
 }
 
-fn access(html: &str) -> Result<Fragment> {
+pub(super) fn access(html: &str) -> Result<Fragment> {
     let dom = Fragment::new(html);
     if dom.first(dom.root(), &["title"]).is_some_and(|id| {
         let title = dom.text(id, " ").to_lowercase();
@@ -217,6 +217,9 @@ fn incomplete_catalog(dom: &Fragment) -> bool {
 }
 
 pub fn catalog(book: &ProfileBook, html: &str) -> Result<Vec<TocEntry>> {
+    if book.domain() == "shubaowb.com" {
+        return Err("profile_paged_catalog_required");
+    }
     let dom = access(html)?;
     if incomplete_catalog(&dom) {
         return Err("profile_catalog_requires_expansion");

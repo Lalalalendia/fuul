@@ -1,5 +1,6 @@
 //! Frozen legacy profiles: one table, no per-site parser implementations.
-//! An empty route means the legacy profile did not specify a book URL.
+//! Routes missing from the frozen registry are admitted only with independent
+//! public URL evidence. Empty routes remain offline candidates.
 #[derive(Debug)]
 pub struct Profile {
     pub domain: &'static str,
@@ -121,8 +122,8 @@ pub static PROFILES: &[Profile] = &[
     site!(
         "quanben5.com",
         "https://quanben5.com",
-        "",
-        "",
+        "/n/",
+        "/",
         &[".title1"],
         &["#content"],
         &[".page_next"],
@@ -145,8 +146,8 @@ pub static PROFILES: &[Profile] = &[
     site!(
         "shubaowb.com",
         "https://shubaowb.com",
-        "",
-        "",
+        "/novel/",
+        "/dir/1.html",
         &["h1.hide720", "h1", ".chapter-title", ".title", ".title1"],
         &[
             ".txtnav",

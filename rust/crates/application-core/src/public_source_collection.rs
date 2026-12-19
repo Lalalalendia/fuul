@@ -68,7 +68,7 @@ impl Reader {
         }
         let html = self.client.read(&self.book.toc_url()).await?;
         if let Some(book) = self.book.profile_book() {
-            return Ok(fuul_source_core::profile_reader::catalog(book, &html)?);
+            return profile_collection::catalog(&mut self.client, book, &html).await;
         }
         match self.book.layout() {
             "qidiy" => self.qidiy_toc(html).await,
