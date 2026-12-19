@@ -68,8 +68,7 @@ fn id_for<'a>(spec: &Profile, path: &'a str) -> Option<&'a str> {
         id
     };
     if !slug(id)
-        || numeric_book(spec.domain)
-            && (id.len() > 20 || !id.bytes().all(|b| b.is_ascii_digit()))
+        || numeric_book(spec.domain) && (id.len() > 20 || !id.bytes().all(|b| b.is_ascii_digit()))
     {
         return None;
     }

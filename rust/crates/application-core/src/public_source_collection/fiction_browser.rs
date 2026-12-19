@@ -171,7 +171,12 @@ fn output(book: &Book, target: &Target, snapshot: &Value) -> Result<Output> {
                 .map(Output::Catalog)
                 .map_err(Into::into),
             Target::Chapter { title, .. } => banxia_chapter(snapshot, title)
-                .map(|page| Output::Chapter(FictionText { title: page.title, text: page.text }))
+                .map(|page| {
+                    Output::Chapter(FictionText {
+                        title: page.title,
+                        text: page.text,
+                    })
+                })
                 .map_err(Into::into),
         };
     }
@@ -228,7 +233,10 @@ fn sample(page: &WebDriver, url: &str, kind: &str, script: &str) -> Result<Optio
 
 fn read(page: &WebDriver, book: &Book, target: &Target) -> Result<Output> {
     let (url, kind) = target_url(book, target)?;
-    let script = if book.profile_book().is_some_and(|profile| profile.browser_only()) {
+    let script = if book
+        .profile_book()
+        .is_some_and(|profile| profile.browser_only())
+    {
         BANXIA_DOM
     } else {
         DOM
