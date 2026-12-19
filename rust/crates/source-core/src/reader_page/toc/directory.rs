@@ -37,7 +37,11 @@ fn chapter_url(layout: &str, book: &str, href: &str) -> Option<String> {
         return digits(id).then(|| format!("{TIMO}{prefix}{id}.html"));
     }
     let prefix = format!("/n/{book}/");
-    let id = file(href, &prefix, &[QUANBEN, "https://www.quanben-xiaoshuo.com"])?;
+    let id = file(
+        href,
+        &prefix,
+        &[QUANBEN, "https://www.quanben-xiaoshuo.com"],
+    )?;
     if !slug(id)
         || ["xiaoshuo", "index", "list", "catalog", "catalogue"]
             .iter()

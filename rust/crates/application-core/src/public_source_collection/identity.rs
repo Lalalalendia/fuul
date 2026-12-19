@@ -242,14 +242,12 @@ mod tests {
     fn directory_sources_bind_exact_numeric_or_slug_identity() {
         let timo = Book::parse("timotxt.com", "https://timotxt.com/42/dir").unwrap();
         assert_eq!(timo.toc_url(), "https://www.timotxt.com/42/dir");
-        assert!(
-            timo.check_chapter("https://www.timotxt.com/42/9.html")
-                .is_ok()
-        );
-        assert!(
-            timo.check_chapter("https://www.timotxt.com/43/9.html")
-                .is_err()
-        );
+        assert!(timo
+            .check_chapter("https://www.timotxt.com/42/9.html")
+            .is_ok());
+        assert!(timo
+            .check_chapter("https://www.timotxt.com/43/9.html")
+            .is_err());
         let q = Book::parse(
             "quanben-xiaoshuo.com",
             "https://quanben-xiaoshuo.com/n/a-book/xiaoshuo.html",
@@ -260,10 +258,9 @@ mod tests {
             q.toc_url(),
             "https://quanben-xiaoshuo.com/n/a-book/xiaoshuo.html"
         );
-        assert!(
-            q.check_chapter("https://quanben-xiaoshuo.com/n/a-book/extra_1.html")
-                .is_ok()
-        );
+        assert!(q
+            .check_chapter("https://quanben-xiaoshuo.com/n/a-book/extra_1.html")
+            .is_ok());
         for url in [
             "https://quanben-xiaoshuo.com/n/a-book/xiaoshuo.html",
             "https://quanben-xiaoshuo.com/n/a-book/INDEX.html",

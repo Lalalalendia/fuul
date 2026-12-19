@@ -279,7 +279,13 @@ fn quanben_reader(raw: &str, page_title: &str) -> String {
     for line in body.lines().map(trim).filter(|line| !line.is_empty()) {
         if !lines.is_empty()
             && [
-                "回目录", "回目錄", "上一章", "下一章", "© 2010-", "全本小说网", "全本小說網",
+                "回目录",
+                "回目錄",
+                "上一章",
+                "下一章",
+                "© 2010-",
+                "全本小说网",
+                "全本小說網",
             ]
             .iter()
             .any(|marker| line.starts_with(marker))

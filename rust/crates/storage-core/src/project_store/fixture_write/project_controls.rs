@@ -258,18 +258,10 @@ mod public_source_tests {
         insert_public_source(&conn, 7, 1, "https://www.timotxt.com/42/dir").unwrap();
         insert_public_source(&conn, 7, 1, "https://quanben-xiaoshuo.com/n/a-book/").unwrap();
         assert!(
-            insert_public_source(
-                &conn,
-                7,
-                1,
-                "https://quanben-xiaoshuo.com/n/a-book/1.html"
-            )
-            .is_err()
-        );
-        assert!(
-            insert_public_source(&conn, 7, 1, "https://timotxt.com/42/")
+            insert_public_source(&conn, 7, 1, "https://quanben-xiaoshuo.com/n/a-book/1.html")
                 .is_err()
         );
+        assert!(insert_public_source(&conn, 7, 1, "https://timotxt.com/42/").is_err());
         let counts: (i64, i64, i64, i64) = conn
             .query_row(
                 "SELECT COUNT(*),SUM(is_primary),SUM(auto_check),SUM(source_book_id) FROM project_sources",

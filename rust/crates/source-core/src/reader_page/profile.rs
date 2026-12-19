@@ -89,9 +89,9 @@ pub(super) fn remove_noise(dom: &mut Fragment, rules: &Rules) {
             && ["header", "footer", "nav", "ins"]
                 .iter()
                 .any(|selector| matches(&node.kind, selector));
-        let quanben_ad =
-            rules.domain == "quanben-xiaoshuo.com" && matches(&node.kind, "ins");
-        if common_noise(&node.kind) || site_noise(&node.kind, rules) || reader_chrome || quanben_ad {
+        let quanben_ad = rules.domain == "quanben-xiaoshuo.com" && matches(&node.kind, "ins");
+        if common_noise(&node.kind) || site_noise(&node.kind, rules) || reader_chrome || quanben_ad
+        {
             node.removed = true;
         }
     }

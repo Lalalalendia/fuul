@@ -129,7 +129,8 @@ pub fn assemble(
 mod tests {
     #[test]
     fn static_directory_readers_do_not_accept_ambiguous_or_partial_bodies() {
-        let timo = "<h1>第一章</h1><div class='chapter-content'><p>正文一。</p><p>正文二。</p></div>";
+        let timo =
+            "<h1>第一章</h1><div class='chapter-content'><p>正文一。</p><p>正文二。</p></div>";
         let page = super::parse("timotxt", timo, "").unwrap();
         assert_eq!(page.text, "正文一。\n正文二。");
         let text = "正文保持原有内容。".repeat(12);
