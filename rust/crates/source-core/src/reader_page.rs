@@ -6,7 +6,7 @@ mod metadata;
 mod pagination;
 mod profile;
 mod text;
-mod toc;
+pub(crate) mod toc;
 
 use crate::html_dom::Fragment;
 pub use ebook::{EbookCatalog, EbookChapter};
@@ -14,7 +14,6 @@ pub use fiction::{fiction_catalog, fiction_chapter, FictionText};
 pub use metadata::{parse_metadata, BookMetadata};
 pub use pagination::{continuation as next_physical_page, page_limit, PageSnapshot};
 pub use text::clean_for_domain;
-pub use toc::profile_reader;
 pub use toc::{
     assemble_catalog, catalog_urls, dynamic_catalog_bound, parse_dynamic_toc, parse_toc,
     xq_logical_chapter, TocEntry, TocError, XqCatalog,

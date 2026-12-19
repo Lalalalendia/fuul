@@ -62,7 +62,7 @@ fn id_for<'a>(spec: &Profile, path: &'a str) -> Option<&'a str> {
     };
     if !slug(id)
         || matches!(spec.domain, "wtr-lab.com" | "shubaowb.com")
-            && !id.bytes().all(|b| b.is_ascii_digit())
+            && (id.len() > 20 || !id.bytes().all(|b| b.is_ascii_digit()))
     {
         return None;
     }

@@ -1,10 +1,10 @@
 //! Shubaowb exposes numbered directory pages and numbered logical chapters.
 //! Require the complete advertised directory and a continuous chapter sequence.
+use super::super::types::TocEntry;
 use super::{
     route::ProfileBook,
     snapshot::{access, attr, hidden, selector},
 };
-use super::super::types::TocEntry;
 use crate::html_dom::Fragment;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -20,7 +20,8 @@ fn dir_number(book: &ProfileBook, raw: &str) -> Option<usize> {
         return Some(n);
     }
     let prefix = format!("{}dir/", book.directory());
-    let path = raw.strip_prefix(book.origin())
+    let path = raw
+        .strip_prefix(book.origin())
         .or_else(|| raw.strip_prefix("https://www.shubaowb.com"))
         .unwrap_or(raw);
     let value = if path.starts_with('/') {
@@ -75,17 +76,24 @@ fn rows(book: &ProfileBook, url: &str, dom: &Fragment) -> Result<BTreeMap<usize,
         if !book.logical(&target) {
             continue;
         }
-        let Some(n) = target.rsplit('/').next()
+        let Some(n) = target
+            .rsplit('/')
+            .next()
             .and_then(|s| s.strip_suffix(".html"))
             .and_then(|s| number(s, 5000))
         else {
             continue;
         };
         let title = dom.text(id, " ");
-        if title.trim().is_empty() || ["开始阅读", "開始閱讀", "阅读", "閱讀"].contains(&title.as_str()) {
+        if title.trim().is_empty()
+            || ["开始阅读", "開始閱讀", "阅读", "閱讀"].contains(&title.as_str())
+        {
             continue;
         }
-        let row = TocEntry { title, url: target };
+        let row = TocEntry {
+            title,
+            url: target,
+        };
         if let Some(old) = rows.insert(n, row.clone()) {
             if old != row {
                 return Err("shuba_catalog_conflicting_title");
@@ -122,7 +130,12 @@ impl ShubaCatalog {
 
     pub fn next_url(&self) -> Option<String> {
         (self.next <= self.pages).then(|| {
-            format!("{}{}dir/{}.html", self.book.origin(), self.book.directory(), self.next)
+            format!(
+                "{}{}dir/{}.html",
+                self.book.origin(),
+                self.book.directory(),
+                self.next
+            )
         })
     }
 
