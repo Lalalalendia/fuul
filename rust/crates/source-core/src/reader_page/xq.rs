@@ -3,7 +3,7 @@
 use super::toc::TocEntry;
 use crate::html_dom::{Fragment, Kind};
 use regex::Regex;
-use std::{collections::BTreeMap, sync::OnceLock};
+use std::{collections::{BTreeMap, BTreeSet}, sync::OnceLock};
 
 type Result<T> = std::result::Result<T, &'static str>;
 const HOST: &str = "https://m.xqishuta.net";
@@ -133,7 +133,7 @@ fn rows(book: &str, dom: &Fragment) -> Result<Vec<TocEntry>> {
 }
 
 fn pager(book: &str, current: usize, dom: &Fragment) -> Result<usize> {
-    let mut maximum = current;
+    let mut advertised = BTreeSet::from([current]);
     for id in dom.order(dom.root()) {
         let Kind::Tag(tag, attrs, _) = &dom.nodes[id].kind else { continue; };
         let href = if tag == "option" {
@@ -151,7 +151,11 @@ fn pager(book: &str, current: usize, dom: &Fragment) -> Result<usize> {
         if page > 200 || (tag == "a" && page != current && page != current + 1) {
             return Err("xq_catalog_page_limit_or_gap");
         }
-        maximum = maximum.max(page);
+        advertised.insert(page);
+    }
+    let maximum = advertised.last().copied().unwrap_or(current);
+    if (current..=maximum).any(|page| !advertised.contains(&page)) {
+        return Err("xq_unadvertised_catalog_gap");
     }
     Ok(maximum)
 }
@@ -247,7 +251,7 @@ pub(super) fn continuation(url: &str, html: &str) -> Result<Option<String>> {
             return Err("xq_unconfirmed_page_counter");
         }
     }
-    if next.is_none() && ["本章未完", "本章未完"].iter().any(|marker| text.contains(marker)) {
+    if next.is_none() && text.contains("本章未完") {
         return Err("xq_missing_next");
     }
     Ok(next)
@@ -259,7 +263,7 @@ pub(super) fn title_matches(title: &str, hint: &str) -> bool {
 }
 
 fn noise(line: &str) -> bool {
-    if NAV.contains(&line) || counter().is_match(line) {
+    if NAV.contains(&line) || counter().find(line).is_some_and(|m| m.as_str() == line) {
         return true;
     }
     if line.starts_with('（') || line.starts_with('(') {
