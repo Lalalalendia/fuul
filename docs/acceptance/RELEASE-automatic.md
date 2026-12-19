@@ -46,8 +46,12 @@ main SHA. If absent, run the corresponding workflow or ensure the
 main-push job executes; do not copy status from another commit. The frozen
 Python baseline must pass or the owner must explicitly select
 `accept_known_legacy_failure`: this accepts only the one known Windows
-initial SQLite restore WinError 5, with exact failed job and log
-checks. It is not marked successful, and any different failure blocks.
+initial SQLite restore WinError 5, with exact failed job/step and a
+run/attempt-bound uploaded evidence artifact (JUnit, test log, summary
+and independent closed/open-connection restore diagnostic). The job-log
+download endpoint is no longer a release prerequisite. It is not marked
+successful, and any different failure blocks. Release tooling changes
+also trigger the required main CI workflows.
 
 Both native build and runtime-verification jobs and owner-input must succeed.
 The protected signing job decrypts the owner PEM in a private ephemeral

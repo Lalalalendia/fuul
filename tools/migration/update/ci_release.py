@@ -13,12 +13,13 @@ import re
 import subprocess
 import tempfile
 from types import SimpleNamespace
+import xml.etree.ElementTree as ET
 
 from draft_release import REPO, REMOTE, command, create_draft, release_check, tag_check
 from owner_signing import FINGERPRINT, fixture_review, read_json, sign, verify_delivery
 from prepare_release import MAX_MANIFEST, provenance, version
 from promotion_gate import api, review_remote
-from review_release import PLATFORMS, committed_key, inspect_release
+from review_release import PLATFORMS, committed_key, inspect_release, read_small
 
 
 REQUIRED = (
@@ -41,15 +42,81 @@ def main_context(commit, release_version, previous):
         raise ValueError("stable version must increase")
 
 
-def get_runs(workflow, commit):
+def get_runs(workflow, commit, required=True):
     data = api(f"/actions/workflows/{workflow}/runs?head_sha={commit}&branch=main&per_page=100")
     runs = [r for r in data["workflow_runs"]
             if r["head_sha"] == commit and r["head_branch"] == "main"
             and r["event"] in ("push", "workflow_dispatch")
             and r.get("head_repository", {}).get("full_name") == REPO]
     if not runs:
+        if not required:
+            return None
         raise ValueError(f"HOLD: no main acceptance for {workflow} at {commit}")
     return max(runs, key=lambda r: (r["created_at"], r["id"], r["run_attempt"]))
+
+
+def baseline_artifact(run):
+    result = api(f"/actions/runs/{run['id']}/artifacts?per_page=100")
+    artifacts = result["artifacts"]
+    if len(artifacts) != result["total_count"]:
+        raise ValueError("HOLD: incomplete legacy artifact inventory")
+    name = "python-baseline-windows-2022-initial"
+    names = {name + f"-attempt-{run['run_attempt']}"}
+    # Compatibility with the original first-attempt baseline artifact.
+    if run["run_attempt"] == 1:
+        names.add(name)
+    matching = [a for a in artifacts if a["name"] in names]
+    if len(matching) != 1:
+        raise ValueError("HOLD: missing or ambiguous legacy evidence artifact")
+    item = matching[0]
+    origin = item.get("workflow_run") or {}
+    if (item.get("expired") is not False
+            or type(item.get("size_in_bytes")) is not int
+            or not 0 < item["size_in_bytes"] <= 16 * 1024 * 1024
+            or origin.get("id") != run["id"]
+            or origin.get("head_sha") != run["head_sha"]
+            or origin.get("head_branch") != "main"):
+        raise ValueError("HOLD: legacy evidence origin, retention or size differs")
+    return item
+
+
+def verify_legacy_evidence(directory):
+    cap = 4 * 1024 * 1024
+    log = read_small(directory / "reviewed.txt", cap)
+    markers = (KNOWN_TEST, "PermissionError: [WinError 5]",
+               "projects.sqlite3.restoretmp", "1 failed, 67 passed")
+    if any(marker.encode("utf-8") not in log for marker in markers):
+        raise ValueError("HOLD: legacy error differs from the documented failure")
+    if any(KNOWN_TEST.encode() not in line for line in log.splitlines()
+           if re.search(rb"FAILED tests/", line)):
+        raise ValueError("HOLD: additional legacy test failure")
+    raw = read_small(directory / "reviewed.xml", cap)
+    if b"<!DOCTYPE" in raw.upper():
+        raise ValueError("HOLD: unexpected legacy JUnit declaration")
+    cases = list(ET.fromstring(raw).iter("testcase"))
+    failures = [case for case in cases if case.find("failure") is not None]
+    if (len(cases) != 68 or len(failures) != 1
+            or any(case.find("error") is not None or case.find("skipped") is not None
+                   for case in cases)):
+        raise ValueError("HOLD: unexpected JUnit counts or additional failures")
+    case = failures[0]
+    if (case.get("classname", "").split(".")[-1] != "test_backup_optimized"
+            or case.get("name") != KNOWN_TEST.split("::")[-1]
+            or "WinError 5" not in ET.tostring(case, encoding="unicode")
+            or "projects.sqlite3.restoretmp" not in ET.tostring(case, encoding="unicode")):
+        raise ValueError("HOLD: JUnit does not identify the exact accepted failure")
+    summary = read_json(directory / "reviewed-summary.json")
+    if any(summary.get(k) != v for k, v in
+           {"count": 68, "passed": 67, "skipped": [], "exit_code": 1,
+            "architecture_findings": 19, "architecture_exit_code": 1}.items()):
+        raise ValueError("HOLD: legacy summary differs")
+    probe = read_json(directory / "restore-probe.json")
+    if (probe.get("platform") != "Windows"
+            or probe.get("closed_connection") != {"status": "PASS", "restored": ["projects.sqlite3"]}
+            or probe.get("open_connection") != {"status": "REPRODUCED", "winerror": 5,
+                                                "marker_preserved": True, "retry_after_close": "PASS"}
+            or probe.get("multi_database_failure", {}).get("retry") != "PASS"):
+        raise ValueError("HOLD: independent restore diagnostic differs")
 
 
 def legacy_failure(run):
@@ -62,16 +129,25 @@ def legacy_failure(run):
             or failed[0]["name"] != "reviewed-baseline (windows-2022, initial)"
             or failed[0]["conclusion"] != "failure"):
         raise ValueError("HOLD: legacy baseline has unexpected unsuccessful jobs")
-    log = command(["gh", "api", f"repos/{REPO}/actions/jobs/{failed[0]['id']}/logs"])
-    if len(log) > 16 * 1024 * 1024:
-        raise ValueError("legacy job log outside review budget")
-    markers = (KNOWN_TEST, "PermissionError: [WinError 5]",
-               "projects.sqlite3.restoretmp", "1 failed, 67 passed")
-    if any(marker.encode("utf-8") not in log for marker in markers):
-        raise ValueError("HOLD: legacy error differs from the documented failure")
-    if any(KNOWN_TEST.encode() not in line for line in log.splitlines()
-           if re.search(rb"FAILED tests/", line)):
-        raise ValueError("HOLD: additional legacy test failure")
+    steps = failed[0]["steps"]
+    bad_steps = [step["name"] for step in steps
+                 if step["conclusion"] not in ("success", "skipped")]
+    if bad_steps != ["Run python tools/migration/audit_baseline.py --out baseline-evidence --run-reviewed --batch initial"]:
+        raise ValueError("HOLD: unexpected failed baseline step")
+    if not any(step["name"].startswith("Run actions/upload-artifact@")
+               and step["conclusion"] == "success" for step in steps):
+        raise ValueError("HOLD: no successful legacy evidence upload")
+    item = baseline_artifact(run)
+    # Use GitHub's artifact transport, not the job-log endpoint which can
+    # fail on the temporary download redirect. Artifacts are scoped to the
+    # exact main run/attempt, and nothing downloaded is executed.
+    with tempfile.TemporaryDirectory(prefix="fuul-baseline-evidence-") as temp:
+        directory = Path(temp)
+        command(["gh", "run", "download", str(run["id"]), "--repo", REPO,
+                 "--name", item["name"], "--dir", directory], timeout=120)
+        if baseline_artifact(run)["id"] != item["id"]:
+            raise ValueError("HOLD: legacy evidence changed during download")
+        verify_legacy_evidence(directory)
     print("OWNER ACCEPTANCE: documented Python baseline remains FAILURE; not a passed test")
 
 

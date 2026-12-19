@@ -1,9 +1,11 @@
 """Offline regression checks for protected release CI. Never access GitHub."""
+import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import patch
 
 import ci_release as ci
@@ -11,6 +13,28 @@ import draft_release as draft
 from prepare_release import public_der
 
 SHA = "a" * 40
+
+
+def write_baseline_fixture(root):
+    (root / "reviewed.txt").write_text(
+        f"FAILED {ci.KNOWN_TEST}\nPermissionError: [WinError 5]\n"
+        "projects.sqlite3.restoretmp\n1 failed, 67 passed\n", encoding="utf-8")
+    suite = ET.Element("testsuite")
+    for number in range(67):
+        ET.SubElement(suite, "testcase", name=f"test_ok_{number}")
+    case = ET.SubElement(suite, "testcase", classname="tests.test_backup_optimized",
+                         name=ci.KNOWN_TEST.split("::")[-1])
+    ET.SubElement(case, "failure").text = "WinError 5: projects.sqlite3.restoretmp"
+    ET.ElementTree(suite).write(root / "reviewed.xml", encoding="utf-8")
+    (root / "reviewed-summary.json").write_text(json.dumps(
+        {"count": 68, "passed": 67, "skipped": [], "exit_code": 1,
+         "architecture_findings": 19, "architecture_exit_code": 1}), encoding="utf-8")
+    (root / "restore-probe.json").write_text(json.dumps(
+        {"platform": "Windows",
+         "closed_connection": {"status": "PASS", "restored": ["projects.sqlite3"]},
+         "open_connection": {"status": "REPRODUCED", "winerror": 5,
+                             "marker_preserved": True, "retry_after_close": "PASS"},
+         "multi_database_failure": {"retry": "PASS"}}), encoding="utf-8")
 
 
 class ReleaseGateTests(unittest.TestCase):
@@ -54,15 +78,79 @@ class ReleaseGateTests(unittest.TestCase):
             with patch.object(ci, "legacy_failure") as gate:
                 ci.acceptance(SHA, True)
                 gate.assert_called_once_with(bad)
-        jobs = {"total_count": 1, "jobs": [{"id": 8, "name": "reviewed-baseline (windows-2022, initial)",
-                                           "conclusion": "failure"}]}
-        log = (f"FAILED {ci.KNOWN_TEST}\nPermissionError: [WinError 5]\n"
-               "projects.sqlite3.restoretmp\n1 failed, 67 passed\n").encode()
-        with patch.object(ci, "api", return_value=jobs), patch.object(ci, "command", return_value=log):
-            ci.legacy_failure(bad)
-        with patch.object(ci, "api", return_value=jobs), patch.object(ci, "command", return_value=log + b"FAILED tests/test_other.py::test_error\n"):
+
+    def test_legacy_evidence_requires_exact_failure_and_closed_connection_proof(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            write_baseline_fixture(root)
+            ci.verify_legacy_evidence(root)
+            log = root / "reviewed.txt"
+            original = log.read_text()
+            log.write_text(original + "FAILED tests/test_other.py::test_error\n")
             with self.assertRaises(ValueError):
-                ci.legacy_failure(bad)
+                ci.verify_legacy_evidence(root)
+            log.write_text(original)
+            xml = root / "reviewed.xml"
+            suite = ET.parse(xml)
+            ET.SubElement(suite.getroot().find("testcase"), "failure").text = "another failure"
+            suite.write(xml)
+            with self.assertRaises(ValueError):
+                ci.verify_legacy_evidence(root)
+            write_baseline_fixture(root)
+            probe = root / "restore-probe.json"
+            result = json.loads(probe.read_text())
+            result["open_connection"]["retry_after_close"] = "FAIL"
+            probe.write_text(json.dumps(result))
+            with self.assertRaises(ValueError):
+                ci.verify_legacy_evidence(root)
+
+    def test_legacy_artifact_must_match_exact_run_and_attempt(self):
+        run = {"id": 2, "run_attempt": 1, "head_sha": SHA}
+        name = "python-baseline-windows-2022-initial"
+        item = {"id": 15, "name": name, "expired": False, "size_in_bytes": 1000,
+                "workflow_run": {"id": 2, "head_sha": SHA, "head_branch": "main"}}
+        def artifacts(*items):
+            return {"total_count": len(items), "artifacts": list(items)}
+        with patch.object(ci, "api", return_value=artifacts(item)):
+            self.assertEqual(ci.baseline_artifact(run)["id"], 15)
+            with self.assertRaises(ValueError):
+                ci.baseline_artifact({**run, "run_attempt": 2})
+        for bad in ({**item, "expired": True},
+                    {**item, "workflow_run": {**item["workflow_run"], "head_sha": "b" * 40}}):
+            with patch.object(ci, "api", return_value=artifacts(bad)):
+                with self.assertRaises(ValueError):
+                    ci.baseline_artifact(run)
+        with patch.object(ci, "api", return_value=artifacts(item, item)):
+            with self.assertRaises(ValueError):
+                ci.baseline_artifact(run)
+
+    def test_exact_baseline_artifact_transport_and_job_step(self):
+        run = {"id": 2, "run_attempt": 1, "head_sha": SHA}
+        step = {"name": "Run python tools/migration/audit_baseline.py --out baseline-evidence --run-reviewed --batch initial",
+                "conclusion": "failure"}
+        upload = {"name": "Run actions/upload-artifact@fixture", "conclusion": "success"}
+        job = {"id": 8, "name": "reviewed-baseline (windows-2022, initial)",
+               "conclusion": "failure", "steps": [step, upload]}
+        item = {"id": 15, "name": "python-baseline-windows-2022-initial",
+                "expired": False, "size_in_bytes": 1000,
+                "workflow_run": {"id": 2, "head_sha": SHA, "head_branch": "main"}}
+        def api(path):
+            if "/jobs?" in path:
+                return {"total_count": 1, "jobs": [job]}
+            return {"total_count": 1, "artifacts": [item]}
+        def download(args, timeout):
+            self.assertEqual(args[:4], ["gh", "run", "download", "2"])
+            self.assertEqual(args[args.index("--repo") + 1], ci.REPO)
+            self.assertEqual(args[args.index("--name") + 1], item["name"])
+            write_baseline_fixture(Path(args[args.index("--dir") + 1]))
+            return b""
+        with patch.object(ci, "api", side_effect=api), patch.object(ci, "command", side_effect=download) as command:
+            ci.legacy_failure(run)
+            command.assert_called_once()
+            job["steps"].append({"name": "other failing step", "conclusion": "failure"})
+            with self.assertRaises(ValueError):
+                ci.legacy_failure(run)
+            command.assert_called_once()
 
     def test_preflight_refuses_mutable_repository(self):
         with patch.dict(os.environ, {"FUUL_RELEASE_SETTINGS_TOKEN": "fixture"}), patch.object(ci, "api", return_value={"enabled": False}), patch.object(ci, "command") as command:
