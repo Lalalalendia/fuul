@@ -18,7 +18,9 @@ fn normal(value: &str) -> String {
 fn slug_valid(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 128
-        && value.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        && value
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
 }
 
 fn resolve<'a>(payload: &'a [Value], value: &Value) -> Result<&'a Value> {
@@ -33,7 +35,10 @@ fn count(value: &str) -> Result<usize> {
         Regex::new(r"(?i)^\s*([0-9][0-9,]*)\s+chapters?(?:\s+available)?\s*$").unwrap()
     });
     let matched = re.captures(value).ok_or("fiction_missing_visible_count")?;
-    let n = matched[1].replace(',', "").parse::<usize>().map_err(|_| "fiction_invalid_count")?;
+    let n = matched[1]
+        .replace(',', "")
+        .parse::<usize>()
+        .map_err(|_| "fiction_invalid_count")?;
     if n == 0 || n > 5000 {
         return Err("fiction_catalog_limit");
     }
@@ -52,7 +57,8 @@ fn catalogue_refs<'a>(payload: &'a [Value], slug: &str) -> Result<&'a [Value]> {
             let wrapper = resolve(payload, value)?;
             let listing = resolve(payload, &wrapper["list"])?;
             let refs = resolve(payload, &listing["chapters"])?
-                .as_array().ok_or("fiction_missing_catalog")?;
+                .as_array()
+                .ok_or("fiction_missing_catalog")?;
             if found.is_some_and(|previous: &[Value]| previous != refs) {
                 return Err("fiction_ambiguous_catalog");
             }
@@ -66,9 +72,14 @@ fn chapter_id(value: &Value) -> Result<String> {
     let id = if let Some(text) = value.as_str() {
         text.to_owned()
     } else {
-        value.as_u64().ok_or("fiction_invalid_chapter_id")?.to_string()
+        value
+            .as_u64()
+            .ok_or("fiction_invalid_chapter_id")?
+            .to_string()
     };
-    if id.is_empty() || id.len() > 20 || !id.bytes().all(|c| c.is_ascii_digit())
+    if id.is_empty()
+        || id.len() > 20
+        || !id.bytes().all(|c| c.is_ascii_digit())
         || id.starts_with('0')
     {
         return Err("fiction_invalid_chapter_id");
@@ -79,7 +90,11 @@ fn chapter_id(value: &Value) -> Result<String> {
 fn row(payload: &[Value], reference: &Value, slug: &str) -> Result<TocEntry> {
     let row = resolve(payload, reference)?;
     let id = chapter_id(resolve(payload, &row["chapter_id"])?)?;
-    let title = normal(resolve(payload, &row["title"])?.as_str().ok_or("fiction_invalid_title")?);
+    let title = normal(
+        resolve(payload, &row["title"])?
+            .as_str()
+            .ok_or("fiction_invalid_title")?,
+    );
     if title.is_empty() || title.len() > 1024 {
         return Err("fiction_invalid_title");
     }
@@ -96,7 +111,8 @@ pub fn fiction_catalog(slug: &str, visible_count: &str, raw: &str) -> Result<Vec
         return Err("fiction_invalid_catalog_input");
     }
     let expected = count(visible_count)?;
-    let payload: Vec<Value> = serde_json::from_str(raw).map_err(|_| "fiction_invalid_catalog_json")?;
+    let payload: Vec<Value> =
+        serde_json::from_str(raw).map_err(|_| "fiction_invalid_catalog_json")?;
     let refs = catalogue_refs(&payload, slug)?;
     let mut rows = Vec::new();
     let mut seen = BTreeMap::new();
@@ -130,11 +146,16 @@ pub fn fiction_chapter(snapshot: &Value, expected_title: &str) -> Result<Fiction
     if title.is_empty() || title != normal(expected_title) {
         return Err("fiction_unconfirmed_title");
     }
-    let paragraphs = snapshot["paragraphs"].as_array().ok_or("fiction_missing_body")?;
+    let paragraphs = snapshot["paragraphs"]
+        .as_array()
+        .ok_or("fiction_missing_body")?;
     let mut parts = Vec::new();
     let mut size = 0usize;
     for paragraph in paragraphs {
-        let text = paragraph.as_str().ok_or("fiction_invalid_paragraph")?.trim();
+        let text = paragraph
+            .as_str()
+            .ok_or("fiction_invalid_paragraph")?
+            .trim();
         if !text.is_empty() {
             size = size.saturating_add(text.len() + 2);
             if size > 2 * 1024 * 1024 {
@@ -146,7 +167,10 @@ pub fn fiction_chapter(snapshot: &Value, expected_title: &str) -> Result<Fiction
     if parts.is_empty() {
         return Err("fiction_empty_body");
     }
-    Ok(FictionText { title, text: parts.join("\n\n") })
+    Ok(FictionText {
+        title,
+        text: parts.join("\n\n"),
+    })
 }
 
 #[cfg(test)]

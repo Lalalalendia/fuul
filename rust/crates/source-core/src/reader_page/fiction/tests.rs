@@ -16,7 +16,10 @@ fn catalog(n: usize) -> String {
     let chapters = push(&mut values, json!(refs));
     let list = push(&mut values, json!({"chapters":chapters}));
     let wrapper = push(&mut values, json!({"list":list}));
-    push(&mut values, json!({"api-session:0:novel-chapters-test-book":wrapper}));
+    push(
+        &mut values,
+        json!({"api-session:0:novel-chapters-test-book":wrapper}),
+    );
     serde_json::to_string(&values).unwrap()
 }
 

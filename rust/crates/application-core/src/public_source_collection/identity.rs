@@ -54,7 +54,12 @@ fn book_id<'a>(layout: &str, path: &'a str) -> Result<&'a str> {
     };
     let valid = match layout {
         "quanben" | "ttks" => slug(id),
-        "fictionzone" => slug(id) && id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-'),
+        "fictionzone" => {
+            slug(id)
+                && id
+                    .bytes()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        }
         "nana" => id.strip_prefix("xs").is_some_and(digits),
         _ => digits(id),
     };
@@ -163,7 +168,9 @@ impl Book {
     pub fn check_chapter(&self, url: &str) -> Result<()> {
         if self.layout == "fictionzone" {
             let prefix = format!("{}/novel/{}/", self.host, self.id);
-            let id = url.strip_prefix(prefix.as_str()).ok_or("chapter outside exact selected novel")?;
+            let id = url
+                .strip_prefix(prefix.as_str())
+                .ok_or("chapter outside exact selected novel")?;
             if !digits(id) || id.starts_with('0') {
                 return Err("invalid FictionZone chapter ID".into());
             }
@@ -338,18 +345,27 @@ mod tests {
         assert_eq!(book.toc_url(), "https://www.ffxs8.com/trxs/42.html");
         assert!(book.requires_manual_collection());
         assert!(!book.is_dynamic());
-        assert!(book.check_chapter("https://www.ffxs8.com/trxs/42/2.html?fc_chapter=3&fc_end=4").is_ok());
-        assert!(book.check_chapter("https://www.ffxs8.com/trxs/42/2.html").is_err());
-        assert!(book.check_chapter("https://www.ffxs8.com/trxs/43/2.html?fc_chapter=3&fc_end=4").is_err());
+        assert!(book
+            .check_chapter("https://www.ffxs8.com/trxs/42/2.html?fc_chapter=3&fc_end=4")
+            .is_ok());
+        assert!(book
+            .check_chapter("https://www.ffxs8.com/trxs/42/2.html")
+            .is_err());
+        assert!(book
+            .check_chapter("https://www.ffxs8.com/trxs/43/2.html?fc_chapter=3&fc_end=4")
+            .is_err());
     }
 
     #[test]
     fn fictionzone_only_admits_exact_browser_novel_and_chapter() {
-        let book = Book::parse("fictionzone.net", "https://fictionzone.net/novel/test-book").unwrap();
+        let book =
+            Book::parse("fictionzone.net", "https://fictionzone.net/novel/test-book").unwrap();
         assert_eq!(book.toc_url(), "https://fictionzone.net/novel/test-book");
         assert!(book.is_dynamic());
         assert!(book.requires_manual_collection());
-        assert!(book.check_chapter("https://fictionzone.net/novel/test-book/5266905").is_ok());
+        assert!(book
+            .check_chapter("https://fictionzone.net/novel/test-book/5266905")
+            .is_ok());
         for url in [
             "https://fictionzone.net/novel/other/5266905",
             "https://fictionzone.net/novel/test-book/5266905?preview=1",

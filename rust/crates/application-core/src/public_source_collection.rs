@@ -40,7 +40,9 @@ impl Reader {
             return Err("invalid explicit ChromeDriver path".into());
         }
         let fiction = if book.layout() == "fictionzone" {
-            let driver = driver.clone().ok_or("explicit FictionZone ChromeDriver required")?;
+            let driver = driver
+                .clone()
+                .ok_or("explicit FictionZone ChromeDriver required")?;
             Some(fiction_browser::Browser::new(book.clone(), driver)?)
         } else {
             None
@@ -145,7 +147,11 @@ impl Reader {
         } else {
             String::new()
         };
-        Ok(ReaderPage { title: title.to_owned(), text, warning })
+        Ok(ReaderPage {
+            title: title.to_owned(),
+            text,
+            warning,
+        })
     }
 
     pub async fn chapter(&mut self, entry: &Value) -> Result<ReaderPage> {
@@ -160,7 +166,11 @@ impl Reader {
             } else {
                 String::new()
             };
-            return Ok(ReaderPage { title: page.title, text: page.text, warning });
+            return Ok(ReaderPage {
+                title: page.title,
+                text: page.text,
+                warning,
+            });
         }
         let layout = self.book.layout();
         if layout == "ffxs8" {

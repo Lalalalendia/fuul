@@ -81,7 +81,9 @@ impl Browser {
             .ok_or("FictionZone worker closed")?
             .send(Request { target, reply })
             .map_err(|_| "FictionZone worker unavailable")?;
-        receive.await.map_err(|_| "FictionZone worker exited without a result".to_owned())?
+        receive
+            .await
+            .map_err(|_| "FictionZone worker exited without a result".to_owned())?
     }
 
     pub(super) async fn catalog(&self) -> Result<Vec<TocEntry>> {
@@ -92,7 +94,13 @@ impl Browser {
     }
 
     pub(super) async fn chapter(&self, url: &str, title: &str) -> Result<FictionText> {
-        match self.read(Target::Chapter { url: url.into(), title: title.into() }).await? {
+        match self
+            .read(Target::Chapter {
+                url: url.into(),
+                title: title.into(),
+            })
+            .await?
+        {
             Output::Chapter(page) => Ok(page),
             _ => Err("unexpected FictionZone worker result".into()),
         }
@@ -111,12 +119,21 @@ impl Drop for Browser {
 fn output(book: &Book, target: &Target, snapshot: &Value) -> Result<Output> {
     match target {
         Target::Catalog => {
-            if snapshot["title"].as_str().is_none_or(|s| s.trim().is_empty()) {
+            if snapshot["title"]
+                .as_str()
+                .is_none_or(|s| s.trim().is_empty())
+            {
                 return Err("missing visible FictionZone title".into());
             }
-            let count = snapshot["count"].as_str().ok_or("missing visible chapter count")?;
-            let raw = snapshot["payload"].as_str().ok_or("missing Nuxt catalogue")?;
-            fiction_catalog(book.id(), count, raw).map(Output::Catalog).map_err(Into::into)
+            let count = snapshot["count"]
+                .as_str()
+                .ok_or("missing visible chapter count")?;
+            let raw = snapshot["payload"]
+                .as_str()
+                .ok_or("missing Nuxt catalogue")?;
+            fiction_catalog(book.id(), count, raw)
+                .map(Output::Catalog)
+                .map_err(Into::into)
         }
         Target::Chapter { title, .. } => fiction_chapter(snapshot, title)
             .map(Output::Chapter)
@@ -141,8 +158,10 @@ fn sample(page: &WebDriver, url: &str, kind: &str) -> Result<Option<Value>> {
         return Ok(None);
     }
     let value = page.script(DOM, vec![Value::String(kind.to_owned())])?;
-    if value["url"].as_str() != Some(url) || value["ready"] != true
-        || value["blocked"] != false || value["restricted"] != false
+    if value["url"].as_str() != Some(url)
+        || value["ready"] != true
+        || value["blocked"] != false
+        || value["restricted"] != false
     {
         return Ok(None);
     }
@@ -173,7 +192,9 @@ fn read(page: &WebDriver, book: &Book, target: &Target) -> Result<Output> {
 
 fn serve(book: &Book, browser: &mut BrowserSession, receiver: Receiver<Request>) {
     for request in receiver {
-        let result = browser.page().and_then(|page| read(page, book, &request.target));
+        let result = browser
+            .page()
+            .and_then(|page| read(page, book, &request.target));
         let failed = result.is_err();
         if request.reply.send(result).is_err() || failed {
             break;

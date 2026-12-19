@@ -275,7 +275,9 @@ mod public_source_tests {
         insert_public_source(&conn, 7, 1, "https://www.ffxs8.com/trxs/42.html").unwrap();
         assert!(insert_public_source(&conn, 7, 1, "https://ffxs8.com/trxs/42/1.html").is_err());
         insert_public_source(&conn, 7, 1, "https://fictionzone.net/novel/test-book").unwrap();
-        assert!(insert_public_source(&conn, 7, 1, "https://fictionzone.net/novel/test-book/7").is_err());
+        assert!(
+            insert_public_source(&conn, 7, 1, "https://fictionzone.net/novel/test-book/7").is_err()
+        );
         let counts: (i64, i64, i64, i64) = conn
             .query_row(
                 "SELECT COUNT(*),SUM(is_primary),SUM(auto_check),SUM(source_book_id) FROM project_sources",

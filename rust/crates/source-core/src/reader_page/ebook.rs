@@ -46,15 +46,19 @@ fn heading(line: &str) -> Option<(usize, String)> {
         })
         .collect::<String>();
     let re = HEADING.get_or_init(|| {
-        Regex::new(r"^\s*(?:第\s*)?0*([0-9]{1,6})\s*章\s*[：:、.．\-—]?\s*(.*?)\s*$")
-            .unwrap()
+        Regex::new(r"^\s*(?:第\s*)?0*([0-9]{1,6})\s*章\s*[：:、.．\-—]?\s*(.*?)\s*$").unwrap()
     });
     let cap = re.captures(&line)?;
     let n = cap.get(1)?.as_str().parse::<usize>().ok()?;
     if n == 0 {
         return None;
     }
-    let tail = cap.get(2)?.as_str().split_whitespace().collect::<Vec<_>>().join(" ");
+    let tail = cap
+        .get(2)?
+        .as_str()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
     let title = if tail.is_empty() {
         format!("第{n}章")
     } else {
@@ -67,9 +71,14 @@ fn checked_dom(html: &str) -> Result<Fragment> {
     let dom = Fragment::new(html);
     if dom.first(0, &["title"]).is_some_and(|id| {
         let title = dom.text(id, " ").to_lowercase();
-        ["just a moment", "checking your browser", "verify you are human", "access denied"]
-            .iter()
-            .any(|marker| title.contains(marker))
+        [
+            "just a moment",
+            "checking your browser",
+            "verify you are human",
+            "access denied",
+        ]
+        .iter()
+        .any(|marker| title.contains(marker))
     }) {
         return Err("ebook_access_refused");
     }
@@ -84,10 +93,14 @@ fn class(kind: &Kind, value: &str) -> bool {
 fn remove_noise(dom: &mut Fragment) {
     for node in &mut dom.nodes {
         if let Kind::Tag(tag, _, _) = &node.kind {
-            if matches!(tag.as_str(), "script" | "style" | "noscript" | "ins" | "nav")
-                || ["mPage", "next_pre", "hotlist", "ads", "ad", "advert", "banner"]
-                    .iter()
-                    .any(|marker| class(&node.kind, marker))
+            if matches!(
+                tag.as_str(),
+                "script" | "style" | "noscript" | "ins" | "nav"
+            ) || [
+                "mPage", "next_pre", "hotlist", "ads", "ad", "advert", "banner",
+            ]
+            .iter()
+            .any(|marker| class(&node.kind, marker))
             {
                 node.removed = true;
             }
@@ -120,9 +133,8 @@ fn lines(html: &str) -> Result<Vec<String>> {
 
 fn declared_count(dom: &Fragment) -> Result<Option<usize>> {
     static COUNT: OnceLock<Regex> = OnceLock::new();
-    let re = COUNT.get_or_init(|| {
-        Regex::new(r"[（(]\s*1\s*[-~—–至到]\s*([0-9]{1,6})\s*[）)]").unwrap()
-    });
+    let re =
+        COUNT.get_or_init(|| Regex::new(r"[（(]\s*1\s*[-~—–至到]\s*([0-9]{1,6})\s*[）)]").unwrap());
     let mut found = None;
     for tag in ["h1", "title"] {
         let Some(id) = dom.first(0, &[tag]) else {
@@ -214,7 +226,11 @@ impl EbookCatalog {
             {
                 return Err("ebook_unconfirmed_heading_sequence");
             }
-            pending.push(Start { title, section, line });
+            pending.push(Start {
+                title,
+                section,
+                line,
+            });
         }
         self.starts.extend(pending);
         self.scanned = section;
@@ -222,7 +238,8 @@ impl EbookCatalog {
     }
 
     pub fn finish(self) -> Result<Vec<TocEntry>> {
-        if self.scanned != self.physical || self.starts.is_empty()
+        if self.scanned != self.physical
+            || self.starts.is_empty()
             || self.expected.is_some_and(|n| n != self.starts.len())
         {
             return Err("ebook_incomplete_logical_catalog");
@@ -257,30 +274,51 @@ pub struct EbookChapter {
 
 impl EbookChapter {
     fn new(book: &str, chapter: usize, start: usize, end: usize) -> Result<Self> {
-        if !book_valid(book) || chapter == 0 || chapter > MAX || start == 0
-            || end > MAX || end < start || end - start >= MAX_SPAN
+        if !book_valid(book)
+            || chapter == 0
+            || chapter > MAX
+            || start == 0
+            || end > MAX
+            || end < start
+            || end - start >= MAX_SPAN
         {
             return Err("ebook_invalid_logical_range");
         }
-        Ok(Self { book: book.into(), chapter, start, end })
+        Ok(Self {
+            book: book.into(),
+            chapter,
+            start,
+            end,
+        })
     }
 
     /// The query fields are local logical identity; never sent to the server.
     pub fn parse(book: &str, url: &str) -> Result<Self> {
-        let (physical, query) = url.split_once("?fc_chapter=").ok_or("ebook_missing_identity")?;
-        let (chapter, end) = query.split_once("&fc_end=").ok_or("ebook_missing_identity")?;
+        let (physical, query) = url
+            .split_once("?fc_chapter=")
+            .ok_or("ebook_missing_identity")?;
+        let (chapter, end) = query
+            .split_once("&fc_end=")
+            .ok_or("ebook_missing_identity")?;
         let chapter = number(chapter).ok_or("ebook_invalid_chapter")?;
         let start = section_number(book, physical).ok_or("ebook_invalid_slice")?;
         if physical != physical_url(book, start) {
             return Err("ebook_noncanonical_slice");
         }
-        Self::new(book, chapter, start, number(end).ok_or("ebook_invalid_end")?)
+        Self::new(
+            book,
+            chapter,
+            start,
+            number(end).ok_or("ebook_invalid_end")?,
+        )
     }
 
     pub fn logical_url(&self) -> String {
         format!(
             "{}?fc_chapter={}&fc_end={}",
-            physical_url(&self.book, self.start), self.chapter, self.end
+            physical_url(&self.book, self.start),
+            self.chapter,
+            self.end
         )
     }
 
@@ -297,14 +335,20 @@ impl EbookChapter {
         }
         let rows = lines(html)?;
         let start = if section == self.start {
-            let index = rows.iter().position(|line| {
-                heading(line).is_some_and(|(n, heading)| n == self.chapter && heading == title)
-            }).ok_or("ebook_missing_reviewed_heading")?;
+            let index = rows
+                .iter()
+                .position(|line| {
+                    heading(line).is_some_and(|(n, heading)| n == self.chapter && heading == title)
+                })
+                .ok_or("ebook_missing_reviewed_heading")?;
             index + 1
         } else {
             0
         };
-        let end = match rows[start..].iter().position(|line| heading(line).is_some()) {
+        let end = match rows[start..]
+            .iter()
+            .position(|line| heading(line).is_some())
+        {
             Some(offset) => {
                 let at = start + offset;
                 if section != self.end
@@ -316,17 +360,25 @@ impl EbookChapter {
             }
             None => rows.len(),
         };
-        Ok(rows[start..end].iter().filter_map(|line| clean_line(line)).collect::<Vec<_>>().join("\n"))
+        Ok(rows[start..end]
+            .iter()
+            .filter_map(|line| clean_line(line))
+            .collect::<Vec<_>>()
+            .join("\n"))
     }
 }
 
 fn clean_line(line: &str) -> Option<&str> {
     static COUNTER: OnceLock<Regex> = OnceLock::new();
     static GLUED: OnceLock<Regex> = OnceLock::new();
-    if COUNTER.get_or_init(|| Regex::new(r"^\d{1,5}(?:\.\d{1,2})?$").unwrap()).is_match(line) {
+    if COUNTER
+        .get_or_init(|| Regex::new(r"^\d{1,5}(?:\.\d{1,2})?$").unwrap())
+        .is_match(line)
+    {
         return None;
     }
-    let line = GLUED.get_or_init(|| Regex::new(r"^\d{1,5}\s{2,}(.+)$").unwrap())
+    let line = GLUED
+        .get_or_init(|| Regex::new(r"^\d{1,5}\s{2,}(.+)$").unwrap())
         .captures(line)
         .and_then(|cap| cap.get(1))
         .map_or(line, |m| m.as_str())
