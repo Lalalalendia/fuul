@@ -273,10 +273,37 @@ fn restored_reader(raw: &str, page_title: &str, domain: &str) -> String {
     common_reader(&body)
 }
 
+fn quanben_reader(raw: &str, page_title: &str) -> String {
+    let body = raw.strip_prefix(page_title).unwrap_or(raw);
+    let mut lines = Vec::new();
+    for line in body.lines().map(trim).filter(|line| !line.is_empty()) {
+        if !lines.is_empty()
+            && [
+                "回目录", "回目錄", "上一章", "下一章", "© 2010-", "全本小说网", "全本小說網",
+            ]
+            .iter()
+            .any(|marker| line.starts_with(marker))
+        {
+            break;
+        }
+        lines.push(line);
+    }
+    lines.join("\n")
+}
+
 pub(super) fn finish(raw: &str, page_title: &str, title: &str, domain: &str) -> String {
+    if domain == "quanben-xiaoshuo.com" {
+        return quanben_reader(raw, page_title);
+    }
     if matches!(
         domain,
-        "twkan.com" | "twbook.cc" | "greatlyname.com" | "qidiy.com" | "ixdzs8.com" | "ixdzs.tw"
+        "twkan.com"
+            | "twbook.cc"
+            | "greatlyname.com"
+            | "qidiy.com"
+            | "ixdzs8.com"
+            | "ixdzs.tw"
+            | "timotxt.com"
     ) {
         return restored_reader(raw, page_title, domain);
     }

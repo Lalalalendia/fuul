@@ -22,6 +22,8 @@ pub(super) fn get(layout: &str) -> Option<Rules> {
         "qidiy" => ("qidiy.com", 0, false),
         "ixdzs8" => ("ixdzs8.com", 200, false),
         "ixdzs" => ("ixdzs.tw", 200, false),
+        "timotxt" => ("timotxt.com", 0, false),
+        "quanben" => ("quanben-xiaoshuo.com", 80, false),
         _ => return None,
     };
     Some(Rules {
@@ -87,7 +89,9 @@ pub(super) fn remove_noise(dom: &mut Fragment, rules: &Rules) {
             && ["header", "footer", "nav", "ins"]
                 .iter()
                 .any(|selector| matches(&node.kind, selector));
-        if common_noise(&node.kind) || site_noise(&node.kind, rules) || reader_chrome {
+        let quanben_ad =
+            rules.domain == "quanben-xiaoshuo.com" && matches(&node.kind, "ins");
+        if common_noise(&node.kind) || site_noise(&node.kind, rules) || reader_chrome || quanben_ad {
             node.removed = true;
         }
     }
@@ -148,6 +152,10 @@ pub(super) fn container(dom: &Fragment, rules: &Rules) -> Result<usize, bool> {
         &["section", ".page-content"]
     } else if rules.domain == "ixdzs.tw" {
         &[".page-content", "section"]
+    } else if rules.domain == "timotxt.com" {
+        &[".chapter-content"]
+    } else if rules.domain == "quanben-xiaoshuo.com" {
+        &["#articlebody", ".articlebody", "#content", ".content"]
     } else {
         &["#txtcontent"]
     };

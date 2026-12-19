@@ -1,4 +1,5 @@
 //! Read-only TOC candidate for known chapter URL shapes. No fetching or writes.
+mod directory;
 mod dynamic;
 mod serial;
 mod types;
@@ -6,7 +7,7 @@ use crate::html_dom::{Fragment, Kind};
 use crate::text_whitespace::trim;
 pub use dynamic::{dynamic_catalog_bound, parse_dynamic_toc};
 use std::collections::BTreeMap;
-use types::digits;
+use types::{digits, slug};
 pub use types::{TocEntry, TocError};
 
 fn origin(layout: &str) -> Option<&'static str> {
@@ -182,6 +183,14 @@ fn collect(
     Ok(rows)
 }
 
+fn valid_book(layout: &str, book: &str) -> bool {
+    if layout == "quanben" {
+        slug(book)
+    } else {
+        digits(book)
+    }
+}
+
 /// Preserve DOM order and repeated titles at distinct chapter URLs. Refuse an
 /// empty, conflicting, cross-book or truncated catalogue; never interpret an
 /// empty observation as deletion of previously saved chapters.
@@ -191,7 +200,7 @@ pub fn parse_toc(
     html: &str,
     limit: usize,
 ) -> Result<Vec<TocEntry>, TocError> {
-    if !digits(book) || limit == 0 || limit > 5000 {
+    if !valid_book(layout, book) || limit == 0 || limit > 5000 {
         return Err(TocError::Limit);
     }
     let dom = Fragment::new(html);
@@ -204,6 +213,9 @@ pub fn parse_toc(
         {
             return Err(TocError::Verification);
         }
+    }
+    if matches!(layout, "timotxt" | "quanben") {
+        return directory::parse(layout, book, &dom, limit);
     }
     if layout == "greatlyname" {
         return serial::greatlyname(&dom, book, limit);

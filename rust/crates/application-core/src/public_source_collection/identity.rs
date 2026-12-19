@@ -12,11 +12,32 @@ fn digits(value: &str) -> bool {
     !value.is_empty() && value.len() <= 20 && value.bytes().all(|b| b.is_ascii_digit())
 }
 
+fn slug(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 128
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+}
+
+fn chapter_file(layout: &str, id: &str) -> bool {
+    if layout == "quanben" {
+        return slug(id)
+            && !["xiaoshuo", "index", "list", "catalog", "catalogue"]
+                .iter()
+                .any(|reserved| id.eq_ignore_ascii_case(reserved));
+    }
+    digits(id)
+}
+
 fn book_id<'a>(layout: &str, path: &'a str) -> Result<&'a str> {
     let path_without_slash = path.strip_suffix('/').unwrap_or(path);
     let id = match layout {
-        "twbook" => path_without_slash
+        "twbook" | "timotxt" => path_without_slash
             .strip_suffix("/dir")
+            .unwrap_or(path_without_slash),
+        "quanben" => path_without_slash
+            .strip_suffix("/xiaoshuo.html")
             .unwrap_or(path_without_slash),
         "greatlyname" => path_without_slash
             .strip_suffix(".html")
@@ -28,7 +49,12 @@ fn book_id<'a>(layout: &str, path: &'a str) -> Result<&'a str> {
             .or_else(|| path.strip_suffix(".htm"))
             .unwrap_or(path_without_slash),
     };
-    if !digits(id) {
+    let valid = if layout == "quanben" {
+        slug(id)
+    } else {
+        digits(id)
+    };
+    if !valid {
         return Err("unsupported book path".into());
     }
     Ok(id)
@@ -52,6 +78,10 @@ fn layout_host(domain: &str) -> Result<(&'static str, &'static str)> {
         "qidiy.com" | "www.qidiy.com" => ("qidiy", "https://www.qidiy.com"),
         "ixdzs.tw" | "www.ixdzs.tw" => ("ixdzs", "https://ixdzs.tw"),
         "ixdzs8.com" | "www.ixdzs8.com" => ("ixdzs8", "https://ixdzs8.com"),
+        "timotxt.com" | "www.timotxt.com" => ("timotxt", "https://www.timotxt.com"),
+        "quanben-xiaoshuo.com" | "www.quanben-xiaoshuo.com" => {
+            ("quanben", "https://quanben-xiaoshuo.com")
+        }
         _ => return Err("unsupported public source domain".into()),
     })
 }
@@ -72,7 +102,8 @@ impl Book {
             .or_else(|| url.strip_prefix(alternate.as_str()))
             .and_then(|path| {
                 path.strip_prefix(match layout {
-                    "twbook" => "/",
+                    "twbook" | "timotxt" => "/",
+                    "quanben" => "/n/",
                     "greatlyname" => "/shu/",
                     "ixdzs" | "ixdzs8" => "/read/",
                     _ => "/book/",
@@ -101,7 +132,8 @@ impl Book {
     pub fn toc_url(&self) -> String {
         match self.layout {
             "69shuba" => format!("{}/book/{}/", self.host, self.id),
-            "twbook" => format!("{}/{}/dir", self.host, self.id),
+            "twbook" | "timotxt" => format!("{}/{}/dir", self.host, self.id),
+            "quanben" => format!("{}/n/{}/xiaoshuo.html", self.host, self.id),
             "greatlyname" => format!("{}/shu/{}.html", self.host, self.id),
             "qidiy" => format!("{}/book/{}/", self.host, self.id),
             "ixdzs" | "ixdzs8" => format!("{}/read/{}/", self.host, self.id),
@@ -111,7 +143,8 @@ impl Book {
 
     pub fn check_chapter(&self, url: &str) -> Result<()> {
         let prefix = match self.layout {
-            "twbook" => format!("{}/{}/", self.host, self.id),
+            "twbook" | "timotxt" => format!("{}/{}/", self.host, self.id),
+            "quanben" => format!("{}/n/{}/", self.host, self.id),
             "greatlyname" => format!("{}/shu/{}/", self.host, self.id),
             "qidiy" => format!("{}/book/{}/", self.host, self.id),
             "ixdzs" | "ixdzs8" => format!("{}/read/{}/p", self.host, self.id),
@@ -123,8 +156,11 @@ impl Book {
                 file.strip_suffix(".html")
                     .or_else(|| file.strip_suffix(".htm"))
             })
-            .filter(|id| digits(id))
+            .filter(|id| chapter_file(self.layout, id))
             .ok_or("chapter outside exact selected book")?;
+        if matches!(self.layout, "timotxt" | "quanben") && !url.ends_with(".html") {
+            return Err("invalid static chapter extension".into());
+        }
         if self.is_dynamic() && !valid_dynamic_chapter(id, url) {
             return Err("invalid dynamic chapter identity".into());
         }
@@ -199,6 +235,43 @@ mod tests {
                 .check_chapter(&format!("{host}/read/42/p1_2.html"))
                 .is_err());
             assert!(Book::parse(domain, &format!("{host}/read/42/p1.html")).is_err());
+        }
+    }
+
+    #[test]
+    fn directory_sources_bind_exact_numeric_or_slug_identity() {
+        let timo = Book::parse("timotxt.com", "https://timotxt.com/42/dir").unwrap();
+        assert_eq!(timo.toc_url(), "https://www.timotxt.com/42/dir");
+        assert!(
+            timo.check_chapter("https://www.timotxt.com/42/9.html")
+                .is_ok()
+        );
+        assert!(
+            timo.check_chapter("https://www.timotxt.com/43/9.html")
+                .is_err()
+        );
+        let q = Book::parse(
+            "quanben-xiaoshuo.com",
+            "https://quanben-xiaoshuo.com/n/a-book/xiaoshuo.html",
+        )
+        .unwrap();
+        assert_eq!(q.id(), "a-book");
+        assert_eq!(
+            q.toc_url(),
+            "https://quanben-xiaoshuo.com/n/a-book/xiaoshuo.html"
+        );
+        assert!(
+            q.check_chapter("https://quanben-xiaoshuo.com/n/a-book/extra_1.html")
+                .is_ok()
+        );
+        for url in [
+            "https://quanben-xiaoshuo.com/n/a-book/xiaoshuo.html",
+            "https://quanben-xiaoshuo.com/n/a-book/INDEX.html",
+            "https://quanben-xiaoshuo.com/n/other/1.html",
+            "https://quanben-xiaoshuo.com/n/a-book/%2e%2e.html",
+            "https://quanben-xiaoshuo.com/n/a-book/1.html?x=1",
+        ] {
+            assert!(q.check_chapter(url).is_err());
         }
     }
 

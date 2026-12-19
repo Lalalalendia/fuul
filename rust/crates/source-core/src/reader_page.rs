@@ -74,7 +74,9 @@ pub fn parse(layout: &str, html: &str, title_hint: &str) -> Result<ReaderPage, R
         return Err(ReaderError::Empty);
     }
     let body = text::finish(&raw, &page_title, title, rules.domain);
-    if trim(&body).is_empty() || (layout == "greatlyname" && body.chars().count() < 40) {
+    if trim(&body).is_empty()
+        || (matches!(layout, "greatlyname" | "quanben") && body.chars().count() < 40)
+    {
         return Err(ReaderError::Empty);
     }
     let count = body.chars().count();
@@ -125,6 +127,25 @@ pub fn assemble(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn static_directory_readers_do_not_accept_ambiguous_or_partial_bodies() {
+        let timo = "<h1>第一章</h1><div class='chapter-content'><p>正文一。</p><p>正文二。</p></div>";
+        let page = super::parse("timotxt", timo, "").unwrap();
+        assert_eq!(page.text, "正文一。\n正文二。");
+        let text = "正文保持原有内容。".repeat(12);
+        let html = format!(
+            "<h1>序章</h1><div id='articlebody'><p>{text}</p><ins>广告</ins><p>下一章 继续</p></div>"
+        );
+        assert_eq!(super::parse("quanben", &html, "").unwrap().text, text);
+        assert!(super::parse("quanben", "<div id='articlebody'>short</div>", "").is_err());
+        let next = format!("{html}<a href='2.html'>下一頁</a>");
+        assert!(super::next_physical_page("quanben", "", &next).is_err());
+        assert_eq!(
+            super::next_physical_page("quanben", "", "<a href='2.html'>下一章</a>"),
+            Ok(None)
+        );
+    }
+
     use super::{parse, ReaderError};
 
     #[test]

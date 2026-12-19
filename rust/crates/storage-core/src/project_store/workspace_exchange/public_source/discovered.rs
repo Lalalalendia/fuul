@@ -12,12 +12,12 @@ use std::sync::OnceLock;
 fn route(url: &str, domain: &str, external: &str) -> bool {
     static BOOK: OnceLock<Regex> = OnceLock::new();
     BOOK.get_or_init(|| {
-        Regex::new(r"^https://(?:www\.)?(?:(69shuba\.com|101kanshu\.com|101kks\.com|twkan\.com)/book/([0-9]{1,20})(?:\.html?|/index\.html|/)?|(twbook\.cc)/([0-9]{1,20})(?:/dir)?/?|(greatlyname\.com)/shu/([0-9]{1,20})\.html/?|(qidiy\.com)/book/([0-9]{1,20})/?|(ixdzs\.tw|ixdzs8\.com)/read/([0-9]{1,20})/?)$").unwrap()
+        Regex::new(r"^https://(?:www\.)?(?:(69shuba\.com|101kanshu\.com|101kks\.com|twkan\.com)/book/([0-9]{1,20})(?:\.html?|/index\.html|/)?|(twbook\.cc|timotxt\.com)/([0-9]{1,20})(?:/dir)?/?|(greatlyname\.com)/shu/([0-9]{1,20})\.html/?|(qidiy\.com)/book/([0-9]{1,20})/?|(ixdzs\.tw|ixdzs8\.com)/read/([0-9]{1,20})/?|(quanben-xiaoshuo\.com)/n/([A-Za-z0-9_-]{1,128})(?:/xiaoshuo\.html)?/?)$").unwrap()
     })
     .captures(url)
     .is_some_and(|c| {
-        [1, 3, 5, 7, 9].into_iter().find_map(|i| c.get(i)).map(|m| m.as_str()) == Some(domain)
-            && [2, 4, 6, 8, 10].into_iter().find_map(|i| c.get(i)).map(|m| m.as_str()) == Some(external)
+        [1, 3, 5, 7, 9, 11].into_iter().find_map(|i| c.get(i)).map(|m| m.as_str()) == Some(domain)
+            && [2, 4, 6, 8, 10, 12].into_iter().find_map(|i| c.get(i)).map(|m| m.as_str()) == Some(external)
     })
 }
 

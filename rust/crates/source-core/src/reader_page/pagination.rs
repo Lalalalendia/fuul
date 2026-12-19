@@ -135,7 +135,7 @@ fn serial_continuation(
     Ok(found)
 }
 
-fn ixdzs_continuation(html: &str) -> Result<Option<String>, &'static str> {
+fn single_page_continuation(html: &str) -> Result<Option<String>, &'static str> {
     let dom = Fragment::new(html);
     for id in dom.order(dom.root()) {
         let Kind::Tag(tag, _, _) = &dom.nodes[id].kind else {
@@ -145,7 +145,7 @@ fn ixdzs_continuation(html: &str) -> Result<Option<String>, &'static str> {
         {
             // The old profiles do not establish an exact physical-page route.
             // Never guess or concatenate the following logical chapter.
-            return Err("unconfirmed_ixdzs_continuation");
+            return Err("unconfirmed_single_page_continuation");
         }
     }
     let body = dom.text(dom.root(), " ");
@@ -156,14 +156,14 @@ fn ixdzs_continuation(html: &str) -> Result<Option<String>, &'static str> {
     .iter()
     .any(|marker| body.contains(marker))
     {
-        return Err("unconfirmed_ixdzs_continuation");
+        return Err("unconfirmed_single_page_continuation");
     }
     Ok(None)
 }
 
 pub fn continuation(layout: &str, url: &str, html: &str) -> Result<Option<String>, &'static str> {
-    if matches!(layout, "ixdzs" | "ixdzs8") {
-        return ixdzs_continuation(html);
+    if matches!(layout, "ixdzs" | "ixdzs8" | "timotxt" | "quanben") {
+        return single_page_continuation(html);
     }
     if serial_route(layout).is_some() {
         return serial_continuation(layout, url, html);
