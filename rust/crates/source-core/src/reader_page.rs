@@ -131,9 +131,16 @@ mod tests {
         assert_eq!(page.title, "第一章");
         assert_eq!(page.text, "正文一。\n正文二。");
         let text = "正文保持原有内容。".repeat(12);
-        let html = format!("<h1>序章</h1><div class='content'><p>{text}〖記住本站域名天天看小說 ttks.tw</p></div>");
+        let html = format!(
+            "<h1>序章</h1><div class='content'><p>{text}〖記住本站域名天天看小說 ttks.tw</p></div>"
+        );
         assert_eq!(super::parse("ttks", &html, "").unwrap().text, text);
-        assert!(super::parse("ttks", "<h1>序章</h1><div class='content'><p>Checking your browser.</p></div>", "").is_err());
+        assert!(super::parse(
+            "ttks",
+            "<h1>序章</h1><div class='content'><p>Checking your browser.</p></div>",
+            ""
+        )
+        .is_err());
     }
 
     #[test]

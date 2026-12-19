@@ -265,7 +265,13 @@ mod public_source_tests {
         insert_public_source(&conn, 7, 1, "https://nana00.com/xs42/").unwrap();
         insert_public_source(&conn, 7, 1, "https://ttks.tw/novel/chapters/a-book/").unwrap();
         assert!(insert_public_source(&conn, 7, 1, "https://nana00.com/xs42/7.html").is_err());
-        assert!(insert_public_source(&conn, 7, 1, "https://ttks.tw/novel/chapters/a-book/index.html").is_err());
+        assert!(insert_public_source(
+            &conn,
+            7,
+            1,
+            "https://ttks.tw/novel/chapters/a-book/index.html"
+        )
+        .is_err());
         let counts: (i64, i64, i64, i64) = conn
             .query_row(
                 "SELECT COUNT(*),SUM(is_primary),SUM(auto_check),SUM(source_book_id) FROM project_sources",

@@ -167,8 +167,7 @@ impl Book {
             })
             .filter(|id| chapter_file(self.layout, id))
             .ok_or("chapter outside exact selected book")?;
-        if matches!(self.layout, "timotxt" | "quanben" | "nana" | "ttks")
-            && !url.ends_with(".html")
+        if matches!(self.layout, "timotxt" | "quanben" | "nana" | "ttks") && !url.ends_with(".html")
         {
             return Err("invalid static chapter extension".into());
         }
@@ -295,7 +294,10 @@ mod tests {
             .is_err());
         assert!(Book::parse("nana00.com", "https://nana00.com/42/").is_err());
         let ttks = Book::parse("ttks.tw", "https://ttks.tw/novel/chapters/a-book/").unwrap();
-        assert_eq!(ttks.toc_url(), "https://ttks.tw/novel/chapters/a-book/index.html");
+        assert_eq!(
+            ttks.toc_url(),
+            "https://ttks.tw/novel/chapters/a-book/index.html"
+        );
         assert!(ttks
             .check_chapter("https://ttks.tw/novel/chapters/a-book/7.html")
             .is_ok());

@@ -168,8 +168,15 @@ pub(super) fn container(dom: &Fragment, rules: &Rules) -> Result<usize, bool> {
         &["#articlebody", ".articlebody", "#content", ".content"]
     } else if rules.domain == "nana00.com" {
         &[
-            "#content", ".content", "#chaptercontent", ".chapter-content",
-            "#articlebody", ".articlebody", ".read-content", ".readcontent", ".yd_text2",
+            "#content",
+            ".content",
+            "#chaptercontent",
+            ".chapter-content",
+            "#articlebody",
+            ".articlebody",
+            ".read-content",
+            ".readcontent",
+            ".yd_text2",
         ]
     } else {
         &["#txtcontent"]
@@ -217,7 +224,11 @@ fn ttks_paragraphs(dom: &Fragment, root: usize) -> Option<(usize, String)> {
     if text.chars().count() < 40
         || text.contains("全部章節")
         || text.contains("全部章节")
-        || text.chars().filter(|c| ('\u{3400}'..='\u{9fff}').contains(c)).count() < 8
+        || text
+            .chars()
+            .filter(|c| ('\u{3400}'..='\u{9fff}').contains(c))
+            .count()
+            < 8
     {
         return None;
     }
@@ -226,12 +237,22 @@ fn ttks_paragraphs(dom: &Fragment, root: usize) -> Option<(usize, String)> {
 
 fn ttks_body(dom: &Fragment) -> Result<String, bool> {
     let selectors = [
-        ".content", "#content", "#chaptercontent", "#chapter-content", ".chapter-content",
-        ".read-content", ".readcontent", ".article-content", ".articlebody",
+        ".content",
+        "#content",
+        "#chaptercontent",
+        "#chapter-content",
+        ".chapter-content",
+        ".read-content",
+        ".readcontent",
+        ".article-content",
+        ".articlebody",
     ];
     let mut candidates = BTreeMap::new();
     for id in dom.order(dom.root()) {
-        if selectors.iter().any(|selector| matches(&dom.nodes[id].kind, selector)) {
+        if selectors
+            .iter()
+            .any(|selector| matches(&dom.nodes[id].kind, selector))
+        {
             if let Some((count, text)) = ttks_paragraphs(dom, id) {
                 candidates.insert(text, count);
             }
@@ -240,14 +261,17 @@ fn ttks_body(dom: &Fragment) -> Result<String, bool> {
     let mut rows = candidates.into_iter().collect::<Vec<_>>();
     rows.sort_by_key(|(text, count)| (*count, text.chars().count()));
     let (best, count) = rows.pop().ok_or(false)?;
-    if rows.last().is_some_and(|(text, other)| *other == count && text.chars().count() == best.chars().count()) {
+    if rows.last().is_some_and(|(text, other)| {
+        *other == count && text.chars().count() == best.chars().count()
+    }) {
         return Err(true);
     }
     Ok(best)
 }
 
 pub(super) fn body(dom: &Fragment, rules: &Rules) -> Result<String, bool> {
-    if matches!(rules.domain, "nana00.com" | "ttks.tw") && dom.first(dom.root(), &["h1"]).is_none() {
+    if matches!(rules.domain, "nana00.com" | "ttks.tw") && dom.first(dom.root(), &["h1"]).is_none()
+    {
         return Err(false);
     }
     if rules.domain == "ttks.tw" {
@@ -264,9 +288,14 @@ pub(super) fn valid_body(layout: &str, body: &str) -> bool {
         return false;
     }
     if layout == "ttks" {
-        return body.chars().filter(|c| ('\u{3400}'..='\u{9fff}').contains(c)).count() >= 8
+        return body
+            .chars()
+            .filter(|c| ('\u{3400}'..='\u{9fff}').contains(c))
+            .count()
+            >= 8
             && !["章節不存在", "章节不存在", "頁面不存在", "页面不存在"]
-                .iter().any(|marker| body.contains(marker));
+                .iter()
+                .any(|marker| body.contains(marker));
     }
     true
 }

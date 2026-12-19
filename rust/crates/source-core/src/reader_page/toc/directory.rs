@@ -33,8 +33,16 @@ fn file<'a>(href: &'a str, prefix: &str, hosts: &[&str]) -> Option<&'a str> {
 fn chapter_url(layout: &str, book: &str, href: &str) -> Option<String> {
     let numeric = match layout {
         "timotxt" => Some((TIMO, "https://timotxt.com", format!("/{book}/"))),
-        "nana" => Some(("https://www.nana00.com", "https://nana00.com", format!("/{book}/"))),
-        "ttks" => Some(("https://ttks.tw", "https://www.ttks.tw", format!("/novel/chapters/{book}/"))),
+        "nana" => Some((
+            "https://www.nana00.com",
+            "https://nana00.com",
+            format!("/{book}/"),
+        )),
+        "ttks" => Some((
+            "https://ttks.tw",
+            "https://www.ttks.tw",
+            format!("/novel/chapters/{book}/"),
+        )),
         _ => None,
     };
     if let Some((host, alternate, prefix)) = numeric {
@@ -64,8 +72,13 @@ fn heading_start(layout: &str, dom: &Fragment) -> Option<usize> {
         &["正文"]
     };
     dom.order(dom.root()).into_iter().find(|&id| {
-        let Kind::Tag(tag, _, _) = &dom.nodes[id].kind else { return false; };
-        if !matches!(tag.as_str(), "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "dt" | "strong" | "b") {
+        let Kind::Tag(tag, _, _) = &dom.nodes[id].kind else {
+            return false;
+        };
+        if !matches!(
+            tag.as_str(),
+            "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "dt" | "strong" | "b"
+        ) {
             return false;
         }
         let text = dom.text(id, " ");
@@ -74,36 +87,70 @@ fn heading_start(layout: &str, dom: &Fragment) -> Option<usize> {
 }
 
 fn order_number(row: &TocEntry) -> u128 {
-    row.url.rsplit('/').next()
+    row.url
+        .rsplit('/')
+        .next()
         .and_then(|file| file.strip_suffix(".html"))
         .and_then(|id| id.parse::<u128>().ok())
         .unwrap_or(0)
 }
 
-fn ordered_catalog(layout: &str, book: &str, dom: &Fragment, limit: usize) -> Result<Vec<TocEntry>, TocError> {
+fn ordered_catalog(
+    layout: &str,
+    book: &str,
+    dom: &Fragment,
+    limit: usize,
+) -> Result<Vec<TocEntry>, TocError> {
     let start = heading_start(layout, dom);
     let mut rows = BTreeMap::new();
     for (position, id) in dom.order(dom.root()).into_iter().enumerate() {
-        if start.is_some_and(|start| id <= start) { continue; }
-        let Kind::Tag(tag, attrs, _) = &dom.nodes[id].kind else { continue; };
-        if tag != "a" { continue; }
-        let Some(url) = attrs.get("href").and_then(|href| chapter_url(layout, book, href)) else { continue; };
+        if start.is_some_and(|start| id <= start) {
+            continue;
+        }
+        let Kind::Tag(tag, attrs, _) = &dom.nodes[id].kind else {
+            continue;
+        };
+        if tag != "a" {
+            continue;
+        }
+        let Some(url) = attrs
+            .get("href")
+            .and_then(|href| chapter_url(layout, book, href))
+        else {
+            continue;
+        };
         let title = dom.text(id, " ");
-        if title.trim().is_empty() { continue; }
+        if title.trim().is_empty() {
+            continue;
+        }
         if let Some((_, old_title)) = rows.get(&url) {
-            if start.is_some() && old_title != &title { return Err(TocError::ConflictingTitle); }
-            if start.is_some() { continue; }
+            if start.is_some() && old_title != &title {
+                return Err(TocError::ConflictingTitle);
+            }
+            if start.is_some() {
+                continue;
+            }
         }
         rows.insert(url, (position, title));
-        if rows.len() > limit { return Err(TocError::Limit); }
+        if rows.len() > limit {
+            return Err(TocError::Limit);
+        }
     }
-    let mut rows = rows.into_iter().map(|(url,(pos,title))| (pos,TocEntry { title,url })).collect::<Vec<_>>();
-    if rows.is_empty() { return Err(TocError::Empty); }
-    rows.sort_by_key(|(pos,row)| {
-        if start.is_none() && layout == "nana" { (order_number(row), *pos) }
-        else { (*pos as u128, *pos) }
+    let mut rows = rows
+        .into_iter()
+        .map(|(url, (pos, title))| (pos, TocEntry { title, url }))
+        .collect::<Vec<_>>();
+    if rows.is_empty() {
+        return Err(TocError::Empty);
+    }
+    rows.sort_by_key(|(pos, row)| {
+        if start.is_none() && layout == "nana" {
+            (order_number(row), *pos)
+        } else {
+            (*pos as u128, *pos)
+        }
     });
-    Ok(rows.into_iter().map(|(_,row)| row).collect())
+    Ok(rows.into_iter().map(|(_, row)| row).collect())
 }
 
 pub(super) fn parse(
@@ -170,10 +217,16 @@ mod tests {
     fn nana_and_ttks_prefer_full_catalogue_and_preserve_notices() {
         let nana = "<a href='9.html'>Latest</a><h2>正文</h2><a href='2.html'>序章</a><a href='9.html'>Nine</a><a href='9_2.html'>Part</a><a href='/xs43/1.html'>Other</a>";
         let rows = parse_toc("nana", "xs42", nana, 10).unwrap();
-        assert_eq!(rows.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(), vec!["序章", "Nine"]);
+        assert_eq!(
+            rows.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(),
+            vec!["序章", "Nine"]
+        );
         let ttks = "<a href='9.html'>Latest</a><h2>全部章節</h2><a href='7.html'>Notice</a><a href='2.html'>序章</a><a href='9.html'>Nine</a>";
         let rows = parse_toc("ttks", "book-42", ttks, 10).unwrap();
-        assert_eq!(rows.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(), vec!["Notice", "序章", "Nine"]);
+        assert_eq!(
+            rows.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(),
+            vec!["Notice", "序章", "Nine"]
+        );
         let fallback = "<a href='9.html'>Nine</a><a href='2.html'>Two</a><a href='9.html'>Nine</a>";
         let rows = parse_toc("ttks", "book-42", fallback, 10).unwrap();
         assert_eq!(rows[0].title, "Two");

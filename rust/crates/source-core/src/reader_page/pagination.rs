@@ -116,10 +116,15 @@ fn nana_counter(dom: &Fragment, url: &str, next: bool) -> Result<(), &'static st
     let Some(captures) = pattern.captures(&title) else {
         return Ok(());
     };
-    let page = captures[1].parse::<usize>().map_err(|_| "unconfirmed_page")?;
-    let total = captures[2].parse::<usize>().map_err(|_| "unconfirmed_page")?;
+    let page = captures[1]
+        .parse::<usize>()
+        .map_err(|_| "unconfirmed_page")?;
+    let total = captures[2]
+        .parse::<usize>()
+        .map_err(|_| "unconfirmed_page")?;
     if serial_path("nana", url).map(|row| row.2) != Some(page)
-        || total < page || total > page_limit("nana")
+        || total < page
+        || total > page_limit("nana")
         || next != (page < total)
     {
         return Err("unconfirmed_continuation");
@@ -320,8 +325,18 @@ mod tests {
         assert!(validate("nana", first, &[(first, 200, one), (second, 200, two)]).is_ok());
         assert!(validate("nana", first, &[(first, 200, one)]).is_err());
         assert!(continuation("nana", first, "<h1>第一章（1/2）</h1>").is_err());
-        assert!(continuation("nana", first, "<h1>第一章</h1><a href='/xs43/7_2.html'>下一頁</a>").is_err());
-        assert!(continuation("nana", first, "<h1>第一章</h1><a href='7_3.html'>下一頁</a>").is_err());
+        assert!(continuation(
+            "nana",
+            first,
+            "<h1>第一章</h1><a href='/xs43/7_2.html'>下一頁</a>"
+        )
+        .is_err());
+        assert!(continuation(
+            "nana",
+            first,
+            "<h1>第一章</h1><a href='7_3.html'>下一頁</a>"
+        )
+        .is_err());
     }
 
     #[test]
