@@ -91,6 +91,8 @@ def acceptance(commit, accept_legacy):
 
 
 def remote_preflight(commit, release_version, previous):
+    if not os.environ.get("FUUL_RELEASE_SETTINGS_TOKEN"):
+        raise ValueError("HOLD: protected read-only release settings token is required")
     if api("/immutable-releases").get("enabled") is not True:
         raise ValueError("HOLD: enable GitHub immutable releases before production signing")
     tag = "v" + release_version

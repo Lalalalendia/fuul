@@ -77,6 +77,7 @@ jobs:
           grep -F 'PASS stable channel independently closed even with a publisher pin' update-evidence/unit.txt
           python tools/migration/update/bridge_probe.py 2>&1 | tee update-evidence/bridge.txt
           openssl version
+          python tools/migration/update/ci_release_probe.py 2>&1 | tee update-evidence/ci-release.txt
           python tools/migration/update/release_probe.py 2>&1 | tee update-evidence/release.txt
           grep -F 'PASS external OpenSSL signed release consumed by actual FUUL transaction' update-evidence/release.txt
           grep -F 'PASS independent release signer, Rust verifier, wrong keys, tamper, floor and upgrade' update-evidence/release.txt

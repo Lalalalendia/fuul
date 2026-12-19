@@ -21,9 +21,16 @@ REPO = "Lalalalendia/fuul"
 REMOTE = "https://github.com/" + REPO + ".git"
 
 
-def command(args, timeout=120):
+def command(args, timeout=120, settings_read=False):
     env = {**os.environ, "GH_HOST": "github.com", "GH_PROMPT_DISABLED": "1",
            "GH_NO_UPDATE_NOTIFIER": "1", "GIT_TERMINAL_PROMPT": "0"}
+    settings_token = env.pop("FUUL_RELEASE_SETTINGS_TOKEN", None)
+    if settings_read:
+        if (args[:2] != ["gh", "api"] or args[-1] != "repos/" + REPO + "/immutable-releases"
+                or "--method" not in args or args[args.index("--method") + 1] != "GET"):
+            raise ValueError("settings token may only read FUUL immutable-release policy")
+        if settings_token:
+            env["GH_TOKEN"] = settings_token
     result = subprocess.run([str(x) for x in args], env=env, check=True,
                             capture_output=True, timeout=timeout)
     return result.stdout

@@ -33,7 +33,7 @@ class MockRemote:
                  "digest": "sha256:" + ("0" * 64 if self.changed_asset and i == 0 else spec["sha256"])}
                 for i, (name, spec) in enumerate(sorted(self.report["assets"].items()))]
 
-    def command(self, args, timeout=120):
+    def command(self, args, timeout=120, settings_read=False):
         if args[:2] == ["git", "ls-remote"]:
             commit = self.report["commit"]
             ref = "refs/tags/" + self.report["tag"]
@@ -42,6 +42,7 @@ class MockRemote:
         if args[:2] == ["gh", "api"]:
             assert "--method" in args and args[args.index("--method") + 1] == "GET"
             path = args[-1]
+            assert settings_read == path.endswith("/immutable-releases")
             if path.endswith("/immutable-releases"):
                 value = {"enabled": self.enabled}
             elif path.endswith("/releases?per_page=100"):

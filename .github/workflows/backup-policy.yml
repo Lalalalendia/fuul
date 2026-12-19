@@ -13,6 +13,7 @@ on:
       - 'tools/migration/parity/run_backup_policy.py'
       - 'src/full_cycle_app/storage/backup.py'
       - '.github/workflows/backup-policy.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

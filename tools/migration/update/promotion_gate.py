@@ -22,7 +22,7 @@ def api(path, paginate=False):
             "-H", "X-GitHub-Api-Version: 2026-03-10"]
     if paginate:
         args += ["--paginate", "--slurp"]
-    value = json.loads(command(args + [API_ROOT + path]))
+    value = json.loads(command(args + [API_ROOT + path], settings_read=path == "/immutable-releases"))
     if paginate:
         if not isinstance(value, list) or any(not isinstance(page, list) for page in value):
             raise ValueError("invalid GitHub paginated response")

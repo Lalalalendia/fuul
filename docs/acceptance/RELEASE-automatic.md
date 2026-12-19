@@ -17,12 +17,20 @@ PR jobs, workflow inputs, chat, logs or release archives.
    contents of `~/.fuul-signing/fuul-publisher.pem`. Add environment secret
    `FUUL_PUBLISHER_KEY_PASSWORD`: the matching passphrase. Keep the
    local encrypted key and a secure backup.
-3. With locally installed authenticated GitHub CLI, these secrets may be
+3. Create a fine-grained personal access token limited to this repository
+   with **Administration: Read-only**, no write permissions (Metadata read
+   is automatic). Store it only as environment secret
+   `FUUL_RELEASE_SETTINGS_TOKEN`. GitHub's automatic token cannot read
+   the immutable-release setting. The additional token is passed only
+   to GET /repos/Lalalalendia/fuul/immutable-releases; publication still
+   uses the short-lived job GITHUB_TOKEN with Contents write.
+4. With locally installed authenticated GitHub CLI, these secrets may be
    entered without printing their values:
 
    ```bash
    gh secret set FUUL_PUBLISHER_PRIVATE_KEY --env fuul-release --repo Lalalalendia/fuul < "$HOME/.fuul-signing/fuul-publisher.pem"
    gh secret set FUUL_PUBLISHER_KEY_PASSWORD --env fuul-release --repo Lalalalendia/fuul
+   gh secret set FUUL_RELEASE_SETTINGS_TOKEN --env fuul-release --repo Lalalalendia/fuul
    ```
 
 ## Release procedure

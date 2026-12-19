@@ -304,6 +304,7 @@ jobs:
       - name: Require accepted exact main and immutable release history
         env:
           GH_TOKEN: ${{ github.token }}
+          FUUL_RELEASE_SETTINGS_TOKEN: ${{ secrets.FUUL_RELEASE_SETTINGS_TOKEN }}
           ACCEPT_LEGACY: ${{ inputs.accept_known_legacy_failure }}
         shell: bash
         run: |
@@ -384,6 +385,7 @@ jobs:
       - name: Publish reviewed draft and independently recheck immutable public bytes
         env:
           GH_TOKEN: ${{ github.token }}
+          FUUL_RELEASE_SETTINGS_TOKEN: ${{ secrets.FUUL_RELEASE_SETTINGS_TOKEN }}
           ACCEPT_LEGACY: ${{ inputs.accept_known_legacy_failure }}
         shell: bash
         run: |
