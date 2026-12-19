@@ -311,7 +311,10 @@ fn strict_versions_compare_numerically() {
         assert!(Version::parse(version).is_err(), "{version}");
     }
     assert!(ver("1.10.0") > ver("1.9.9"));
-    assert!(!super::channel_ready());
+    assert_eq!(
+        super::channel_ready(),
+        cfg!(feature = "stable-updater") && Platform::native().is_some()
+    );
 }
 
 mod transaction_fixture;

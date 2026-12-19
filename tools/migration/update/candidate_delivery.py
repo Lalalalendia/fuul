@@ -39,7 +39,7 @@ def copy_delivery(release, public_key, output, release_version, platform):
     return output
 
 
-def instructions(manifest, platform, filename):
+def instructions(manifest, platform, filename, stable_updater=False):
     text = (
         "FUUL — проверяемый кандидат Release / НЕ стабильный релиз\n"
         f"Версия сборки: {manifest['version']}\n"
@@ -47,7 +47,9 @@ def instructions(manifest, platform, filename):
         f"Платформа: {platform}\n"
         f"Архив приложения: {filename}\n\n"
         "Подписи созданы временным ключом CI (fixture-publisher.raw), а не ключом владельца.\n"
-        "Автоматическое обновление отключено. Не публикуйте этот пакет как stable.\n"
+        + ("Канал обновлений встроен с ключом владельца; подпись этого архива только тестовая.\n"
+           if stable_updater else "Автоматическое обновление отключено.\n")
+        + "Не публикуйте этот пакет как stable до независимой подписи владельца.\n"
         "SHA256SUMS позволяет проверить целостность скачанных файлов.\n\n"
         "1. Распакуйте ВЕСЬ внутренний ZIP в отдельную новую папку.\n"
         "2. Закройте старую программу Python и её фоновые процессы.\n"
@@ -81,7 +83,7 @@ def instructions(manifest, platform, filename):
     return text
 
 
-def finish_delivery(output, manifest, platform, verified):
+def finish_delivery(output, manifest, platform, verified, stable_updater=False):
     artifact = manifest["artifacts"][platform]
     filename = artifact["filename"]
     if (verified["production_authority"] is not False
@@ -101,8 +103,9 @@ def finish_delivery(output, manifest, platform, verified):
     receipt = {"version": manifest["version"], "commit": manifest["source_commit"],
                "platform": platform, "archive": filename, "archive_sha256": artifact["sha256"],
                "files": verified["files"], "runtime_probe": "PASS",
+               "stable_updater": stable_updater,
                "production_authority": False, "signature": "CI fixture only"}
-    (output / "README.txt").write_text(instructions(manifest, platform, filename), encoding="utf-8")
+    (output / "README.txt").write_text(instructions(manifest, platform, filename, stable_updater), encoding="utf-8")
     (output / "delivery.json").write_text(json.dumps(receipt, sort_keys=True) + "\n", encoding="utf-8")
     checks = sorted(expected | {"README.txt", "delivery.json"})
     (output / "SHA256SUMS").write_bytes(

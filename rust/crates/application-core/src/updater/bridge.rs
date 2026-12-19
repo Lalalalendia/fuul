@@ -116,6 +116,7 @@ mod tests {
     use super::{read_request, run_desktop_bridge};
     use std::io::Cursor;
 
+    #[cfg(not(feature = "stable-updater"))]
     #[test]
     fn production_bridge_hold_and_fixed_command_contract() {
         let commands = b"{\"protocol\":1,\"id\":1,\"op\":\"status\"}\n{\"protocol\":1,\"id\":2,\"op\":\"check\"}\n{\"protocol\":1,\"id\":3,\"op\":\"status\"}\n{\"protocol\":1,\"id\":4,\"op\":\"close\"}\n";
@@ -134,6 +135,26 @@ mod tests {
         assert_eq!(replies[1]["status"]["state"], "failed");
         assert_eq!(replies[2]["status"]["state"], "failed");
         assert_eq!(replies[3]["closed"], true);
+    }
+
+    #[cfg(feature = "stable-updater")]
+    #[test]
+    fn stable_bridge_reports_activation_without_network() {
+        let commands = b"{\"protocol\":1,\"id\":1,\"op\":\"status\"}\n{\"protocol\":1,\"id\":2,\"op\":\"close\"}\n";
+        let mut output = Vec::new();
+        run_desktop_bridge(Cursor::new(commands), &mut output).unwrap();
+        let replies: Vec<serde_json::Value> = std::str::from_utf8(&output)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(replies.len(), 2);
+        assert_eq!(
+            replies[0]["channel_ready"],
+            crate::updater::channel_ready()
+        );
+        assert_eq!(replies[0]["status"]["state"], "idle");
+        assert_eq!(replies[1]["closed"], true);
     }
 
     #[test]

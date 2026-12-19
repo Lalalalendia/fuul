@@ -22,12 +22,12 @@ on:
         description: 'Previous release version'
         type: string
         required: true
-        default: '0.1.0'
+        default: '0.0.0'
 permissions:
   contents: read
 env:
   FUUL_DESKTOP_BUILD_VERSION: ${{ inputs.version || '0.2.0' }}
-  FUUL_PREVIOUS_VERSION: ${{ inputs.previous || '0.1.0' }}
+  FUUL_PREVIOUS_VERSION: ${{ inputs.previous || '0.0.0' }}
 jobs:
   build:
     strategy:
@@ -44,6 +44,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.13.5'
@@ -56,7 +57,14 @@ jobs:
         run: |
           set -euo pipefail
           rustup toolchain install 1.100.1 --profile minimal
-          cargo +1.100.1 build --manifest-path rust/Cargo.toml --locked --release -p fuul-application-core --bin desktop_read_bridge --bin fuul_update_bridge --bin fuul_update_verify --bin fuul_update_install --bin fuul_update_profile_lab --bin fuul_collect_source --bin fuul_translate_source --bin fuul_translate_batch --bin fuul_publication_lab
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml --locked --release -p fuul-application-core --features stable-updater --bin desktop_read_bridge --bin fuul_update_bridge --bin fuul_update_verify --bin fuul_update_install --bin fuul_update_profile_lab --bin fuul_collect_source --bin fuul_translate_source --bin fuul_translate_batch --bin fuul_publication_lab
+      - name: Offline stable-channel authority acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo +1.100.1 test --manifest-path rust/Cargo.toml --locked -p fuul-application-core --features stable-updater --lib updater::trust::channel_tests
+          cargo +1.100.1 test --manifest-path rust/Cargo.toml --locked -p fuul-application-core --features stable-updater --lib updater::bridge::tests::stable_bridge_reports_activation_without_network
+          cargo +1.100.1 test --manifest-path rust/Cargo.toml --locked -p fuul-application-core --features stable-updater --lib updater::tests::portable_fixture
       - name: Build separately locked browser worker
         shell: bash
         run: |
@@ -95,7 +103,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python tools/migration/update/native_candidate.py collect --platform "${{ matrix.platform }}" --version "$FUUL_DESKTOP_BUILD_VERSION" --commit "$(git rev-parse HEAD)" --out candidate-native
+          python tools/migration/update/native_candidate.py collect --stable-updater --platform "${{ matrix.platform }}" --version "$FUUL_DESKTOP_BUILD_VERSION" --commit "$(git rev-parse HEAD)" --out candidate-native
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: m10j1-native-${{ matrix.platform }}
@@ -112,6 +120,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.13.5'
@@ -126,7 +135,7 @@ jobs:
           commit="$(git rev-parse HEAD)"
           mkdir -p candidate-bundles candidate-signed
           for platform in windows-x64 linux-x64; do
-            python tools/migration/update/native_candidate.py unpack --platform "$platform" --version "$FUUL_DESKTOP_BUILD_VERSION" --commit "$commit" --input "candidate-input/m10j1-native-$platform" --out "candidate-bundles/$platform"
+            python tools/migration/update/native_candidate.py unpack --stable-updater --platform "$platform" --version "$FUUL_DESKTOP_BUILD_VERSION" --commit "$commit" --input "candidate-input/m10j1-native-$platform" --out "candidate-bundles/$platform"
           done
           keydir="$(mktemp -d "$RUNNER_TEMP/fuul-fixture-key-XXXXXXXX")"
           trap 'rm -rf -- "$keydir"' EXIT
@@ -141,7 +150,7 @@ jobs:
           name: m10j1-signed-disposable
           path: candidate-signed/
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 30
           compression-level: 0
 
   verify:
@@ -160,6 +169,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.13.5'
@@ -184,7 +194,7 @@ jobs:
           set -euo pipefail
           export PYTHONPATH="$PWD/src"
           export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
-          python tools/migration/update/native_candidate.py verify --platform "${{ matrix.platform }}" --version "$FUUL_DESKTOP_BUILD_VERSION" --commit "$(git rev-parse HEAD)" --input candidate-native --release candidate-signed/release --public-key candidate-signed/publisher.raw --previous "$FUUL_PREVIOUS_VERSION" --delivery-out candidate-delivery
+          python tools/migration/update/native_candidate.py verify --stable-updater --platform "${{ matrix.platform }}" --version "$FUUL_DESKTOP_BUILD_VERSION" --commit "$(git rev-parse HEAD)" --input candidate-native --release candidate-signed/release --public-key candidate-signed/publisher.raw --previous "$FUUL_PREVIOUS_VERSION" --delivery-out candidate-delivery
       - name: Clean Ubuntu runtime smoke without SDK or Python application
         if: runner.os == 'Linux'
         shell: bash

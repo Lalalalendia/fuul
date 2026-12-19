@@ -159,8 +159,8 @@ mod tests {
     use super::{append, authority};
 
     #[test]
-    fn inactive_channel_stops_before_transport() {
-        assert!(authority().is_err());
+    fn channel_authority_matches_explicit_build_mode() {
+        assert_eq!(authority().is_ok(), super::channel_ready());
     }
 
     #[test]

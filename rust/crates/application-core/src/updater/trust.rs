@@ -6,14 +6,16 @@ use sha2::{Digest, Sha256};
 
 type Result<T> = std::result::Result<T, String>;
 
-// Separate FUUL key ceremony is deliberately pending. Neither user input nor
-// a remote key field is accepted as production trust authority.
-pub(super) const PUBLISHER_KEY: Option<[u8; 32]> = None;
+// Owner-provided Ed25519 public key; the domain-separated proof of
+// possession was independently verified on 2026-12-19. No private key in Git.
+pub(super) const PUBLISHER_KEY: Option<[u8; 32]> = Some([
+    0x8e, 0xaa, 0x38, 0xe3, 0x7b, 0x62, 0x76, 0xd9, 0x33, 0x57, 0xfc, 0x48, 0x8c, 0x3c, 0xa8, 0x3e,
+    0x41, 0x5f, 0x59, 0x68, 0x97, 0x0f, 0x6e, 0xa8, 0x5a, 0x22, 0xbe, 0xb1, 0x41, 0xe9, 0x01, 0xac,
+]);
 
-// Pinning an authentic publisher is necessary but does not approve the
-// production lifecycle. Keep network authority closed until a separate
-// reviewed activation change after full product and installed-path acceptance.
-const STABLE_CHANNEL_ENABLED: bool = false;
+// Owner approved activation for explicitly packaged stable builds.
+// Default developer and fixture builds remain offline. No runtime override.
+const STABLE_CHANNEL_ENABLED: bool = cfg!(feature = "stable-updater");
 
 const fn channel_allowed(key_present: bool, native: bool, enabled: bool) -> bool {
     key_present && native && enabled
@@ -171,7 +173,8 @@ pub(super) fn test_package_message(offer: &VerifiedOffer) -> Vec<u8> {
 
 #[cfg(test)]
 mod channel_tests {
-    use super::{channel_allowed, channel_ready};
+    use super::{channel_allowed, channel_ready, PUBLISHER_KEY};
+    use crate::updater::manifest::Platform;
 
     #[test]
     fn publisher_pin_alone_cannot_activate_stable_channel() {
@@ -185,7 +188,15 @@ mod channel_tests {
                 }
             }
         }
-        assert!(!channel_ready());
-        println!("PASS stable channel independently closed even with a publisher pin");
+        assert!(PUBLISHER_KEY.is_some());
+        assert_eq!(
+            channel_ready(),
+            cfg!(feature = "stable-updater") && Platform::native().is_some()
+        );
+        if channel_ready() {
+            println!("PASS explicitly enabled stable build uses the pinned publisher");
+        } else {
+            println!("PASS stable channel independently closed even with a publisher pin");
+        }
     }
 }

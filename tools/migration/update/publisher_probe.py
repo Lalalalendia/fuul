@@ -51,14 +51,15 @@ def exercise(root, key, public, other_key, other_public, pack_command, run):
     changed[0] ^= 1
     proof.write_bytes(changed)
     run(review, ok=False)
-    # The source tree is not provisioned. Check the actual committed pin
-    # directly, independently of the single-platform argument restriction.
+    # The disposable key must not satisfy the actual committed publisher pin.
+    # This gate remains mandatory after the owner has provisioned a real pin.
     try:
         require_pinned_publisher(raw, fingerprint)
     except ValueError as error:
-        assert "publisher key not provisioned" in str(error)
+        assert ("publisher key not provisioned" in str(error)
+                or "signer is not the committed FUUL publisher" in str(error))
     else:
-        raise AssertionError("unprovisioned publisher unexpectedly authorized")
+        raise AssertionError("disposable publisher unexpectedly authorized")
     # Production-intended signing must fail before generating any output.
     command = pack_command.copy()
     out = root / "pinned-release"
@@ -67,3 +68,4 @@ def exercise(root, key, public, other_key, other_public, pack_command, run):
         ok=False)
     assert not out.exists()
     print("PASS FUUL publisher challenge, proof, fingerprint, replay and unprovisioned pin gate")
+    print("PASS disposable publisher cannot authorize a pinned production release")

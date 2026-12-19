@@ -30,19 +30,19 @@ BUILD = ROOT / "desktop-build"
 RUST = ROOT / "rust/target/release"
 
 
-def bridge_status(executable, expected):
+def bridge_status(executable, expected, stable_updater=False):
     result = subprocess.run(
         [str(executable), "--stdio"],
         input=b'{"protocol":1,"id":1,"op":"status"}\n{"protocol":1,"id":2,"op":"close"}\n',
         capture_output=True, check=True, timeout=30,
     )
     status, closed = map(json.loads, result.stdout.splitlines())
-    if (status["current_version"] != expected or status["channel_ready"]
-            or status["install_supported"] or not closed["closed"]):
-        raise ValueError("unexpected disposable bridge identity or authority")
+    if (status["current_version"] != expected or status["channel_ready"] is not stable_updater
+            or status["install_supported"] is not stable_updater or not closed["closed"]):
+        raise ValueError("unexpected bridge identity, channel or install authority")
 
 
-def collect_bundle(bundle, expected):
+def collect_bundle(bundle, expected, stable_updater=False):
     bundle.mkdir()
     gui = BUILD / ("Release" if os.name == "nt" else "") / f"fuul-desktop{SUFFIX}"
     target = bundle / f"fuul{SUFFIX}"
@@ -50,7 +50,7 @@ def collect_bundle(bundle, expected):
     for name in ("desktop_read_bridge", "fuul_update_bridge", *WORKERS):
         shutil.copy2(RUST / f"{name}{SUFFIX}", bundle / f"{name}{SUFFIX}")
     collect_browser(bundle, NATIVE)
-    bridge_status(bundle / f"fuul_update_bridge{SUFFIX}", expected)
+    bridge_status(bundle / f"fuul_update_bridge{SUFFIX}", expected, stable_updater)
     if os.name == "nt":
         deploy = Path(os.environ["QT_SDK"]) / "bin/windeployqt.exe"
         run([deploy, "--release", "--no-translations", "--no-compiler-runtime", target],
@@ -85,7 +85,7 @@ def collect(args):
     output.mkdir(parents=False, exist_ok=False)
     with tempfile.TemporaryDirectory(prefix="fuul-native-candidate-") as temp:
         bundle = Path(temp) / "bundle"
-        collect_bundle(bundle, args.version)
+        collect_bundle(bundle, args.version, args.stable_updater)
         count = archive_bundle(bundle, output / "bundle.tar")
     verifier = output / f"fuul_update_verify{SUFFIX}"
     shutil.copy2(RUST / verifier.name, verifier)
@@ -93,7 +93,8 @@ def collect(args):
     for name in stable_names(args.platform):
         shutil.copy2(RUST / name, output / name)
         stable[name] = digest(output / name)
-    receipt = {"schema": 4, "platform": args.platform, "version": args.version,
+    receipt = {"schema": 5, "platform": args.platform, "version": args.version,
+               "stable_updater": args.stable_updater,
                "commit": commit, "cargo_lock_sha256": lock_hash, "files": count,
                "browser_lock_sha256": browser_lock_hash(),
                "bundle_sha256": digest(output / "bundle.tar"),
@@ -111,7 +112,8 @@ def checked_input(args):
     if not stat.S_ISREG(ordinary(receipt_file).st_mode) or receipt_file.stat().st_size > 4096:
         raise ValueError("invalid native candidate receipt")
     receipt = json.loads(receipt_file.read_bytes())
-    if (receipt["schema"] != 4 or receipt["platform"] != args.platform
+    if (receipt["schema"] != 5 or receipt["platform"] != args.platform
+            or receipt["stable_updater"] is not args.stable_updater
             or receipt["version"] != args.version or receipt["commit"] != commit
             or receipt["cargo_lock_sha256"] != lock_hash
             or receipt["browser_lock_sha256"] != browser_lock_hash()
@@ -222,11 +224,11 @@ def verify(args):
                 or result["production_authority"] is not False):
             raise ValueError("native verification receipt differs")
         stage = Path(result["verified_stage"])
-        bridge_status(stage / f"fuul_update_bridge{SUFFIX}", args.version)
+        bridge_status(stage / f"fuul_update_bridge{SUFFIX}", args.version, args.stable_updater)
         exercise_workers(stage, args.platform)
         print(json.dumps(result))
     if delivery is not None:
-        finish_delivery(delivery, manifest, args.platform, result)
+        finish_delivery(delivery, manifest, args.platform, result, args.stable_updater)
     print(f"PASS actual {args.platform} candidate selected and verified from shared manifest")
 
 
@@ -237,6 +239,7 @@ def main():
         command = sub.add_parser(op)
         command.add_argument("--platform", choices=PLATFORMS, required=True)
         command.add_argument("--version", required=True)
+        command.add_argument("--stable-updater", action="store_true")
         command.add_argument("--commit", required=True)
         if op != "collect":
             command.add_argument("--input", type=Path, required=True)
