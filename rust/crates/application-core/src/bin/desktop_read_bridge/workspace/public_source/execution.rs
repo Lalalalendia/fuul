@@ -111,8 +111,8 @@ fn admit_queue(
 
 fn approved_book(before: &Value, req: &Request) -> Result<Book> {
     let book = book(before)?;
-    if req.queue.is_some() && book.is_dynamic() {
-        return Err("dynamic sources require manual collection".into());
+    if req.queue.is_some() && book.requires_manual_collection() {
+        return Err("source requires manual collection".into());
     }
     Ok(book)
 }

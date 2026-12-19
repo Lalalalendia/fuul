@@ -21,11 +21,11 @@ namespace {
 bool supported(const QJsonObject &source) {
     const auto domain=source["domain"].toString();
     const auto url=source["source_url"].toString();
-    const QRegularExpression book("^https://(?:www\\.)?(?:(69shuba\\.com|101kanshu\\.com|101kks\\.com|twkan\\.com)/book/[0-9]{1,20}(?:\\.html?|/index\\.html|/)?|(twbook\\.cc|timotxt\\.com)/[0-9]{1,20}(?:/dir)?/?|(greatlyname\\.com)/shu/[0-9]{1,20}\\.html/?|(qidiy\\.com)/book/[0-9]{1,20}/?|(ixdzs\\.tw|ixdzs8\\.com)/read/[0-9]{1,20}/?|(quanben-xiaoshuo\\.com)/n/[A-Za-z0-9_-]{1,128}(?:/xiaoshuo\\.html)?/?|(nana00\\.com)/xs[0-9]{1,20}/?|(ttks\\.tw)/novel/chapters/[A-Za-z0-9_-]{1,128}(?:/index\\.html)?/?)$");
+    const QRegularExpression book("^https://(?:www\\.)?(?:(69shuba\\.com|101kanshu\\.com|101kks\\.com|twkan\\.com)/book/[0-9]{1,20}(?:\\.html?|/index\\.html|/)?|(twbook\\.cc|timotxt\\.com)/[0-9]{1,20}(?:/dir)?/?|(greatlyname\\.com)/shu/[0-9]{1,20}\\.html/?|(qidiy\\.com)/book/[0-9]{1,20}/?|(ixdzs\\.tw|ixdzs8\\.com)/read/[0-9]{1,20}/?|(quanben-xiaoshuo\\.com)/n/[A-Za-z0-9_-]{1,128}(?:/xiaoshuo\\.html)?/?|(nana00\\.com)/xs[0-9]{1,20}/?|(ttks\\.tw)/novel/chapters/[A-Za-z0-9_-]{1,128}(?:/index\\.html)?/?|(ffxs8\\.com)/trxs/[0-9]{1,20}\\.html/?)$");
     const auto match=book.match(url);
     const auto host=domain.startsWith("www.")?domain.mid(4):domain;
     QString matchedHost;
-    for (int i=1;i<=8;++i) {
+    for (int i=1;i<=9;++i) {
         if (!match.captured(i).isEmpty()) { matchedHost=match.captured(i); break; }
     }
     return match.hasMatch() && host==matchedHost && source["id"].toInteger()>0
@@ -50,10 +50,11 @@ QJsonObject readReview(QWidget *parent,const QString &program,const QStringList 
                        const QString &mode,const QJsonObject &request) {
     auto args=scope;
     args.prepend(mode);
+    const bool readOnly=request["consent"]=="READ_PUBLIC_SOURCE_CATALOG";
     QProgressDialog wait(request.contains("browser_driver")
         ?QString("Раскрывается полное оглавление в Chrome…")
-        :QString("Читается открытое оглавление выбранной книги…"),QString(),0,0,parent);
-    wait.setCancelButton(nullptr);
+        :QString("Читается открытое оглавление выбранной книги…"),readOnly?QString("Остановить"):QString(),0,0,parent);
+    if (!readOnly) wait.setCancelButton(nullptr);
     wait.setWindowModality(Qt::ApplicationModal);
     wait.setMinimumDuration(0);
     wait.show();
@@ -65,7 +66,21 @@ QJsonObject readReview(QWidget *parent,const QString &program,const QStringList 
     process.closeWriteChannel();
     while (process.state()!=QProcess::NotRunning) {
         process.waitForFinished(100);
-        QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+        if (readOnly) {
+            QApplication::processEvents();
+            const auto progress=process.readAllStandardError().split('\n');
+            for (const auto &line:progress) {
+                if (line.startsWith("FFXS8_CATALOG_PROGRESS "))
+                    wait.setLabelText("FFXS8: проверено физических страниц "+QString::fromLatin1(line.mid(23)).trimmed());
+            }
+            if (wait.wasCanceled()) {
+                process.kill();
+                process.waitForFinished(3000);
+                return {};
+            }
+        } else {
+            QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+        }
     }
     const auto output=process.readAllStandardOutput();
     if (process.exitCode()!=0 || process.exitStatus()!=QProcess::NormalExit || output.size()>8*1024*1024) return {};

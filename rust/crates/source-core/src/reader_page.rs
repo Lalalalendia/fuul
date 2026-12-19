@@ -1,5 +1,6 @@
 //! Offline reader-page extraction for supported source layouts.
 //! No fetching, credentials, browser decisions or database access.
+mod ebook;
 mod metadata;
 mod pagination;
 mod profile;
@@ -7,6 +8,7 @@ mod text;
 mod toc;
 
 use crate::html_dom::Fragment;
+pub use ebook::{EbookCatalog, EbookChapter};
 pub use metadata::{parse_metadata, BookMetadata};
 pub use pagination::{continuation as next_physical_page, page_limit, PageSnapshot};
 pub use text::clean_for_domain;

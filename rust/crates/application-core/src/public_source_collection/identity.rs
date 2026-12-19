@@ -39,7 +39,7 @@ fn book_id<'a>(layout: &str, path: &'a str) -> Result<&'a str> {
         "quanben" => path_without_slash
             .strip_suffix("/xiaoshuo.html")
             .unwrap_or(path_without_slash),
-        "greatlyname" => path_without_slash
+        "greatlyname" | "ffxs8" => path_without_slash
             .strip_suffix(".html")
             .ok_or("unsupported book path")?,
         "qidiy" | "ixdzs" | "ixdzs8" | "nana" => path_without_slash,
@@ -84,6 +84,7 @@ fn layout_host(domain: &str) -> Result<(&'static str, &'static str)> {
         "timotxt.com" | "www.timotxt.com" => ("timotxt", "https://www.timotxt.com"),
         "nana00.com" | "www.nana00.com" => ("nana", "https://www.nana00.com"),
         "ttks.tw" | "www.ttks.tw" => ("ttks", "https://ttks.tw"),
+        "ffxs8.com" | "www.ffxs8.com" => ("ffxs8", "https://www.ffxs8.com"),
         "quanben-xiaoshuo.com" | "www.quanben-xiaoshuo.com" => {
             ("quanben", "https://quanben-xiaoshuo.com")
         }
@@ -109,6 +110,7 @@ impl Book {
                 path.strip_prefix(match layout {
                     "twbook" | "timotxt" | "nana" => "/",
                     "ttks" => "/novel/chapters/",
+                    "ffxs8" => "/trxs/",
                     "quanben" => "/n/",
                     "greatlyname" => "/shu/",
                     "ixdzs" | "ixdzs8" => "/read/",
@@ -135,6 +137,10 @@ impl Book {
         matches!(self.layout, "ixdzs" | "ixdzs8")
     }
 
+    pub fn requires_manual_collection(&self) -> bool {
+        self.is_dynamic() || self.layout == "ffxs8"
+    }
+
     pub fn toc_url(&self) -> String {
         match self.layout {
             "69shuba" => format!("{}/book/{}/", self.host, self.id),
@@ -143,6 +149,7 @@ impl Book {
             "ttks" => format!("{}/novel/chapters/{}/index.html", self.host, self.id),
             "quanben" => format!("{}/n/{}/xiaoshuo.html", self.host, self.id),
             "greatlyname" => format!("{}/shu/{}.html", self.host, self.id),
+            "ffxs8" => format!("{}/trxs/{}.html", self.host, self.id),
             "qidiy" => format!("{}/book/{}/", self.host, self.id),
             "ixdzs" | "ixdzs8" => format!("{}/read/{}/", self.host, self.id),
             _ => format!("{}/ajax_novels/chapterlist/{}.html", self.host, self.id),
@@ -150,6 +157,10 @@ impl Book {
     }
 
     pub fn check_chapter(&self, url: &str) -> Result<()> {
+        if self.layout == "ffxs8" {
+            fuul_source_core::reader_page::EbookChapter::parse(&self.id, url)?;
+            return Ok(());
+        }
         let prefix = match self.layout {
             "twbook" | "timotxt" | "nana" => format!("{}/{}/", self.host, self.id),
             "ttks" => format!("{}/novel/chapters/{}/", self.host, self.id),
@@ -307,6 +318,17 @@ mod tests {
         assert!(ttks
             .check_chapter("https://ttks.tw/novel/chapters/a-book/index.html")
             .is_err());
+    }
+
+    #[test]
+    fn ffxs8_admits_only_reviewed_logical_chapter_urls() {
+        let book = Book::parse("ffxs8.com", "https://ffxs8.com/trxs/42.html").unwrap();
+        assert_eq!(book.toc_url(), "https://www.ffxs8.com/trxs/42.html");
+        assert!(book.requires_manual_collection());
+        assert!(!book.is_dynamic());
+        assert!(book.check_chapter("https://www.ffxs8.com/trxs/42/2.html?fc_chapter=3&fc_end=4").is_ok());
+        assert!(book.check_chapter("https://www.ffxs8.com/trxs/42/2.html").is_err());
+        assert!(book.check_chapter("https://www.ffxs8.com/trxs/43/2.html?fc_chapter=3&fc_end=4").is_err());
     }
 
     #[test]

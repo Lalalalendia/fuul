@@ -5,7 +5,7 @@ mod identity;
 
 use fuul_source_core::reader_page::{
     assemble, assemble_catalog, catalog_urls, next_physical_page, page_limit, parse, parse_toc,
-    ReaderPage, TocEntry,
+    EbookCatalog, EbookChapter, ReaderPage, TocEntry,
 };
 pub use identity::Book;
 use serde_json::{json, Value};
@@ -52,11 +52,11 @@ impl Reader {
                 .map_err(Into::into);
         }
         let html = self.client.read(&self.book.toc_url()).await?;
-        if self.book.layout() == "qidiy" {
-            self.qidiy_toc(html).await
-        } else {
-            parse_toc(self.book.layout(), self.book.id(), &html, 5000)
-                .map_err(|error| format!("catalog refused: {error:?}").into())
+        match self.book.layout() {
+            "qidiy" => self.qidiy_toc(html).await,
+            "ffxs8" => self.ebook_toc(&html).await,
+            _ => parse_toc(self.book.layout(), self.book.id(), &html, 5000)
+                .map_err(|error| format!("catalog refused: {error:?}").into()),
         }
     }
 
@@ -94,11 +94,56 @@ impl Reader {
             .map_err(|error| format!("catalog refused: {error:?}").into())
     }
 
+    async fn ebook_toc(&mut self, html: &str) -> Result<Vec<TocEntry>> {
+        let mut scan = EbookCatalog::from_book(self.book.id(), html)?;
+        let mut pages = 0usize;
+        while let Some(url) = scan.next_url() {
+            let body = self.client.read(&url).await?;
+            scan.observe(&url, &body)?;
+            pages += 1;
+            if pages % 25 == 0 {
+                eprintln!("FFXS8_CATALOG_PROGRESS {pages}");
+            }
+        }
+        Ok(scan.finish()?)
+    }
+
+    async fn ebook_chapter(&mut self, url: &str, title: &str) -> Result<ReaderPage> {
+        let plan = EbookChapter::parse(self.book.id(), url)?;
+        let mut parts = Vec::new();
+        let mut size = 0usize;
+        for physical in plan.physical_urls() {
+            let html = self.client.read(&physical).await?;
+            let text = plan.section_text(&physical, &html, title)?;
+            size = size.saturating_add(text.len());
+            if size > 2 * 1024 * 1024 {
+                return Err("logical ebook chapter exceeds size limit".into());
+            }
+            if !text.is_empty() {
+                parts.push(text);
+            }
+        }
+        if parts.is_empty() {
+            return Err("empty logical ebook chapter".into());
+        }
+        let text = parts.join("\n");
+        let count = text.chars().count();
+        let warning = if count < 80 {
+            format!("short chapter accepted: {count} < 80")
+        } else {
+            String::new()
+        };
+        Ok(ReaderPage { title: title.to_owned(), text, warning })
+    }
+
     pub async fn chapter(&mut self, entry: &Value) -> Result<ReaderPage> {
         let url = entry["url"].as_str().ok_or("missing chapter URL")?;
         let title = entry["title"].as_str().ok_or("missing chapter title")?;
         self.book.check_chapter(url)?;
         let layout = self.book.layout();
+        if layout == "ffxs8" {
+            return self.ebook_chapter(url, title).await;
+        }
         let mut owned = Vec::new();
         let mut next = Some(url.to_owned());
         let mut bytes = 0usize;
