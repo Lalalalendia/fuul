@@ -239,6 +239,10 @@ impl Book {
             fuul_source_core::reader_page::EbookChapter::parse(&self.id, url)?;
             return Ok(());
         }
+        self.check_static_chapter(url)
+    }
+
+    fn check_static_chapter(&self, url: &str) -> Result<()> {
         let prefix = match self.layout {
             "twbook" | "timotxt" | "nana" => format!("{}/{}/", self.host, self.id),
             "ttks" => format!("{}/novel/chapters/{}/", self.host, self.id),

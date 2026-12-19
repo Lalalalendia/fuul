@@ -84,7 +84,7 @@ pub fn xq_logical_chapter(book: &str, url: &str) -> bool {
         .is_some_and(|(id, _, page)| id == book && page == 1)
 }
 
-pub(in crate::reader_page) fn first_physical(url: &str) -> bool {
+pub(crate) fn first_physical(url: &str) -> bool {
     url.strip_prefix(HOST)
         .and_then(chapter_parts)
         .is_some_and(|(_, _, n)| n == 1)
@@ -297,7 +297,7 @@ fn next_link(dom: &Fragment, book: &str, id: &str, page: usize) -> Result<Option
     Ok(next)
 }
 
-pub(in crate::reader_page) fn continuation(url: &str, html: &str) -> Result<Option<String>> {
+pub(crate) fn continuation(url: &str, html: &str) -> Result<Option<String>> {
     let (book, id, page) = url
         .strip_prefix(HOST)
         .and_then(chapter_parts)
@@ -322,7 +322,7 @@ pub(in crate::reader_page) fn continuation(url: &str, html: &str) -> Result<Opti
     Ok(next)
 }
 
-pub(in crate::reader_page) fn title_matches(title: &str, hint: &str) -> bool {
+pub(crate) fn title_matches(title: &str, hint: &str) -> bool {
     let title = counter().replace_all(title, "");
     !title.trim().is_empty() && (hint.is_empty() || title.trim() == hint.trim())
 }
@@ -345,7 +345,7 @@ fn noise(line: &str) -> bool {
         .any(|marker| line.contains(marker))
 }
 
-pub(in crate::reader_page) fn clean_body(raw: &str, title: &str, page_title: &str) -> String {
+pub(crate) fn clean_body(raw: &str, title: &str, page_title: &str) -> String {
     raw.lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && *line != title && *line != page_title && !noise(line))

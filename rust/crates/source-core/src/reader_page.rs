@@ -14,17 +14,13 @@ pub use fiction::{fiction_catalog, fiction_chapter, FictionText};
 pub use metadata::{parse_metadata, BookMetadata};
 pub use pagination::{continuation as next_physical_page, page_limit, PageSnapshot};
 pub use text::clean_for_domain;
+pub use toc::profile_reader;
 pub use toc::{
-    assemble_catalog, catalog_urls, dynamic_catalog_bound, parse_dynamic_toc, parse_toc, TocEntry,
-    TocError, XqCatalog, xq_logical_chapter,
+    assemble_catalog, catalog_urls, dynamic_catalog_bound, parse_dynamic_toc, parse_toc,
+    xq_logical_chapter, TocEntry, TocError, XqCatalog,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReaderPage {
-    pub title: String,
-    pub text: String,
-    pub warning: String,
-}
+pub use toc::ReaderPage;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReaderError {

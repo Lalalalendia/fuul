@@ -10,13 +10,27 @@ pub struct ProfileBook {
 }
 
 fn slug(value: &str) -> bool {
-    !value.is_empty() && value.len() <= 128
-        && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+    !value.is_empty()
+        && value.len() <= 128
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
 }
 
 fn chapter_stem(value: &str) -> bool {
-    slug(value) && !["index", "catalog", "catalogue", "list", "dir", "login", "search", "xiaoshuo"]
-        .iter().any(|reserved| value.eq_ignore_ascii_case(reserved))
+    slug(value)
+        && ![
+            "index",
+            "catalog",
+            "catalogue",
+            "list",
+            "dir",
+            "login",
+            "search",
+            "xiaoshuo",
+        ]
+        .iter()
+        .any(|reserved| value.eq_ignore_ascii_case(reserved))
 }
 
 fn strip_host<'a>(spec: &Profile, url: &'a str) -> Option<&'a str> {
@@ -34,11 +48,16 @@ fn id_for<'a>(spec: &Profile, path: &'a str) -> Option<&'a str> {
     }
     let path = path.strip_suffix('/').unwrap_or(path);
     let id = if spec.domain == "wtr-lab.com" {
-        path.strip_prefix(spec.prefix).or_else(|| path.strip_prefix("/novel/"))?
+        path.strip_prefix(spec.prefix)
+            .or_else(|| path.strip_prefix("/novel/"))?
     } else {
         path.strip_prefix(spec.prefix)?
     };
-    let id = if spec.suffix == ".html" { id.strip_suffix(".html")? } else { id };
+    let id = if spec.suffix == ".html" {
+        id.strip_suffix(".html")?
+    } else {
+        id
+    };
     if !slug(id) || spec.domain == "wtr-lab.com" && !id.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
@@ -47,21 +66,39 @@ fn id_for<'a>(spec: &Profile, path: &'a str) -> Option<&'a str> {
 
 impl ProfileBook {
     pub fn parse(url: &str) -> Result<Self> {
-        let host = url.strip_prefix("https://").and_then(|s| s.split_once('/'))
-            .map(|pair| pair.0).ok_or("profile_https_book_required")?;
+        let host = url
+            .strip_prefix("https://")
+            .and_then(|s| s.split_once('/'))
+            .map(|pair| pair.0)
+            .ok_or("profile_https_book_required")?;
         let spec = profile(host).ok_or("profile_unknown_domain")?;
-        let id = strip_host(spec, url).and_then(|path| id_for(spec, path))
+        let id = strip_host(spec, url)
+            .and_then(|path| id_for(spec, path))
             .ok_or("profile_book_route_not_confirmed")?;
-        Ok(Self { spec, id: id.into() })
+        Ok(Self {
+            spec,
+            id: id.into(),
+        })
     }
 
-    pub fn spec(&self) -> &'static Profile { self.spec }
-    pub fn id(&self) -> &str { &self.id }
-    pub fn domain(&self) -> &'static str { self.spec.domain }
-    pub fn origin(&self) -> &'static str { self.spec.origin }
+    pub fn spec(&self) -> &'static Profile {
+        self.spec
+    }
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+    pub fn domain(&self) -> &'static str {
+        self.spec.domain
+    }
+    pub fn origin(&self) -> &'static str {
+        self.spec.origin
+    }
 
     pub fn url(&self) -> String {
-        format!("{}{}{}{}", self.spec.origin, self.spec.prefix, self.id, self.spec.suffix)
+        format!(
+            "{}{}{}{}",
+            self.spec.origin, self.spec.prefix, self.id, self.spec.suffix
+        )
     }
 
     fn directory(&self) -> String {
@@ -82,14 +119,16 @@ impl ProfileBook {
     pub(super) fn parts<'a>(&self, url: &'a str) -> Option<(&'a str, &'a str, usize)> {
         let path = url.strip_prefix(self.spec.origin)?;
         let file = self.relative(path)?;
-        let (stem, extension) = file.rsplit_once('.').map_or((file, ""), |(a,b)| (a,b));
+        let (stem, extension) = file.rsplit_once('.').map_or((file, ""), |(a, b)| (a, b));
         if !matches!(extension, "" | "html" | "htm") {
             return None;
         }
         let (chapter, page) = if let Some((id, number)) = stem.rsplit_once('_') {
             if number.bytes().all(|b| b.is_ascii_digit()) && !number.is_empty() {
                 let n = number.parse::<usize>().ok()?;
-                if n < 2 || n.to_string() != number { return None; }
+                if n < 2 || n.to_string() != number {
+                    return None;
+                }
                 (id, n)
             } else {
                 (stem, 1)
@@ -110,7 +149,10 @@ impl ProfileBook {
         } else if href.starts_with('/') && !href.starts_with("//") {
             format!("{}{href}", self.spec.origin)
         } else {
-            if href.starts_with('/') || href.contains(':') || href.split('/').any(|p| p == "." || p == "..") {
+            if href.starts_with('/')
+                || href.contains(':')
+                || href.split('/').any(|p| p == "." || p == "..")
+            {
                 return None;
             }
             format!("{}/{href}", base.rsplit_once('/')?.0)
