@@ -137,12 +137,16 @@ fn banxia_routes_and_browser_snapshots_are_exact_and_fail_closed() {
     use super::{banxia_catalog, banxia_chapter};
     use serde_json::json;
     for (book_url, chapter_url, other_url) in [
-        ("https://www.banxianovel.com/book/42.html",
-         "https://www.banxianovel.com/read/42/718.html",
-         "https://www.banxianovel.com/read/43/718.html"),
-        ("https://www.banxiatw.com/banxia/42.html",
-         "https://www.banxiatw.com/banxiachapter/42/718.html",
-         "https://www.banxiatw.com/banxiachapter/43/718.html"),
+        (
+            "https://www.banxianovel.com/book/42.html",
+            "https://www.banxianovel.com/read/42/718.html",
+            "https://www.banxianovel.com/read/43/718.html",
+        ),
+        (
+            "https://www.banxiatw.com/banxia/42.html",
+            "https://www.banxiatw.com/banxiachapter/42/718.html",
+            "https://www.banxiatw.com/banxiachapter/43/718.html",
+        ),
     ] {
         let b = ProfileBook::parse(book_url).unwrap();
         assert!(b.browser_only());
@@ -161,13 +165,13 @@ fn banxia_routes_and_browser_snapshots_are_exact_and_fail_closed() {
     let prose = "正文保持原有内容。".repeat(12);
     let mut snapshot = json!({"blocked":false,"restricted":false,"ready":true,
         "complete":true,"normal_order":true,"title":"第一章","text":prose});
-    assert_eq!(banxia_chapter(&snapshot,"第一章").unwrap().text,prose);
+    assert_eq!(banxia_chapter(&snapshot, "第一章").unwrap().text, prose);
     snapshot["normal_order"] = json!(false);
-    assert!(banxia_chapter(&snapshot,"第一章").is_err());
+    assert!(banxia_chapter(&snapshot, "第一章").is_err());
     snapshot["normal_order"] = json!(true);
     snapshot["title"] = json!("第一章（1）");
-    assert!(banxia_chapter(&snapshot,"第一章").is_err());
+    assert!(banxia_chapter(&snapshot, "第一章").is_err());
     snapshot["title"] = json!("第一章");
     snapshot["text"] = json!(format!("{prose}\n本章未完"));
-    assert!(banxia_chapter(&snapshot,"第一章").is_err());
+    assert!(banxia_chapter(&snapshot, "第一章").is_err());
 }

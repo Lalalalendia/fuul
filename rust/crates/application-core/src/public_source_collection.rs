@@ -41,7 +41,9 @@ impl Reader {
             return Err("invalid explicit ChromeDriver path".into());
         }
         let fiction = if book.layout() == "fictionzone"
-            || book.profile_book().is_some_and(|profile| profile.browser_only())
+            || book
+                .profile_book()
+                .is_some_and(|profile| profile.browser_only())
         {
             let driver = driver
                 .clone()

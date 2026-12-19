@@ -1,6 +1,9 @@
 //! Only normal, complete visible browser snapshots. Do not decode or reorder
 //! obfuscated text, read hidden content, or infer opaque physical-page IDs.
-use super::{route::ProfileBook, super::types::{ReaderPage, TocEntry}};
+use super::{
+    super::types::{ReaderPage, TocEntry},
+    route::ProfileBook,
+};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -30,7 +33,9 @@ pub fn banxia_catalog(book: &ProfileBook, snapshot: &Value) -> Result<Vec<TocEnt
     let mut seen = BTreeMap::new();
     for row in input {
         let href = row["url"].as_str().ok_or("banxia_missing_url")?;
-        let url = book.resolve(&book.url(), href).ok_or("banxia_unconfirmed_url")?;
+        let url = book
+            .resolve(&book.url(), href)
+            .ok_or("banxia_unconfirmed_url")?;
         let title = normalized(row["title"].as_str().ok_or("banxia_missing_title")?);
         if !book.logical(&url) || title.is_empty() || title.len() > 1024 {
             return Err("banxia_invalid_row");
@@ -54,15 +59,20 @@ pub fn banxia_catalog(book: &ProfileBook, snapshot: &Value) -> Result<Vec<TocEnt
 }
 
 fn partial(text: &str) -> bool {
-    ["本章未完", "本章未結束", "本章未结束", "下一頁繼續閱讀", "下一页继续阅读"]
-        .iter()
-        .any(|marker| text.contains(marker))
+    [
+        "本章未完",
+        "本章未結束",
+        "本章未结束",
+        "下一頁繼續閱讀",
+        "下一页继续阅读",
+    ]
+    .iter()
+    .any(|marker| text.contains(marker))
 }
 
 fn suspicious_order(text: &str) -> bool {
-    text.lines().any(|line| {
-        line.trim_start().starts_with(['。', '？', '！', '，'])
-    })
+    text.lines()
+        .any(|line| line.trim_start().starts_with(['。', '？', '！', '，']))
 }
 
 pub fn banxia_chapter(snapshot: &Value, expected: &str) -> Result<ReaderPage> {
@@ -73,7 +83,10 @@ pub fn banxia_chapter(snapshot: &Value, expected: &str) -> Result<ReaderPage> {
     if title.is_empty() || title != normalized(expected) {
         return Err("banxia_title_mismatch_or_multipart");
     }
-    let text = snapshot["text"].as_str().ok_or("banxia_missing_text")?.trim();
+    let text = snapshot["text"]
+        .as_str()
+        .ok_or("banxia_missing_text")?
+        .trim();
     if partial(text) || suspicious_order(text) || text.len() > 2 * 1024 * 1024 {
         return Err("banxia_incomplete_or_unconfirmed_text_order");
     }
@@ -86,5 +99,9 @@ pub fn banxia_chapter(snapshot: &Value, expected: &str) -> Result<ReaderPage> {
     } else {
         String::new()
     };
-    Ok(ReaderPage { title, text: text.to_owned(), warning })
+    Ok(ReaderPage {
+        title,
+        text: text.to_owned(),
+        warning,
+    })
 }
