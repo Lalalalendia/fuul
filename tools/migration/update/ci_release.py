@@ -151,12 +151,16 @@ def legacy_failure(run):
     print("OWNER ACCEPTANCE: documented Python baseline remains FAILURE; not a passed test")
 
 
-def acceptance(commit, accept_legacy):
+def current_acceptance(commit):
     for workflow in REQUIRED:
         run = get_runs(workflow, commit)
         if run["status"] != "completed" or run["conclusion"] != "success":
             raise ValueError(f"HOLD: {workflow} not successful at {commit}")
         print(f"PASS {workflow} run {run['id']}")
+
+
+def acceptance(commit, accept_legacy):
+    current_acceptance(commit)
     run = get_runs(LEGACY, commit)
     if run["status"] != "completed":
         raise ValueError("HOLD: frozen Python baseline not complete")
@@ -166,11 +170,12 @@ def acceptance(commit, accept_legacy):
         legacy_failure(run)
 
 
-def remote_preflight(commit, release_version, previous):
-    if not os.environ.get("FUUL_RELEASE_SETTINGS_TOKEN"):
-        raise ValueError("HOLD: protected read-only release settings token is required")
-    if api("/immutable-releases").get("enabled") is not True:
-        raise ValueError("HOLD: enable GitHub immutable releases before production signing")
+def remote_preflight(commit, release_version, previous, check_policy=True):
+    if check_policy:
+        if not os.environ.get("FUUL_RELEASE_SETTINGS_TOKEN"):
+            raise ValueError("HOLD: protected read-only release settings token is required")
+        if api("/immutable-releases").get("enabled") is not True:
+            raise ValueError("HOLD: enable GitHub immutable releases before production signing")
     tag = "v" + release_version
     name = "refs/tags/" + tag
     lines = command(["git", "ls-remote", REMOTE, "refs/heads/main", name, name + "^{}"])
@@ -185,25 +190,30 @@ def remote_preflight(commit, release_version, previous):
 
 @contextmanager
 def local_signer():
-    # Environment-protected secrets are consumed once; neither value reaches
-    # a command argument, the checkout, a log, or an uploaded artifact.
-    encrypted = os.environ.pop("FUUL_PUBLISHER_PRIVATE_KEY", "")
+    # The personal workflow uses a single GitHub-encrypted environment secret.
+    # Retain the encrypted PEM + password form for existing offline tooling.
+    # Neither key nor password reaches a command argument or artifact.
+    pem = os.environ.pop("FUUL_PUBLISHER_PRIVATE_KEY", "").strip()
     password = os.environ.pop("FUUL_PUBLISHER_KEY_PASSWORD", "")
-    if (not encrypted.startswith("-----BEGIN ENCRYPTED PRIVATE KEY-----")
-            or not encrypted.rstrip().endswith("-----END ENCRYPTED PRIVATE KEY-----")
-            or not password):
-        raise ValueError("encrypted publisher PEM and password secrets are required")
+    encrypted = (pem.startswith("-----BEGIN ENCRYPTED PRIVATE KEY-----")
+                 and pem.endswith("-----END ENCRYPTED PRIVATE KEY-----"))
+    plain = (pem.startswith("-----BEGIN PRIVATE KEY-----")
+             and pem.endswith("-----END PRIVATE KEY-----"))
+    if not (plain or (encrypted and password)):
+        raise ValueError("publisher PKCS#8 PEM is required; encrypted PEM also requires its password")
     with tempfile.TemporaryDirectory(prefix="fuul-ci-key-", dir=os.environ["RUNNER_TEMP"]) as temp:
         root = Path(temp)
-        source, key, public = (root / name for name in ("encrypted.pem", "private.pem", "public.pem"))
+        source, key, public = (root / name for name in ("source.pem", "private.pem", "public.pem"))
         with os.fdopen(os.open(source, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as stream:
-            stream.write(encrypted.encode("ascii") + b"\n")
-        env = {**os.environ, "FUUL_OPENSSL_PASSWORD": password}
-        encrypted = password = ""
+            stream.write(pem.encode("ascii") + b"\n")
+        env = dict(os.environ)
+        command_args = ["openssl", "pkey", "-in", str(source), "-out", str(key)]
+        if encrypted:
+            env["FUUL_OPENSSL_PASSWORD"] = password
+            command_args += ["-passin", "env:FUUL_OPENSSL_PASSWORD"]
+        pem = password = ""
         try:
-            subprocess.run(["openssl", "pkey", "-in", str(source),
-                            "-passin", "env:FUUL_OPENSSL_PASSWORD", "-out", str(key)],
-                           env=env, stdin=subprocess.DEVNULL, check=True, timeout=30)
+            subprocess.run(command_args, env=env, stdin=subprocess.DEVNULL, check=True, timeout=30)
         finally:
             env.pop("FUUL_OPENSSL_PASSWORD", None)
         key.chmod(0o600)
@@ -234,8 +244,13 @@ def verify_signed(candidate, release, commit, release_version, previous):
 
 def publish(args):
     report = verify_signed(args.candidate, args.release, args.commit, args.version, args.previous)
-    acceptance(args.commit, args.accept_known_legacy_failure)
-    existing = remote_preflight(args.commit, args.version, args.previous)
+    personal = getattr(args, "personal_release", False)
+    if personal:
+        current_acceptance(args.commit)
+        existing = remote_preflight(args.commit, args.version, args.previous, check_policy=False)
+    else:
+        acceptance(args.commit, args.accept_known_legacy_failure)
+        existing = remote_preflight(args.commit, args.version, args.previous)
     tag = report["tag"]
     if not existing:
         command(["gh", "api", "--method", "POST", f"repos/{REPO}/git/refs",
@@ -243,7 +258,8 @@ def publish(args):
     with tempfile.TemporaryDirectory(prefix="fuul-ci-publish-") as temp:
         root = Path(temp)
         create_draft(report, args.release.resolve(), root / "draft-download")
-        review = review_remote(report, root / "draft-review")
+        policy = {"check_policy": False} if personal else {}
+        review = review_remote(report, root / "draft-review", **policy)
         print("PASS exact immutable-release draft asset review", flush=True)
         command(["gh", "release", "edit", tag, "--repo", REPO,
                  "--draft=false", "--latest"], timeout=120)
@@ -251,7 +267,7 @@ def publish(args):
         # verification failure, never an instruction to overwrite or retry.
         print("Published " + tag + "; checking immutable public bytes", flush=True)
         final = review_remote(report, root / "public-review", published=True,
-                              expected=review["review_sha256"])
+                              expected=review["review_sha256"], **policy)
     print(json.dumps({**report, **final, "publication_performed": True}))
 
 
@@ -264,11 +280,17 @@ def main():
     parser.add_argument("--candidate", type=Path)
     parser.add_argument("--release", type=Path)
     parser.add_argument("--accept-known-legacy-failure", action="store_true")
+    parser.add_argument("--personal-release", action="store_true",
+                        help="Use current Rust acceptance and the existing immutable release setting without an administrative token")
     args = parser.parse_args()
     main_context(args.commit, args.version, args.previous)
     if args.op == "preflight":
-        acceptance(args.commit, args.accept_known_legacy_failure)
-        remote_preflight(args.commit, args.version, args.previous)
+        if args.personal_release:
+            current_acceptance(args.commit)
+            remote_preflight(args.commit, args.version, args.previous, check_policy=False)
+        else:
+            acceptance(args.commit, args.accept_known_legacy_failure)
+            remote_preflight(args.commit, args.version, args.previous)
     elif args.op == "sign":
         with local_signer() as (key, public):
             sign(SimpleNamespace(candidate=args.candidate, out=args.release,

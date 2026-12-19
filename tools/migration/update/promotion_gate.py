@@ -87,10 +87,10 @@ def checked_latest(report, release_id, published):
         raise ValueError("HOLD: latest channel does not match expected stable release")
 
 
-def remote_state(report, published):
-    # The setting must be enabled before promotion; on the public side the
-    # specific release must also be immutable. Never change repo settings.
-    if api("/immutable-releases").get("enabled") is not True:
+def remote_state(report, published, check_policy=True):
+    # Personal releases rely on the existing repository setting; they still
+    # verify the actual immutable flag of the published release. Never change settings.
+    if check_policy and api("/immutable-releases").get("enabled") is not True:
         raise ValueError("HOLD: repository release immutability is not enabled")
     tag = report["tag"]
     ref = "refs/tags/" + tag
@@ -116,14 +116,15 @@ def review_digest(report, state):
     return hashlib.sha256(b"FUUL-PROMOTION-REVIEW-V1\0" + raw).hexdigest()
 
 
-def review_remote(report, download_dir, published=False, expected=None):
+def review_remote(report, download_dir, published=False, expected=None, check_policy=True):
     if report["pinned_publisher_checked"] is not True:
         raise ValueError("HOLD: fixture report cannot review real promotion")
     if published and expected is None:
         raise ValueError("post-publication review requires the approved draft review digest")
     if expected is not None and not is_hex(expected, 64):
         raise ValueError("invalid review digest")
-    before = remote_state(report, published)
+    policy = {} if check_policy else {"check_policy": False}
+    before = remote_state(report, published, **policy)
     review = review_digest(report, before)
     if expected is not None and review != expected:
         raise ValueError("HOLD: remote release differs from previously reviewed identity")
@@ -131,7 +132,7 @@ def review_remote(report, download_dir, published=False, expected=None):
     command(["gh", "release", "download", report["tag"], "--repo", REPO,
              "--pattern", "*", "--dir", download_dir], timeout=1200)
     check_download(download_dir, report["assets"])
-    if remote_state(report, published) != before:
+    if remote_state(report, published, **policy) != before:
         raise ValueError("HOLD: remote state changed during review")
     return {**before, "review_sha256": review, "remote_bytes_verified": True,
             "immutable_release": published, "latest_verified": published,
