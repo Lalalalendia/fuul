@@ -1,6 +1,6 @@
 //! Shared extraction of visible, server-rendered catalogues and chapter bodies.
-use super::{registry::Profile, route::ProfileBook};
 use super::super::types::{ReaderPage, TocEntry};
+use super::{registry::Profile, route::ProfileBook};
 use crate::html_dom::{Fragment, Kind};
 use regex::Regex;
 use std::{collections::BTreeMap, sync::OnceLock};
