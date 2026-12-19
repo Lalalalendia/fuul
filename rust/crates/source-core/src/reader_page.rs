@@ -1,24 +1,25 @@
-//! Offline reader-page extraction for the three source layouts.
+//! Offline reader-page extraction for supported source layouts.
 //! No fetching, credentials, browser decisions or database access.
+mod ebook;
+mod fiction;
 mod metadata;
 mod pagination;
 mod profile;
 mod text;
-mod toc;
+pub(crate) mod toc;
 
 use crate::html_dom::Fragment;
-use crate::text_whitespace::trim;
+pub use ebook::{EbookCatalog, EbookChapter};
+pub use fiction::{fiction_catalog, fiction_chapter, FictionText};
 pub use metadata::{parse_metadata, BookMetadata};
-pub use pagination::{continuation as next_physical_page, PageSnapshot};
+pub use pagination::{continuation as next_physical_page, page_limit, PageSnapshot};
 pub use text::clean_for_domain;
-pub use toc::{parse_toc, TocEntry, TocError};
+pub use toc::{
+    assemble_catalog, catalog_urls, dynamic_catalog_bound, parse_dynamic_toc, parse_toc,
+    xq_logical_chapter, TocEntry, TocError, XqCatalog,
+};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReaderPage {
-    pub title: String,
-    pub text: String,
-    pub warning: String,
-}
+pub use toc::ReaderPage;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReaderError {
@@ -50,24 +51,31 @@ pub fn parse(layout: &str, html: &str, title_hint: &str) -> Result<ReaderPage, R
         if title.contains("access verification required")
             || title.contains("just a moment")
             || title.contains("verify you are human")
+            || title.contains("checking your browser")
         {
             return Err(ReaderError::Verification);
         }
     }
     profile::remove_noise(&mut dom, &rules);
-    let page_title = text::normalize(&profile::title(&dom, &rules));
+    let page_title = text::page_title(&profile::title(&dom, &rules), rules.domain);
     let hint = text::normalize(title_hint);
+    if layout == "xqishuta" && !toc::xq_title_matches(&page_title, &hint) {
+        return Err(ReaderError::Missing);
+    }
     let title = if hint.is_empty() { &page_title } else { &hint };
-    let node = profile::container(&dom, &rules).map_err(|ambiguous| {
+    let raw = profile::body(&dom, &rules).map_err(|ambiguous| {
         if ambiguous {
             ReaderError::Ambiguous
         } else {
             ReaderError::Missing
         }
     })?;
-    let raw = text::normalize(&dom.text(node, "\n"));
+    let raw = text::normalize(&raw);
+    if profile::unavailable_body(&raw, &rules) {
+        return Err(ReaderError::Empty);
+    }
     let body = text::finish(&raw, &page_title, title, rules.domain);
-    if trim(&body).is_empty() {
+    if !profile::valid_body(layout, &body) {
         return Err(ReaderError::Empty);
     }
     let count = body.chars().count();
@@ -118,6 +126,45 @@ pub fn assemble(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn nana_and_ttks_keep_prose_without_navigation_or_promotional_suffix() {
+        let nana = "<h1>第一章（1/2）</h1><div id='content'><p>第一章（1/2）</p><p>正文一。</p><p>正文二。</p><p>下一頁</p><p>熱門推薦</p><p>Bad</p></div>";
+        let page = super::parse("nana", nana, "").unwrap();
+        assert_eq!(page.title, "第一章");
+        assert_eq!(page.text, "正文一。\n正文二。");
+        let text = "正文保持原有内容。".repeat(12);
+        let html = format!(
+            "<h1>序章</h1><div class='content'><p>{text}〖記住本站域名天天看小說 ttks.tw</p></div>"
+        );
+        assert_eq!(super::parse("ttks", &html, "").unwrap().text, text);
+        assert!(super::parse(
+            "ttks",
+            "<h1>序章</h1><div class='content'><p>Checking your browser.</p></div>",
+            ""
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn static_directory_readers_do_not_accept_ambiguous_or_partial_bodies() {
+        let timo =
+            "<h1>第一章</h1><div class='chapter-content'><p>正文一。</p><p>正文二。</p></div>";
+        let page = super::parse("timotxt", timo, "").unwrap();
+        assert_eq!(page.text, "正文一。\n正文二。");
+        let text = "正文保持原有内容。".repeat(12);
+        let html = format!(
+            "<h1>序章</h1><div id='articlebody'><p>{text}</p><ins>广告</ins><p>下一章 继续</p></div>"
+        );
+        assert_eq!(super::parse("quanben", &html, "").unwrap().text, text);
+        assert!(super::parse("quanben", "<div id='articlebody'>short</div>", "").is_err());
+        let next = format!("{html}<a href='2.html'>下一頁</a>");
+        assert!(super::next_physical_page("quanben", "", &next).is_err());
+        assert_eq!(
+            super::next_physical_page("quanben", "", "<a href='2.html'>下一章</a>"),
+            Ok(None)
+        );
+    }
+
     use super::{parse, ReaderError};
 
     #[test]
@@ -131,6 +178,36 @@ mod tests {
         assert_eq!(page.title, "第1章");
         assert_eq!(page.text, "正文。");
         assert_eq!(page.warning, "short chapter accepted: 3 < 600");
+    }
+
+    #[test]
+    fn restored_layouts_preserve_text_and_reject_repair_shells() {
+        let page = parse(
+            "twkan",
+            "<h1>第1章</h1><div id='txtcontent0'><p>正文。</p><p>網站仍然存在。</p><span class='ad'>AD</span></div>",
+            "",
+        )
+        .unwrap();
+        assert_eq!(page.text, "正文。\n網站仍然存在。");
+        let page = parse(
+            "twbook",
+            "<h1>第一章</h1><div class='content'><p>正文。</p><p>溫馨提示：網站即將改版</p><p>Footer</p></div>",
+            "",
+        )
+        .unwrap();
+        assert_eq!(page.text, "正文。");
+        assert_eq!(
+            parse("twbook", "<div class='content'>努力更新中</div>", ""),
+            Err(ReaderError::Empty)
+        );
+        assert_eq!(
+            parse(
+                "twkan",
+                "<div id='txtcontent0'>a</div><div id='txtcontent0'>b</div>",
+                ""
+            ),
+            Err(ReaderError::Ambiguous)
+        );
     }
 
     #[test]

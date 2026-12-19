@@ -56,8 +56,12 @@ pub(super) fn preview(
 
 pub(super) fn book(before: &Value) -> Result<Book> {
     let source = &before["source"];
-    Book::parse(
+    let book = Book::parse(
         source["domain"].as_str().ok_or("missing domain")?,
         source["source_url"].as_str().ok_or("missing source URL")?,
-    )
+    )?;
+    if book.requires_manual_collection() {
+        return Err("catalogue requires manual review".into());
+    }
+    Ok(book)
 }

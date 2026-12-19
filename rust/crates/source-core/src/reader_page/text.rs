@@ -232,7 +232,209 @@ fn common_reader(raw: &str) -> String {
     out.join("\n")
 }
 
+fn restored_reader(raw: &str, page_title: &str, domain: &str) -> String {
+    let body = raw.strip_prefix(page_title).unwrap_or(raw);
+    let lines = body.lines().take_while(|line| {
+        domain != "twbook.cc"
+            || ![
+                "溫馨提示: 網站即將改版",
+                "溫馨提示：網站即將改版",
+                "温馨提示: 网站即将改版",
+                "温馨提示：网站即将改版",
+            ]
+            .iter()
+            .any(|marker| line.contains(marker))
+    });
+    let body = lines
+        .filter(|line| {
+            if domain == "greatlyname.com" {
+                ![
+                    "快眼看书",
+                    "快眼看書",
+                    "书友最值得收藏的网络小说阅读网",
+                    "書友最值得收藏的網絡小說閱讀網",
+                    "简体版 · 繁體版",
+                    "简体版·繁體版",
+                ]
+                .iter()
+                .any(|marker| trim(line).starts_with(marker))
+            } else if domain == "qidiy.com" {
+                let line = trim(line);
+                !matches!(
+                    line,
+                    "（本章未完，请点击下一页继续阅读）" | "(本章未完，请点击下一页继续阅读)"
+                )
+            } else {
+                true
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    common_reader(&body)
+}
+
+fn quanben_reader(raw: &str, page_title: &str) -> String {
+    let body = raw.strip_prefix(page_title).unwrap_or(raw);
+    let mut lines = Vec::new();
+    for line in body.lines().map(trim).filter(|line| !line.is_empty()) {
+        if !lines.is_empty()
+            && [
+                "回目录",
+                "回目錄",
+                "上一章",
+                "下一章",
+                "© 2010-",
+                "全本小说网",
+                "全本小說網",
+            ]
+            .iter()
+            .any(|marker| line.starts_with(marker))
+        {
+            break;
+        }
+        lines.push(line);
+    }
+    lines.join("\n")
+}
+
+pub(super) fn page_title(raw: &str, domain: &str) -> String {
+    if domain != "nana00.com" {
+        return normalize(raw);
+    }
+    static PAGE: OnceLock<Regex> = OnceLock::new();
+    let text = normalize(raw);
+    trim(
+        &PAGE
+            .get_or_init(|| Regex::new(r"\s*[（(]\s*\d+\s*/\s*\d+\s*[）)]\s*$").unwrap())
+            .replace(&text, ""),
+    )
+    .to_owned()
+}
+
+fn nana_reader(raw: &str, title: &str) -> String {
+    let mut lines = Vec::new();
+    for line in raw.lines().map(trim) {
+        if [
+            "热门推荐",
+            "熱門推薦",
+            "本站所有小说为转载作品",
+            "本站所有小說為轉載作品",
+            "@2023-2025 娜娜阅读网",
+            "@2023-2025 娜娜閱讀網",
+        ]
+        .iter()
+        .any(|marker| line.starts_with(marker))
+        {
+            break;
+        }
+        let line = page_title(line, "nana00.com");
+        if line == title || line.is_empty() || reader_noise(&line) {
+            continue;
+        }
+        if [
+            "将本站设为首页",
+            "將本站設為首頁",
+            "收藏娜娜阅读网",
+            "收藏娜娜閱讀網",
+            "字:",
+            "字：",
+            "背景色:",
+            "背景色：",
+            "本章未完",
+        ]
+        .iter()
+        .any(|marker| line.starts_with(marker))
+        {
+            continue;
+        }
+        lines.push(line);
+    }
+    lines.join("\n")
+}
+
+fn ttks_promo(line: &str) -> &str {
+    let key = nfkc(line).replace(' ', "").to_lowercase();
+    let site = ["天天看小說", "天天看小说", "ttks.tw", "ttk.tw"]
+        .iter()
+        .any(|s| key.contains(s));
+    let promo = [
+        "域名",
+        "書庫",
+        "书库",
+        "本站",
+        "收藏",
+        "記住",
+        "记住",
+        "本書首發",
+        "本书首发",
+        "超順暢",
+        "超顺畅",
+    ]
+    .iter()
+    .any(|s| key.contains(s));
+    if !(site && promo) {
+        return line;
+    }
+    let cut = [
+        "〖寫到這裡",
+        "〖写到这里",
+        "寫到這裡",
+        "写到这里",
+        "記住本站域名",
+        "记住本站域名",
+        "本書首發",
+        "本书首发",
+        "天天看小說",
+        "天天看小说",
+    ]
+    .iter()
+    .filter_map(|s| line.find(s))
+    .min();
+    if let Some(cut) = cut {
+        return line[..cut].trim_end_matches([' ', '，', ',', '、', '；', ';', '：', ':', '〖']);
+    }
+    if line.chars().count() <= 160 {
+        ""
+    } else {
+        line
+    }
+}
+
+fn ttks_reader(raw: &str, title: &str) -> String {
+    raw.lines()
+        .map(trim)
+        .filter(|line| *line != title && !reader_noise(line))
+        .map(ttks_promo)
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 pub(super) fn finish(raw: &str, page_title: &str, title: &str, domain: &str) -> String {
+    if domain == "m.xqishuta.net" {
+        return super::toc::xq_clean_body(raw, title, page_title);
+    }
+    if domain == "nana00.com" {
+        return nana_reader(raw, title);
+    }
+    if domain == "ttks.tw" {
+        return ttks_reader(raw, page_title);
+    }
+    if domain == "quanben-xiaoshuo.com" {
+        return quanben_reader(raw, page_title);
+    }
+    if matches!(
+        domain,
+        "twkan.com"
+            | "twbook.cc"
+            | "greatlyname.com"
+            | "qidiy.com"
+            | "ixdzs8.com"
+            | "ixdzs.tw"
+            | "timotxt.com"
+    ) {
+        return restored_reader(raw, page_title, domain);
+    }
     let body = if page_title.is_empty() {
         raw
     } else {

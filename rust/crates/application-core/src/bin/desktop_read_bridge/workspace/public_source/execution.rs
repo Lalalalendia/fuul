@@ -38,7 +38,7 @@ pub(super) async fn capture(
     before: &Value,
     req: &Request,
 ) -> Result<(Vec<Value>, Vec<Value>, bool, String)> {
-    let mut reader = match Reader::new(book) {
+    let mut reader = match Reader::with_driver(book, req.browser_driver.clone()) {
         Ok(reader) => reader,
         Err(error) => return Ok((vec![], vec![], false, diagnostic(&error.to_string()))),
     };
@@ -109,6 +109,14 @@ fn admit_queue(
     Ok(())
 }
 
+fn approved_book(before: &Value, req: &Request) -> Result<Book> {
+    let book = book(before)?;
+    if req.queue.is_some() && book.requires_manual_collection() {
+        return Err("source requires manual collection".into());
+    }
+    Ok(book)
+}
+
 pub(super) fn collect(root: &Path, scope: Scope, req: Request) -> Result<()> {
     validate(&req)?;
     let now = chrono::DateTime::<chrono::Utc>::from(SystemTime::now()).to_rfc3339();
@@ -116,7 +124,7 @@ pub(super) fn collect(root: &Path, scope: Scope, req: Request) -> Result<()> {
     let store = writer.workspace_publication_store()?;
     admit_queue(root, store, scope, &req)?;
     let before = store.public_source_snapshot(scope)?;
-    let book = book(&before)?;
+    let book = approved_book(&before, &req)?;
     let total = req.indexes.len();
     if !acknowledge("source_collection", 0, total)? {
         return terminal(scope, "CANCELLED", total, Value::Null);

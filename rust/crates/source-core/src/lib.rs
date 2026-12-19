@@ -41,6 +41,7 @@ mod html_markers;
 mod html_media;
 mod html_slots;
 pub mod primary_debts;
+pub use reader_page::toc::profile_reader;
 pub mod publication_gate;
 pub mod publish_text;
 pub mod quality;
