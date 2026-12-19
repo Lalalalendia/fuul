@@ -160,7 +160,7 @@ void ProjectCard::addPublicSource() {
         if (row["discovered_only"].toInteger()!=0) { suggested=row["source_url"].toString(); break; }
     }
     const auto url=QInputDialog::getText(this,"Добавить источник",
-        "Ссылка на книгу: 69shuba.com, 101kanshu.com, 101kks.com, twkan.com, twbook.cc, greatlyname.com, qidiy.com, ixdzs.tw, ixdzs8.com, timotxt.com, quanben-xiaoshuo.com.\n"
+        "Ссылка на книгу: 69shuba.com, 101kanshu.com, 101kks.com, twkan.com, twbook.cc, greatlyname.com, qidiy.com, ixdzs.tw, ixdzs8.com, timotxt.com, quanben-xiaoshuo.com, nana00.com, ttks.tw.\n"
         "Только привязка. Оглавление и тексты собираются отдельно.",
         QLineEdit::Normal,suggested,&ok).trimmed();
     if (!ok || url.isEmpty()) return;

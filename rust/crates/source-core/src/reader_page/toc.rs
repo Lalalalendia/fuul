@@ -184,10 +184,10 @@ fn collect(
 }
 
 fn valid_book(layout: &str, book: &str) -> bool {
-    if layout == "quanben" {
-        slug(book)
-    } else {
-        digits(book)
+    match layout {
+        "quanben" | "ttks" => slug(book),
+        "nana" => book.strip_prefix("xs").is_some_and(digits),
+        _ => digits(book),
     }
 }
 
@@ -214,7 +214,7 @@ pub fn parse_toc(
             return Err(TocError::Verification);
         }
     }
-    if matches!(layout, "timotxt" | "quanben") {
+    if matches!(layout, "timotxt" | "quanben" | "nana" | "ttks") {
         return directory::parse(layout, book, &dom, limit);
     }
     if layout == "greatlyname" {

@@ -42,17 +42,20 @@ fn book_id<'a>(layout: &str, path: &'a str) -> Result<&'a str> {
         "greatlyname" => path_without_slash
             .strip_suffix(".html")
             .ok_or("unsupported book path")?,
-        "qidiy" | "ixdzs" | "ixdzs8" => path_without_slash,
+        "qidiy" | "ixdzs" | "ixdzs8" | "nana" => path_without_slash,
+        "ttks" => path_without_slash
+            .strip_suffix("/index.html")
+            .unwrap_or(path_without_slash),
         _ => path
             .strip_suffix("/index.html")
             .or_else(|| path.strip_suffix(".html"))
             .or_else(|| path.strip_suffix(".htm"))
             .unwrap_or(path_without_slash),
     };
-    let valid = if layout == "quanben" {
-        slug(id)
-    } else {
-        digits(id)
+    let valid = match layout {
+        "quanben" | "ttks" => slug(id),
+        "nana" => id.strip_prefix("xs").is_some_and(digits),
+        _ => digits(id),
     };
     if !valid {
         return Err("unsupported book path".into());
@@ -79,6 +82,8 @@ fn layout_host(domain: &str) -> Result<(&'static str, &'static str)> {
         "ixdzs.tw" | "www.ixdzs.tw" => ("ixdzs", "https://ixdzs.tw"),
         "ixdzs8.com" | "www.ixdzs8.com" => ("ixdzs8", "https://ixdzs8.com"),
         "timotxt.com" | "www.timotxt.com" => ("timotxt", "https://www.timotxt.com"),
+        "nana00.com" | "www.nana00.com" => ("nana", "https://www.nana00.com"),
+        "ttks.tw" | "www.ttks.tw" => ("ttks", "https://ttks.tw"),
         "quanben-xiaoshuo.com" | "www.quanben-xiaoshuo.com" => {
             ("quanben", "https://quanben-xiaoshuo.com")
         }
@@ -102,7 +107,8 @@ impl Book {
             .or_else(|| url.strip_prefix(alternate.as_str()))
             .and_then(|path| {
                 path.strip_prefix(match layout {
-                    "twbook" | "timotxt" => "/",
+                    "twbook" | "timotxt" | "nana" => "/",
+                    "ttks" => "/novel/chapters/",
                     "quanben" => "/n/",
                     "greatlyname" => "/shu/",
                     "ixdzs" | "ixdzs8" => "/read/",
@@ -133,6 +139,8 @@ impl Book {
         match self.layout {
             "69shuba" => format!("{}/book/{}/", self.host, self.id),
             "twbook" | "timotxt" => format!("{}/{}/dir", self.host, self.id),
+            "nana" => format!("{}/{}/", self.host, self.id),
+            "ttks" => format!("{}/novel/chapters/{}/index.html", self.host, self.id),
             "quanben" => format!("{}/n/{}/xiaoshuo.html", self.host, self.id),
             "greatlyname" => format!("{}/shu/{}.html", self.host, self.id),
             "qidiy" => format!("{}/book/{}/", self.host, self.id),
@@ -143,7 +151,8 @@ impl Book {
 
     pub fn check_chapter(&self, url: &str) -> Result<()> {
         let prefix = match self.layout {
-            "twbook" | "timotxt" => format!("{}/{}/", self.host, self.id),
+            "twbook" | "timotxt" | "nana" => format!("{}/{}/", self.host, self.id),
+            "ttks" => format!("{}/novel/chapters/{}/", self.host, self.id),
             "quanben" => format!("{}/n/{}/", self.host, self.id),
             "greatlyname" => format!("{}/shu/{}/", self.host, self.id),
             "qidiy" => format!("{}/book/{}/", self.host, self.id),
@@ -158,7 +167,9 @@ impl Book {
             })
             .filter(|id| chapter_file(self.layout, id))
             .ok_or("chapter outside exact selected book")?;
-        if matches!(self.layout, "timotxt" | "quanben") && !url.ends_with(".html") {
+        if matches!(self.layout, "timotxt" | "quanben" | "nana" | "ttks")
+            && !url.ends_with(".html")
+        {
             return Err("invalid static chapter extension".into());
         }
         if self.is_dynamic() && !valid_dynamic_chapter(id, url) {
@@ -270,6 +281,30 @@ mod tests {
         ] {
             assert!(q.check_chapter(url).is_err());
         }
+    }
+
+    #[test]
+    fn nana_and_ttks_bind_logical_chapters_only() {
+        let nana = Book::parse("nana00.com", "https://nana00.com/xs42/").unwrap();
+        assert_eq!(nana.toc_url(), "https://www.nana00.com/xs42/");
+        assert!(nana
+            .check_chapter("https://www.nana00.com/xs42/7.html")
+            .is_ok());
+        assert!(nana
+            .check_chapter("https://www.nana00.com/xs42/7_2.html")
+            .is_err());
+        assert!(Book::parse("nana00.com", "https://nana00.com/42/").is_err());
+        let ttks = Book::parse("ttks.tw", "https://ttks.tw/novel/chapters/a-book/").unwrap();
+        assert_eq!(ttks.toc_url(), "https://ttks.tw/novel/chapters/a-book/index.html");
+        assert!(ttks
+            .check_chapter("https://ttks.tw/novel/chapters/a-book/7.html")
+            .is_ok());
+        assert!(ttks
+            .check_chapter("https://ttks.tw/novel/chapters/other/7.html")
+            .is_err());
+        assert!(ttks
+            .check_chapter("https://ttks.tw/novel/chapters/a-book/index.html")
+            .is_err());
     }
 
     #[test]
