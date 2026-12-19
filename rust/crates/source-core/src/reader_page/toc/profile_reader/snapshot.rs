@@ -160,6 +160,7 @@ fn clean_line(line: &str, expected: &str) -> bool {
         && !NEXT.contains(&line)
         && !LOGICAL.contains(&line)
         && !(line.starts_with(['（', '(']) && line.contains("本章未完"))
+        && !line.starts_with("这章没有结束，请点击下一页继续阅读")
         && !page_counter()
             .find(line)
             .is_some_and(|m| m.as_str() == line)
@@ -217,7 +218,7 @@ fn incomplete_catalog(dom: &Fragment) -> bool {
 }
 
 pub fn catalog(book: &ProfileBook, html: &str) -> Result<Vec<TocEntry>> {
-    if book.domain() == "shubaowb.com" {
+    if matches!(book.domain(), "shubaowb.com" | "sudugu.org") {
         return Err("profile_paged_catalog_required");
     }
     let dom = access(html)?;
@@ -307,7 +308,9 @@ fn check_counter(text: &str, page: usize, maximum: usize, has_next: bool) -> Res
             return Err("profile_incomplete_page_sequence");
         }
     }
-    if !has_next && text.contains("本章未完") {
+    if !has_next
+        && (text.contains("本章未完") || text.contains("这章没有结束，请点击下一页继续阅读"))
+    {
         return Err("profile_missing_continuation");
     }
     Ok(())
