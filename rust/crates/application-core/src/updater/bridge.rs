@@ -149,10 +149,7 @@ mod tests {
             .map(|line| serde_json::from_str(line).unwrap())
             .collect();
         assert_eq!(replies.len(), 2);
-        assert_eq!(
-            replies[0]["channel_ready"],
-            crate::updater::channel_ready()
-        );
+        assert_eq!(replies[0]["channel_ready"], crate::updater::channel_ready());
         assert_eq!(replies[0]["status"]["state"], "idle");
         assert_eq!(replies[1]["closed"], true);
     }
