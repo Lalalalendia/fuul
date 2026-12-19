@@ -223,6 +223,16 @@ pub fn continuation(layout: &str, url: &str, html: &str) -> Result<Option<String
     Ok(found)
 }
 
+fn confirm_next(expected: Option<&str>, actual: Option<&str>) -> Result<(), &'static str> {
+    match (expected, actual) {
+        (None, None) => Ok(()),
+        (None, Some(_)) => Err("unexpected_page"),
+        (Some(_), None) => Err("missing_or_extra_page"),
+        (Some(expected), Some(actual)) if expected != actual => Err("unconfirmed_page"),
+        _ => Ok(()),
+    }
+}
+
 pub(super) fn validate(
     layout: &str,
     first_url: &str,
@@ -245,8 +255,12 @@ pub(super) fn validate(
             return Err("missing_first_page");
         }
     }
-    if pages.len() > page_limit(layout) {
-        return Err("too_many_pages");
+    if pages.len() > page_limit(layout) && page_limit(layout) > 1 {
+        return Err(if layout == "69shuba" {
+            "missing_or_extra_page"
+        } else {
+            "too_many_pages"
+        });
     }
     for (index, &(url, status, html)) in pages.iter().enumerate() {
         if status != 200 {
@@ -254,9 +268,7 @@ pub(super) fn validate(
         }
         let actual = pages.get(index + 1).map(|p| p.0);
         let expected = continuation(layout, url, html)?;
-        if expected.as_deref() != actual {
-            return Err("missing_or_extra_page");
-        }
+        confirm_next(expected.as_deref(), actual)?;
     }
     Ok(())
 }
@@ -264,6 +276,31 @@ pub(super) fn validate(
 #[cfg(test)]
 mod tests {
     use super::{continuation, validate};
+
+    #[test]
+    fn legacy_page_rejections_keep_their_public_error_codes() {
+        let first = "https://www.69shuba.com/txt/123/9.html";
+        let second = "https://www.69shuba.com/txt/123/9_2.html";
+        let other = "https://www.69shuba.com/txt/123/10.html";
+        let link = "<a id='next' href='/txt/123/9_2.html'>下一页</a>";
+        assert_eq!(
+            validate("69shuba", first, &[(first, 200, link), (other, 200, "")]),
+            Err("unconfirmed_page")
+        );
+        assert_eq!(
+            validate("69shuba", first, &[(first, 200, link), (second, 403, "")]),
+            Err("unconfirmed_page")
+        );
+        assert_eq!(
+            validate("69shuba", first, &[(first, 200, link)]),
+            Err("missing_or_extra_page")
+        );
+        let single = "https://101kks.com/txt/123/9.html";
+        assert_eq!(
+            validate("101kks", single, &[(single, 200, ""), (second, 200, "")]),
+            Err("unexpected_page")
+        );
+    }
 
     #[test]
     fn ixdzs_logical_next_chapter_is_never_a_continuation() {
