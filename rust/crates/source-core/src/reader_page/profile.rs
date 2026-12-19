@@ -26,6 +26,7 @@ pub(super) fn get(layout: &str) -> Option<Rules> {
         "quanben" => ("quanben-xiaoshuo.com", 80, false),
         "nana" => ("nana00.com", 0, false),
         "ttks" => ("ttks.tw", 200, false),
+        "xqishuta" => ("m.xqishuta.net", 80, false),
         _ => return None,
     };
     Some(Rules {
@@ -76,7 +77,7 @@ fn site_noise(kind: &Kind, rules: &Rules) -> bool {
         return false;
     };
     let classes = attr(attrs, "class");
-    if rules.shuba || rules.domain == "ixdzs.tw" {
+    if rules.shuba || matches!(rules.domain, "ixdzs.tw" | "m.xqishuta.net") {
         return ["ads", "google_ads", "ad_"]
             .iter()
             .any(|s| attr(attrs, "id").contains(s) || classes.contains(s));
@@ -87,8 +88,8 @@ fn site_noise(kind: &Kind, rules: &Rules) -> bool {
 
 pub(super) fn remove_noise(dom: &mut Fragment, rules: &Rules) {
     for node in &mut dom.nodes {
-        let reader_chrome = matches!(rules.domain, "greatlyname.com" | "ttks.tw")
-            && ["header", "footer", "nav", "ins"]
+        let reader_chrome = matches!(rules.domain, "greatlyname.com" | "ttks.tw" | "m.xqishuta.net")
+            && ["header", "footer", "nav", "ins", "iframe"]
                 .iter()
                 .any(|selector| matches(&node.kind, selector));
         let quanben_ad = rules.domain == "quanben-xiaoshuo.com" && matches(&node.kind, "ins");
@@ -112,6 +113,8 @@ pub(super) fn title(dom: &Fragment, rules: &Rules) -> String {
         &["h1.hide720", "h1", ".chapter-title", ".title"]
     } else if rules.domain == "qidiy.com" {
         &["h1.title"]
+    } else if rules.domain == "m.xqishuta.net" {
+        &["h1", "h3", ".nr_title", ".title"]
     } else {
         &["h1"]
     };
@@ -166,6 +169,8 @@ pub(super) fn container(dom: &Fragment, rules: &Rules) -> Result<usize, bool> {
         &[".chapter-content"]
     } else if rules.domain == "quanben-xiaoshuo.com" {
         &["#articlebody", ".articlebody", "#content", ".content"]
+    } else if rules.domain == "m.xqishuta.net" {
+        &["#novelcontent"]
     } else if rules.domain == "nana00.com" {
         &[
             "#content",
@@ -284,7 +289,7 @@ pub(super) fn valid_body(layout: &str, body: &str) -> bool {
     if trim(body).is_empty() {
         return false;
     }
-    if matches!(layout, "greatlyname" | "quanben" | "ttks") && body.chars().count() < 40 {
+    if matches!(layout, "greatlyname" | "quanben" | "ttks" | "xqishuta") && body.chars().count() < 40 {
         return false;
     }
     if layout == "ttks" {

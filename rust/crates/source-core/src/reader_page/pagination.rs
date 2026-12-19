@@ -28,7 +28,7 @@ pub fn page_limit(layout: &str) -> usize {
     match layout {
         "69shuba" => 2,
         "greatlyname" => 10,
-        "qidiy" | "nana" => 20,
+        "qidiy" | "nana" | "xqishuta" => 20,
         _ => 1,
     }
 }
@@ -201,6 +201,9 @@ fn single_page_continuation(html: &str) -> Result<Option<String>, &'static str> 
 }
 
 pub fn continuation(layout: &str, url: &str, html: &str) -> Result<Option<String>, &'static str> {
+    if layout == "xqishuta" {
+        return super::xq::continuation(url, html);
+    }
     if matches!(layout, "ixdzs" | "ixdzs8" | "timotxt" | "quanben" | "ttks") {
         return single_page_continuation(html);
     }
@@ -293,6 +296,9 @@ pub(super) fn validate(
         if serial_path(layout, url).map(|p| p.2) != Some(1) {
             return Err("missing_first_page");
         }
+    }
+    if layout == "xqishuta" && !super::xq::first_physical(url) {
+        return Err("missing_first_page");
     }
     if pages.len() > page_limit(layout) && page_limit(layout) > 1 {
         return Err(if layout == "69shuba" {

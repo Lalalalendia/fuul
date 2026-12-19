@@ -411,6 +411,9 @@ fn ttks_reader(raw: &str, title: &str) -> String {
 }
 
 pub(super) fn finish(raw: &str, page_title: &str, title: &str, domain: &str) -> String {
+    if domain == "m.xqishuta.net" {
+        return super::xq::clean_body(raw, title, page_title);
+    }
     if domain == "nana00.com" {
         return nana_reader(raw, title);
     }

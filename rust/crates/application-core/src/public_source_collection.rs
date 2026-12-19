@@ -6,7 +6,7 @@ mod identity;
 
 use fuul_source_core::reader_page::{
     assemble, assemble_catalog, catalog_urls, next_physical_page, page_limit, parse, parse_toc,
-    EbookCatalog, EbookChapter, ReaderPage, TocEntry,
+    EbookCatalog, EbookChapter, ReaderPage, TocEntry, XqCatalog,
 };
 pub use identity::Book;
 use serde_json::{json, Value};
@@ -69,6 +69,7 @@ impl Reader {
         match self.book.layout() {
             "qidiy" => self.qidiy_toc(html).await,
             "ffxs8" => self.ebook_toc(&html).await,
+            "xqishuta" => self.xq_toc(html).await,
             _ => parse_toc(self.book.layout(), self.book.id(), &html, 5000)
                 .map_err(|error| format!("catalog refused: {error:?}").into()),
         }
@@ -106,6 +107,17 @@ impl Reader {
             .collect::<Vec<_>>();
         assemble_catalog(self.book.id(), &pages, 5000)
             .map_err(|error| format!("catalog refused: {error:?}").into())
+    }
+
+    async fn xq_toc(&mut self, first: String) -> Result<Vec<TocEntry>> {
+        let mut catalog = XqCatalog::new(self.book.id())?;
+        let url = self.book.toc_url();
+        catalog.observe(&url, &first)?;
+        while let Some(url) = catalog.next_url() {
+            let html = self.client.read(&url).await?;
+            catalog.observe(&url, &html)?;
+        }
+        Ok(catalog.finish()?)
     }
 
     async fn ebook_toc(&mut self, html: &str) -> Result<Vec<TocEntry>> {

@@ -92,6 +92,9 @@ fn layout_host(domain: &str) -> Result<(&'static str, &'static str)> {
         "ttks.tw" | "www.ttks.tw" => ("ttks", "https://ttks.tw"),
         "ffxs8.com" | "www.ffxs8.com" => ("ffxs8", "https://www.ffxs8.com"),
         "fictionzone.net" | "www.fictionzone.net" => ("fictionzone", "https://fictionzone.net"),
+        "xqishuta.net" | "www.xqishuta.net" | "m.xqishuta.net" => {
+            ("xqishuta", "https://m.xqishuta.net")
+        }
         "quanben-xiaoshuo.com" | "www.quanben-xiaoshuo.com" => {
             ("quanben", "https://quanben-xiaoshuo.com")
         }
@@ -102,6 +105,9 @@ fn layout_host(domain: &str) -> Result<(&'static str, &'static str)> {
 impl Book {
     pub fn parse(domain: &str, url: &str) -> Result<Self> {
         let (layout, host) = layout_host(domain)?;
+        if layout == "xqishuta" {
+            return Self::parse_xq(url, host);
+        }
         let alternate = if let Some(bare) = host.strip_prefix("https://www.") {
             format!("https://{bare}")
         } else {
@@ -134,6 +140,21 @@ impl Book {
         })
     }
 
+    fn parse_xq(url: &str, host: &'static str) -> Result<Self> {
+        let id = [host, "https://xqishuta.net", "https://www.xqishuta.net"]
+            .iter()
+            .find_map(|prefix| url.strip_prefix(*prefix))
+            .and_then(|path| path.strip_prefix("/Shtml"))
+            .and_then(|path| path.strip_suffix('/').unwrap_or(path).strip_suffix(".html"))
+            .filter(|id| digits(id))
+            .ok_or("invalid exact Xqishuta book URL")?;
+        Ok(Self {
+            layout: "xqishuta",
+            host,
+            id: id.into(),
+        })
+    }
+
     pub fn layout(&self) -> &'static str {
         self.layout
     }
@@ -159,6 +180,7 @@ impl Book {
             "greatlyname" => format!("{}/shu/{}.html", self.host, self.id),
             "ffxs8" => format!("{}/trxs/{}.html", self.host, self.id),
             "fictionzone" => format!("{}/novel/{}", self.host, self.id),
+            "xqishuta" => format!("{}/Shtml{}.html", self.host, self.id),
             "qidiy" => format!("{}/book/{}/", self.host, self.id),
             "ixdzs" | "ixdzs8" => format!("{}/read/{}/", self.host, self.id),
             _ => format!("{}/ajax_novels/chapterlist/{}.html", self.host, self.id),
@@ -166,6 +188,12 @@ impl Book {
     }
 
     pub fn check_chapter(&self, url: &str) -> Result<()> {
+        if self.layout == "xqishuta" {
+            if !fuul_source_core::reader_page::xq_logical_chapter(&self.id, url) {
+                return Err("unconfirmed Xqishuta logical chapter".into());
+            }
+            return Ok(());
+        }
         if self.layout == "fictionzone" {
             let prefix = format!("{}/novel/{}/", self.host, self.id);
             let id = url
@@ -374,6 +402,18 @@ mod tests {
         ] {
             assert!(book.check_chapter(url).is_err());
         }
+    }
+
+    #[test]
+    fn xqishuta_mobile_alias_keeps_exact_book_and_opaque_chapter_id() {
+        let book = Book::parse("xqishuta.net", "https://xqishuta.net/Shtml42.html").unwrap();
+        assert_eq!(book.toc_url(), "https://m.xqishuta.net/Shtml42.html");
+        assert!(book.check_chapter("https://m.xqishuta.net/read/42/a001.html?from=toc").is_ok());
+        assert!(book.check_chapter("https://m.xqishuta.net/read/42/a001_2.html").is_err());
+        assert!(book.check_chapter("https://m.xqishuta.net/read/43/a001.html").is_err());
+        assert!(Book::parse("m.xqishuta.net", "https://m.xqishuta.net/Shtml42.html").is_ok());
+        assert!(Book::parse("m.xqishuta.net", "http://m.xqishuta.net/Shtml42.html").is_err());
+        assert!(Book::parse("m.xqishuta.net", "https://m.xqishuta.net/Shtml42_2.html").is_err());
     }
 
     #[test]
