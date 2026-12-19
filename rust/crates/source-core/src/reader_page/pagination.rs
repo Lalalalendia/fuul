@@ -28,7 +28,7 @@ pub fn page_limit(layout: &str) -> usize {
     match layout {
         "69shuba" => 2,
         "greatlyname" => 10,
-        "qidiy" => 20,
+        "qidiy" | "nana" | "xqishuta" => 20,
         _ => 1,
     }
 }
@@ -37,6 +37,7 @@ fn serial_route(layout: &str) -> Option<(&'static str, &'static str)> {
     match layout {
         "greatlyname" => Some(("https://www.greatlyname.com", "/shu/")),
         "qidiy" => Some(("https://www.qidiy.com", "/book/")),
+        "nana" => Some(("https://www.nana00.com", "/")),
         _ => None,
     }
 }
@@ -55,7 +56,12 @@ fn serial_path<'a>(layout: &str, url: &'a str) -> Option<(&'a str, &'a str, usiz
         Some((chapter, page)) => (chapter, page.parse::<usize>().ok()?),
         None => (stem, 1),
     };
-    if !digits(book) || !digits(chapter) || page == 0 || page > page_limit(layout) {
+    let book_valid = if layout == "nana" {
+        book.strip_prefix("xs").is_some_and(digits)
+    } else {
+        digits(book)
+    };
+    if !book_valid || !digits(chapter) || page == 0 || page > page_limit(layout) {
         return None;
     }
     Some((book, chapter, page))
@@ -94,6 +100,38 @@ fn serial_target(layout: &str, href: &str, current: &str) -> Option<String> {
     None
 }
 
+fn forward_label(label: &str) -> bool {
+    let compact = label.split_whitespace().collect::<String>();
+    ["下一页", "下一頁", "下页", "下頁"].contains(&compact.as_str())
+        || (compact.starts_with("本章未完")
+            && (compact.contains("下一页") || compact.contains("下一頁")))
+}
+
+fn nana_counter(dom: &Fragment, url: &str, next: bool) -> Result<(), &'static str> {
+    let Some(heading) = dom.first(dom.root(), &["h1"]) else {
+        return Err("unconfirmed_page");
+    };
+    let title = dom.text(heading, " ");
+    let pattern = regex::Regex::new(r"[（(]\s*(\d+)\s*/\s*(\d+)\s*[）)]\s*$").unwrap();
+    let Some(captures) = pattern.captures(&title) else {
+        return Ok(());
+    };
+    let page = captures[1]
+        .parse::<usize>()
+        .map_err(|_| "unconfirmed_page")?;
+    let total = captures[2]
+        .parse::<usize>()
+        .map_err(|_| "unconfirmed_page")?;
+    if serial_path("nana", url).map(|row| row.2) != Some(page)
+        || total < page
+        || total > page_limit("nana")
+        || next != (page < total)
+    {
+        return Err("unconfirmed_continuation");
+    }
+    Ok(())
+}
+
 fn serial_continuation(
     layout: &str,
     url: &str,
@@ -106,9 +144,7 @@ fn serial_continuation(
         let Kind::Tag(tag, attrs, _) = &dom.nodes[node].kind else {
             continue;
         };
-        if tag != "a"
-            || !["下一页", "下一頁", "下页", "下頁"].contains(&dom.text(node, " ").as_str())
-        {
+        if tag != "a" || !forward_label(&dom.text(node, " ")) {
             continue;
         }
         let href = attrs
@@ -131,6 +167,9 @@ fn serial_continuation(
         .any(|marker| dom.text(dom.root(), " ").contains(marker))
     {
         return Err("missing_continuation");
+    }
+    if layout == "nana" {
+        nana_counter(&dom, url, found.is_some())?;
     }
     Ok(found)
 }
@@ -162,7 +201,10 @@ fn single_page_continuation(html: &str) -> Result<Option<String>, &'static str> 
 }
 
 pub fn continuation(layout: &str, url: &str, html: &str) -> Result<Option<String>, &'static str> {
-    if matches!(layout, "ixdzs" | "ixdzs8" | "timotxt" | "quanben") {
+    if layout == "xqishuta" {
+        return super::toc::xq_continuation(url, html);
+    }
+    if matches!(layout, "ixdzs" | "ixdzs8" | "timotxt" | "quanben" | "ttks") {
         return single_page_continuation(html);
     }
     if serial_route(layout).is_some() {
@@ -255,6 +297,9 @@ pub(super) fn validate(
             return Err("missing_first_page");
         }
     }
+    if layout == "xqishuta" && !super::toc::xq_first_physical(url) {
+        return Err("missing_first_page");
+    }
     if pages.len() > page_limit(layout) && page_limit(layout) > 1 {
         return Err(if layout == "69shuba" {
             "missing_or_extra_page"
@@ -276,6 +321,29 @@ pub(super) fn validate(
 #[cfg(test)]
 mod tests {
     use super::{continuation, validate};
+
+    #[test]
+    fn nana_requires_all_physical_pages_of_the_same_chapter() {
+        let first = "https://www.nana00.com/xs42/7.html";
+        let second = "https://www.nana00.com/xs42/7_2.html";
+        let one = "<h1>第一章（1/2）</h1><a href='7_2.html'>下一頁</a>";
+        let two = "<h1>第一章（2/2）</h1><a href='8.html'>下一章</a>";
+        assert!(validate("nana", first, &[(first, 200, one), (second, 200, two)]).is_ok());
+        assert!(validate("nana", first, &[(first, 200, one)]).is_err());
+        assert!(continuation("nana", first, "<h1>第一章（1/2）</h1>").is_err());
+        assert!(continuation(
+            "nana",
+            first,
+            "<h1>第一章</h1><a href='/xs43/7_2.html'>下一頁</a>"
+        )
+        .is_err());
+        assert!(continuation(
+            "nana",
+            first,
+            "<h1>第一章</h1><a href='7_3.html'>下一頁</a>"
+        )
+        .is_err());
+    }
 
     #[test]
     fn legacy_page_rejections_keep_their_public_error_codes() {

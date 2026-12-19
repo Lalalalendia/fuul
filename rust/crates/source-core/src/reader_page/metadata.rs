@@ -240,6 +240,9 @@ pub fn parse_metadata(layout: &str, html: &str) -> BookMetadata {
             | "ixdzs"
             | "timotxt"
             | "quanben"
+            | "nana"
+            | "ttks"
+            | "xqishuta"
     ) {
         return BookMetadata::unavailable("unsupported");
     }

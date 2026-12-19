@@ -1,14 +1,21 @@
 //! Read-only TOC candidate for known chapter URL shapes. No fetching or writes.
 mod directory;
 mod dynamic;
+pub mod profile_reader;
 mod serial;
 mod types;
+mod xq;
 use crate::html_dom::{Fragment, Kind};
 use crate::text_whitespace::trim;
 pub use dynamic::{dynamic_catalog_bound, parse_dynamic_toc};
 use std::collections::BTreeMap;
 use types::{digits, slug};
-pub use types::{TocEntry, TocError};
+pub use types::{ReaderPage, TocEntry, TocError};
+pub(super) use xq::{
+    clean_body as xq_clean_body, continuation as xq_continuation,
+    first_physical as xq_first_physical, title_matches as xq_title_matches,
+};
+pub use xq::{xq_logical_chapter, XqCatalog};
 
 fn origin(layout: &str) -> Option<&'static str> {
     match layout {
@@ -184,10 +191,10 @@ fn collect(
 }
 
 fn valid_book(layout: &str, book: &str) -> bool {
-    if layout == "quanben" {
-        slug(book)
-    } else {
-        digits(book)
+    match layout {
+        "quanben" | "ttks" => slug(book),
+        "nana" => book.strip_prefix("xs").is_some_and(digits),
+        _ => digits(book),
     }
 }
 
@@ -214,7 +221,7 @@ pub fn parse_toc(
             return Err(TocError::Verification);
         }
     }
-    if matches!(layout, "timotxt" | "quanben") {
+    if matches!(layout, "timotxt" | "quanben" | "nana" | "ttks") {
         return directory::parse(layout, book, &dom, limit);
     }
     if layout == "greatlyname" {

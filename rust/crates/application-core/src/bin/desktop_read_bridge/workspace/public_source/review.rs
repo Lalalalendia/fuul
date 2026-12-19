@@ -94,8 +94,8 @@ pub(super) fn run(root: &Path, scope: Scope, req: Request) -> Result<()> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
-    if req.queue.is_some() && book.is_dynamic() {
-        return Err("dynamic sources require manual collection".into());
+    if req.queue.is_some() && book.requires_manual_collection() {
+        return Err("source requires manual collection".into());
     }
     let mut reader = Reader::with_driver(book, req.browser_driver.clone())?;
     let toc = runtime.block_on(reader.toc())?;

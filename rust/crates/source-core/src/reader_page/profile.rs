@@ -24,6 +24,9 @@ pub(super) fn get(layout: &str) -> Option<Rules> {
         "ixdzs" => ("ixdzs.tw", 200, false),
         "timotxt" => ("timotxt.com", 0, false),
         "quanben" => ("quanben-xiaoshuo.com", 80, false),
+        "nana" => ("nana00.com", 0, false),
+        "ttks" => ("ttks.tw", 200, false),
+        "xqishuta" => ("m.xqishuta.net", 80, false),
         _ => return None,
     };
     Some(Rules {
@@ -74,7 +77,7 @@ fn site_noise(kind: &Kind, rules: &Rules) -> bool {
         return false;
     };
     let classes = attr(attrs, "class");
-    if rules.shuba || rules.domain == "ixdzs.tw" {
+    if rules.shuba || matches!(rules.domain, "ixdzs.tw" | "m.xqishuta.net") {
         return ["ads", "google_ads", "ad_"]
             .iter()
             .any(|s| attr(attrs, "id").contains(s) || classes.contains(s));
@@ -85,12 +88,22 @@ fn site_noise(kind: &Kind, rules: &Rules) -> bool {
 
 pub(super) fn remove_noise(dom: &mut Fragment, rules: &Rules) {
     for node in &mut dom.nodes {
-        let reader_chrome = rules.domain == "greatlyname.com"
-            && ["header", "footer", "nav", "ins"]
+        let reader_chrome = matches!(
+            rules.domain,
+            "greatlyname.com" | "ttks.tw" | "m.xqishuta.net"
+        ) && ["header", "footer", "nav", "ins", "iframe"]
+            .iter()
+            .any(|selector| matches(&node.kind, selector));
+        let quanben_ad = rules.domain == "quanben-xiaoshuo.com" && matches(&node.kind, "ins");
+        let ttks_ad = rules.domain == "ttks.tw"
+            && [".div_feedback", ".social_share_frame", ".ADVERTISEMENT"]
                 .iter()
                 .any(|selector| matches(&node.kind, selector));
-        let quanben_ad = rules.domain == "quanben-xiaoshuo.com" && matches(&node.kind, "ins");
-        if common_noise(&node.kind) || site_noise(&node.kind, rules) || reader_chrome || quanben_ad
+        if common_noise(&node.kind)
+            || site_noise(&node.kind, rules)
+            || reader_chrome
+            || quanben_ad
+            || ttks_ad
         {
             node.removed = true;
         }
@@ -102,6 +115,8 @@ pub(super) fn title(dom: &Fragment, rules: &Rules) -> String {
         &["h1.hide720", "h1", ".chapter-title", ".title"]
     } else if rules.domain == "qidiy.com" {
         &["h1.title"]
+    } else if rules.domain == "m.xqishuta.net" {
+        &["h1", "h3", ".nr_title", ".title"]
     } else {
         &["h1"]
     };
@@ -156,6 +171,20 @@ pub(super) fn container(dom: &Fragment, rules: &Rules) -> Result<usize, bool> {
         &[".chapter-content"]
     } else if rules.domain == "quanben-xiaoshuo.com" {
         &["#articlebody", ".articlebody", "#content", ".content"]
+    } else if rules.domain == "m.xqishuta.net" {
+        &["#novelcontent"]
+    } else if rules.domain == "nana00.com" {
+        &[
+            "#content",
+            ".content",
+            "#chaptercontent",
+            ".chapter-content",
+            "#articlebody",
+            ".articlebody",
+            ".read-content",
+            ".readcontent",
+            ".yd_text2",
+        ]
     } else {
         &["#txtcontent"]
     };
@@ -188,4 +217,94 @@ pub(super) fn unavailable_body(raw: &str, rules: &Rules) -> bool {
         ]
         .iter()
         .any(|marker| raw.contains(marker))
+}
+
+fn ttks_paragraphs(dom: &Fragment, root: usize) -> Option<(usize, String)> {
+    let paragraphs = dom
+        .order(root)
+        .into_iter()
+        .filter(|&id| matches(&dom.nodes[id].kind, "p"))
+        .map(|id| dom.text(id, " "))
+        .filter(|line| !trim(line).is_empty())
+        .collect::<Vec<_>>();
+    let text = paragraphs.join("\n");
+    if text.chars().count() < 40
+        || text.contains("全部章節")
+        || text.contains("全部章节")
+        || text
+            .chars()
+            .filter(|c| ('\u{3400}'..='\u{9fff}').contains(c))
+            .count()
+            < 8
+    {
+        return None;
+    }
+    Some((paragraphs.len(), text))
+}
+
+fn ttks_body(dom: &Fragment) -> Result<String, bool> {
+    let selectors = [
+        ".content",
+        "#content",
+        "#chaptercontent",
+        "#chapter-content",
+        ".chapter-content",
+        ".read-content",
+        ".readcontent",
+        ".article-content",
+        ".articlebody",
+    ];
+    let mut candidates = BTreeMap::new();
+    for id in dom.order(dom.root()) {
+        if selectors
+            .iter()
+            .any(|selector| matches(&dom.nodes[id].kind, selector))
+        {
+            if let Some((count, text)) = ttks_paragraphs(dom, id) {
+                candidates.insert(text, count);
+            }
+        }
+    }
+    let mut rows = candidates.into_iter().collect::<Vec<_>>();
+    rows.sort_by_key(|(text, count)| (*count, text.chars().count()));
+    let (best, count) = rows.pop().ok_or(false)?;
+    if rows.last().is_some_and(|(text, other)| {
+        *other == count && text.chars().count() == best.chars().count()
+    }) {
+        return Err(true);
+    }
+    Ok(best)
+}
+
+pub(super) fn body(dom: &Fragment, rules: &Rules) -> Result<String, bool> {
+    if matches!(rules.domain, "nana00.com" | "ttks.tw") && dom.first(dom.root(), &["h1"]).is_none()
+    {
+        return Err(false);
+    }
+    if rules.domain == "ttks.tw" {
+        return ttks_body(dom);
+    }
+    container(dom, rules).map(|id| dom.text(id, "\n"))
+}
+
+pub(super) fn valid_body(layout: &str, body: &str) -> bool {
+    if trim(body).is_empty() {
+        return false;
+    }
+    if matches!(layout, "greatlyname" | "quanben" | "ttks" | "xqishuta")
+        && body.chars().count() < 40
+    {
+        return false;
+    }
+    if layout == "ttks" {
+        return body
+            .chars()
+            .filter(|c| ('\u{3400}'..='\u{9fff}').contains(c))
+            .count()
+            >= 8
+            && !["章節不存在", "章节不存在", "頁面不存在", "页面不存在"]
+                .iter()
+                .any(|marker| body.contains(marker));
+    }
+    true
 }

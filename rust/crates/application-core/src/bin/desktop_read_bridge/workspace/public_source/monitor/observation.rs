@@ -60,8 +60,8 @@ pub(super) fn book(before: &Value) -> Result<Book> {
         source["domain"].as_str().ok_or("missing domain")?,
         source["source_url"].as_str().ok_or("missing source URL")?,
     )?;
-    if book.is_dynamic() {
-        return Err("dynamic catalogue requires manual Chrome review".into());
+    if book.requires_manual_collection() {
+        return Err("catalogue requires manual review".into());
     }
     Ok(book)
 }

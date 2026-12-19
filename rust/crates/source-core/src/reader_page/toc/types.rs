@@ -1,4 +1,11 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReaderPage {
+    pub title: String,
+    pub text: String,
+    pub warning: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TocEntry {
     pub title: String,
     pub url: String,
