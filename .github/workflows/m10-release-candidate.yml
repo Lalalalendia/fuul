@@ -231,3 +231,43 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
+      - name: Retain verified platform receipt for owner signing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fuul-owner-check-${{ matrix.platform }}
+          path: candidate-delivery/delivery.json
+          if-no-files-found: error
+          retention-days: 30
+
+  owner-input:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: m10j1-signed-disposable
+          path: owner-input
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: fuul-owner-check-*
+          path: owner-checks
+      - name: Verify both native receipts and prepare exact owner signing input
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/migration/update/owner_signing.py assemble --candidate owner-input --attestations owner-checks --version "$FUUL_DESKTOP_BUILD_VERSION" --previous "$FUUL_PREVIOUS_VERSION" --commit "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fuul-owner-signing-${{ env.FUUL_DESKTOP_BUILD_VERSION }}
+          path: owner-input/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
