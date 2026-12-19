@@ -61,7 +61,7 @@ fn id_for<'a>(spec: &Profile, path: &'a str) -> Option<&'a str> {
         id
     };
     if !slug(id)
-        || matches!(spec.domain, "wtr-lab.com" | "shubaowb.com")
+        || matches!(spec.domain, "wtr-lab.com" | "shubaowb.com" | "sudugu.org")
             && (id.len() > 20 || !id.bytes().all(|b| b.is_ascii_digit()))
     {
         return None;
@@ -128,7 +128,8 @@ impl ProfileBook {
         if !matches!(extension, "" | "html" | "htm") {
             return None;
         }
-        let (chapter, page) = if let Some((id, number)) = stem.rsplit_once('_') {
+        let separator = if self.domain() == "sudugu.org" { '-' } else { '_' };
+        let (chapter, page) = if let Some((id, number)) = stem.rsplit_once(separator) {
             if number.bytes().all(|b| b.is_ascii_digit()) && !number.is_empty() {
                 let n = number.parse::<usize>().ok()?;
                 if n < 2 || n.to_string() != number {
@@ -141,7 +142,10 @@ impl ProfileBook {
         } else {
             (stem, 1)
         };
-        (chapter_stem(chapter) && page <= self.spec.pages).then_some((chapter, extension, page))
+        let numeric = self.domain() != "sudugu.org"
+            || (chapter.bytes().all(|b| b.is_ascii_digit()) && extension == "html");
+        (chapter_stem(chapter) && numeric && page <= self.spec.pages)
+            .then_some((chapter, extension, page))
     }
 
     pub(super) fn resolve(&self, base: &str, href: &str) -> Option<String> {

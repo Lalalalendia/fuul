@@ -164,9 +164,9 @@ pub static PROFILES: &[Profile] = &[
     ),
     site!(
         "sudugu.org",
-        "https://sudugu.org",
-        "",
-        "",
+        "https://www.sudugu.org",
+        "/",
+        "/",
         &["h1"],
         &[".con"],
         &["span:nth-of-type(2)"],

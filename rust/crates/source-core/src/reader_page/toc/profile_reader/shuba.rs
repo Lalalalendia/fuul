@@ -90,10 +90,7 @@ fn rows(book: &ProfileBook, url: &str, dom: &Fragment) -> Result<BTreeMap<usize,
         {
             continue;
         }
-        let row = TocEntry {
-            title,
-            url: target,
-        };
+        let row = TocEntry { title, url: target };
         if let Some(old) = rows.insert(n, row.clone()) {
             if old != row {
                 return Err("shuba_catalog_conflicting_title");

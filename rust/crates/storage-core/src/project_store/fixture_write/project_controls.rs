@@ -301,6 +301,7 @@ mod public_source_tests {
             "https://m.po18cg.com/novel/test-book.html",
             "https://quanben5.com/n/test-book/",
             "https://shubaowb.com/novel/42/dir/1.html",
+            "https://www.sudugu.org/42/",
         ] {
             insert_public_source(&conn, 7, 1, url).unwrap();
         }
@@ -313,7 +314,9 @@ mod public_source_tests {
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )
             .unwrap();
-        assert!(insert_public_source(&conn, 7, 1, "https://shubaowb.com/novel/42/dir/2.html").is_err());
-        assert_eq!(counts, (25, 1, 0, 0));
+        assert!(
+            insert_public_source(&conn, 7, 1, "https://shubaowb.com/novel/42/dir/2.html").is_err()
+        );
+        assert_eq!(counts, (26, 1, 0, 0));
     }
 }
