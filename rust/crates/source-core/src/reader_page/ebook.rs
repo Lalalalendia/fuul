@@ -31,7 +31,9 @@ fn section_number(book: &str, href: &str) -> Option<usize> {
         .or_else(|| href.strip_prefix("https://ffxs8.com"))
         .unwrap_or(href);
     let prefix = format!("/trxs/{book}/");
-    number(path.strip_prefix(prefix.as_str())?.strip_suffix(".html")?)
+    let id = path.strip_prefix(prefix.as_str())?.strip_suffix(".html")?;
+    let n = id.parse::<usize>().ok()?;
+    (n > 0 && n.to_string() == id).then_some(n)
 }
 
 fn heading(line: &str) -> Option<(usize, String)> {
@@ -49,7 +51,7 @@ fn heading(line: &str) -> Option<(usize, String)> {
     });
     let cap = re.captures(&line)?;
     let n = cap.get(1)?.as_str().parse::<usize>().ok()?;
-    if n == 0 || n > MAX {
+    if n == 0 {
         return None;
     }
     let tail = cap.get(2)?.as_str().split_whitespace().collect::<Vec<_>>().join(" ");
@@ -151,6 +153,9 @@ fn sections(book: &str, dom: &Fragment) -> Result<usize> {
             continue;
         };
         if let Some(n) = section_number(book, href) {
+            if n > MAX {
+                return Err("ebook_physical_catalog_limit");
+            }
             seen.insert(n);
         }
     }
@@ -203,7 +208,8 @@ impl EbookCatalog {
             let Some((n, title)) = heading(text) else {
                 continue;
             };
-            if n != self.starts.len() + pending.len() + 1
+            if n > MAX
+                || n != self.starts.len() + pending.len() + 1
                 || self.expected.is_some_and(|expected| n > expected)
             {
                 return Err("ebook_unconfirmed_heading_sequence");
