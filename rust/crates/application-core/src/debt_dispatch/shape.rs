@@ -67,7 +67,7 @@ pub(super) fn ids(pack: &Value) -> Vec<String> {
         .collect()
 }
 
-pub(super) fn settings(base: &Value, pack: &Value, glossary: &str, style: &str) -> Result<Value> {
+pub(crate) fn settings(base: &Value, pack: &Value, glossary: &str, style: &str) -> Result<Value> {
     let prompt =
         debt_prompt::build(pack, glossary, style).map_err(|_| Error::InvalidConfiguration)?;
     let mut settings = base.clone();

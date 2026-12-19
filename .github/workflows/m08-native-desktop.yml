@@ -1,0 +1,331 @@
+name: M08 native Qt desktop candidate
+on:
+  pull_request:
+    paths:
+      - 'desktop/qt/**'
+      - 'desktop/updater-qt/**'
+      - 'rust/crates/application-core/src/updater/**'
+      - 'rust/crates/application-core/src/bin/fuul_update_bridge.rs'
+      - 'rust/crates/application-core/src/bin/fuul_update_install.rs'
+      - 'tools/migration/update/**'
+      - 'rust/crates/application-core/src/bin/desktop_read_bridge.rs'
+      - 'rust/crates/application-core/src/bin/desktop_read_bridge/**'
+      - 'rust/crates/application-core/src/desktop/**'
+      - 'rust/crates/storage-core/src/project_store/desktop_read*'
+      - 'rust/crates/storage-core/src/project_store/fixture_write.rs'
+      - 'tools/migration/desktop/**'
+      - '.github/workflows/m08-native-desktop.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
+      - name: Build Rust read-only bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.1 --profile minimal
+          cargo +1.100.1 fetch --manifest-path rust/Cargo.toml --locked
+          cargo +1.100.1 test --manifest-path rust/Cargo.toml -p fuul-application-core --bin desktop_read_bridge --bin fuul_update_profile_lab --locked --offline
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml -p fuul-application-core --bin desktop_read_bridge --bin fuul_update_bridge --bin fuul_update_install --bin fuul_translate_source --bin fuul_translate_batch --bin fuul_publication_lab --bin fuul_update_profile_lab --locked --offline
+      - name: Install Qt Widgets development SDK (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m pip install aqtinstall==3.3.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m aqt list-qt windows desktop --arch 6.8.3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O "$env:RUNNER_TEMP/Qt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $qt = Join-Path $env:RUNNER_TEMP 'Qt/6.8.3/msvc2022_64'
+          "QT_SDK=$qt" | Out-File -Encoding utf8 -Append $env:GITHUB_ENV
+          "$qt/bin" | Out-File -Encoding utf8 -Append $env:GITHUB_PATH
+      - name: Install system Qt Widgets development SDK (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qt6-base-dev qt6-base-dev-tools
+      - name: Build native Qt Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cmake -S desktop/qt -B desktop-build -G "Visual Studio 17 2022" -A x64 "-DCMAKE_PREFIX_PATH=$env:QT_SDK"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build desktop-build --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build native Qt Linux
+        if: runner.os == 'Linux'
+        run: |
+          cmake -S desktop/qt -B desktop-build -DCMAKE_BUILD_TYPE=Release
+          cmake --build desktop-build --parallel 2
+      - name: Ordinary local preview startup, import and persisted GUI edit
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/src"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python -m pip install -r tools/migration/requirements-reviewed.txt
+          suffix=""
+          gui="$PWD/desktop-build/fuul-desktop"
+          if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; gui="$PWD/desktop-build/Release/fuul-desktop.exe"; fi
+          python tools/migration/desktop/workspace_probe.py "$gui" "$PWD/rust/target/debug/desktop_read_bridge$suffix" "$PWD/rust/target/debug/fuul_translate_batch$suffix" "$PWD/rust/target/debug/fuul_publication_lab$suffix" "$PWD/native-evidence/workspace" "$PWD/local-preview"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fuul-local-preview-${{ matrix.os }}
+          path: local-preview/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Integrated updater in existing settings control and unchanged database
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-evidence/update
+          root="$(mktemp -d "$RUNNER_TEMP/fuul-native-update-integrated-XXXXXXXX")"
+          export PYTHONPATH="$PWD/src"
+          export FULL_CYCLE_DATA_DIR="$root"
+          export HOME="$root/home" USERPROFILE="$root/home"
+          mkdir -p "$HOME"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python -m pip install -r tools/migration/requirements-reviewed.txt
+          python tools/migration/desktop/seed_gui_fixture.py "$root/projects.sqlite3"
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/update/before.txt
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./desktop-build/Release/fuul-desktop.exe --backend "$PWD/rust/target/debug/desktop_read_bridge.exe" --database "$root/projects.sqlite3" --update-backend "$PWD/rust/target/debug/fuul_update_bridge.exe" --update-reference-test "$PWD/native-evidence/update"
+          else
+            QT_QPA_PLATFORM=offscreen ./desktop-build/fuul-desktop --backend "$PWD/rust/target/debug/desktop_read_bridge" --database "$root/projects.sqlite3" --update-backend "$PWD/rust/target/debug/fuul_update_bridge" --update-reference-test "$PWD/native-evidence/update"
+          fi
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/update/after.txt
+          diff native-evidence/update/before.txt native-evidence/update/after.txt
+          grep -F 'PASS integrated Qt settings update action' native-evidence/update/integration-result.txt
+          grep -F 'PASS real Qt updater dialog' native-evidence/update/result.txt
+      - name: Real isolated GUI interaction and read-only database check
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-evidence
+          root="$(mktemp -d "$RUNNER_TEMP/fuul-native-XXXXXXXX")"
+          export PYTHONPATH="$PWD/src"
+          export FULL_CYCLE_DATA_DIR="$root"
+          export HOME="$root/home"
+          export USERPROFILE="$root/home"
+          mkdir -p "$HOME"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python -m pip install -r tools/migration/requirements-reviewed.txt
+          python tools/migration/desktop/seed_gui_fixture.py "$root/projects.sqlite3"
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/before.txt
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./desktop-build/Release/fuul-desktop.exe --backend "$PWD/rust/target/debug/desktop_read_bridge.exe" --database "$root/projects.sqlite3" --reference-test "$PWD/native-evidence"
+          else
+            QT_QPA_PLATFORM=offscreen ./desktop-build/fuul-desktop --backend "$PWD/rust/target/debug/desktop_read_bridge" --database "$root/projects.sqlite3" --reference-test "$PWD/native-evidence"
+          fi
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/after.txt
+          diff native-evidence/before.txt native-evidence/after.txt
+      - name: Real Qt publication preview and unchanged database
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-evidence/publication
+          root="$(mktemp -d "$RUNNER_TEMP/fuul-native-publication-gui-XXXXXXXX")"
+          export PYTHONPATH="$PWD/src"
+          export FULL_CYCLE_DATA_DIR="$root"
+          export HOME="$root/home" USERPROFILE="$root/home"
+          mkdir -p "$HOME"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python tools/migration/desktop/seed_gui_fixture.py "$root/projects.sqlite3"
+          python -c "import sys; from pathlib import Path; sys.path.insert(0,'tools/migration/desktop'); from check_publication_review import seed; seed(Path(sys.argv[1]))" "$root/projects.sqlite3"
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/publication/before.txt
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./desktop-build/Release/fuul-desktop.exe --backend "$PWD/rust/target/debug/desktop_read_bridge.exe" --database "$root/projects.sqlite3" --publication-reference-test "$PWD/native-evidence/publication"
+          else
+            QT_QPA_PLATFORM=offscreen ./desktop-build/fuul-desktop --backend "$PWD/rust/target/debug/desktop_read_bridge" --database "$root/projects.sqlite3" --publication-reference-test "$PWD/native-evidence/publication"
+          fi
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/publication/after.txt
+          diff native-evidence/publication/before.txt native-evidence/publication/after.txt
+          grep -F 'PASS Qt publication preview: gaps, access changes, unchanged database' native-evidence/publication/result.txt
+      - name: Recorded Qt Rulate and Boosty publication with independent SQLite readback
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/src"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          suffix=""
+          gui="$PWD/desktop-build/fuul-desktop"
+          if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; gui="$PWD/desktop-build/Release/fuul-desktop.exe"; fi
+          python tools/migration/desktop/qt_publication_lab_probe.py "$gui" "$PWD/rust/target/debug/desktop_read_bridge$suffix" "$PWD/rust/target/debug/fuul_publication_lab$suffix" "$PWD/native-evidence/publication-lab"
+      - name: Managed profile checkpoint after actual owner and writer exit
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/src"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python tools/migration/desktop/managed_checkpoint_probe.py 2>&1 | tee native-evidence/managed-checkpoint.txt
+          grep -F 'PASS managed profile checkpoint: mutual exclusion and committed SQLite readback' native-evidence/managed-checkpoint.txt
+      - name: Real Qt controlled translation and SQLite readback
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/src"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          suffix=""
+          gui="$PWD/desktop-build/fuul-desktop"
+          if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; gui="$PWD/desktop-build/Release/fuul-desktop.exe"; fi
+          python tools/migration/desktop/qt_translation_probe.py "$gui" "$PWD/rust/target/debug/desktop_read_bridge$suffix" "$PWD/rust/target/debug/fuul_translate_source$suffix" "$PWD/native-evidence/translation-job"
+          python tools/migration/desktop/qt_batch_probe.py "$gui" "$PWD/rust/target/debug/desktop_read_bridge$suffix" "$PWD/rust/target/debug/fuul_translate_batch$suffix" "$PWD/native-evidence/batch-job"
+      - name: Real isolated GUI pin and persisted scoped change
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-evidence/write-fixture
+          root="$(mktemp -d "$RUNNER_TEMP/fuul-native-XXXXXXXX")"
+          export PYTHONPATH="$PWD/src"
+          export FULL_CYCLE_DATA_DIR="$root"
+          export HOME="$root/home" USERPROFILE="$root/home"
+          mkdir -p "$HOME"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python tools/migration/desktop/seed_gui_fixture.py "$root/projects.sqlite3"
+          printf 'disposable\n' > "$root/.fuul-test-profile"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./desktop-build/Release/fuul-desktop.exe --backend "$PWD/rust/target/debug/desktop_read_bridge.exe" --database "$root/projects.sqlite3" --fixture-write --reference-test "$PWD/native-evidence/write-fixture"
+          else
+            QT_QPA_PLATFORM=offscreen ./desktop-build/fuul-desktop --backend "$PWD/rust/target/debug/desktop_read_bridge" --database "$root/projects.sqlite3" --fixture-write --reference-test "$PWD/native-evidence/write-fixture"
+          fi
+          python tools/migration/desktop/check_gui_pin.py "$root" "$PWD/native-evidence/write-fixture"
+      - name: Real modal project card and source-switch check
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-evidence/card
+          root="$(mktemp -d "$RUNNER_TEMP/fuul-native-XXXXXXXX")"
+          export PYTHONPATH="$PWD/src"
+          export FULL_CYCLE_DATA_DIR="$root"
+          export HOME="$root/home" USERPROFILE="$root/home"
+          mkdir -p "$HOME"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python tools/migration/desktop/seed_gui_fixture.py "$root/projects.sqlite3"
+          python tools/migration/desktop/seed_card_gui_fixture.py "$root/projects.sqlite3"
+          metrics_bridge="$PWD/rust/target/debug/desktop_read_bridge"
+          if [ "$RUNNER_OS" = "Windows" ]; then metrics_bridge="$metrics_bridge.exe"; fi
+          python tools/migration/desktop/check_card_metrics.py "$metrics_bridge" "$root"
+          python tools/migration/desktop/check_card_quality.py "$metrics_bridge" "$root"
+          python tools/migration/desktop/check_card_editor.py "$metrics_bridge" "$root" read
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/card/before.txt
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./desktop-build/Release/fuul-desktop.exe --backend "$PWD/rust/target/debug/desktop_read_bridge.exe" --database "$root/projects.sqlite3" --card-reference-test "$PWD/native-evidence/card"
+          else
+            QT_QPA_PLATFORM=offscreen ./desktop-build/fuul-desktop --backend "$PWD/rust/target/debug/desktop_read_bridge" --database "$root/projects.sqlite3" --card-reference-test "$PWD/native-evidence/card"
+          fi
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/card/after.txt
+          diff native-evidence/card/before.txt native-evidence/card/after.txt
+          bridge="$PWD/rust/target/debug/desktop_read_bridge"
+          if [ "$RUNNER_OS" = "Windows" ]; then bridge="$bridge.exe"; fi
+          python tools/migration/desktop/check_card_glossary_view.py "$bridge" "$root"
+          mkdir -p native-evidence/glossary-large
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/glossary-large/before.txt
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./desktop-build/Release/fuul-desktop.exe --backend "$bridge" --database "$root/projects.sqlite3" --card-reference-test "$PWD/native-evidence/glossary-large"
+          else
+            QT_QPA_PLATFORM=offscreen ./desktop-build/fuul-desktop --backend "$bridge" --database "$root/projects.sqlite3" --card-reference-test "$PWD/native-evidence/glossary-large"
+          fi
+          python -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$root/projects.sqlite3" > native-evidence/glossary-large/after.txt
+          diff native-evidence/glossary-large/before.txt native-evidence/glossary-large/after.txt
+      - name: Real isolated chapter editing and stale-revision rejection
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-evidence/chapter-write
+          root="$(mktemp -d "$RUNNER_TEMP/fuul-native-XXXXXXXX")"
+          export PYTHONPATH="$PWD/src"
+          export FULL_CYCLE_DATA_DIR="$root"
+          export HOME="$root/home" USERPROFILE="$root/home"
+          mkdir -p "$HOME"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python tools/migration/desktop/seed_gui_fixture.py "$root/projects.sqlite3"
+          python tools/migration/desktop/seed_card_gui_fixture.py "$root/projects.sqlite3"
+          bridge="$PWD/rust/target/debug/desktop_read_bridge"
+          if [ "$RUNNER_OS" = "Windows" ]; then bridge="$bridge.exe"; fi
+          python tools/migration/desktop/check_card_editor.py "$bridge" "$root" before
+          printf 'disposable\n' > "$root/.fuul-test-profile"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./desktop-build/Release/fuul-desktop.exe --backend "$bridge" --database "$root/projects.sqlite3" --fixture-write --card-write-test "$PWD/native-evidence/chapter-write"
+          else
+            QT_QPA_PLATFORM=offscreen ./desktop-build/fuul-desktop --backend "$bridge" --database "$root/projects.sqlite3" --fixture-write --card-write-test "$PWD/native-evidence/chapter-write"
+          fi
+          python tools/migration/desktop/check_card_editor.py "$bridge" "$root" after
+      - name: Real isolated translation editor and Python save parity
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-evidence/translation-write
+          root="$(mktemp -d "$RUNNER_TEMP/fuul-native-XXXXXXXX")"
+          export PYTHONPATH="$PWD/src"
+          export FULL_CYCLE_DATA_DIR="$root"
+          export HOME="$root/home" USERPROFILE="$root/home"
+          mkdir -p "$HOME"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python tools/migration/desktop/seed_gui_fixture.py "$root/projects.sqlite3"
+          python tools/migration/desktop/seed_card_gui_fixture.py "$root/projects.sqlite3"
+          bridge="$PWD/rust/target/debug/desktop_read_bridge"
+          if [ "$RUNNER_OS" = "Windows" ]; then bridge="$bridge.exe"; fi
+          python tools/migration/desktop/check_translation_editor.py "$bridge" "$root" before
+          printf 'disposable\n' > "$root/.fuul-test-profile"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./desktop-build/Release/fuul-desktop.exe --backend "$bridge" --database "$root/projects.sqlite3" --fixture-write --card-translation-write-test "$PWD/native-evidence/translation-write"
+          else
+            QT_QPA_PLATFORM=offscreen ./desktop-build/fuul-desktop --backend "$bridge" --database "$root/projects.sqlite3" --fixture-write --card-translation-write-test "$PWD/native-evidence/translation-write"
+          fi
+          python tools/migration/desktop/check_translation_editor.py "$bridge" "$root" after
+      - name: Manual glossary editing and interrupted mirror recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-evidence/glossary-write
+          root="$(mktemp -d "$RUNNER_TEMP/fuul-native-XXXXXXXX")"
+          export PYTHONPATH="$PWD/src"
+          export FULL_CYCLE_DATA_DIR="$root"
+          export HOME="$root/home" USERPROFILE="$root/home"
+          mkdir -p "$HOME"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python tools/migration/desktop/seed_gui_fixture.py "$root/projects.sqlite3"
+          python tools/migration/desktop/seed_card_gui_fixture.py "$root/projects.sqlite3"
+          bridge="$PWD/rust/target/debug/desktop_read_bridge"
+          if [ "$RUNNER_OS" = "Windows" ]; then bridge="$bridge.exe"; fi
+          python tools/migration/desktop/check_glossary_editor.py "$bridge" "$root" before
+          printf 'disposable\n' > "$root/.fuul-test-profile"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./desktop-build/Release/fuul-desktop.exe --backend "$bridge" --database "$root/projects.sqlite3" --fixture-write --card-glossary-write-test "$PWD/native-evidence/glossary-write"
+          else
+            QT_QPA_PLATFORM=offscreen ./desktop-build/fuul-desktop --backend "$bridge" --database "$root/projects.sqlite3" --fixture-write --card-glossary-write-test "$PWD/native-evidence/glossary-write"
+          fi
+          python tools/migration/desktop/check_glossary_editor.py "$bridge" "$root" after
+      - name: Signed installed GUI upgrade and rollback with real profile backup
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-evidence/installed-update
+          openssl version
+          python tools/migration/update/installed_probe.py 2>&1 | tee native-evidence/installed-update/receipt.txt
+          grep -F 'PASS signed native Qt v1/v2 install' native-evidence/installed-update/receipt.txt
+          grep -F 'PASS managed checkpointed signed Qt install, update and rollback' native-evidence/installed-update/receipt.txt
+          grep -F 'PASS confirmed signed Qt writable profile session and independent SQLite readback' native-evidence/installed-update/receipt.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: m08-native-desktop-${{ matrix.os }}
+          path: native-evidence/
+          if-no-files-found: warn
+          retention-days: 30

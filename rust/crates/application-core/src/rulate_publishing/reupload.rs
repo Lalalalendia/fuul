@@ -42,6 +42,15 @@ fn one(
     store.check_reupload(plan, item)?;
     // Reauthenticate every target, not just the first chapter in a long batch.
     flow::authenticate(page, plan.target())?;
+    if !item.old_body_available() {
+        return Err("collect the old remote body before replacement".into());
+    }
+    text::guard_old(page, plan.target(), item.id(), item.old_html())?;
+    let live = metadata::read(page, plan.target(), item.id())?;
+    if live["title"] != item.old_title() {
+        return Err("remote title differs from reviewed cached title".into());
+    }
+    store.begin_reupload(plan, item)?;
     let verified = replace(page, plan, item)?;
     store.record_verified_reupload(plan, item)?;
     Ok(

@@ -419,12 +419,13 @@
         "L9"
       ],
       "evidence_ids": [
-        "E-M01-005"
+        "E-M01-005",
+        "E-M07-003"
       ],
       "blockers": [
-        "Rust implementation and comparative acceptance NOT RUN"
+        "Rust candidate tests observed; remaining original scenario mapping, reviewed differences and mandatory integration/live/GUI gates are open."
       ],
-      "notes": "Fake Chrome, store and Qt; live publication and persistent queue reconciliation not verified."
+      "notes": "Fake Chrome, store and Qt; live publication and persistent queue reconciliation not verified. Related Rust tests observed in #113 CI; no stage promotion."
     },
     {
       "id": "BOOSTY-002",
@@ -476,12 +477,13 @@
         "L9"
       ],
       "evidence_ids": [
-        "E-M01-005"
+        "E-M01-005",
+        "E-M07-003"
       ],
       "blockers": [
-        "Rust implementation and comparative acceptance NOT RUN"
+        "Rust candidate tests observed; remaining original scenario mapping, reviewed differences and mandatory integration/live/GUI gates are open."
       ],
-      "notes": "Подставные операции браузера; 8 параметров отказа; реальный DOM не проверен."
+      "notes": "Подставные операции браузера; 8 параметров отказа; реальный DOM не проверен. Related Rust tests observed in #113 CI; no stage promotion."
     },
     {
       "id": "BOOSTY-003",
@@ -536,12 +538,13 @@
         "L9"
       ],
       "evidence_ids": [
-        "E-M01-005"
+        "E-M01-005",
+        "E-M07-003"
       ],
       "blockers": [
-        "Rust implementation and comparative acceptance NOT RUN"
+        "Rust candidate tests observed; remaining original scenario mapping, reviewed differences and mandatory integration/live/GUI gates are open."
       ],
-      "notes": "Локальный fake DOM; Chromium и реальный Boosty не запускались."
+      "notes": "Локальный fake DOM; Chromium и реальный Boosty не запускались. Related Rust tests observed in #113 CI; no stage promotion."
     },
     {
       "id": "ACCOUNTS-001",
@@ -3545,12 +3548,13 @@
         "L7"
       ],
       "evidence_ids": [
-        "E-M01-025"
+        "E-M01-025",
+        "E-M07-003"
       ],
       "blockers": [
-        "Rust implementation/comparison NOT RUN; applicable levels require review"
+        "Rust candidate tests observed; remaining original scenario mapping, reviewed differences and mandatory integration/live/GUI gates are open."
       ],
-      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence. Related Rust tests observed in #113 CI; no stage promotion."
     },
     {
       "id": "BOOSTY-007",
@@ -3649,12 +3653,13 @@
         "L7"
       ],
       "evidence_ids": [
-        "E-M01-025"
+        "E-M01-025",
+        "E-M07-003"
       ],
       "blockers": [
-        "Rust implementation/comparison NOT RUN; applicable levels require review"
+        "Rust candidate tests observed; remaining original scenario mapping, reviewed differences and mandatory integration/live/GUI gates are open."
       ],
-      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence. Related Rust tests observed in #113 CI; no stage promotion."
     },
     {
       "id": "BOOSTY-009",
@@ -3695,12 +3700,13 @@
         "L7"
       ],
       "evidence_ids": [
-        "E-M01-025"
+        "E-M01-025",
+        "E-M07-003"
       ],
       "blockers": [
-        "Rust implementation/comparison NOT RUN; applicable levels require review"
+        "Rust candidate tests observed; remaining original scenario mapping, reviewed differences and mandatory integration/live/GUI gates are open."
       ],
-      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence. Related Rust tests observed in #113 CI; no stage promotion."
     },
     {
       "id": "BOOSTY-010",
@@ -3740,12 +3746,13 @@
         "L7"
       ],
       "evidence_ids": [
-        "E-M01-025"
+        "E-M01-025",
+        "E-M07-003"
       ],
       "blockers": [
-        "Rust implementation/comparison NOT RUN; applicable levels require review"
+        "Rust candidate tests observed; remaining original scenario mapping, reviewed differences and mandatory integration/live/GUI gates are open."
       ],
-      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence. Related Rust tests observed in #113 CI; no stage promotion."
     },
     {
       "id": "BOOSTY-011",
@@ -3785,12 +3792,13 @@
         "L7"
       ],
       "evidence_ids": [
-        "E-M01-025"
+        "E-M01-025",
+        "E-M07-003"
       ],
       "blockers": [
-        "Rust implementation/comparison NOT RUN; applicable levels require review"
+        "Rust candidate tests observed; remaining original scenario mapping, reviewed differences and mandatory integration/live/GUI gates are open."
       ],
-      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence. Related Rust tests observed in #113 CI; no stage promotion."
     },
     {
       "id": "BOOSTY-012",
@@ -3916,12 +3924,13 @@
         "L7"
       ],
       "evidence_ids": [
-        "E-M01-025"
+        "E-M01-025",
+        "E-M07-003"
       ],
       "blockers": [
-        "Rust implementation/comparison NOT RUN; applicable levels require review"
+        "Rust candidate tests observed; remaining original scenario mapping, reviewed differences and mandatory integration/live/GUI gates are open."
       ],
-      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence. Related Rust tests observed in #113 CI; no stage promotion."
     },
     {
       "id": "BOOSTY-015",
@@ -3965,12 +3974,13 @@
         "L7"
       ],
       "evidence_ids": [
-        "E-M01-025"
+        "E-M01-025",
+        "E-M07-003"
       ],
       "blockers": [
-        "Rust implementation/comparison NOT RUN; applicable levels require review"
+        "Rust candidate tests observed; remaining original scenario mapping, reviewed differences and mandatory integration/live/GUI gates are open."
       ],
-      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence. Related Rust tests observed in #113 CI; no stage promotion."
     },
     {
       "id": "BOOSTY-016",
@@ -4007,12 +4017,13 @@
         "L7"
       ],
       "evidence_ids": [
-        "E-M01-025"
+        "E-M01-025",
+        "E-M07-003"
       ],
       "blockers": [
-        "Rust implementation/comparison NOT RUN; applicable levels require review"
+        "Rust candidate tests observed; remaining original scenario mapping, reviewed differences and mandatory integration/live/GUI gates are open."
       ],
-      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence. Related Rust tests observed in #113 CI; no stage promotion."
     },
     {
       "id": "BOOSTY-017",
@@ -4064,12 +4075,13 @@
         "L7"
       ],
       "evidence_ids": [
-        "E-M01-025"
+        "E-M01-025",
+        "E-M07-003"
       ],
       "blockers": [
-        "Rust implementation/comparison NOT RUN; applicable levels require review"
+        "Rust candidate tests observed; remaining original scenario mapping, reviewed differences and mandatory integration/live/GUI gates are open."
       ],
-      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence."
+      "notes": "Local Linux, isolated temporary data, Python-level audit hook; SQLite and synthetic inputs, fake browser/Qt or source checks where applicable. No live operations, native GUI or Rust evidence. Related Rust tests observed in #113 CI; no stage promotion."
     },
     {
       "id": "SOURCE-027",

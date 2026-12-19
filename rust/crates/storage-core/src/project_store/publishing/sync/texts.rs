@@ -5,7 +5,7 @@ use crate::{
     Result,
 };
 use fuul_source_core::rulate_snapshot::inspect;
-use rusqlite::{params, TransactionBehavior};
+use rusqlite::{params, Connection, TransactionBehavior};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
@@ -33,13 +33,42 @@ impl TextObservation {
     }
 }
 
+fn checked_target(
+    conn: &Connection,
+    scope: &SyncScope,
+    target: &TextTarget,
+    seen: &mut HashSet<i64>,
+) -> Result<i64> {
+    let id = target.id();
+    if id <= 0
+        || !seen.insert(id)
+        || target.url() != format!("https://tl.rulate.ru/book/{}/{id}", scope.book)
+    {
+        return Err("invalid or duplicate sync target".into());
+    }
+    let row = one(
+        conn,
+        "SELECT * FROM rulate_chapters WHERE project_id=? AND rulate_chapter_id=?",
+        params![scope.project, id],
+    )?;
+    if row != target.row
+        || row["last_error"]
+            .as_str()
+            .is_some_and(|s| s.starts_with("RULATE_REUPLOAD_UNCERTAIN"))
+    {
+        return Err("stale chapter observation".into());
+    }
+    Ok(id)
+}
+
 impl ProjectStore {
     pub fn rulate_text_targets(&self, scope: &SyncScope) -> Result<Vec<TextTarget>> {
         scope::current(&self.conn, scope)?;
         let rows = query(
             &self.conn,
             "SELECT * FROM rulate_chapters WHERE project_id=?
-            AND NOT(sync_status='synced' AND text_len>0) ORDER BY toc_order,id",
+            AND NOT(sync_status='synced' AND text_len>0)
+            AND last_error NOT LIKE 'RULATE_REUPLOAD_UNCERTAIN%' ORDER BY toc_order,id",
             [scope.project],
         )?;
         Ok(rows.into_iter().map(|row| TextTarget { row }).collect())
@@ -74,22 +103,7 @@ impl ProjectStore {
         let mut synced = 0;
         let mut failed = 0;
         for result in observations {
-            let target = result.target();
-            let id = target.id();
-            if id <= 0
-                || !seen.insert(id)
-                || target.url() != format!("https://tl.rulate.ru/book/{}/{id}", scope.book)
-            {
-                return Err("invalid or duplicate sync target".into());
-            }
-            let row = one(
-                &tx,
-                "SELECT * FROM rulate_chapters WHERE project_id=? AND rulate_chapter_id=?",
-                params![scope.project, id],
-            )?;
-            if row != target.row {
-                return Err("stale chapter observation".into());
-            }
+            let id = checked_target(&tx, scope, result.target(), &mut seen)?;
             match result {
                 TextObservation::Saved(_, html) => {
                     let report = inspect(html);

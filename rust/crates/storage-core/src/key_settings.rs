@@ -140,7 +140,7 @@ fn rows_mut(settings: &mut Value) -> io::Result<&mut Vec<Value>> {
         .ok_or_else(settings_io::invalid)
 }
 
-fn migrate_list(settings: &mut Value) -> io::Result<bool> {
+pub(crate) fn migrate_list(settings: &mut Value) -> io::Result<bool> {
     let current = settings.get("api_keys_with_status");
     if current.is_some_and(|value| !value.is_array()) {
         return Err(settings_io::invalid());
@@ -227,6 +227,19 @@ fn model_status<'a>(row: &'a mut Value, model: &str) -> io::Result<&'a mut Value
         return Err(settings_io::invalid());
     }
     Ok(status)
+}
+
+pub fn valid_gemini_key(key: &str) -> bool {
+    let body = if let Some(body) = key.strip_prefix("AIza") {
+        (body.len() == 35).then_some(body)
+    } else {
+        key.strip_prefix("AQ.")
+            .filter(|body| (40..=256).contains(&body.len()))
+    };
+    body.is_some_and(|body| {
+        body.bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+    })
 }
 
 #[cfg(test)]

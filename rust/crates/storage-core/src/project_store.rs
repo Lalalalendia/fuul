@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use std::{collections::HashSet, path::Path, time::Duration};
 
 mod base;
+pub mod fixture_write;
 pub use base::ProjectStore;
 use base::{changed, clean, one, query, require_id};
 
@@ -237,17 +238,25 @@ impl ProjectStore {
 
 mod chapter_ops;
 pub use chapter_ops::PreparedTranslation;
+pub mod source_monitor;
 mod source_ops;
 pub use source_ops::{normalize_source_url, source_url_identity, SourceBinding};
 pub mod advertising;
 mod automation_ops;
+pub mod automation_queue;
 pub mod boosty;
+pub mod desktop_read;
+pub mod erolate;
+pub mod linked_network;
 
 mod exchange_ops;
 mod glossary_ops;
 mod prepared_import;
+pub mod publication_handoff;
+pub mod publication_review;
 pub mod publishing;
-pub use glossary_ops::GlossaryProject;
+pub mod workspace_exchange;
+pub use glossary_ops::{GlossaryProject, ProjectGlossary};
 
 mod catalog_export;
 mod catalog_funnel;

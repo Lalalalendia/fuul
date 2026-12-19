@@ -1,0 +1,395 @@
+name: M10J1 combined native release candidate
+on:
+  pull_request:
+    paths:
+      - 'desktop/qt/**'
+      - 'desktop/updater-qt/**'
+      - 'rust/crates/**'
+      - 'rust/Cargo.lock'
+      - 'tools/migration/update/**'
+      - 'tools/migration/browser-spike/**'
+      - 'tools/migration/desktop/**'
+      - 'tools/migration/requirements-reviewed.txt'
+      - '.github/workflows/m10-release-candidate.yml'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Candidate version (MAJOR.MINOR.PATCH)'
+        type: string
+        required: true
+        default: '0.2.0'
+      previous:
+        description: 'Previous release version'
+        type: string
+        required: true
+        default: '0.0.0'
+      publish_release:
+        description: 'Sign with owner key and publish a reviewed immutable stable release (main only)'
+        type: boolean
+        default: false
+      accept_known_legacy_failure:
+        description: 'Explicitly accept ONLY the documented frozen Python Windows SQLite-handle failure'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+env:
+  FUUL_DESKTOP_BUILD_VERSION: ${{ inputs.version || '0.2.0' }}
+  FUUL_PREVIOUS_VERSION: ${{ inputs.previous || '0.0.0' }}
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            platform: windows-x64
+          - os: ubuntu-24.04
+            platform: linux-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
+      - name: Validate release version inputs
+        shell: bash
+        run: |
+          python -c 'import sys; sys.path.insert(0,"tools/migration/update"); from prepare_release import version; assert version(sys.argv[1]) > version(sys.argv[2])' "$FUUL_DESKTOP_BUILD_VERSION" "$FUUL_PREVIOUS_VERSION"
+      - name: Build native Rust release binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.1 --profile minimal
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml --locked --release -p fuul-application-core --features stable-updater --bin desktop_read_bridge --bin fuul_update_bridge --bin fuul_update_verify --bin fuul_update_install --bin fuul_update_profile_lab --bin fuul_collect_source --bin fuul_translate_source --bin fuul_translate_batch --bin fuul_publication_lab
+      - name: Offline stable-channel authority acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo +1.100.1 test --manifest-path rust/Cargo.toml --locked -p fuul-application-core --features stable-updater --lib updater::trust::channel_tests
+          cargo +1.100.1 test --manifest-path rust/Cargo.toml --locked -p fuul-application-core --features stable-updater --lib updater::bridge::tests::stable_bridge_reports_activation_without_network
+          cargo +1.100.1 test --manifest-path rust/Cargo.toml --locked -p fuul-application-core --features stable-updater --lib updater::tests::portable_fixture
+      - name: Build separately locked browser worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo +1.100.1 build --manifest-path tools/migration/browser-spike/Cargo.toml --locked --release
+      - name: Install Windows Qt SDK
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m pip install aqtinstall==3.3.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O "$env:RUNNER_TEMP/Qt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $qt = Join-Path $env:RUNNER_TEMP 'Qt/6.8.3/msvc2022_64'
+          "QT_SDK=$qt" | Out-File -Encoding utf8 -Append $env:GITHUB_ENV
+          "$qt/bin" | Out-File -Encoding utf8 -Append $env:GITHUB_PATH
+      - name: Install Linux Qt SDK
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qt6-base-dev qt6-base-dev-tools
+      - name: Build Windows Qt candidate
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cmake -S desktop/qt -B desktop-build -G "Visual Studio 17 2022" -A x64 "-DCMAKE_PREFIX_PATH=$env:QT_SDK" "-DFUUL_DESKTOP_BUILD_VERSION=$env:FUUL_DESKTOP_BUILD_VERSION"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build desktop-build --config Release --parallel 2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build Linux Qt candidate
+        if: runner.os == 'Linux'
+        run: |
+          cmake -S desktop/qt -B desktop-build -DCMAKE_BUILD_TYPE=Release "-DFUUL_DESKTOP_BUILD_VERSION=$FUUL_DESKTOP_BUILD_VERSION"
+          cmake --build desktop-build --parallel 2
+      - name: Collect native candidate and exact checkout receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/migration/update/native_candidate.py collect --stable-updater --platform "${{ matrix.platform }}" --version "$FUUL_DESKTOP_BUILD_VERSION" --commit "$(git rev-parse HEAD)" --out candidate-native
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: m10j1-native-${{ matrix.platform }}
+          path: candidate-native/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  combine:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: m10j1-native-*
+          path: candidate-input
+      - name: Check both build receipts and sign with disposable key
+        shell: bash
+        run: |
+          set -euo pipefail
+          commit="$(git rev-parse HEAD)"
+          mkdir -p candidate-bundles candidate-signed
+          for platform in windows-x64 linux-x64; do
+            python tools/migration/update/native_candidate.py unpack --stable-updater --platform "$platform" --version "$FUUL_DESKTOP_BUILD_VERSION" --commit "$commit" --input "candidate-input/m10j1-native-$platform" --out "candidate-bundles/$platform"
+          done
+          keydir="$(mktemp -d "$RUNNER_TEMP/fuul-fixture-key-XXXXXXXX")"
+          trap 'rm -rf -- "$keydir"' EXIT
+          openssl genpkey -algorithm ED25519 -out "$keydir/fixture.pem"
+          openssl pkey -in "$keydir/fixture.pem" -pubout -out "$keydir/public.pem"
+          openssl pkey -pubin -in "$keydir/public.pem" -outform DER -out "$keydir/public.der"
+          python -c "from pathlib import Path; import sys; p=Path(sys.argv[1]).read_bytes(); assert len(p)==44 and p[:12]==bytes.fromhex('302a300506032b6570032100'); Path(sys.argv[2]).write_bytes(p[12:])" "$keydir/public.der" candidate-signed/publisher.raw
+          python tools/migration/update/prepare_release.py --windows-bundle candidate-bundles/windows-x64 --linux-bundle candidate-bundles/linux-x64 --out candidate-signed/release --private-key "$keydir/fixture.pem" --public-key "$keydir/public.pem" --version "$FUUL_DESKTOP_BUILD_VERSION" --previous "$FUUL_PREVIOUS_VERSION" --commit "$commit" | tee candidate-signed/receipt.json
+          python tools/migration/update/review_release.py --release candidate-signed/release --version "$FUUL_DESKTOP_BUILD_VERSION" --previous "$FUUL_PREVIOUS_VERSION" --commit "$commit" --fixture-public-key candidate-signed/publisher.raw | tee candidate-signed/review.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: m10j1-signed-disposable
+          path: candidate-signed/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+  verify:
+    needs: combine
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            platform: windows-x64
+          - os: ubuntu-24.04
+            platform: linux-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: m10j1-native-${{ matrix.platform }}
+          path: candidate-native
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: m10j1-signed-disposable
+          path: candidate-signed
+      - name: Install Linux runtime libraries only (no Qt SDK required)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libqt6widgets6t64 libqt6test6t64 qt6-qpa-plugins fonts-dejavu-core
+      - name: Install Python fixture oracle dependencies
+        run: python -m pip install -r tools/migration/requirements-reviewed.txt playwright==1.57.0
+      - name: Actual Rust verifier and staged native application with workers
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/src"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python tools/migration/update/native_candidate.py verify --stable-updater --platform "${{ matrix.platform }}" --version "$FUUL_DESKTOP_BUILD_VERSION" --commit "$(git rev-parse HEAD)" --input candidate-native --release candidate-signed/release --public-key candidate-signed/publisher.raw --previous "$FUUL_PREVIOUS_VERSION" --delivery-out candidate-delivery
+      - name: Clean Ubuntu runtime smoke without SDK or Python application
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --platform linux/amd64 \
+            -v "$PWD/candidate-delivery:/delivery:ro" ubuntu:24.04 bash -euc '
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                unzip libqt6widgets6t64 libqt6test6t64 qt6-qpa-plugins \
+                fonts-dejavu-core ca-certificates libssl3t64 libatomic1
+              cd /delivery
+              sha256sum --check SHA256SUMS
+              mkdir /tmp/fuul
+              unzip -q FUUL-*-linux-x64.zip -d /tmp/fuul
+              cd /tmp/fuul
+              for bin in fuul desktop_read_bridge fuul_update_bridge fuul_collect_source \
+                fuul_translate_source fuul_translate_batch fuul_publication_lab \
+                browser/fuul-browser-spike browser/driver/node; do
+                test -x "$bin"
+                ldd "./$bin" > /tmp/linked.txt
+                cat /tmp/linked.txt
+                if grep -F "not found" /tmp/linked.txt; then exit 1; fi
+              done
+              env -i PATH=/usr/bin:/bin HOME=/tmp QT_QPA_PLATFORM=offscreen \
+                timeout 30 ./fuul --help
+              echo "PASS clean Ubuntu runtime-only container, all native dependencies resolved"
+            '
+      - name: Deliver the exact verified native release candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fuul-rc-${{ env.FUUL_DESKTOP_BUILD_VERSION }}-${{ matrix.platform }}
+          path: candidate-delivery/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+      - name: Retain verified platform receipt for owner signing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fuul-owner-check-${{ matrix.platform }}
+          path: candidate-delivery/delivery.json
+          if-no-files-found: error
+          retention-days: 30
+
+  owner-input:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: m10j1-signed-disposable
+          path: owner-input
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: fuul-owner-check-*
+          path: owner-checks
+      - name: Verify both native receipts and prepare exact owner signing input
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/migration/update/owner_signing.py assemble --candidate owner-input --attestations owner-checks --version "$FUUL_DESKTOP_BUILD_VERSION" --previous "$FUUL_PREVIOUS_VERSION" --commit "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fuul-owner-signing-${{ env.FUUL_DESKTOP_BUILD_VERSION }}
+          path: owner-input/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+  owner-sign:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_release == true }}
+    needs: owner-input
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: fuul-release
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: fuul-owner-signing-${{ env.FUUL_DESKTOP_BUILD_VERSION }}
+          path: owner-input
+      - name: Require accepted exact main and immutable release history
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FUUL_RELEASE_SETTINGS_TOKEN: ${{ secrets.FUUL_RELEASE_SETTINGS_TOKEN }}
+          ACCEPT_LEGACY: ${{ inputs.accept_known_legacy_failure }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "$ACCEPT_LEGACY" = "true" ]; then args+=(--accept-known-legacy-failure); fi
+          python tools/migration/update/ci_release.py preflight --version "$FUUL_DESKTOP_BUILD_VERSION" --previous "$FUUL_PREVIOUS_VERSION" --commit "$GITHUB_SHA" "${args[@]}"
+      - name: Sign exact verified Windows and Linux packages with owner key
+        env:
+          FUUL_PUBLISHER_PRIVATE_KEY: ${{ secrets.FUUL_PUBLISHER_PRIVATE_KEY }}
+          FUUL_PUBLISHER_KEY_PASSWORD: ${{ secrets.FUUL_PUBLISHER_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python tools/migration/update/ci_release.py sign --candidate owner-input --release signed-release --version "$FUUL_DESKTOP_BUILD_VERSION" --previous "$FUUL_PREVIOUS_VERSION" --commit "$GITHUB_SHA"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fuul-owner-signed-${{ env.FUUL_DESKTOP_BUILD_VERSION }}
+          path: signed-release/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+  owner-verify:
+    needs: owner-sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: fuul-owner-signing-${{ env.FUUL_DESKTOP_BUILD_VERSION }}
+          path: owner-input
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: fuul-owner-signed-${{ env.FUUL_DESKTOP_BUILD_VERSION }}
+          path: signed-release
+      - name: Independently verify owner signatures and exact accepted ZIPs
+        run: python tools/migration/update/ci_release.py verify --candidate owner-input --release signed-release --version "$FUUL_DESKTOP_BUILD_VERSION" --previous "$FUUL_PREVIOUS_VERSION" --commit "$GITHUB_SHA"
+
+  publish-release:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_release == true }}
+    needs: owner-verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: fuul-release
+    concurrency:
+      group: fuul-production-publish
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: fuul-owner-signing-${{ env.FUUL_DESKTOP_BUILD_VERSION }}
+          path: owner-input
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: fuul-owner-signed-${{ env.FUUL_DESKTOP_BUILD_VERSION }}
+          path: signed-release
+      - name: Publish reviewed draft and independently recheck immutable public bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FUUL_RELEASE_SETTINGS_TOKEN: ${{ secrets.FUUL_RELEASE_SETTINGS_TOKEN }}
+          ACCEPT_LEGACY: ${{ inputs.accept_known_legacy_failure }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "$ACCEPT_LEGACY" = "true" ]; then args+=(--accept-known-legacy-failure); fi
+          python tools/migration/update/ci_release.py publish --candidate owner-input --release signed-release --version "$FUUL_DESKTOP_BUILD_VERSION" --previous "$FUUL_PREVIOUS_VERSION" --commit "$GITHUB_SHA" "${args[@]}"

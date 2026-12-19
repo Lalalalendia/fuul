@@ -596,9 +596,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "boosty_publishing::tests::overdue_and_cancelled_posts_are_never_sent",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-001",
@@ -620,9 +622,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "boosty_publishing::tests::every_post_click_error_is_uncertain_and_never_retried",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-001",
@@ -644,9 +648,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "boosty_publishing::tests::verified_form_order_and_stop_after_click_preserve_receipt",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-002",
@@ -668,9 +674,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "boosty_publishing::tests::verified_form_order_and_stop_after_click_preserve_receipt",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-002",
@@ -716,9 +724,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "boosty_publishing::tests::explicit_form_test_never_clicks_publish",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-002",
@@ -740,9 +750,11 @@
         }
       },
       "parameterized_cases_observed": 8,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "boosty_publishing::tests::all_form_readback_mismatches_block_submit",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-002",
@@ -836,9 +848,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "boosty_publishing::tests::implicit_title_limit_recomposes_part_suffix_once",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-003",
@@ -8244,9 +8258,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "boosty::snapshot::tests::marked_ads_and_duplicate_prologue_removed_without_mutating_snapshot",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-006",
@@ -8268,9 +8284,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "project_store::boosty::preview::tests::snapshot_only_preview_and_idempotent_save",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-006",
@@ -8316,9 +8334,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "boosty::snapshot::tests::remote_number_fallback_and_duplicate_guard",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-006",
@@ -8340,9 +8360,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "project_store::boosty::preview::tests::remote_only_save_preserves_original_primary_and_refuses_missing_catalog",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-006",
@@ -8556,9 +8578,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "project_store::boosty::manager::tests::historical_external_post_reserves_url_and_coverage_until_reviewed",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-008",
@@ -8580,9 +8604,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "project_store::boosty::manager::tests::manual_link_requires_owner_confirmation_and_no_active_upload",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-008",
@@ -8604,9 +8630,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "project_store::boosty::inventory::tests::coverage_blocks_active_wrong_creator_and_unverified_parts",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-009",
@@ -8628,9 +8656,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "boosty_publishing::native::evidence::tests::receipt_requires_exact_permalink_title_and_scheduled_date",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-009",
@@ -8652,9 +8682,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "boosty_publishing::native::evidence::tests::form_location_is_not_authenticated_identity",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-009",
@@ -8676,9 +8708,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "boosty_publishing::native::evidence::tests::receipt_requires_exact_permalink_title_and_scheduled_date",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-010",
@@ -8700,9 +8734,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "boosty_publishing::native::schedule::tests::expired_near_and_cancelled_dates_fail_before_opening",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-010",
@@ -8820,9 +8856,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "boosty_publishing::native::tags::tests::tag_limit_respects_unicode_and_keeps_title_unchanged",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-011",
@@ -8868,9 +8906,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "boosty_publishing::tests::all_form_readback_mismatches_block_submit",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-012",
@@ -8988,9 +9028,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "boosty_publishing::worker::journal::tests::per_run_journals_are_unique_and_omit_untrusted_payloads",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-014",
@@ -9012,9 +9054,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "boosty_publishing::worker::journal::tests::per_run_journals_are_unique_and_omit_untrusted_payloads",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-015",
@@ -9036,9 +9080,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "project_store::boosty::settings::tests::shared_creators_do_not_lock_rulate_books",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-015",
@@ -9060,9 +9106,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "project_store::boosty::settings::tests::shared_creators_do_not_lock_rulate_books",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-016",
@@ -9084,9 +9132,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "project_store::boosty::manager::tests::entire_selected_queue_schedule_is_checked_without_claim_or_text_changes",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-016",
@@ -9108,9 +9158,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "project_store::boosty::manager::tests::explicit_queue_selection_is_ordered_and_rejects_mixed_scope",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-016",
@@ -9132,9 +9184,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "project_store::boosty::manager::tests::entire_selected_queue_schedule_is_checked_without_claim_or_text_changes",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-017",
@@ -9156,9 +9210,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "project_store::boosty::txt_export::tests::repeat_never_overwrites_and_abort_leaves_no_partial_directory",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-017",
@@ -9180,9 +9236,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "project_store::boosty::txt_export::tests::bulk_422_parts_are_exact_and_progress_is_ordered",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-017",
@@ -9276,9 +9334,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "project_store::boosty::txt_export::tests::repeat_never_overwrites_and_abort_leaves_no_partial_directory",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-017",
@@ -9300,9 +9360,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "project_store::boosty::txt_export::tests::rejects_empty_duplicate_cross_scope_and_unsafe_filename",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-017",
@@ -9348,9 +9410,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "project_store::boosty::txt_export::tests::rejects_empty_duplicate_cross_scope_and_unsafe_filename",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "BOOSTY-017",
@@ -9372,9 +9436,11 @@
         }
       },
       "parameterized_cases_observed": 1,
-      "rust_test": null,
-      "rust_status": "NOT_RUN",
-      "parity_status": "NOT_RUN"
+      "rust_test": "project_store::boosty::txt_export::tests::saved_selection_is_read_only_and_uncertain_requires_inspection",
+      "rust_status": "PASS",
+      "parity_status": "NOT_RUN",
+      "rust_evidence_id": "E-M07-003",
+      "rust_coverage_note": "Related Rust test passed in CI; full original scenario equivalence not yet certified."
     },
     {
       "feature_id": "SOURCE-027",

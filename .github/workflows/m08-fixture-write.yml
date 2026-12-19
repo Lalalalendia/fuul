@@ -1,0 +1,87 @@
+name: M08 fixture write gate
+on:
+  pull_request:
+    paths:
+      - 'rust/crates/storage-core/src/project_store/fixture_write.rs'
+      - 'rust/crates/storage-core/src/project_store/fixture_write/**'
+      - 'rust/crates/storage-core/src/project_store/chapter_ops.rs'
+      - 'rust/crates/source-core/src/publish_text.rs'
+      - 'rust/crates/application-core/src/database_translation.rs'
+      - 'rust/crates/application-core/src/chapter_primary/fixture_replay.rs'
+      - 'rust/crates/application-core/src/bin/fuul_translate_source.rs'
+      - 'rust/crates/application-core/src/bin/fuul_translate_batch.rs'
+      - 'rust/crates/application-core/src/bin/fuul_translate_batch/**'
+      - 'rust/crates/application-core/src/desktop_key_review.rs'
+      - 'rust/crates/application-core/src/desktop_key_review/**'
+      - 'tools/migration/desktop/check_batch_key_review.py'
+      - 'tools/migration/desktop/check_live_batch_gate.py'
+      - 'tools/migration/desktop/check_translation_batch.py'
+      - 'rust/crates/application-core/src/bin/fuul_translate_source/**'
+      - 'rust/crates/application-core/src/desktop_live_translation.rs'
+      - 'rust/crates/application-core/src/desktop_live_translation/**'
+      - 'tools/migration/desktop/check_live_translation_gate.py'
+      - 'rust/crates/application-core/src/desktop_job_wire.rs'
+      - 'tools/migration/desktop/check_translation_events.py'
+      - 'rust/crates/application-core/src/chapter_primary/tests/**'
+      - 'tools/migration/desktop/check_db_translation.py'
+      - 'rust/crates/storage-core/src/project_store.rs'
+      - 'rust/crates/storage-core/src/project_store/publication_review.rs'
+      - 'rust/crates/storage-core/src/project_store/publishing/plan.rs'
+      - 'rust/crates/storage-core/src/bin/fuul_publication_preview.rs'
+      - 'tools/migration/desktop/check_publication_review.py'
+      - 'rust/crates/storage-core/src/bin/desktop_write_probe.rs'
+      - 'tools/migration/desktop/check_fixture_write.py'
+      - '.github/workflows/m08-fixture-write.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fixture-write:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
+      - name: Build candidate and exercise isolated profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.1 --profile minimal
+          cargo +1.100.1 fetch --manifest-path rust/Cargo.toml --locked
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml -p fuul-storage-core --bin desktop_write_probe --bin fuul_publication_preview --locked --offline
+          root="$(mktemp -d "$RUNNER_TEMP/fuul-native-XXXXXXXX")"
+          export PYTHONPATH="$PWD/src"
+          export FULL_CYCLE_DATA_DIR="$root"
+          export HOME="$root/home" USERPROFILE="$root/home"
+          mkdir -p "$HOME"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python -m pip install -r tools/migration/requirements-reviewed.txt
+          python tools/migration/desktop/seed_gui_fixture.py "$root/projects.sqlite3"
+          probe="$PWD/rust/target/debug/desktop_write_probe"
+          if [ "$RUNNER_OS" = Windows ]; then probe="$probe.exe"; fi
+          python tools/migration/desktop/check_fixture_write.py "$probe" "$root"
+          publication="$PWD/rust/target/debug/fuul_publication_preview"
+          if [ "$RUNNER_OS" = Windows ]; then publication="$publication.exe"; fi
+          publication_root="$(mktemp -d "$RUNNER_TEMP/fuul-native-publication-XXXXXXXX")"
+          export FULL_CYCLE_DATA_DIR="$publication_root"
+          python tools/migration/desktop/seed_gui_fixture.py "$publication_root/projects.sqlite3"
+          python tools/migration/desktop/check_publication_review.py "$publication" "$publication_root"
+          python tools/migration/desktop/check_db_translation.py
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml -p fuul-application-core --bin fuul_translate_source --bin fuul_translate_batch --locked --offline
+          translator="$PWD/rust/target/debug/fuul_translate_source"
+          if [ "$RUNNER_OS" = Windows ]; then translator="$translator.exe"; fi
+          python tools/migration/desktop/check_translation_events.py "$translator"
+          python tools/migration/desktop/check_live_translation_gate.py "$translator"
+          batch="$PWD/rust/target/debug/fuul_translate_batch"
+          if [ "$RUNNER_OS" = Windows ]; then batch="$batch.exe"; fi
+          python tools/migration/desktop/check_translation_batch.py "$batch"
+          python tools/migration/desktop/check_batch_key_review.py "$batch"
+          python tools/migration/desktop/check_live_batch_gate.py "$batch"

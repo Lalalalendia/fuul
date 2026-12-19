@@ -1,10 +1,18 @@
 //! Original exact first-occurrence SQLite projection; preserve raw file history.
+use super::super::base::query;
 use crate::{queue::glossary::GlossaryExport, Result};
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
 pub(super) type Signature = BTreeMap<String, (String, String)>;
+
+pub(super) fn rows(conn: &Connection, project: i64) -> Result<Vec<Value>> {
+    query(conn,
+        "SELECT original,rus,note FROM project_glossary WHERE project_id=? ORDER BY original COLLATE NOCASE ASC,original ASC",
+        [project],
+    )
+}
 
 fn fields(row: &Value) -> Option<(&str, &str, &str)> {
     let original = row["original"].as_str()?;

@@ -167,6 +167,8 @@ def run_python(store,v):
     if op=="accounts":return store.list_accounts()
     if op=="add_account":return store.add_account(login=v["login"],site_user_id=v["site_id"],account_url=v["url"],user_agent=v["agent"])
     if op=="projects":return store.list_project_ids(v.get("account"))
+    if op=="desktop_projects":
+        return [{k:value for k,value in row.items() if k not in {"translator_hover_members","translator_team_member_count"}} for row in store.list_projects(v["account"])]
     if op=="project":return store.get_project(v["project"])
     if op=="add_project":return store.add_project(rulate_book_id=v["book"],rulate_url=v["url"],title_ru=v["title"],account_id=v["account"],rulate_chapter_count=v["count"])
     if op=="pin":return store.set_project_pinned(v["project"],v["value"])
@@ -492,6 +494,7 @@ def main():
             dict(op="boosty_get_settings",project=2),
             dict(op="boosty_get_settings",project=project),
         ])
+        commands.extend(dict(op="desktop_projects",account=owner) for owner in [0,1,2,999999])
         expected=[];store=ProjectStore(py)
         for command in commands:
             try:expected.append({"ok":True,"value":normalize(run_python(store,command))})

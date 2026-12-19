@@ -350,12 +350,17 @@ name = "fuul-application-core"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "chrono-tz",
  "fuul-provider-core",
  "fuul-source-core",
  "fuul-storage-core",
  "reqwest",
+ "ring",
+ "serde",
  "serde_json",
+ "sha2",
  "tokio",
+ "zip",
 ]
 
 [[package]]
@@ -414,6 +419,7 @@ dependencies = [
  "md5",
  "regex",
  "rusqlite",
+ "serde",
  "serde_json",
  "sha2",
  "zip",

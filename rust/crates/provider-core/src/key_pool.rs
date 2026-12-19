@@ -58,6 +58,19 @@ impl KeyPool {
         })
     }
 
+    /// Explicit selection shares the same active/paused/exhausted state.
+    pub fn lease_matching(&self, matches: impl Fn(&str) -> bool) -> Result<Option<String>> {
+        self.with(|s| {
+            let key = s
+                .keys
+                .iter()
+                .find(|key| s.usable(key) && !s.active.contains(*key) && matches(key))
+                .cloned()?;
+            s.active.insert(key.clone());
+            Some(key)
+        })
+    }
+
     pub fn add_keys(&self, keys: &[String]) -> Result<Vec<String>> {
         self.with(|s| {
             let mut seen: HashSet<_> = s.keys.iter().cloned().collect();
@@ -163,6 +176,29 @@ impl State {
 mod tests {
     use super::*;
     use std::{sync::Arc, thread};
+
+    #[test]
+    fn exact_selection_never_substitutes_another_key() {
+        let pool = KeyPool::new(vec!["first".into(), "second".into()]).unwrap();
+        assert_eq!(
+            pool.lease_matching(|k| k == "second").unwrap().as_deref(),
+            Some("second")
+        );
+        assert!(pool.lease_matching(|k| k == "second").unwrap().is_none());
+        assert_eq!(pool.next_key().unwrap().as_deref(), Some("first"));
+        pool.release("second").unwrap();
+        pool.pause("second").unwrap();
+        assert!(pool.lease_matching(|k| k == "second").unwrap().is_none());
+        pool.resume("second").unwrap();
+        assert_eq!(
+            pool.lease_matching(|k| k == "second").unwrap().as_deref(),
+            Some("second")
+        );
+        pool.release("second").unwrap();
+        pool.exhaust("second").unwrap();
+        assert!(pool.lease_matching(|k| k == "second").unwrap().is_none());
+        assert!(pool.lease_matching(|k| k == "absent").unwrap().is_none());
+    }
 
     #[test]
     fn concurrent_leases_are_unique() {

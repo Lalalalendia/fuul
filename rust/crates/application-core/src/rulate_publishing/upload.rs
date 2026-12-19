@@ -68,6 +68,48 @@ fn saved(
     Ok(result == true)
 }
 
+// A retained or recovered ID is not permission to overwrite another body.
+// Recognize only the single complete editor-visible fragment, not missing
+// DOM, pagination, a paywall or an unrelated text block.
+const RETAINED_BODY: &str = r#"(html) => {
+    if (document.readyState !== 'complete' || document.querySelector('div.chic-pages')) return false;
+    const editor = document.querySelector('div.tools > a.edit[title*="Редактировать перевод"]');
+    const blocks = document.querySelectorAll('td.t > div > div.text');
+    if (!editor || blocks.length !== 1) return false;
+    const normalize = s => (s || '').replace(/\s+/g,' ').trim();
+    const actual = normalize(blocks[0].textContent);
+    const expected = normalize(new DOMParser().parseFromString(html,'text/html').body.textContent);
+    return expected.length > 20 && (actual === expected || actual === '' || actual === 'a');
+}"#;
+
+pub(super) fn guard_retained(
+    page: &mut impl RulatePage,
+    target: &PublicationTarget,
+    id: i64,
+    html: &str,
+) -> Result<()> {
+    open(page, target, id)?;
+    if b::call(page, Command::AccountId, "retained account unavailable")?.as_i64()
+        != Some(target.site_user)
+    {
+        return Err("retained chapter account differs");
+    }
+    let safe = b::call(
+        page,
+        Command::Evaluate {
+            script: RETAINED_BODY,
+            argument: json!(html),
+            frame: None,
+        },
+        "retained body proof unavailable",
+    )?;
+    identity(page, target, id)?;
+    if safe != true {
+        return Err("retained chapter has different or unverified text; inspect manually");
+    }
+    Ok(())
+}
+
 pub(super) fn edit(page: &mut impl RulatePage) -> Result<()> {
     b::click(page, EDIT, true)?;
     if b::visible(page, TOGGLE)? {

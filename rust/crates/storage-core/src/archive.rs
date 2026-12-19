@@ -1,6 +1,6 @@
 //! Native ZIP v1 packaging. No restoration or automatic retention.
 use crate::{
-    snapshot::{discover_databases, stage_databases},
+    snapshot::{discover_databases, stage_closed_databases, stage_databases},
     Result,
 };
 use serde_json::{json, Value};
@@ -19,7 +19,7 @@ const BLOCK: usize = 1024 * 1024;
 
 fn compression_level(reason: &str) -> i64 {
     match reason.trim().to_ascii_lowercase().as_str() {
-        "startup" | "periodic" => 1,
+        "startup" | "periodic" | "source_monitor" => 1,
         _ => 6,
     }
 }
@@ -287,6 +287,49 @@ pub fn create_backup(
     created_at: &str,
     created_at_local: &str,
 ) -> Result<Value> {
+    create_with(
+        data_dir,
+        stage,
+        destination,
+        reason,
+        created_at,
+        created_at_local,
+        stage_databases,
+    )
+}
+
+/// Offline variant: caller must hold all cooperative profile leases and
+/// close all writers. Refuse existing SQLite sidecars; require unchanged
+/// source bytes and a sidecar-free close. The ZIP format stays identical.
+pub fn create_closed_backup(
+    data_dir: &Path,
+    stage: &Path,
+    destination: &Path,
+    reason: &str,
+    created_at: &str,
+    created_at_local: &str,
+) -> Result<Value> {
+    create_with(
+        data_dir,
+        stage,
+        destination,
+        reason,
+        created_at,
+        created_at_local,
+        stage_closed_databases,
+    )
+}
+
+fn create_with(
+    data_dir: &Path,
+    stage: &Path,
+    destination: &Path,
+    reason: &str,
+    created_at: &str,
+    created_at_local: &str,
+    stage_snapshot: impl FnOnce(&Path, &Path) -> Result<Value>,
+) -> Result<Value> {
+    crate::monitor_journal::require_clear(data_dir)?;
     let signature = source_signature(data_dir)?;
     let source_items = entries(&signature)?;
     if source_items.is_empty() {
@@ -305,7 +348,7 @@ pub fn create_backup(
     if tmp.exists() {
         return Err("backup temporary archive already exists".into());
     }
-    let report = stage_databases(data_dir, stage)?;
+    let report = stage_snapshot(data_dir, stage)?;
     if entries(&report)?.is_empty() {
         return Err("databases disappeared before snapshot".into());
     }
@@ -348,7 +391,7 @@ mod tests {
     use super::*;
     #[test]
     fn original_compression_policy() {
-        for reason in ["startup", "periodic", " PERIODIC "] {
+        for reason in ["startup", "periodic", " PERIODIC ", "source_monitor"] {
             assert_eq!(compression_level(reason), 1);
         }
         for reason in ["manual", "pre_restore", "pre_migration", ""] {

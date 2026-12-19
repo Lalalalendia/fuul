@@ -22,3 +22,5 @@
 - [M06 — offline restore](M06-restore.md).
 - [M07 — project store](M07-project-store.md).
 - [M07 — chapter store](M07-chapter-store.md).
+- [M10K1 — готовность производственного автообновления и блокирующие критерии](M10K-production-readiness.md).
+- [R1 — единый интеграционный пакет и путь до релиза](RELEASE-integration.md).

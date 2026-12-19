@@ -31,7 +31,7 @@ pub struct PublishPolicy {
 }
 
 impl PublishPolicy {
-    fn validate(self) -> Result<()> {
+    pub(super) fn validate(self) -> Result<()> {
         if [self.delay_seconds, self.spread_seconds]
             .iter()
             .any(|v| !v.is_finite() || *v < 0.0)
@@ -114,6 +114,31 @@ fn pace(
         return Ok(clock.wait((due - now).max(0.0)) && !clock.stopped());
     }
     Ok(true)
+}
+
+pub(super) fn wait_slot(
+    clock: &mut impl PublishClock,
+    policy: PublishPolicy,
+    started: f64,
+    slot: usize,
+    total: usize,
+) -> Result<bool> {
+    if clock.stopped() {
+        return Ok(false);
+    }
+    let seconds = if policy.spread_seconds > 0.0 {
+        let due = spread_publish_deadline(started, slot, total, policy.spread_seconds)?;
+        let now = clock.now();
+        if !now.is_finite() {
+            return Err("invalid publication clock".into());
+        }
+        (due - now).max(0.0)
+    } else if slot > 0 {
+        policy.delay_seconds
+    } else {
+        0.0
+    };
+    Ok(clock.wait(seconds) && !clock.stopped())
 }
 
 fn close_pending(store: &mut ProjectStore, plan: &PublicationPlan) -> Result<()> {

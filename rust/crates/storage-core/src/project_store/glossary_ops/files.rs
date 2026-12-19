@@ -18,7 +18,11 @@ fn read(path: &Path) -> Result<Option<Value>> {
 }
 
 pub(super) fn glossary(folder: &Path) -> Result<Vec<Value>> {
-    match read(&folder.join(GLOSSARY))? {
+    parse_glossary(read(&folder.join(GLOSSARY))?)
+}
+
+pub(super) fn parse_glossary(value: Option<Value>) -> Result<Vec<Value>> {
+    match value {
         None => Ok(Vec::new()),
         Some(Value::Array(rows)) => Ok(rows),
         Some(Value::Object(rows)) => {

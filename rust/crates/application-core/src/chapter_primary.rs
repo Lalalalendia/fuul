@@ -7,10 +7,12 @@ use crate::{
 };
 use fuul_storage_core::queue::Queue;
 use serde_json::{json, Value};
+use std::path::Path;
 
 mod attempt;
 pub(crate) mod batch;
 pub(crate) mod emergency;
+mod fixture_replay;
 mod response;
 mod scope;
 pub(crate) mod split;
@@ -53,6 +55,18 @@ impl KeyLease<'_> {
     ) -> Result<Value> {
         run(self, queue, input, &mut Live(observer)).await
     }
+
+    /// Keep a durable, separate accepted-coverage checkpoint before local
+    /// finalization. A checkpoint failure never authorizes a second send.
+    pub(crate) async fn process_primary_chapter_checkpointed(
+        &self,
+        queue: &Queue,
+        input: PrimaryChapter<'_>,
+        checkpoint: &Path,
+        observer: &mut (dyn FnMut(Value) + Send),
+    ) -> Result<Value> {
+        run_checkpointed(self, queue, input, &mut Live(observer), Some(checkpoint)).await
+    }
 }
 
 async fn run(
@@ -60,6 +74,16 @@ async fn run(
     queue: &Queue,
     input: PrimaryChapter<'_>,
     sender: &mut impl Sender,
+) -> Result<Value> {
+    run_checkpointed(lease, queue, input, sender, None).await
+}
+
+async fn run_checkpointed(
+    lease: &KeyLease<'_>,
+    queue: &Queue,
+    input: PrimaryChapter<'_>,
+    sender: &mut impl Sender,
+    checkpoint: Option<&Path>,
 ) -> Result<Value> {
     if input.request.cancel.is_cancelled() {
         return Err(Error::Cancelled);
@@ -70,6 +94,7 @@ async fn run(
     if owned.saved() {
         return response::resume(queue, input.publication, owned);
     }
+    response::check_checkpoint_target(checkpoint)?;
     input.request.allowed()?;
     if input.job.is_empty() || !input.request.settings.is_object() {
         return Err(Error::InvalidConfiguration);
@@ -91,7 +116,7 @@ async fn run(
         ..input.request
     };
     let execution = sender.send(lease, request).await?;
-    let outcome = response::save(queue, &owned, &prepared, &execution)?;
+    let outcome = response::save(queue, &owned, &prepared, &execution, checkpoint)?;
     if outcome["status"] != "PRIMARY_SAVED" {
         return Ok(outcome);
     }
@@ -102,6 +127,8 @@ async fn run(
     result["attempt"] = outcome["attempt"].clone();
     Ok(result)
 }
+
+pub(crate) use response::review_primary_coverage;
 
 #[cfg(test)]
 mod tests;

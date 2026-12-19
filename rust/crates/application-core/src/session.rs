@@ -9,7 +9,10 @@ use fuul_provider_core::{
     scheduler_registry::Registry,
     transport::GeminiClient,
 };
-use fuul_storage_core::{key_settings::KeySettings, rpd_ledger::RpdLedger};
+use fuul_storage_core::{
+    key_settings::KeySettings,
+    rpd_ledger::{key_hash, RpdLedger},
+};
 use serde_json::Value;
 use std::{
     path::Path,
@@ -66,6 +69,15 @@ impl Session {
         Ok(key.map(|key| KeyLease { session: self, key }))
     }
 
+    /// Acquire exactly the reviewed saved key, never a substitute.
+    pub fn lease_key_hash(&self, expected: &str) -> Result<Option<KeyLease<'_>>> {
+        let key = self
+            .pool
+            .lease_matching(|key| key_hash(key) == expected)
+            .map_err(|_| Error::Admission)?;
+        Ok(key.map(|key| KeyLease { session: self, key }))
+    }
+
     pub fn model_state(&self) -> Result<Value> {
         self.models.snapshot()
     }
@@ -89,6 +101,10 @@ impl Drop for KeyLease<'_> {
 }
 
 impl KeyLease<'_> {
+    pub fn matches_key_hash(&self, expected: &str) -> bool {
+        key_hash(&self.key) == expected
+    }
+
     pub fn pause(&self) -> Result<()> {
         self.session
             .pool

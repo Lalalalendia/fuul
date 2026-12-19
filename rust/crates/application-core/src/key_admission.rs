@@ -39,17 +39,8 @@ pub(crate) fn eligible(
     Ok(keys)
 }
 
-fn valid_key(key: &str) -> bool {
-    let body = if let Some(body) = key.strip_prefix("AIza") {
-        (body.len() == 35).then_some(body)
-    } else {
-        key.strip_prefix("AQ.")
-            .filter(|body| (40..=256).contains(&body.len()))
-    };
-    body.is_some_and(|body| {
-        body.bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
-    })
+pub(crate) fn valid_key(key: &str) -> bool {
+    fuul_storage_core::key_settings::valid_gemini_key(key)
 }
 
 pub(crate) fn usable(row: &Value, provider: &Value, model: &str, now: f64) -> bool {

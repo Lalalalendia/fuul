@@ -28,15 +28,19 @@ fn identity(url: &str) -> String {
 fn field<'a>(v: &'a Value, k: &str) -> &'a str {
     v[k].as_str().unwrap_or("")
 }
-fn cell(project: &Value, index: usize) -> String {
+pub(super) fn cell(project: &Value, index: usize) -> String {
     let title = escape(title(project));
     let url = escape(field(project, "rulate_url"));
     let cover = escape(field(project, "cover_url"));
     let border = BORDERS[index % BORDERS.len()];
     let color = COLORS[index % COLORS.len()];
-    let image = format!(
-        r#"<img src="{cover}" alt="Обложка книги {title}" style="height:87px; width:59px; display:block; margin-bottom:5px; border:2px solid {border};">"#
-    );
+    let image = if cover.is_empty() {
+        String::new()
+    } else {
+        format!(
+            r#"<img src="{cover}" alt="Обложка книги {title}" style="height:87px; width:59px; display:block; margin-bottom:5px; border:2px solid {border};">"#
+        )
+    };
     format!(
         r#"<td style="padding:10px; text-align:center; vertical-align:top; border:0;"><div style="width:59px; margin:0 auto;"><a href="{url}">{image}</a><a href="{url}" style="font-size:9px; font-weight:bold; color:{color}; text-decoration:none;">{title}</a></div></td>"#
     )

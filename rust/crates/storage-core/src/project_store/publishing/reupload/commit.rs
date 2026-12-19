@@ -8,6 +8,23 @@ use fuul_source_core::chapter_numbers::extract_chapter_number_smart;
 use rusqlite::{params, TransactionBehavior};
 
 impl ProjectStore {
+    pub fn begin_reupload(&mut self, plan: &ReuploadPlan, item: &ReuploadItem) -> Result<()> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        current(&tx, plan, item)?;
+        changed(
+            tx.execute(
+                "UPDATE rulate_chapters SET last_error=?1 WHERE project_id=?2
+             AND rulate_chapter_id=?3 AND last_error NOT LIKE 'RULATE_REUPLOAD_UNCERTAIN%'",
+                params![item.intent(), plan.target.project, item.id()],
+            )?,
+            "previous replacement remains uncertain",
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn record_verified_reupload(
         &mut self,
         plan: &ReuploadPlan,
@@ -46,7 +63,8 @@ impl ProjectStore {
                 )?;
             }
         }
-        tx.execute("UPDATE chapter_ads SET needs_regen=1,last_error='chapter was reuploaded; verify ad fragment',
+        tx.execute("UPDATE chapter_ads SET needs_regen=1,last_error=CASE WHEN last_error LIKE 'AD_WRITE_UNCERTAIN%' THEN last_error
+            ELSE 'chapter was reuploaded; verify ad fragment' END,
             updated_at=CURRENT_TIMESTAMP WHERE owner_project_id=? AND rulate_chapter_id=?",params![project,id])?;
         super::super::commit::refresh(&tx, project)?;
         tx.commit()?;

@@ -1,5 +1,26 @@
 # Текущее состояние
 
+## P09 — заморозка функциональности (2026-12-17)
+
+По решению владельца дальнейшее развитие авторежима прекращено. Сохраняются существующие ограничения и защитные механизмы; новые функции не входят в критический путь. Только блокирующие исправления, приёмка, поставка и выпуск. См. [актуальный план финального релиза](acceptance/RELEASE-freeze.md). Все прежние результаты относятся к указанным SHA. Production HOLD до выполнения release gates; автоматическое обновление не активировано.
+
+## Актуальный срез: 2026-12-17
+
+Единый main-based [PR #154](https://github.com/Lalalalendia/fuul/pull/154). P08I (`8231a2c9`): 11/13 SUCCESS, реальная нативная проверка Windows/Linux прошла перенос Erolate SQLite, локальные действия Qt, сопоставление, Python HTML/hash и мониторинг источника после перезапуска. Два FAIL: rustfmt и frozen Python baseline Windows (#4). P08J (`c107517d`): 8/13 SUCCESS, 3 выполняются, Repository rules (сложность одной функции, шесть rustfmt) и baseline FAIL на момент проверки; Rust core подтвердил сохранение WAL-намерения после переоткрытия. P08K (`b244b085`) внесён в рабочую ветку; CI не зарегистрирован на момент проверки. Содержит пакетную отправку до 32 глав, Qt, read-only сверку и тест принудительного завершения процесса. P08L (`6d6c6765`): 6/13 SUCCESS, пять workflow остановлены на E0603 (private open_read_only), Repository rules — два fanout, цикл из двух рёбер и два rustfmt, отдельный Python baseline FAIL. P08M исправляет доступ к SQLite узким recorded-only API, разделяет модули и применяет точные rustfmt hunks. P08M: аудит подтвердил 0 циклов, остался один fanout 10 > 8 и два rustfmt. P08N выделяет общий маршрутизатор Erolate и применяет точные исправления. Приёмка нового SHA обязательна. Все новые результаты привязаны к своим SHA, не считать добавленные испытания пройденными до CI. Фоновая автоматизация, полный функциональный знаменатель, реальные внешние сценарии, чистая установка и production release gates требуют отдельной итоговой сверки. См. PRODUCT_ACCEPTANCE.md. Никаких реальных платных запросов/публикаций, main не изменён. Production HOLD.
+
+## Актуальный срез: 2026-12-14
+
+См. [оперативную матрицу G01–G14 и пять оставшихся крупных пакетов](ROADMAP.md#оперативная-матрица-готовности-и-критический-путь-2026-12-14). Проверенные точные кандидаты: #132 12/13 (frozen Python baseline FAIL), #135 6/7 (3 hard architecture violations, 2 rustfmt; не интегрирован), #139 9/9, #140 6/6, #141 `7ec54aff` 6/7 (все функциональные workflow SUCCESS, только rustfmt FAIL, hard debt/cycles/fan-out 0). Все открыты. `main` = `139cc8bd`, интеграционный head впереди на 157 коммитов. Старый показатель 3/7 больше не используем: 7/14 изолированных результатов подтверждены, 4 частично реализованы, 3 открыты; 50% принятых результатов, условный индекс 64,29% при B=0,5. Это не доля функционального паритета (реестр 103 S2, denominator=null) и не готовность production-релиза (HOLD). Новый коммит актуализации содержит только документацию и точное исправление rustfmt из run 49168362923; его CI требует самостоятельной проверки.
+
+## R-FIN1–3 — единый кандидат #142 (14.12.2026)
+
+- Объединены #132–141 и ручной глоссарий. Первая интеграция `1f0ea72c`: 10/13 SUCCESS, Repository rules FAIL (fan-out глоссария), 2 queued. В `04a08290` hard debt=0, циклы/fan-out=0, 3 rustfmt (run 49174998248), точные исправления включены в текущий пакет; новый CI обязателен.
+- R-FIN2: добавлены native Rulate/Boosty recorded-only review, подтверждение, остановка, существующие SQLite settlement. Реальные сайты не вызывались; не считать G08 принятым до свежего CI и действующего браузерного подключения.
+- R-FIN3: управляемая disposable-сессия с отдельной блокировкой владельца, общим writer lease на время конкретной записи и кооперативным закрытием. Не production supervisor и не установщик; G11 остаётся B. CI включает общий native сценарий manual write между двумя публикационными очередями.
+- G01–G14: индекс остаётся 64,29% до доказательств, 7/14 изолированных A. Не переносить успешные статусы на новые SHA. Реальный функциональный паритет ещё не посчитан; production HOLD.
+
+## Исторический срез и журнал (2026-12-08 и последующие записи)
+
 Дата фиксации: 2026-12-08.
 
 ## Подтверждено
@@ -36,7 +57,7 @@
 | Исходный архитектурный checker | FAIL: 19 замечаний |
 | Изучено / реализовано / принято функций | Не рассчитывается до фиксации реестра |
 | Подтверждённый Rust-паритет | M04 lab: 8650 domain states + 14049 watchdog states + 692 marker results на ОС, 4/4 CI PASS; reusable core 2/2 PASS; 6 unit tests + 23391 comparisons per OS; SOURCE-001 typed order + title extraction PASS; PR #5 merged; 31 unit tests PASS after PR #10; offline restore 9/10 checks (Linux/Windows); individually accepted 39399 source comparisons, 17 readonly, 13 snapshot, 22 archive and 845 policy cases per OS; production-функции не приняты |
-| Автообновление FUUL | Не реализовано |
+| Автообновление FUUL | PR #131: c602d588 7/7 SUCCESS (signed local disposable install, live handoff, rollback and combined Windows/Linux candidate); 42d0ef5d 5/7 SUCCESS, two workflows running at audit; production HOLD. [M10K1 readiness audit](acceptance/M10K-production-readiness.md). |
 | M06 storage | PR #6–#10 merged; offline restore PASS; project-store PR #11 accepted; chapter persistence PR #12 accepted; source binding and automation PR #13 merged (33 unit tests, 97 operations, 9 expected errors, 8 matching tables per OS, [CI](https://github.com/Lalalalendia/fuul/actions/runs/48069025352)); book/document/ready-translation PR #14 merged (66/66 per OS, CI 48076145236); startup lifecycle open |
 
 ## Следующее действие

@@ -1,0 +1,46 @@
+name: M08 project card read parity
+on:
+  pull_request:
+    paths:
+      - 'rust/crates/storage-core/src/project_store/desktop_read/**'
+      - 'rust/crates/storage-core/src/project_store/desktop_read.rs'
+      - 'rust/crates/storage-core/src/bin/desktop_card_probe.rs'
+      - 'tools/migration/desktop/card_fixture.py'
+      - 'tools/migration/desktop/check_card_read.py'
+      - '.github/workflows/m08-card-read.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  card-read:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.5'
+      - name: Compare original project card reads with Rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.1 --profile minimal
+          cargo +1.100.1 fetch --manifest-path rust/Cargo.toml --locked
+          cargo +1.100.1 build --manifest-path rust/Cargo.toml -p fuul-storage-core --bin desktop_card_probe --locked --offline
+          root="$(mktemp -d "$RUNNER_TEMP/fuul-native-XXXXXXXX")"
+          export PYTHONPATH="$PWD/src"
+          export FULL_CYCLE_DATA_DIR="$root"
+          export HOME="$root/home" USERPROFILE="$root/home"
+          mkdir -p "$HOME"
+          export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+          python -m pip install -r tools/migration/requirements-reviewed.txt
+          python tools/migration/desktop/seed_gui_fixture.py "$root/projects.sqlite3"
+          probe="$PWD/rust/target/debug/desktop_card_probe"
+          if [ "$RUNNER_OS" = Windows ]; then probe="$probe.exe"; fi
+          python tools/migration/desktop/check_card_read.py "$probe" "$root"

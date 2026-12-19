@@ -10,11 +10,22 @@ use std::sync::OnceLock;
 
 /// Provider markers operate on the full document, as in the original bundle.
 pub(crate) fn provider_mark(raw: &str) -> (String, Vec<serde_json::Value>) {
+    provider_mark_scope(raw, false)
+}
+
+// Owned chapter execution uses exactly the canonical body scope. Keep the
+// legacy standalone full-document provider API unchanged.
+pub(crate) fn provider_mark_body(raw: &str) -> (String, Vec<serde_json::Value>) {
+    provider_mark_scope(raw, true)
+}
+
+fn provider_mark_scope(raw: &str, body_only: bool) -> (String, Vec<serde_json::Value>) {
     if raw.is_empty() {
         return (String::new(), Vec::new());
     }
     let mut f = Fragment::new(raw);
-    let slots = visible_slots(&f, 0);
+    let root = if body_only { f.root() } else { 0 };
+    let slots = visible_slots(&f, root);
     let mut units = Vec::new();
     for (domain, slot) in slots.into_iter().enumerate() {
         let parent = f.nodes[slot.id].parent.expect("visible slot parent");

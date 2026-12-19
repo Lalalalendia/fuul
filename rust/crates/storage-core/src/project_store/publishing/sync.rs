@@ -1,6 +1,8 @@
 //! Confirmed Rulate snapshots on the existing project database.
+mod discovery;
 mod metadata;
 mod scope;
+pub mod statistics;
 mod texts;
 mod toc;
 

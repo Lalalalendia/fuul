@@ -2,15 +2,12 @@
 //! Prepared target HTML/text has already passed the caller's title cleanup.
 use super::base::{changed, clean, query, require_id, ProjectStore};
 use crate::Result;
-use regex::Regex;
+use fuul_source_core::reader_page::clean_for_domain as source_text;
 use rusqlite::{
     params, params_from_iter, types::Value as SqlValue, OptionalExtension, TransactionBehavior,
 };
 use serde_json::{json, Value};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::OnceLock,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 fn field<'a>(item: &'a Value, key: &str) -> &'a str {
     item[key].as_str().unwrap_or("")
@@ -34,71 +31,6 @@ fn unique_indexes(indexes: &[i64]) -> Vec<i64> {
 fn placeholders(n: usize) -> String {
     vec!["?"; n].join(",")
 }
-fn source_text(domain: &str, text: &str) -> String {
-    let domain = clean(domain).to_lowercase();
-    let host = domain
-        .split("://")
-        .last()
-        .unwrap_or("")
-        .split('/')
-        .next()
-        .unwrap_or("")
-        .split(':')
-        .next()
-        .unwrap_or("")
-        .trim_matches(|c| matches!(c, '.' | '/' | ' '));
-    let host = host.strip_prefix("www.").unwrap_or(host);
-    if host != "101kks.com" && !host.ends_with(".101kks.com") {
-        return text.to_owned();
-    }
-    static PATTERNS: OnceLock<(Regex, Regex, Regex, Regex)> = OnceLock::new();
-    let (date, author, both, tag) = PATTERNS.get_or_init(|| {
-        (
-            Regex::new(r"^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\s+\d{1,2}:\d{2}(?::\d{2})?$").unwrap(),
-            Regex::new(r"^作者\s*[：:]\s*\S.*$").unwrap(),
-            Regex::new(
-                r"^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\s+\d{1,2}:\d{2}(?::\d{2})?\s+作者\s*[：:]\s*\S.*$",
-            )
-            .unwrap(),
-            Regex::new(r"^[\p{L}\p{N}_\u{3400}-\u{9fff}\u{F900}-\u{FAFF}·・-]{1,12}$").unwrap(),
-        )
-    });
-    let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
-    let lines = normalized.split('\n').collect::<Vec<_>>();
-    let next = |start: usize| (start..lines.len()).find(|&i| !clean(lines[i]).is_empty());
-    let Some(first) = next(0) else {
-        return text.to_owned();
-    };
-    let mut cursor = if both.is_match(clean(lines[first])) {
-        first + 1
-    } else if date.is_match(clean(lines[first])) {
-        let Some(a) = next(first + 1) else {
-            return text.to_owned();
-        };
-        if !author.is_match(clean(lines[a])) {
-            return text.to_owned();
-        }
-        a + 1
-    } else {
-        return text.to_owned();
-    };
-    for _ in 0..32 {
-        let Some(i) = next(cursor) else {
-            break;
-        };
-        let line = clean(lines[i]);
-        if !tag.is_match(line)
-            || line
-                .chars()
-                .any(|c| "。！？!?；;，,：:“”‘’（）()【】[]《》〈〉…～~".contains(c))
-        {
-            break;
-        }
-        cursor = i + 1;
-    }
-    clean(&lines[cursor..].join("\n")).to_owned()
-}
-
 #[derive(Clone, Debug)]
 pub struct PreparedTranslation {
     pub chapter_index: i64,
@@ -221,6 +153,86 @@ impl ProjectStore {
         tx.commit()?;
         Ok(chapters.len())
     }
+    /// Append confirmed source text without altering any existing row, including
+    /// failed placeholders, edits, translations, or publication metadata.
+    /// The caller must own the offline profile and establish chapter identity.
+    /// Validate the selected source and reject external-catalog bindings in the
+    /// same transaction as the inserts. Existing replacement APIs are unchanged.
+    pub fn append_missing_source_chapters(
+        &mut self,
+        source: i64,
+        expected_url: &str,
+        expected_domain: &str,
+        chapters: &[Value],
+    ) -> Result<Vec<i64>> {
+        self.append_scoped_missing_source_chapters(
+            source,
+            None,
+            expected_url,
+            expected_domain,
+            chapters,
+        )
+    }
+
+    pub(super) fn append_scoped_missing_source_chapters(
+        &mut self,
+        source: i64,
+        scope: Option<(i64, i64)>,
+        expected_url: &str,
+        expected_domain: &str,
+        chapters: &[Value],
+    ) -> Result<Vec<i64>> {
+        require_id(source)?;
+        let (account, project) = scope.map_or((None, None), |(a, p)| (Some(a), Some(p)));
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let (url, domain, toc): (String, String, i64) = tx
+            .query_row(
+                "SELECT source_url,domain,toc_count FROM project_sources ps WHERE id=?1
+                 AND NOT EXISTS (SELECT 1 FROM project_source_catalog_links WHERE project_source_id=ps.id)
+                 AND (?2 IS NULL OR EXISTS (SELECT 1 FROM projects p
+                      WHERE p.id=ps.project_id AND p.account_id=?2 AND p.id=?3))",
+                params![source, account, project],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?
+            .ok_or("source binding missing or externally managed")?;
+        if url != expected_url || domain != expected_domain || toc <= 0 {
+            return Err("source binding changed".into());
+        }
+        let mut seen = BTreeSet::new();
+        let mut inserted = Vec::new();
+        for item in chapters {
+            let idx = index(item)?;
+            let chapter_url = field(item, "chapter_url");
+            let text = source_text(&domain, field(item, "source_text"));
+            if idx > toc
+                || !seen.insert(idx)
+                || clean(chapter_url).is_empty()
+                || clean(&text).is_empty()
+            {
+                return Err("invalid confirmed source chapter".into());
+            }
+            let rows = tx.execute(
+                "INSERT INTO source_chapters(project_source_id,chapter_index,chapter_title,chapter_url,source_text,text_len,parse_status,parse_error) VALUES(?,?,?,?,?,?,'saved','') ON CONFLICT(project_source_id,chapter_index) DO NOTHING",
+                params![
+                    source,
+                    idx,
+                    field(item, "chapter_title"),
+                    chapter_url,
+                    text,
+                    text.chars().count() as i64
+                ],
+            )?;
+            if rows == 1 {
+                inserted.push(idx);
+            }
+        }
+        tx.commit()?;
+        Ok(inserted)
+    }
+
     pub fn chapters_range(
         &self,
         source: i64,
@@ -289,17 +301,7 @@ impl ProjectStore {
             if protected.contains(&idx) {
                 continue;
             }
-            let quality = if item.quality.is_object() {
-                item.quality.clone()
-            } else {
-                json!({})
-            };
-            tx.execute(r#"UPDATE source_chapters
-                SET translated_html = ?, translated_text = ?, translated_text_len = ?,
-                    translation_status = ?, translation_error = ?, translation_source_hash = ?,
-                    translation_quality_status = ?, translation_quality_json = ?, translation_revision_id = ?,
-                    translation_qc_json = '{}', translated_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-                WHERE project_source_id = ? AND chapter_index = ? AND translation_edited_at = ''"#,params![item.html,item.text,item.text.chars().count() as i64,item.status,item.error,item.source_hash,item.quality_status,serde_json::to_string(&quality)?,item.revision_id,source,idx])?;
+            write_prepared_in(&tx, source, idx, item)?;
             count += 1;
         }
         tx.commit()?;
@@ -312,18 +314,7 @@ impl ProjectStore {
         html: &str,
         text: &str,
     ) -> Result<()> {
-        require_id(source)?;
-        require_id(idx)?;
-        if clean(text).is_empty() {
-            return Err("Отредактированный перевод пуст".into());
-        }
-        changed(self.conn.execute(r#"UPDATE source_chapters
-                SET translated_html = ?, translated_text = ?, translated_text_len = ?,
-                    translation_status = 'edited', translation_error = '', translation_qc_json = '{}',
-                    translation_quality_status = '', translation_quality_json = '{}', translation_revision_id = 0,
-                    translated_at = CASE WHEN translated_at <> '' THEN translated_at ELSE CURRENT_TIMESTAMP END,
-                    translation_edited_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-                WHERE project_source_id = ? AND chapter_index = ?"#,params![html,text,text.chars().count() as i64,source,idx])?,"Глава источника не найдена")
+        save_edit_in(&self.conn, source, idx, html, text)
     }
     pub fn save_translation_cleanup(
         &mut self,
@@ -418,4 +409,46 @@ mod tests {
         assert_eq!(source_text("www.101kks.com", noise), "这是正常正文。");
         assert_eq!(source_text("example.test", noise), noise);
     }
+}
+
+/// Shared manual translation update, also used within the guarded fixture transaction.
+pub(super) fn save_edit_in(
+    conn: &rusqlite::Connection,
+    source: i64,
+    idx: i64,
+    html: &str,
+    text: &str,
+) -> Result<()> {
+    require_id(source)?;
+    require_id(idx)?;
+    if clean(text).is_empty() {
+        return Err("Отредактированный перевод пуст".into());
+    }
+    changed(conn.execute(r#"UPDATE source_chapters
+            SET translated_html = ?, translated_text = ?, translated_text_len = ?,
+                translation_status = 'edited', translation_error = '', translation_qc_json = '{}',
+                translation_quality_status = '', translation_quality_json = '{}', translation_revision_id = 0,
+                translated_at = CASE WHEN translated_at <> '' THEN translated_at ELSE CURRENT_TIMESTAMP END,
+                translation_edited_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+            WHERE project_source_id = ? AND chapter_index = ?"#,params![html,text,text.chars().count() as i64,source,idx])?,"Глава источника не найдена")
+}
+
+pub(super) fn write_prepared_in(
+    conn: &rusqlite::Connection,
+    source: i64,
+    idx: i64,
+    item: &PreparedTranslation,
+) -> Result<usize> {
+    let quality = if item.quality.is_object() {
+        item.quality.clone()
+    } else {
+        json!({})
+    };
+    let changed = conn.execute(r#"UPDATE source_chapters
+        SET translated_html = ?, translated_text = ?, translated_text_len = ?,
+            translation_status = ?, translation_error = ?, translation_source_hash = ?,
+            translation_quality_status = ?, translation_quality_json = ?, translation_revision_id = ?,
+            translation_qc_json = '{}', translated_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+        WHERE project_source_id = ? AND chapter_index = ? AND translation_edited_at = ''"#,params![item.html,item.text,item.text.chars().count() as i64,item.status,item.error,item.source_hash,item.quality_status,serde_json::to_string(&quality)?,item.revision_id,source,idx])?;
+    Ok(changed)
 }
