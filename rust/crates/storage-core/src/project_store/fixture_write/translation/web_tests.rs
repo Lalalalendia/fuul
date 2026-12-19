@@ -96,10 +96,8 @@ fn web_save_refuses_stale_manual_published_or_active_targets() {
 #[test]
 fn active_target_is_refused_before_any_provider_submission() {
     let conn = fixture();
-    conn.execute_batch(
-        "UPDATE source_chapters SET translation_status='translating' WHERE id=1",
-    )
-    .unwrap();
+    conn.execute_batch("UPDATE source_chapters SET translation_status='translating' WHERE id=1")
+        .unwrap();
     assert!(prepare_source(&conn, Path::new("fixture"), key()).is_err());
     let other = ChapterIdentity {
         chapter: 2,

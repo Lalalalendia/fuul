@@ -111,10 +111,7 @@ pub(super) fn review(
 
 // The database commit is authoritative. A failed auxiliary receipt must
 // never report a committed translation as unsaved.
-fn confirm_saved(
-    receipt: &mut Value,
-    persist: impl FnOnce() -> Result<()>,
-) -> Result<()> {
+fn confirm_saved(receipt: &mut Value, persist: impl FnOnce() -> Result<()>) -> Result<()> {
     receipt["state"] = json!("DATABASE_SAVED");
     receipt["database_saved"] = json!(true);
     persist().map_err(|error| {
@@ -149,8 +146,8 @@ mod tests {
     #[test]
     fn database_success_survives_auxiliary_receipt_failure() {
         let mut receipt = json!({"state":"REVIEW_REQUIRED","database_saved":false});
-        let error = confirm_saved(&mut receipt, || Err("simulated receipt failure".into()))
-            .unwrap_err();
+        let error =
+            confirm_saved(&mut receipt, || Err("simulated receipt failure".into())).unwrap_err();
         assert_eq!(receipt["state"], "DATABASE_SAVED");
         assert_eq!(receipt["database_saved"], true);
         assert!(error.to_string().contains("translation saved in database"));
