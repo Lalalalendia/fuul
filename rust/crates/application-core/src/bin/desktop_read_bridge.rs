@@ -187,13 +187,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         | "--workspace-erolate-ad-reconcile"
         | "--workspace-boosty-profile"
         | "--workspace-boosty-check"
-        | "--workspace-boosty-publish"),
-    ) = mode.as_deref().and_then(std::ffi::OsStr::to_str)
-    {
-        return workspace::run(option);
-    }
-    if let Some(
-        option @ ("--workspace-source-review"
+        | "--workspace-boosty-publish"
+        | "--workspace-source-review"
         | "--workspace-source-monitor"
         | "--workspace-source-monitor-tick"
         | "--workspace-source-collect"
