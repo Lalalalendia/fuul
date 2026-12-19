@@ -56,8 +56,12 @@ pub(super) fn preview(
 
 pub(super) fn book(before: &Value) -> Result<Book> {
     let source = &before["source"];
-    Book::parse(
+    let book = Book::parse(
         source["domain"].as_str().ok_or("missing domain")?,
         source["source_url"].as_str().ok_or("missing source URL")?,
-    )
+    )?;
+    if book.is_dynamic() {
+        return Err("dynamic catalogue requires manual Chrome review".into());
+    }
+    Ok(book)
 }

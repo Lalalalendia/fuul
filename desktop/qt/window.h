@@ -47,6 +47,9 @@ public:
     bool startPublicCollection(const QJsonObject &source,qint64 account,qint64 project,
                                std::function<void(bool,bool)> done);
     bool configureTranslation(const QString &executor,bool live=false);
+    bool aiStudioAvailable() const;
+    bool aiStudioSelection(const QJsonArray &chapters,qint64 source) const;
+    void runAiStudio(qint64 account,qint64 project,qint64 source,const QJsonArray &chapters,QWidget *parent);
     bool configureBatch(const QString &executor,bool live=false);
     bool liveBatchPilot() const { return liveBatchPilot_; }
     QJsonObject generateGlossary(qint64 account,qint64 project,qint64 source,const QJsonArray &chapters,QWidget *parent);

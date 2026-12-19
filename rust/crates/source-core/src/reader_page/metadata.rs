@@ -1,4 +1,4 @@
-//! Offline book-card metadata for the three source layouts.
+//! Offline book-card metadata for supported source layouts.
 use crate::html_dom::{Fragment, Kind};
 use crate::text_whitespace::{py_space, trim};
 use crate::translation_unicode::casefold;
@@ -227,7 +227,20 @@ fn unavailable_status(layout: &str, html: &str) -> Option<&'static str> {
 
 /// Restricted book-root metadata candidate; no URL fetching or catalogue writes.
 pub fn parse_metadata(layout: &str, html: &str) -> BookMetadata {
-    if !matches!(layout, "69shuba" | "101kanshu" | "101kks") {
+    if !matches!(
+        layout,
+        "69shuba"
+            | "101kanshu"
+            | "101kks"
+            | "twkan"
+            | "twbook"
+            | "greatlyname"
+            | "qidiy"
+            | "ixdzs8"
+            | "ixdzs"
+            | "timotxt"
+            | "quanben"
+    ) {
         return BookMetadata::unavailable("unsupported");
     }
     if let Some(status) = unavailable_status(layout, html) {

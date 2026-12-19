@@ -6,6 +6,7 @@
 void ProjectCard::translateSelected() {
     auto *window=dynamic_cast<Window*>(parentWidget());
     if (!window || !translate_->isEnabled()) return;
+    if (translationBackend_->currentIndex()==1) { translateAiStudio(*window); return; }
     if (window->liveBatchPilot()) { reviewBatchSelected(); return; }
     if (window->batchMode()) { translateBatchSelected(*window); return; }
     const auto rows=toc_->selectionModel()->selectedRows(0);
@@ -35,4 +36,20 @@ void ProjectCard::translateSelected() {
     updateControls();
     setEnabled(false);
     if (!window->startTranslation(chapter,account_,project_,finish)) finish(false,false);
+}
+
+void ProjectCard::translateAiStudio(Window &window) {
+    const auto chapters=selectedBatchRows();
+    if (!window.aiStudioAvailable() || !window.aiStudioSelection(chapters,selectedSource())) return;
+    controlPending_=true;
+    updateControls();
+    const auto source=selectedSource();
+    window.runAiStudio(account_,project_,source,chapters,this);
+    controlPending_=false;
+    qualityPages_->invalidate();
+    refreshSource_=source;
+    loaded_=false;
+    sourceLoaded_=false;
+    updateControls();
+    request();
 }

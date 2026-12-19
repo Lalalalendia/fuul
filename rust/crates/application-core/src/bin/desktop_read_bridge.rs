@@ -157,6 +157,9 @@ fn database() -> Result<(PathBuf, write_candidate::Mode), String> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mode = std::env::args_os().nth(1);
+    if mode.as_deref().and_then(std::ffi::OsStr::to_str) == Some("--ai-studio-web") {
+        return write_candidate::ai_studio_run();
+    }
     if let Some(
         option @ ("--import-workspace"
         | "--attach-live-workspace"

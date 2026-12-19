@@ -78,15 +78,21 @@ void ProjectCard::updateControls() {
     const bool canReview=batch && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
         && window->batchReviewAvailable(selectedBatchRows(),account_,project_,selectedSource());
     const bool liveBatch=batch && window->liveBatchPilot();
-    translate_->setEnabled(batch?(liveBatch?canReview:canBatch):canTranslate);
-    batchReview_->setEnabled(canReview);
-    batchRecovery_->setEnabled(liveBatch && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
+    const bool webAvailable=window && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
+        && window->aiStudioAvailable();
+    translationBackend_->setEnabled(webAvailable);
+    const bool web=translationBackend_->currentIndex()==1;
+    const bool canWeb=webAvailable && window->aiStudioSelection(selectedBatchRows(),selectedSource());
+    translate_->setEnabled(web?canWeb:(batch?(liveBatch?canReview:canBatch):canTranslate));
+    batchReview_->setEnabled(!web && canReview);
+    batchRecovery_->setEnabled(!web && liveBatch && loaded_ && sourceLoaded_ && !failed_ && !controlPending_
         && window->batchRecoveryAvailable(account_,project_,selectedSource()));
     batchRecovery_->setToolTip("Только локальные операции с сохранённым заданием; без запросов Gemini");
     translate_->setToolTip(batch?(liveBatch?"Gemini: выбор модели, ключей, проверка и отдельное утверждение задания":
         (canBatch?"Записанный пакет; возобновление по журналу":"Выберите все главы подготовленного пакета")):(canTranslate?(window->liveTranslationPilot()?
         "Gemini: испытание одной главы с явным подтверждением":"Испытание одной главы на записанном ответе, без Gemini API"):
         "Рабочий перевод пока не допущен"));
+    if (web) translate_->setToolTip("AI Studio Web: перевод через Chrome; черновики и сохранение в БД без перезаписи");
     const bool publicationLab=window && window->publicationLabMode();
     const bool publicationWorkspace=window && window->workspacePublicationMode();
     const bool rulateRead=writable && publicationWorkspace && account_>0 && project_>0;
@@ -160,7 +166,7 @@ void ProjectCard::addPublicSource() {
         if (row["discovered_only"].toInteger()!=0) { suggested=row["source_url"].toString(); break; }
     }
     const auto url=QInputDialog::getText(this,"Добавить источник",
-        "Ссылка на книгу: 69shuba.com, 101kanshu.com или 101kks.com.\n"
+        "Ссылка на книгу: 69shuba.com, 101kanshu.com, 101kks.com, twkan.com, twbook.cc, greatlyname.com, qidiy.com, ixdzs.tw, ixdzs8.com, timotxt.com, quanben-xiaoshuo.com.\n"
         "Только привязка. Оглавление и тексты собираются отдельно.",
         QLineEdit::Normal,suggested,&ok).trimmed();
     if (!ok || url.isEmpty()) return;

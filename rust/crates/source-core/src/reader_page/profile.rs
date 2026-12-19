@@ -16,6 +16,14 @@ pub(super) fn get(layout: &str) -> Option<Rules> {
         "69shuba" => ("69shuba.com", 200, true),
         "101kanshu" => ("101kanshu.com", 200, false),
         "101kks" => ("101kks.com", 600, false),
+        "twkan" => ("twkan.com", 200, false),
+        "twbook" => ("twbook.cc", 600, false),
+        "greatlyname" => ("greatlyname.com", 200, false),
+        "qidiy" => ("qidiy.com", 0, false),
+        "ixdzs8" => ("ixdzs8.com", 200, false),
+        "ixdzs" => ("ixdzs.tw", 200, false),
+        "timotxt" => ("timotxt.com", 0, false),
+        "quanben" => ("quanben-xiaoshuo.com", 80, false),
         _ => return None,
     };
     Some(Rules {
@@ -66,7 +74,7 @@ fn site_noise(kind: &Kind, rules: &Rules) -> bool {
         return false;
     };
     let classes = attr(attrs, "class");
-    if rules.shuba {
+    if rules.shuba || rules.domain == "ixdzs.tw" {
         return ["ads", "google_ads", "ad_"]
             .iter()
             .any(|s| attr(attrs, "id").contains(s) || classes.contains(s));
@@ -77,15 +85,23 @@ fn site_noise(kind: &Kind, rules: &Rules) -> bool {
 
 pub(super) fn remove_noise(dom: &mut Fragment, rules: &Rules) {
     for node in &mut dom.nodes {
-        if common_noise(&node.kind) || site_noise(&node.kind, rules) {
+        let reader_chrome = rules.domain == "greatlyname.com"
+            && ["header", "footer", "nav", "ins"]
+                .iter()
+                .any(|selector| matches(&node.kind, selector));
+        let quanben_ad = rules.domain == "quanben-xiaoshuo.com" && matches(&node.kind, "ins");
+        if common_noise(&node.kind) || site_noise(&node.kind, rules) || reader_chrome || quanben_ad
+        {
             node.removed = true;
         }
     }
 }
 
 pub(super) fn title(dom: &Fragment, rules: &Rules) -> String {
-    let selectors: &[&str] = if rules.shuba {
+    let selectors: &[&str] = if rules.shuba || rules.domain == "ixdzs.tw" {
         &["h1.hide720", "h1", ".chapter-title", ".title"]
+    } else if rules.domain == "qidiy.com" {
+        &["h1.title"]
     } else {
         &["h1"]
     };
@@ -113,6 +129,33 @@ pub(super) fn container(dom: &Fragment, rules: &Rules) -> Result<usize, bool> {
             ".page-content",
             ".con",
         ]
+    } else if rules.domain == "twkan.com" {
+        &["#txtcontent0", "#txtcontent", ".txtnav"]
+    } else if rules.domain == "twbook.cc" {
+        &[".content"]
+    } else if rules.domain == "greatlyname.com" {
+        &[
+            "#content",
+            "#chaptercontent",
+            "#chapter-content",
+            ".chapter-content",
+            ".read-content",
+            ".readcontent",
+            ".article-content",
+            ".articlebody",
+            ".content",
+            "article",
+        ]
+    } else if rules.domain == "qidiy.com" {
+        &["#content"]
+    } else if rules.domain == "ixdzs8.com" {
+        &["section", ".page-content"]
+    } else if rules.domain == "ixdzs.tw" {
+        &[".page-content", "section"]
+    } else if rules.domain == "timotxt.com" {
+        &[".chapter-content"]
+    } else if rules.domain == "quanben-xiaoshuo.com" {
+        &["#articlebody", ".articlebody", "#content", ".content"]
     } else {
         &["#txtcontent"]
     };
@@ -130,4 +173,19 @@ pub(super) fn container(dom: &Fragment, rules: &Rules) -> Result<usize, bool> {
         }
     }
     Err(false)
+}
+
+pub(super) fn unavailable_body(raw: &str, rules: &Rules) -> bool {
+    rules.domain == "twbook.cc"
+        && [
+            "努力更新中",
+            "報錯後系統會",
+            "报错后系统会",
+            "小編更新越快",
+            "小编更新越快",
+            "請您先收藏此頁",
+            "请您先收藏此页",
+        ]
+        .iter()
+        .any(|marker| raw.contains(marker))
 }

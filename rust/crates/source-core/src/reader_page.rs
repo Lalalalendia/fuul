@@ -1,4 +1,4 @@
-//! Offline reader-page extraction for the three source layouts.
+//! Offline reader-page extraction for supported source layouts.
 //! No fetching, credentials, browser decisions or database access.
 mod metadata;
 mod pagination;
@@ -9,9 +9,12 @@ mod toc;
 use crate::html_dom::Fragment;
 use crate::text_whitespace::trim;
 pub use metadata::{parse_metadata, BookMetadata};
-pub use pagination::{continuation as next_physical_page, PageSnapshot};
+pub use pagination::{continuation as next_physical_page, page_limit, PageSnapshot};
 pub use text::clean_for_domain;
-pub use toc::{parse_toc, TocEntry, TocError};
+pub use toc::{
+    assemble_catalog, catalog_urls, dynamic_catalog_bound, parse_dynamic_toc, parse_toc, TocEntry,
+    TocError,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReaderPage {
@@ -50,6 +53,7 @@ pub fn parse(layout: &str, html: &str, title_hint: &str) -> Result<ReaderPage, R
         if title.contains("access verification required")
             || title.contains("just a moment")
             || title.contains("verify you are human")
+            || title.contains("checking your browser")
         {
             return Err(ReaderError::Verification);
         }
@@ -66,8 +70,13 @@ pub fn parse(layout: &str, html: &str, title_hint: &str) -> Result<ReaderPage, R
         }
     })?;
     let raw = text::normalize(&dom.text(node, "\n"));
+    if profile::unavailable_body(&raw, &rules) {
+        return Err(ReaderError::Empty);
+    }
     let body = text::finish(&raw, &page_title, title, rules.domain);
-    if trim(&body).is_empty() {
+    if trim(&body).is_empty()
+        || (matches!(layout, "greatlyname" | "quanben") && body.chars().count() < 40)
+    {
         return Err(ReaderError::Empty);
     }
     let count = body.chars().count();
@@ -118,6 +127,26 @@ pub fn assemble(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn static_directory_readers_do_not_accept_ambiguous_or_partial_bodies() {
+        let timo =
+            "<h1>第一章</h1><div class='chapter-content'><p>正文一。</p><p>正文二。</p></div>";
+        let page = super::parse("timotxt", timo, "").unwrap();
+        assert_eq!(page.text, "正文一。\n正文二。");
+        let text = "正文保持原有内容。".repeat(12);
+        let html = format!(
+            "<h1>序章</h1><div id='articlebody'><p>{text}</p><ins>广告</ins><p>下一章 继续</p></div>"
+        );
+        assert_eq!(super::parse("quanben", &html, "").unwrap().text, text);
+        assert!(super::parse("quanben", "<div id='articlebody'>short</div>", "").is_err());
+        let next = format!("{html}<a href='2.html'>下一頁</a>");
+        assert!(super::next_physical_page("quanben", "", &next).is_err());
+        assert_eq!(
+            super::next_physical_page("quanben", "", "<a href='2.html'>下一章</a>"),
+            Ok(None)
+        );
+    }
+
     use super::{parse, ReaderError};
 
     #[test]
@@ -131,6 +160,36 @@ mod tests {
         assert_eq!(page.title, "第1章");
         assert_eq!(page.text, "正文。");
         assert_eq!(page.warning, "short chapter accepted: 3 < 600");
+    }
+
+    #[test]
+    fn restored_layouts_preserve_text_and_reject_repair_shells() {
+        let page = parse(
+            "twkan",
+            "<h1>第1章</h1><div id='txtcontent0'><p>正文。</p><p>網站仍然存在。</p><span class='ad'>AD</span></div>",
+            "",
+        )
+        .unwrap();
+        assert_eq!(page.text, "正文。\n網站仍然存在。");
+        let page = parse(
+            "twbook",
+            "<h1>第一章</h1><div class='content'><p>正文。</p><p>溫馨提示：網站即將改版</p><p>Footer</p></div>",
+            "",
+        )
+        .unwrap();
+        assert_eq!(page.text, "正文。");
+        assert_eq!(
+            parse("twbook", "<div class='content'>努力更新中</div>", ""),
+            Err(ReaderError::Empty)
+        );
+        assert_eq!(
+            parse(
+                "twkan",
+                "<div id='txtcontent0'>a</div><div id='txtcontent0'>b</div>",
+                ""
+            ),
+            Err(ReaderError::Ambiguous)
+        );
     }
 
     #[test]

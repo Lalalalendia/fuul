@@ -14,7 +14,10 @@ use fuul_storage_core::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::{path::Path, time::SystemTime};
+use std::{
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -26,6 +29,8 @@ pub(super) struct Request {
     pub(super) indexes: Vec<i64>,
     #[serde(default)]
     pub(super) queue: Option<QueueApproval>,
+    #[serde(default)]
+    pub(super) browser_driver: Option<PathBuf>,
 }
 
 pub(super) fn book(before: &Value) -> Result<Book> {
@@ -89,7 +94,10 @@ pub(super) fn run(root: &Path, scope: Scope, req: Request) -> Result<()> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
-    let mut reader = Reader::new(book)?;
+    if req.queue.is_some() && book.is_dynamic() {
+        return Err("dynamic sources require manual collection".into());
+    }
+    let mut reader = Reader::with_driver(book, req.browser_driver.clone())?;
     let toc = runtime.block_on(reader.toc())?;
     let mut review = reviewed(&before, &toc)?;
     if save {
