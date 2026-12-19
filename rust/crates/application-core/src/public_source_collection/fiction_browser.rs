@@ -2,7 +2,10 @@
 //! No HTTP fallback, automated login, challenge solving, or hidden chapter data.
 use super::{dynamic_catalog::fresh_directory, identity::Book};
 use crate::browser_runtime::{BrowserConfig, BrowserSession, WebDriver};
-use fuul_source_core::reader_page::{fiction_catalog, fiction_chapter, FictionText, TocEntry};
+use fuul_source_core::{
+    profile_reader::{banxia_catalog, banxia_chapter},
+    reader_page::{fiction_catalog, fiction_chapter, FictionText, TocEntry},
+};
 use serde_json::Value;
 use std::{
     fs,
@@ -14,6 +17,51 @@ use std::{
 use tokio::sync::oneshot;
 
 type Result<T> = std::result::Result<T, String>;
+
+const BANXIA_DOM: &str = r#"
+const visible = e => !!e && !!e.getClientRects().length &&
+  getComputedStyle(e).visibility === 'visible' && getComputedStyle(e).opacity !== '0';
+const blocked = /checking your browser|just a moment|access denied|verify you are human|too many requests/i.test(document.title)
+  || [...document.querySelectorAll('#challenge-form,#cf-challenge-running,iframe[src*="captcha"],form[action*="captcha"]')].some(visible);
+const restricted = [...document.querySelectorAll('.content-truncated-overlay,.login-prompt,.paywall-overlay')].some(visible)
+  || /sign in to continue|login to access|subscription required/i.test(document.title);
+const base = {url:location.href,ready:document.readyState==='complete',blocked,restricted};
+if (blocked || restricted || !base.ready) return base;
+const unique = selectors => {
+  for (const selector of selectors) {
+    const nodes = [...document.querySelectorAll(selector)].filter(visible);
+    if (nodes.length > 1) return null;
+    if (nodes.length === 1) return nodes[0];
+  }
+  return null;
+};
+const controls = [...document.querySelectorAll('a,button')].filter(visible);
+const nextPage = controls.some(e=>/^(下一[页頁]|下[页頁])(?:繼續閱讀|继续阅读)?$/.test(e.innerText.trim()));
+if (arguments[0] === 'catalog') {
+  const root = unique(['#allchapter','#tab_chapters','ul.gustime','.catalog','.chapter-list']);
+  if (!root || nextPage || [...document.querySelectorAll('#loadmore,a.more-btn')].some(visible)) return base;
+  const counts = new Set([...document.querySelectorAll('a,button,li,h2,h3,span')].filter(visible)
+    .map(e=>e.innerText.trim().match(/^(?:目[錄录]|章[節节]列表)\s*[（(]\s*(\d+)\s*章?\s*[）)]$/))
+    .filter(Boolean).map(m=>Number(m[1])));
+  if (counts.size !== 1) return base;
+  const rows = [...root.querySelectorAll('a[href]')].filter(visible).map(a=>({url:a.href,title:a.innerText.trim()}));
+  return {...base,count:[...counts][0],rows:rows.length<=5000?rows:null,complete:true};
+}
+const tw = location.hostname === 'www.banxiatw.com';
+const title = unique(tw?['.style_h1']:['.post-title']);
+const body = unique(tw?['.content']:['#nr1']);
+if (!title || !body || nextPage) return base;
+const nodes = [body,...body.querySelectorAll('*')].filter(visible);
+const normalOrder = nodes.every(e=>{
+  const style=getComputedStyle(e);
+  return style.direction === 'ltr' && !style.unicodeBidi.includes('override')
+    && style.writingMode === 'horizontal-tb';
+});
+const end = controls.some(e=>/^(下一章|返回目[錄录]|目[錄录])$/.test(e.innerText.trim()));
+const text = body.innerText;
+return {...base,title:title.innerText,text:text.length<=2000000?text:null,
+  normal_order:normalOrder,complete:end};
+"#;
 
 const DOM: &str = r#"
 const visible = e => !!e && !!e.getClientRects().length &&
@@ -67,7 +115,7 @@ impl Browser {
         let worker = thread::Builder::new()
             .name("fuul-fictionzone".into())
             .spawn(move || worker(book, driver, receiver))
-            .map_err(|_| "cannot start FictionZone worker")?;
+            .map_err(|_| "cannot start public browser worker")?;
         Ok(Self {
             sender: Some(sender),
             worker: Some(worker),
@@ -78,18 +126,18 @@ impl Browser {
         let (reply, receive) = oneshot::channel();
         self.sender
             .as_ref()
-            .ok_or("FictionZone worker closed")?
+            .ok_or("public browser worker closed")?
             .send(Request { target, reply })
-            .map_err(|_| "FictionZone worker unavailable")?;
+            .map_err(|_| "public browser worker unavailable")?;
         receive
             .await
-            .map_err(|_| "FictionZone worker exited without a result".to_owned())?
+            .map_err(|_| "public browser worker exited without a result".to_owned())?
     }
 
     pub(super) async fn catalog(&self) -> Result<Vec<TocEntry>> {
         match self.read(Target::Catalog).await? {
             Output::Catalog(rows) => Ok(rows),
-            _ => Err("unexpected FictionZone worker result".into()),
+            _ => Err("unexpected public browser worker result".into()),
         }
     }
 
@@ -102,7 +150,7 @@ impl Browser {
             .await?
         {
             Output::Chapter(page) => Ok(page),
-            _ => Err("unexpected FictionZone worker result".into()),
+            _ => Err("unexpected public browser worker result".into()),
         }
     }
 }
@@ -117,6 +165,16 @@ impl Drop for Browser {
 }
 
 fn output(book: &Book, target: &Target, snapshot: &Value) -> Result<Output> {
+    if let Some(profile) = book.profile_book().filter(|profile| profile.browser_only()) {
+        return match target {
+            Target::Catalog => banxia_catalog(profile, snapshot)
+                .map(Output::Catalog)
+                .map_err(Into::into),
+            Target::Chapter { title, .. } => banxia_chapter(snapshot, title)
+                .map(|page| Output::Chapter(FictionText { title: page.title, text: page.text }))
+                .map_err(Into::into),
+        };
+    }
     match target {
         Target::Catalog => {
             if snapshot["title"]
@@ -151,13 +209,13 @@ fn target_url(book: &Book, target: &Target) -> Result<(String, &'static str)> {
     }
 }
 
-fn sample(page: &WebDriver, url: &str, kind: &str) -> Result<Option<Value>> {
+fn sample(page: &WebDriver, url: &str, kind: &str, script: &str) -> Result<Option<Value>> {
     // The user may temporarily navigate elsewhere to sign in. Never inspect
     // other pages or drive the login/verification UI.
     if page.window_count()? != 1 || page.url()? != url {
         return Ok(None);
     }
-    let value = page.script(DOM, vec![Value::String(kind.to_owned())])?;
+    let value = page.script(script, vec![Value::String(kind.to_owned())])?;
     if value["url"].as_str() != Some(url)
         || value["ready"] != true
         || value["blocked"] != false
@@ -170,12 +228,17 @@ fn sample(page: &WebDriver, url: &str, kind: &str) -> Result<Option<Value>> {
 
 fn read(page: &WebDriver, book: &Book, target: &Target) -> Result<Output> {
     let (url, kind) = target_url(book, target)?;
+    let script = if book.profile_book().is_some_and(|profile| profile.browser_only()) {
+        BANXIA_DOM
+    } else {
+        DOM
+    };
     page.navigate(&url, 25_000)?;
-    eprintln!("FICTIONZONE_WAIT: finish any manual sign-in or verification in Chrome, then return to the selected page");
+    eprintln!("PUBLIC_BROWSER_WAIT: finish any manual sign-in or verification in Chrome, then return to the selected page");
     let started = Instant::now();
     let mut previous = None;
     while started.elapsed() < Duration::from_secs(180) {
-        if let Some(value) = sample(page, &url, kind)? {
+        if let Some(value) = sample(page, &url, kind, script)? {
             if previous.as_ref() == Some(&value) {
                 if let Ok(result) = output(book, target, &value) {
                     return Ok(result);
@@ -187,7 +250,7 @@ fn read(page: &WebDriver, book: &Book, target: &Target) -> Result<Output> {
         }
         thread::sleep(Duration::from_secs(1));
     }
-    Err("FictionZone: complete authorized page was not confirmed; no preview saved".into())
+    Err("Public browser: complete authorized page was not confirmed; no preview saved".into())
 }
 
 fn serve(book: &Book, browser: &mut BrowserSession, receiver: Receiver<Request>) {

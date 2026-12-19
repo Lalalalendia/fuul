@@ -185,6 +185,7 @@ impl Book {
 
     pub fn is_dynamic(&self) -> bool {
         matches!(self.layout, "ixdzs" | "ixdzs8" | "fictionzone")
+            || self.profile.as_ref().is_some_and(ProfileBook::browser_only)
     }
 
     pub fn requires_manual_collection(&self) -> bool {

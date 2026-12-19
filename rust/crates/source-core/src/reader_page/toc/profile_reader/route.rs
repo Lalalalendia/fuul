@@ -42,6 +42,13 @@ fn strip_host<'a>(spec: &Profile, url: &'a str) -> Option<&'a str> {
     Some(&rest[host.len()..])
 }
 
+fn numeric_book(domain: &str) -> bool {
+    matches!(
+        domain,
+        "wtr-lab.com" | "shubaowb.com" | "sudugu.org" | "banxianovel.com" | "banxiatw.com"
+    )
+}
+
 fn id_for<'a>(spec: &Profile, path: &'a str) -> Option<&'a str> {
     if spec.prefix.is_empty() {
         return None;
@@ -61,7 +68,7 @@ fn id_for<'a>(spec: &Profile, path: &'a str) -> Option<&'a str> {
         id
     };
     if !slug(id)
-        || matches!(spec.domain, "wtr-lab.com" | "shubaowb.com" | "sudugu.org")
+        || numeric_book(spec.domain)
             && (id.len() > 20 || !id.bytes().all(|b| b.is_ascii_digit()))
     {
         return None;
@@ -106,8 +113,17 @@ impl ProfileBook {
         )
     }
 
+    pub fn browser_only(&self) -> bool {
+        matches!(self.domain(), "banxianovel.com" | "banxiatw.com")
+    }
+
     pub(super) fn directory(&self) -> String {
-        format!("{}{}/", self.spec.prefix, self.id)
+        let prefix = match self.domain() {
+            "banxianovel.com" => "/read/",
+            "banxiatw.com" => "/banxiachapter/",
+            _ => self.spec.prefix,
+        };
+        format!("{prefix}{}/", self.id)
     }
 
     fn relative<'a>(&self, path: &'a str) -> Option<&'a str> {
@@ -124,11 +140,20 @@ impl ProfileBook {
     pub(super) fn parts<'a>(&self, url: &'a str) -> Option<(&'a str, &'a str, usize)> {
         let path = url.strip_prefix(self.spec.origin)?;
         let file = self.relative(path)?;
+        if self.browser_only() {
+            let id = file.strip_suffix(".html")?;
+            return (!id.is_empty() && id.len() <= 20 && id.bytes().all(|b| b.is_ascii_digit()))
+                .then_some((id, "html", 1));
+        }
         let (stem, extension) = file.rsplit_once('.').map_or((file, ""), |(a, b)| (a, b));
         if !matches!(extension, "" | "html" | "htm") {
             return None;
         }
-        let separator = if self.domain() == "sudugu.org" { '-' } else { '_' };
+        let separator = if self.domain() == "sudugu.org" {
+            '-'
+        } else {
+            '_'
+        };
         let (chapter, page) = if let Some((id, number)) = stem.rsplit_once(separator) {
             if number.bytes().all(|b| b.is_ascii_digit()) && !number.is_empty() {
                 let n = number.parse::<usize>().ok()?;

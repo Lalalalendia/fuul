@@ -33,7 +33,9 @@ fn page_number(book: &ProfileBook, href: &str) -> Option<usize> {
 fn full_heading(dom: &Fragment) -> Option<usize> {
     dom.order(dom.root()).into_iter().find(|&id| {
         let kind = &dom.nodes[id].kind;
-        ["h2", "h3", "h4", "strong"].iter().any(|tag| selector(kind, tag))
+        ["h2", "h3", "h4", "strong"]
+            .iter()
+            .any(|tag| selector(kind, tag))
             && dom.text(id, " ").contains("全文目录")
     })
 }
@@ -119,7 +121,11 @@ impl SuduguCatalog {
             if page == 1 {
                 self.book.url()
             } else {
-                format!("{}{}p-{page}.html", self.book.origin(), self.book.directory())
+                format!(
+                    "{}{}p-{page}.html",
+                    self.book.origin(),
+                    self.book.directory()
+                )
             }
         })
     }
@@ -155,7 +161,8 @@ impl SuduguCatalog {
     }
 
     pub fn finish(self) -> Result<Vec<TocEntry>> {
-        if self.next.is_some() || self.newest.is_empty()
+        if self.next.is_some()
+            || self.newest.is_empty()
             || self.rows.last().map(|row| row.url.as_str()) != Some(self.newest.as_str())
         {
             return Err("sudugu_catalog_incomplete");

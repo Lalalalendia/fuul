@@ -218,6 +218,9 @@ fn incomplete_catalog(dom: &Fragment) -> bool {
 }
 
 pub fn catalog(book: &ProfileBook, html: &str) -> Result<Vec<TocEntry>> {
+    if book.browser_only() {
+        return Err("profile_visible_browser_required");
+    }
     if matches!(book.domain(), "shubaowb.com" | "sudugu.org") {
         return Err("profile_paged_catalog_required");
     }
