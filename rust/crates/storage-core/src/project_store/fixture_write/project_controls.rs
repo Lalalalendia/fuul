@@ -123,10 +123,16 @@ fn insert_public_source(conn: &Connection, account: i64, project: i64, raw: &str
     if account <= 0 || project <= 0 || !valid {
         return Err("project outside account".into());
     }
-    let domain = [1, 3, 5, 7, 9].into_iter().find_map(|i| captures.get(i))
-        .ok_or("missing source domain")?.as_str();
-    let external = [2, 4, 6, 8, 10].into_iter().find_map(|i| captures.get(i))
-        .ok_or("missing source book")?.as_str();
+    let domain = [1, 3, 5, 7, 9]
+        .into_iter()
+        .find_map(|i| captures.get(i))
+        .ok_or("missing source domain")?
+        .as_str();
+    let external = [2, 4, 6, 8, 10]
+        .into_iter()
+        .find_map(|i| captures.get(i))
+        .ok_or("missing source book")?
+        .as_str();
     let exists: bool = conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM project_sources WHERE project_id=?1 AND
          (source_url=?2 OR (domain IN (?3,?4) AND external_book_id=?5)))",

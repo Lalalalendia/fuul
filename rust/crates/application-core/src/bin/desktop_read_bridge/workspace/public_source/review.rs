@@ -14,7 +14,10 @@ use fuul_storage_core::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::{path::{Path, PathBuf}, time::SystemTime};
+use std::{
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

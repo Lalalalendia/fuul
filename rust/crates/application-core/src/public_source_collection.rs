@@ -26,9 +26,15 @@ impl Reader {
 
     pub fn with_driver(book: Book, driver: Option<PathBuf>) -> Result<Self> {
         if book.is_dynamic() != driver.is_some() {
-            return Err("dynamic source requires explicit ChromeDriver selection; no automatic fallback".into());
+            return Err(
+                "dynamic source requires explicit ChromeDriver selection; no automatic fallback"
+                    .into(),
+            );
         }
-        if driver.as_ref().is_some_and(|path| !path.is_absolute() || !path.is_file()) {
+        if driver
+            .as_ref()
+            .is_some_and(|path| !path.is_absolute() || !path.is_file())
+        {
             return Err("invalid explicit ChromeDriver path".into());
         }
         Ok(Self {
@@ -41,7 +47,9 @@ impl Reader {
     async fn catalog(&mut self) -> Result<Vec<TocEntry>> {
         if let Some(driver) = self.driver.clone() {
             let book = self.book.clone();
-            return dynamic_catalog::capture_async(book, driver).await.map_err(Into::into);
+            return dynamic_catalog::capture_async(book, driver)
+                .await
+                .map_err(Into::into);
         }
         let html = self.client.read(&self.book.toc_url()).await?;
         if self.book.layout() == "qidiy" {
@@ -77,7 +85,9 @@ impl Reader {
             }
             bodies.push(html);
         }
-        let pages = urls.iter().zip(&bodies)
+        let pages = urls
+            .iter()
+            .zip(&bodies)
             .map(|(url, html)| (url.as_str(), html.as_str()))
             .collect::<Vec<_>>();
         assemble_catalog(self.book.id(), &pages, 5000)
@@ -105,7 +115,8 @@ impl Reader {
             next = next_physical_page(layout, &current, &html)?;
             owned.push((current, html));
         }
-        let pages = owned.iter()
+        let pages = owned
+            .iter()
             .map(|(url, html)| (url.as_str(), 200, html.as_str()))
             .collect::<Vec<_>>();
         assemble(layout, url, title, &pages).map_err(Into::into)

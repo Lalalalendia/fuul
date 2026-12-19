@@ -138,7 +138,8 @@ fn fresh_directory() -> Result<PathBuf> {
     let name = nonce.iter().map(|b| format!("{b:02x}")).collect::<String>();
     let path = std::env::temp_dir().join(format!("fuul-public-reader-{name}"));
     fs::create_dir(&path).map_err(|_| "cannot exclusively create public browser directory")?;
-    path.canonicalize().map_err(|_| "public browser directory unavailable".into())
+    path.canonicalize()
+        .map_err(|_| "public browser directory unavailable".into())
 }
 
 pub(super) fn capture(book: &Book, driver: PathBuf) -> Result<Vec<TocEntry>> {
@@ -172,6 +173,8 @@ pub(super) async fn capture_async(book: Book, driver: PathBuf) -> Result<Vec<Toc
         })
         .map_err(|_| "cannot start dynamic catalogue worker")?;
     let result = receive.await;
-    worker.join().map_err(|_| "dynamic catalogue worker panicked")?;
-    result.map_err(|_| "dynamic catalogue worker exited without a result".into())?
+    worker
+        .join()
+        .map_err(|_| "dynamic catalogue worker panicked")?;
+    result.map_err(|_| "dynamic catalogue worker exited without a result".to_owned())?
 }

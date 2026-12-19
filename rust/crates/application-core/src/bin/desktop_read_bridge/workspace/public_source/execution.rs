@@ -109,6 +109,14 @@ fn admit_queue(
     Ok(())
 }
 
+fn approved_book(before: &Value, req: &Request) -> Result<Book> {
+    let book = book(before)?;
+    if req.queue.is_some() && book.is_dynamic() {
+        return Err("dynamic sources require manual collection".into());
+    }
+    Ok(book)
+}
+
 pub(super) fn collect(root: &Path, scope: Scope, req: Request) -> Result<()> {
     validate(&req)?;
     let now = chrono::DateTime::<chrono::Utc>::from(SystemTime::now()).to_rfc3339();
@@ -116,10 +124,7 @@ pub(super) fn collect(root: &Path, scope: Scope, req: Request) -> Result<()> {
     let store = writer.workspace_publication_store()?;
     admit_queue(root, store, scope, &req)?;
     let before = store.public_source_snapshot(scope)?;
-    let book = book(&before)?;
-    if req.queue.is_some() && book.is_dynamic() {
-        return Err("dynamic sources require manual collection".into());
-    }
+    let book = approved_book(&before, &req)?;
     let total = req.indexes.len();
     if !acknowledge("source_collection", 0, total)? {
         return terminal(scope, "CANCELLED", total, Value::Null);

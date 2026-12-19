@@ -30,9 +30,14 @@ fn chapter_url(href: &str, host: &str, book: &str, prefix: &str) -> Option<Strin
 fn verification(dom: &Fragment) -> bool {
     dom.first(dom.root(), &["title"]).is_some_and(|id| {
         let title = dom.text(id, " ").to_lowercase();
-        ["just a moment", "verify you are human", "access verification required", "checking your browser"]
-            .iter()
-            .any(|marker| title.contains(marker))
+        [
+            "just a moment",
+            "verify you are human",
+            "access verification required",
+            "checking your browser",
+        ]
+        .iter()
+        .any(|marker| title.contains(marker))
     })
 }
 
@@ -51,7 +56,10 @@ pub(super) fn greatlyname(
         if tag != "a" {
             continue;
         }
-        let Some(url) = attrs.get("href").and_then(|href| chapter_url(href, GREAT, book, "/shu/")) else {
+        let Some(url) = attrs
+            .get("href")
+            .and_then(|href| chapter_url(href, GREAT, book, "/shu/"))
+        else {
             continue;
         };
         let title = dom.text(id, " ");
@@ -96,20 +104,36 @@ fn qidiy_box(dom: &Fragment) -> Option<usize> {
             continue;
         }
         let parent = dom.nodes[id].parent?;
-        if let Some(box_id) = dom.nodes[parent].children.iter().copied()
-            .skip_while(|&child| child != id).skip(1)
+        if let Some(box_id) = dom.nodes[parent]
+            .children
+            .iter()
+            .copied()
+            .skip_while(|&child| child != id)
+            .skip(1)
             .find(|&child| class(&dom.nodes[child].kind, "section-box"))
         {
             return Some(box_id);
         }
     }
-    let boxes = order.into_iter().filter(|&id| class(&dom.nodes[id].kind, "section-box")
-        && has_ancestor(dom, id, "row-section")).collect::<Vec<_>>();
+    let boxes = order
+        .into_iter()
+        .filter(|&id| {
+            class(&dom.nodes[id].kind, "section-box") && has_ancestor(dom, id, "row-section")
+        })
+        .collect::<Vec<_>>();
     // A lone unknown box could be the latest-chapter slice.
-    if boxes.len() >= 2 { boxes.last().copied() } else { None }
+    if boxes.len() >= 2 {
+        boxes.last().copied()
+    } else {
+        None
+    }
 }
 
-pub(super) fn qidiy_page(dom: &Fragment, book: &str, limit: usize) -> Result<Vec<TocEntry>, TocError> {
+pub(super) fn qidiy_page(
+    dom: &Fragment,
+    book: &str,
+    limit: usize,
+) -> Result<Vec<TocEntry>, TocError> {
     if verification(dom) {
         return Err(TocError::Verification);
     }
@@ -123,7 +147,10 @@ pub(super) fn qidiy_page(dom: &Fragment, book: &str, limit: usize) -> Result<Vec
         if tag != "a" {
             continue;
         }
-        let Some(url) = attrs.get("href").and_then(|href| chapter_url(href, QIDIY, book, "/book/")) else {
+        let Some(url) = attrs
+            .get("href")
+            .and_then(|href| chapter_url(href, QIDIY, book, "/book/"))
+        else {
             continue;
         };
         let title = dom.text(id, " ");
@@ -142,12 +169,17 @@ pub(super) fn qidiy_page(dom: &Fragment, book: &str, limit: usize) -> Result<Vec
         seen.insert(url.clone(), title.clone());
         rows.push(TocEntry { title, url });
     }
-    if rows.is_empty() { Err(TocError::Empty) } else { Ok(rows) }
+    if rows.is_empty() {
+        Err(TocError::Empty)
+    } else {
+        Ok(rows)
+    }
 }
 
 fn catalogue_number(href: &str, book: &str) -> Option<usize> {
     let path = path(href, QIDIY, "https://qidiy.com")?
-        .strip_prefix("/book/")?.trim_end_matches('/');
+        .strip_prefix("/book/")?
+        .trim_end_matches('/');
     if path == book {
         return Some(1);
     }
@@ -190,10 +222,16 @@ pub(super) fn catalog_urls(dom: &Fragment, book: &str) -> Result<Vec<String>, To
     if numbers.is_empty() || numbers.iter().copied().ne(1..=numbers.len()) {
         return Err(TocError::Unsupported);
     }
-    Ok(numbers.into_iter().map(|page| {
-        if page == 1 { format!("{QIDIY}/book/{book}/") }
-        else { format!("{QIDIY}/book/{book}_{page}/") }
-    }).collect())
+    Ok(numbers
+        .into_iter()
+        .map(|page| {
+            if page == 1 {
+                format!("{QIDIY}/book/{book}/")
+            } else {
+                format!("{QIDIY}/book/{book}_{page}/")
+            }
+        })
+        .collect())
 }
 
 #[cfg(test)]
@@ -208,18 +246,26 @@ mod tests {
             "<a href='/shu/9/3.html'>Three</a><a href='/shu/9/3_2.html'>Page</a>"
         );
         let rows = parse_toc("greatlyname", "9", html, 10).unwrap();
-        assert_eq!(rows.iter().map(|row| row.title.as_str()).collect::<Vec<_>>(),
-            vec!["One", "Two", "Three"]);
+        assert_eq!(
+            rows.iter()
+                .map(|row| row.title.as_str())
+                .collect::<Vec<_>>(),
+            vec!["One", "Two", "Three"]
+        );
     }
 
     #[test]
     fn qidiy_catalogue_requires_every_advertised_page() {
         let select = "<select name='pageselect'><option value='/book/9/'>1</option><option value='/book/9_2/'>2</option></select>";
-        let page = |id| format!("{select}<div class='row-section'><div class='section-box'><a href='/book/9/99.html'>Latest</a></div><h2 class='layout-tit'>正文</h2><div class='section-box'><a href='/book/9/{id}.html'>Chapter</a></div></div>");
+        let page = |id| {
+            format!("{select}<div class='row-section'><div class='section-box'><a href='/book/9/99.html'>Latest</a></div><h2 class='layout-tit'>正文</h2><div class='section-box'><a href='/book/9/{id}.html'>Chapter</a></div></div>")
+        };
         let one = page(1);
         let two = page(2);
-        let pages = [("https://www.qidiy.com/book/9/", one.as_str()),
-            ("https://www.qidiy.com/book/9_2/", two.as_str())];
+        let pages = [
+            ("https://www.qidiy.com/book/9/", one.as_str()),
+            ("https://www.qidiy.com/book/9_2/", two.as_str()),
+        ];
         assert!(parse_toc("qidiy", "9", &one, 10).is_err());
         assert!(assemble_catalog("9", &pages[..1], 10).is_err());
         let rows = assemble_catalog("9", &pages, 10).unwrap();

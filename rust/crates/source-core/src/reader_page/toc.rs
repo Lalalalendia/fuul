@@ -2,12 +2,12 @@
 mod dynamic;
 mod serial;
 mod types;
-pub use dynamic::{dynamic_catalog_bound, parse_dynamic_toc};
-pub use types::{TocEntry, TocError};
-use types::digits;
 use crate::html_dom::{Fragment, Kind};
 use crate::text_whitespace::trim;
+pub use dynamic::{dynamic_catalog_bound, parse_dynamic_toc};
 use std::collections::BTreeMap;
+use types::digits;
+pub use types::{TocEntry, TocError};
 
 fn origin(layout: &str) -> Option<&'static str> {
     match layout {
@@ -23,7 +23,11 @@ fn origin(layout: &str) -> Option<&'static str> {
 // Intentionally limited to reviewed absolute or root-relative chapter links.
 // A cross-book or foreign chapter link cannot be merged into this catalogue.
 fn twbook_url(href: &str, book: &str) -> Result<Option<String>, TocError> {
-    let raw = href.split(['?', '#']).next().unwrap_or("").trim_end_matches('/');
+    let raw = href
+        .split(['?', '#'])
+        .next()
+        .unwrap_or("")
+        .trim_end_matches('/');
     let path = [
         "https://www.twbook.cc",
         "https://twbook.cc",
@@ -64,9 +68,10 @@ fn chapter_url(href: &str, host: &str, book: &str) -> Result<Option<String>, Toc
         return twbook_url(href, book);
     }
     let alias = (host == "https://twkan.com").then_some("https://www.twkan.com");
-    let path = if let Some(path) = href.strip_prefix(host).or_else(|| {
-        alias.and_then(|alternate| href.strip_prefix(alternate))
-    }) {
+    let path = if let Some(path) = href
+        .strip_prefix(host)
+        .or_else(|| alias.and_then(|alternate| href.strip_prefix(alternate)))
+    {
         path
     } else if href.starts_with('/') && !href.starts_with("//") {
         href

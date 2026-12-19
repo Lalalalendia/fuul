@@ -161,7 +161,11 @@ mod tests {
             Err(ReaderError::Empty)
         );
         assert_eq!(
-            parse("twkan", "<div id='txtcontent0'>a</div><div id='txtcontent0'>b</div>", ""),
+            parse(
+                "twkan",
+                "<div id='txtcontent0'>a</div><div id='txtcontent0'>b</div>",
+                ""
+            ),
             Err(ReaderError::Ambiguous)
         );
     }

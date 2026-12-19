@@ -32,8 +32,18 @@ fn number(href: &str, origin: &str, book: &str) -> Option<usize> {
 
 fn service_title(title: &str) -> bool {
     [
-        "立即阅读", "立即閱讀", "开始阅读", "開始閱讀", "继续阅读", "繼續閱讀", "返回目录",
-        "返回目錄", "上一章", "下一章", "目录", "目錄",
+        "立即阅读",
+        "立即閱讀",
+        "开始阅读",
+        "開始閱讀",
+        "继续阅读",
+        "繼續閱讀",
+        "返回目录",
+        "返回目錄",
+        "上一章",
+        "下一章",
+        "目录",
+        "目錄",
     ]
     .contains(&title)
         || !title.chars().any(char::is_alphanumeric)
@@ -44,7 +54,9 @@ fn checked_dom(html: &str) -> Result<Fragment, TocError> {
     if dom.first(dom.root(), &["title"]).is_some_and(|id| {
         let title = dom.text(id, " ").to_lowercase();
         [
-            "just a moment", "verify you are human", "access verification required",
+            "just a moment",
+            "verify you are human",
+            "access verification required",
             "checking your browser",
         ]
         .iter()
@@ -72,7 +84,10 @@ fn candidates(
         if tag != "a" {
             continue;
         }
-        let Some(n) = attrs.get("href").and_then(|href| number(href, origin, book)) else {
+        let Some(n) = attrs
+            .get("href")
+            .and_then(|href| number(href, origin, book))
+        else {
             continue;
         };
         let title = dom.text(id, " ");

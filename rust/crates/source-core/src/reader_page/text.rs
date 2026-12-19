@@ -248,13 +248,22 @@ fn restored_reader(raw: &str, page_title: &str, domain: &str) -> String {
     let body = lines
         .filter(|line| {
             if domain == "greatlyname.com" {
-                !["快眼看书", "快眼看書", "书友最值得收藏的网络小说阅读网",
-                    "書友最值得收藏的網絡小說閱讀網", "简体版 · 繁體版", "简体版·繁體版"]
-                    .iter()
-                    .any(|marker| trim(line).starts_with(marker))
+                ![
+                    "快眼看书",
+                    "快眼看書",
+                    "书友最值得收藏的网络小说阅读网",
+                    "書友最值得收藏的網絡小說閱讀網",
+                    "简体版 · 繁體版",
+                    "简体版·繁體版",
+                ]
+                .iter()
+                .any(|marker| trim(line).starts_with(marker))
             } else if domain == "qidiy.com" {
                 let line = trim(line);
-                !matches!(line, "（本章未完，请点击下一页继续阅读）" | "(本章未完，请点击下一页继续阅读)")
+                !matches!(
+                    line,
+                    "（本章未完，请点击下一页继续阅读）" | "(本章未完，请点击下一页继续阅读)"
+                )
             } else {
                 true
             }

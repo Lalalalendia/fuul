@@ -15,10 +15,15 @@ fn digits(value: &str) -> bool {
 fn book_id<'a>(layout: &str, path: &'a str) -> Result<&'a str> {
     let path_without_slash = path.strip_suffix('/').unwrap_or(path);
     let id = match layout {
-        "twbook" => path_without_slash.strip_suffix("/dir").unwrap_or(path_without_slash),
-        "greatlyname" => path_without_slash.strip_suffix(".html").ok_or("unsupported book path")?,
+        "twbook" => path_without_slash
+            .strip_suffix("/dir")
+            .unwrap_or(path_without_slash),
+        "greatlyname" => path_without_slash
+            .strip_suffix(".html")
+            .ok_or("unsupported book path")?,
         "qidiy" | "ixdzs" | "ixdzs8" => path_without_slash,
-        _ => path.strip_suffix("/index.html")
+        _ => path
+            .strip_suffix("/index.html")
             .or_else(|| path.strip_suffix(".html"))
             .or_else(|| path.strip_suffix(".htm"))
             .unwrap_or(path_without_slash),
@@ -57,7 +62,10 @@ impl Book {
         let alternate = if let Some(bare) = host.strip_prefix("https://www.") {
             format!("https://{bare}")
         } else {
-            format!("https://www.{}", host.strip_prefix("https://").ok_or("invalid origin")?)
+            format!(
+                "https://www.{}",
+                host.strip_prefix("https://").ok_or("invalid origin")?
+            )
         };
         let path = url
             .strip_prefix(host)
@@ -131,12 +139,21 @@ mod tests {
     #[test]
     fn restored_books_have_exact_toc_and_chapter_routes() {
         let kan = Book::parse("twkan.com", "https://www.twkan.com/book/123.html").unwrap();
-        assert_eq!(kan.toc_url(), "https://twkan.com/ajax_novels/chapterlist/123.html");
-        assert!(kan.check_chapter("https://twkan.com/txt/123/2.html").is_ok());
+        assert_eq!(
+            kan.toc_url(),
+            "https://twkan.com/ajax_novels/chapterlist/123.html"
+        );
+        assert!(kan
+            .check_chapter("https://twkan.com/txt/123/2.html")
+            .is_ok());
         let twbook = Book::parse("twbook.cc", "https://twbook.cc/123/dir").unwrap();
         assert_eq!(twbook.toc_url(), "https://www.twbook.cc/123/dir");
-        assert!(twbook.check_chapter("https://www.twbook.cc/123/2.html").is_ok());
-        assert!(twbook.check_chapter("https://www.twbook.cc/124/2.html").is_err());
+        assert!(twbook
+            .check_chapter("https://www.twbook.cc/123/2.html")
+            .is_ok());
+        assert!(twbook
+            .check_chapter("https://www.twbook.cc/124/2.html")
+            .is_err());
         assert!(Book::parse("twbook.cc", "https://twbook.cc/123/2.html").is_err());
         assert!(Book::parse("twkan.com", "https://twkan.com.evil.test/book/123.html").is_err());
     }
@@ -145,23 +162,42 @@ mod tests {
     fn serial_sources_only_admit_logical_chapter_roots() {
         let great = Book::parse("greatlyname.com", "https://greatlyname.com/shu/42.html").unwrap();
         assert_eq!(great.toc_url(), "https://www.greatlyname.com/shu/42.html");
-        assert!(great.check_chapter("https://www.greatlyname.com/shu/42/7.html").is_ok());
-        assert!(great.check_chapter("https://www.greatlyname.com/shu/42/7_2.html").is_err());
+        assert!(great
+            .check_chapter("https://www.greatlyname.com/shu/42/7.html")
+            .is_ok());
+        assert!(great
+            .check_chapter("https://www.greatlyname.com/shu/42/7_2.html")
+            .is_err());
         let qi = Book::parse("qidiy.com", "https://www.qidiy.com/book/42/").unwrap();
         assert_eq!(qi.toc_url(), "https://www.qidiy.com/book/42/");
-        assert!(qi.check_chapter("https://www.qidiy.com/book/42/7.html").is_ok());
-        assert!(qi.check_chapter("https://www.qidiy.com/book/42/7/2.html").is_err());
+        assert!(qi
+            .check_chapter("https://www.qidiy.com/book/42/7.html")
+            .is_ok());
+        assert!(qi
+            .check_chapter("https://www.qidiy.com/book/42/7/2.html")
+            .is_err());
     }
 
     #[test]
     fn dynamic_books_require_exact_book_and_chapter_identity() {
-        for (domain, host) in [("ixdzs.tw", "https://ixdzs.tw"), ("ixdzs8.com", "https://ixdzs8.com")] {
+        for (domain, host) in [
+            ("ixdzs.tw", "https://ixdzs.tw"),
+            ("ixdzs8.com", "https://ixdzs8.com"),
+        ] {
             let book = Book::parse(domain, &format!("{host}/read/42/")).unwrap();
             assert!(book.is_dynamic());
-            assert!(book.check_chapter(&format!("{host}/read/42/p1.html")).is_ok());
-            assert!(book.check_chapter(&format!("{host}/read/43/p1.html")).is_err());
-            assert!(book.check_chapter(&format!("{host}/read/42/p0.html")).is_err());
-            assert!(book.check_chapter(&format!("{host}/read/42/p1_2.html")).is_err());
+            assert!(book
+                .check_chapter(&format!("{host}/read/42/p1.html"))
+                .is_ok());
+            assert!(book
+                .check_chapter(&format!("{host}/read/43/p1.html"))
+                .is_err());
+            assert!(book
+                .check_chapter(&format!("{host}/read/42/p0.html"))
+                .is_err());
+            assert!(book
+                .check_chapter(&format!("{host}/read/42/p1_2.html"))
+                .is_err());
             assert!(Book::parse(domain, &format!("{host}/read/42/p1.html")).is_err());
         }
     }
