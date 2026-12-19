@@ -3,12 +3,15 @@ mod directory;
 mod dynamic;
 mod serial;
 mod types;
+mod xq;
 use crate::html_dom::{Fragment, Kind};
 use crate::text_whitespace::trim;
 pub use dynamic::{dynamic_catalog_bound, parse_dynamic_toc};
 use std::collections::BTreeMap;
 use types::{digits, slug};
 pub use types::{TocEntry, TocError};
+pub use xq::{xq_logical_chapter, XqCatalog};
+pub(super) use xq::{clean_body as xq_clean_body, continuation as xq_continuation, first_physical as xq_first_physical, title_matches as xq_title_matches};
 
 fn origin(layout: &str) -> Option<&'static str> {
     match layout {

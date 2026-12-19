@@ -202,7 +202,7 @@ fn single_page_continuation(html: &str) -> Result<Option<String>, &'static str> 
 
 pub fn continuation(layout: &str, url: &str, html: &str) -> Result<Option<String>, &'static str> {
     if layout == "xqishuta" {
-        return super::xq::continuation(url, html);
+        return super::toc::xq_continuation(url, html);
     }
     if matches!(layout, "ixdzs" | "ixdzs8" | "timotxt" | "quanben" | "ttks") {
         return single_page_continuation(html);
@@ -297,7 +297,7 @@ pub(super) fn validate(
             return Err("missing_first_page");
         }
     }
-    if layout == "xqishuta" && !super::xq::first_physical(url) {
+    if layout == "xqishuta" && !super::toc::xq_first_physical(url) {
         return Err("missing_first_page");
     }
     if pages.len() > page_limit(layout) && page_limit(layout) > 1 {

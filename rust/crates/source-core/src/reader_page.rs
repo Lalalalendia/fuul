@@ -7,7 +7,6 @@ mod pagination;
 mod profile;
 mod text;
 mod toc;
-mod xq;
 
 use crate::html_dom::Fragment;
 pub use ebook::{EbookCatalog, EbookChapter};
@@ -15,10 +14,9 @@ pub use fiction::{fiction_catalog, fiction_chapter, FictionText};
 pub use metadata::{parse_metadata, BookMetadata};
 pub use pagination::{continuation as next_physical_page, page_limit, PageSnapshot};
 pub use text::clean_for_domain;
-pub use xq::{xq_logical_chapter, XqCatalog};
 pub use toc::{
     assemble_catalog, catalog_urls, dynamic_catalog_bound, parse_dynamic_toc, parse_toc, TocEntry,
-    TocError,
+    TocError, XqCatalog, xq_logical_chapter,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,7 +64,7 @@ pub fn parse(layout: &str, html: &str, title_hint: &str) -> Result<ReaderPage, R
     profile::remove_noise(&mut dom, &rules);
     let page_title = text::page_title(&profile::title(&dom, &rules), rules.domain);
     let hint = text::normalize(title_hint);
-    if layout == "xqishuta" && !xq::title_matches(&page_title, &hint) {
+    if layout == "xqishuta" && !toc::xq_title_matches(&page_title, &hint) {
         return Err(ReaderError::Missing);
     }
     let title = if hint.is_empty() { &page_title } else { &hint };

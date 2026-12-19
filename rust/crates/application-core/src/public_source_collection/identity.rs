@@ -408,9 +408,15 @@ mod tests {
     fn xqishuta_mobile_alias_keeps_exact_book_and_opaque_chapter_id() {
         let book = Book::parse("xqishuta.net", "https://xqishuta.net/Shtml42.html").unwrap();
         assert_eq!(book.toc_url(), "https://m.xqishuta.net/Shtml42.html");
-        assert!(book.check_chapter("https://m.xqishuta.net/read/42/a001.html?from=toc").is_ok());
-        assert!(book.check_chapter("https://m.xqishuta.net/read/42/a001_2.html").is_err());
-        assert!(book.check_chapter("https://m.xqishuta.net/read/43/a001.html").is_err());
+        assert!(book
+            .check_chapter("https://m.xqishuta.net/read/42/a001.html?from=toc")
+            .is_ok());
+        assert!(book
+            .check_chapter("https://m.xqishuta.net/read/42/a001_2.html")
+            .is_err());
+        assert!(book
+            .check_chapter("https://m.xqishuta.net/read/43/a001.html")
+            .is_err());
         assert!(Book::parse("m.xqishuta.net", "https://m.xqishuta.net/Shtml42.html").is_ok());
         assert!(Book::parse("m.xqishuta.net", "http://m.xqishuta.net/Shtml42.html").is_err());
         assert!(Book::parse("m.xqishuta.net", "https://m.xqishuta.net/Shtml42_2.html").is_err());

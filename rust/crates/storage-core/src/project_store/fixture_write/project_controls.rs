@@ -279,7 +279,9 @@ mod public_source_tests {
             insert_public_source(&conn, 7, 1, "https://fictionzone.net/novel/test-book/7").is_err()
         );
         insert_public_source(&conn, 7, 1, "https://m.xqishuta.net/Shtml42.html").unwrap();
-        assert!(insert_public_source(&conn, 7, 1, "https://m.xqishuta.net/Shtml42_2.html").is_err());
+        assert!(
+            insert_public_source(&conn, 7, 1, "https://m.xqishuta.net/Shtml42_2.html").is_err()
+        );
         let counts: (i64, i64, i64, i64) = conn
             .query_row(
                 "SELECT COUNT(*),SUM(is_primary),SUM(auto_check),SUM(source_book_id) FROM project_sources",

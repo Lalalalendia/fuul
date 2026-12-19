@@ -88,10 +88,12 @@ fn site_noise(kind: &Kind, rules: &Rules) -> bool {
 
 pub(super) fn remove_noise(dom: &mut Fragment, rules: &Rules) {
     for node in &mut dom.nodes {
-        let reader_chrome = matches!(rules.domain, "greatlyname.com" | "ttks.tw" | "m.xqishuta.net")
-            && ["header", "footer", "nav", "ins", "iframe"]
-                .iter()
-                .any(|selector| matches(&node.kind, selector));
+        let reader_chrome = matches!(
+            rules.domain,
+            "greatlyname.com" | "ttks.tw" | "m.xqishuta.net"
+        ) && ["header", "footer", "nav", "ins", "iframe"]
+            .iter()
+            .any(|selector| matches(&node.kind, selector));
         let quanben_ad = rules.domain == "quanben-xiaoshuo.com" && matches(&node.kind, "ins");
         let ttks_ad = rules.domain == "ttks.tw"
             && [".div_feedback", ".social_share_frame", ".ADVERTISEMENT"]
@@ -289,7 +291,9 @@ pub(super) fn valid_body(layout: &str, body: &str) -> bool {
     if trim(body).is_empty() {
         return false;
     }
-    if matches!(layout, "greatlyname" | "quanben" | "ttks" | "xqishuta") && body.chars().count() < 40 {
+    if matches!(layout, "greatlyname" | "quanben" | "ttks" | "xqishuta")
+        && body.chars().count() < 40
+    {
         return false;
     }
     if layout == "ttks" {

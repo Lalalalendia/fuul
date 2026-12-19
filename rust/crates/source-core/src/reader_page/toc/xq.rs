@@ -1,15 +1,32 @@
 //! Mobile Xqishuta: consume only observed, exact book-scoped HTTPS links.
 //! Opaque routes outside /read/<book>/ are not admitted by this port.
-use super::toc::TocEntry;
+use super::types::TocEntry;
 use crate::html_dom::{Fragment, Kind};
 use regex::Regex;
-use std::{collections::{BTreeMap, BTreeSet}, sync::OnceLock};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::OnceLock,
+};
 
 type Result<T> = std::result::Result<T, &'static str>;
 const HOST: &str = "https://m.xqishuta.net";
 const NAV: &[&str] = &[
-    "上一页", "上一頁", "下一页", "下一頁", "上一章", "下一章", "返回目录",
-    "返回目錄", "目录", "目錄", "加入书签", "加入書籤", "首页", "首頁", "末页", "末頁",
+    "上一页",
+    "上一頁",
+    "下一页",
+    "下一頁",
+    "上一章",
+    "下一章",
+    "返回目录",
+    "返回目錄",
+    "目录",
+    "目錄",
+    "加入书签",
+    "加入書籤",
+    "首页",
+    "首頁",
+    "末页",
+    "末頁",
 ];
 
 fn digits(s: &str) -> bool {
@@ -17,8 +34,7 @@ fn digits(s: &str) -> bool {
 }
 
 fn stem(s: &str) -> bool {
-    !s.is_empty() && s.len() <= 128
-        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    !s.is_empty() && s.len() <= 128 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 
 fn path(href: &str) -> Option<&str> {
@@ -33,12 +49,17 @@ fn path(href: &str) -> Option<&str> {
 }
 
 fn query_ok(query: &str) -> bool {
-    !query.is_empty() && query.len() <= 512
-        && query.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.~=&".contains(&b))
+    !query.is_empty()
+        && query.len() <= 512
+        && query
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_.~=&".contains(&b))
 }
 
 fn chapter_parts(value: &str) -> Option<(&str, &str, usize)> {
-    let (path, query) = value.split_once('?').map_or((value, None), |(p, q)| (p, Some(q)));
+    let (path, query) = value
+        .split_once('?')
+        .map_or((value, None), |(p, q)| (p, Some(q)));
     if query.is_some_and(|q| !query_ok(q)) {
         return None;
     }
@@ -63,8 +84,10 @@ pub fn xq_logical_chapter(book: &str, url: &str) -> bool {
         .is_some_and(|(id, _, page)| id == book && page == 1)
 }
 
-pub(super) fn first_physical(url: &str) -> bool {
-    url.strip_prefix(HOST).and_then(chapter_parts).is_some_and(|(_, _, n)| n == 1)
+pub(in crate::reader_page) fn first_physical(url: &str) -> bool {
+    url.strip_prefix(HOST)
+        .and_then(chapter_parts)
+        .is_some_and(|(_, _, n)| n == 1)
 }
 
 fn page_url(book: &str, page: usize) -> String {
@@ -92,8 +115,14 @@ fn checked(html: &str) -> Result<Fragment> {
     let dom = Fragment::new(html);
     if dom.first(0, &["title"]).is_some_and(|id| {
         let title = dom.text(id, " ").to_lowercase();
-        ["just a moment", "verify you are human", "checking your browser", "access denied"]
-            .iter().any(|marker| title.contains(marker))
+        [
+            "just a moment",
+            "verify you are human",
+            "checking your browser",
+            "access denied",
+        ]
+        .iter()
+        .any(|marker| title.contains(marker))
     }) {
         return Err("xq_access_refused");
     }
@@ -116,10 +145,16 @@ fn in_list(dom: &Fragment, id: usize) -> bool {
 fn rows(book: &str, dom: &Fragment) -> Result<Vec<TocEntry>> {
     let mut rows = Vec::new();
     for id in dom.order(dom.root()) {
-        let Kind::Tag(tag, attrs, _) = &dom.nodes[id].kind else { continue; };
-        if tag != "a" || !in_list(dom, id) { continue; }
+        let Kind::Tag(tag, attrs, _) = &dom.nodes[id].kind else {
+            continue;
+        };
+        if tag != "a" || !in_list(dom, id) {
+            continue;
+        }
         let title = dom.text(id, " ");
-        if title.is_empty() || NAV.contains(&title.as_str()) { continue; }
+        if title.is_empty() || NAV.contains(&title.as_str()) {
+            continue;
+        }
         let href = attrs.get("href").ok_or("xq_missing_chapter_href")?;
         let relative = path(href).ok_or("xq_unconfirmed_chapter_route")?;
         let url = format!("{HOST}{relative}");
@@ -127,15 +162,23 @@ fn rows(book: &str, dom: &Fragment) -> Result<Vec<TocEntry>> {
             return Err("xq_unconfirmed_chapter_route");
         }
         rows.push(TocEntry { title, url });
-        if rows.len() > 5000 { return Err("xq_catalog_limit"); }
+        if rows.len() > 5000 {
+            return Err("xq_catalog_limit");
+        }
     }
-    if rows.is_empty() { Err("xq_empty_catalog") } else { Ok(rows) }
+    if rows.is_empty() {
+        Err("xq_empty_catalog")
+    } else {
+        Ok(rows)
+    }
 }
 
 fn pager(book: &str, current: usize, dom: &Fragment) -> Result<usize> {
     let mut advertised = BTreeSet::from([current]);
     for id in dom.order(dom.root()) {
-        let Kind::Tag(tag, attrs, _) = &dom.nodes[id].kind else { continue; };
+        let Kind::Tag(tag, attrs, _) = &dom.nodes[id].kind else {
+            continue;
+        };
         let href = if tag == "option" {
             attrs.get("value")
         } else if tag == "a" && ["下一页", "下一頁"].contains(&dom.text(id, " ").as_str()) {
@@ -143,9 +186,13 @@ fn pager(book: &str, current: usize, dom: &Fragment) -> Result<usize> {
         } else {
             None
         };
-        let Some(href) = href else { continue; };
+        let Some(href) = href else {
+            continue;
+        };
         let Some(page) = catalog_page(book, href) else {
-            if tag == "a" { return Err("xq_unconfirmed_catalog_next"); }
+            if tag == "a" {
+                return Err("xq_unconfirmed_catalog_next");
+            }
             continue;
         };
         if page > 200 || (tag == "a" && page != current && page != current + 1) {
@@ -170,8 +217,16 @@ pub struct XqCatalog {
 
 impl XqCatalog {
     pub fn new(book: &str) -> Result<Self> {
-        if !digits(book) { return Err("xq_invalid_book"); }
-        Ok(Self { book: book.into(), next: 1, end: 1, rows: Vec::new(), seen: BTreeMap::new() })
+        if !digits(book) {
+            return Err("xq_invalid_book");
+        }
+        Ok(Self {
+            book: book.into(),
+            next: 1,
+            end: 1,
+            rows: Vec::new(),
+            seen: BTreeMap::new(),
+        })
     }
 
     pub fn next_url(&self) -> Option<String> {
@@ -188,7 +243,9 @@ impl XqCatalog {
         let mut ordered = Vec::new();
         for row in rows(&self.book, &dom)? {
             if let Some(title) = self.seen.get(&row.url).or_else(|| pending.get(&row.url)) {
-                if title != &row.title { return Err("xq_conflicting_title"); }
+                if title != &row.title {
+                    return Err("xq_conflicting_title");
+                }
                 continue;
             }
             pending.insert(row.url.clone(), row.title.clone());
@@ -220,7 +277,9 @@ fn counter() -> &'static Regex {
 fn next_link(dom: &Fragment, book: &str, id: &str, page: usize) -> Result<Option<String>> {
     let mut next = None;
     for node in dom.order(dom.root()) {
-        let Kind::Tag(tag, attrs, _) = &dom.nodes[node].kind else { continue; };
+        let Kind::Tag(tag, attrs, _) = &dom.nodes[node].kind else {
+            continue;
+        };
         if tag != "a" || !["下一页", "下一頁"].contains(&dom.text(node, " ").as_str()) {
             continue;
         }
@@ -238,15 +297,21 @@ fn next_link(dom: &Fragment, book: &str, id: &str, page: usize) -> Result<Option
     Ok(next)
 }
 
-pub(super) fn continuation(url: &str, html: &str) -> Result<Option<String>> {
-    let (book, id, page) = url.strip_prefix(HOST).and_then(chapter_parts)
+pub(in crate::reader_page) fn continuation(url: &str, html: &str) -> Result<Option<String>> {
+    let (book, id, page) = url
+        .strip_prefix(HOST)
+        .and_then(chapter_parts)
         .ok_or("xq_invalid_chapter")?;
     let dom = checked(html)?;
     let next = next_link(&dom, book, id, page)?;
     let text = dom.text(dom.root(), " ");
     for cap in counter().captures_iter(&text) {
-        let current = cap[1].parse::<usize>().map_err(|_| "xq_invalid_page_counter")?;
-        let total = cap[2].parse::<usize>().map_err(|_| "xq_invalid_page_counter")?;
+        let current = cap[1]
+            .parse::<usize>()
+            .map_err(|_| "xq_invalid_page_counter")?;
+        let total = cap[2]
+            .parse::<usize>()
+            .map_err(|_| "xq_invalid_page_counter")?;
         if current != page || total < page || total > 20 || next.is_some() != (page < total) {
             return Err("xq_unconfirmed_page_counter");
         }
@@ -257,7 +322,7 @@ pub(super) fn continuation(url: &str, html: &str) -> Result<Option<String>> {
     Ok(next)
 }
 
-pub(super) fn title_matches(title: &str, hint: &str) -> bool {
+pub(in crate::reader_page) fn title_matches(title: &str, hint: &str) -> bool {
     let title = counter().replace_all(title, "");
     !title.trim().is_empty() && (hint.is_empty() || title.trim() == hint.trim())
 }
@@ -271,15 +336,21 @@ fn noise(line: &str) -> bool {
             return true;
         }
     }
-    line.starts_with("最新") && line.chars().count() <= 160
-        && ["网址", "網址", "域名", "小说", "小說", "章节", "章節", "阅读", "閱讀"]
-            .iter().any(|marker| line.contains(marker))
+    line.starts_with("最新")
+        && line.chars().count() <= 160
+        && [
+            "网址", "網址", "域名", "小说", "小說", "章节", "章節", "阅读", "閱讀",
+        ]
+        .iter()
+        .any(|marker| line.contains(marker))
 }
 
-pub(super) fn clean_body(raw: &str, title: &str, page_title: &str) -> String {
-    raw.lines().map(str::trim).filter(|line| {
-        !line.is_empty() && *line != title && *line != page_title && !noise(line)
-    }).collect::<Vec<_>>().join("\n")
+pub(in crate::reader_page) fn clean_body(raw: &str, title: &str, page_title: &str) -> String {
+    raw.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && *line != title && *line != page_title && !noise(line))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[cfg(test)]
