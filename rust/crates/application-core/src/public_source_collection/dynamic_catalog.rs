@@ -130,7 +130,7 @@ fn read(page: &WebDriver, book: &Book) -> Result<Vec<TocEntry>> {
     stable_catalog(page, book, &url, expected, declared)
 }
 
-fn fresh_directory() -> Result<PathBuf> {
+pub(super) fn fresh_directory() -> Result<PathBuf> {
     let mut nonce = [0u8; 16];
     SystemRandom::new()
         .fill(&mut nonce)

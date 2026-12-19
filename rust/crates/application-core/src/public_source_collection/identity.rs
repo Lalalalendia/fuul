@@ -42,7 +42,7 @@ fn book_id<'a>(layout: &str, path: &'a str) -> Result<&'a str> {
         "greatlyname" | "ffxs8" => path_without_slash
             .strip_suffix(".html")
             .ok_or("unsupported book path")?,
-        "qidiy" | "ixdzs" | "ixdzs8" | "nana" => path_without_slash,
+        "qidiy" | "ixdzs" | "ixdzs8" | "nana" | "fictionzone" => path_without_slash,
         "ttks" => path_without_slash
             .strip_suffix("/index.html")
             .unwrap_or(path_without_slash),
@@ -54,6 +54,7 @@ fn book_id<'a>(layout: &str, path: &'a str) -> Result<&'a str> {
     };
     let valid = match layout {
         "quanben" | "ttks" => slug(id),
+        "fictionzone" => slug(id) && id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-'),
         "nana" => id.strip_prefix("xs").is_some_and(digits),
         _ => digits(id),
     };
@@ -85,6 +86,7 @@ fn layout_host(domain: &str) -> Result<(&'static str, &'static str)> {
         "nana00.com" | "www.nana00.com" => ("nana", "https://www.nana00.com"),
         "ttks.tw" | "www.ttks.tw" => ("ttks", "https://ttks.tw"),
         "ffxs8.com" | "www.ffxs8.com" => ("ffxs8", "https://www.ffxs8.com"),
+        "fictionzone.net" | "www.fictionzone.net" => ("fictionzone", "https://fictionzone.net"),
         "quanben-xiaoshuo.com" | "www.quanben-xiaoshuo.com" => {
             ("quanben", "https://quanben-xiaoshuo.com")
         }
@@ -111,6 +113,7 @@ impl Book {
                     "twbook" | "timotxt" | "nana" => "/",
                     "ttks" => "/novel/chapters/",
                     "ffxs8" => "/trxs/",
+                    "fictionzone" => "/novel/",
                     "quanben" => "/n/",
                     "greatlyname" => "/shu/",
                     "ixdzs" | "ixdzs8" => "/read/",
@@ -134,7 +137,7 @@ impl Book {
     }
 
     pub fn is_dynamic(&self) -> bool {
-        matches!(self.layout, "ixdzs" | "ixdzs8")
+        matches!(self.layout, "ixdzs" | "ixdzs8" | "fictionzone")
     }
 
     pub fn requires_manual_collection(&self) -> bool {
@@ -150,6 +153,7 @@ impl Book {
             "quanben" => format!("{}/n/{}/xiaoshuo.html", self.host, self.id),
             "greatlyname" => format!("{}/shu/{}.html", self.host, self.id),
             "ffxs8" => format!("{}/trxs/{}.html", self.host, self.id),
+            "fictionzone" => format!("{}/novel/{}", self.host, self.id),
             "qidiy" => format!("{}/book/{}/", self.host, self.id),
             "ixdzs" | "ixdzs8" => format!("{}/read/{}/", self.host, self.id),
             _ => format!("{}/ajax_novels/chapterlist/{}.html", self.host, self.id),
@@ -157,6 +161,14 @@ impl Book {
     }
 
     pub fn check_chapter(&self, url: &str) -> Result<()> {
+        if self.layout == "fictionzone" {
+            let prefix = format!("{}/novel/{}/", self.host, self.id);
+            let id = url.strip_prefix(prefix.as_str()).ok_or("chapter outside exact selected novel")?;
+            if !digits(id) || id.starts_with('0') {
+                return Err("invalid FictionZone chapter ID".into());
+            }
+            return Ok(());
+        }
         if self.layout == "ffxs8" {
             fuul_source_core::reader_page::EbookChapter::parse(&self.id, url)?;
             return Ok(());
@@ -329,6 +341,23 @@ mod tests {
         assert!(book.check_chapter("https://www.ffxs8.com/trxs/42/2.html?fc_chapter=3&fc_end=4").is_ok());
         assert!(book.check_chapter("https://www.ffxs8.com/trxs/42/2.html").is_err());
         assert!(book.check_chapter("https://www.ffxs8.com/trxs/43/2.html?fc_chapter=3&fc_end=4").is_err());
+    }
+
+    #[test]
+    fn fictionzone_only_admits_exact_browser_novel_and_chapter() {
+        let book = Book::parse("fictionzone.net", "https://fictionzone.net/novel/test-book").unwrap();
+        assert_eq!(book.toc_url(), "https://fictionzone.net/novel/test-book");
+        assert!(book.is_dynamic());
+        assert!(book.requires_manual_collection());
+        assert!(book.check_chapter("https://fictionzone.net/novel/test-book/5266905").is_ok());
+        for url in [
+            "https://fictionzone.net/novel/other/5266905",
+            "https://fictionzone.net/novel/test-book/5266905?preview=1",
+            "https://fictionzone.net/novel/test-book/0",
+            "https://fictionzone.net.evil.test/novel/test-book/5266905",
+        ] {
+            assert!(book.check_chapter(url).is_err());
+        }
     }
 
     #[test]

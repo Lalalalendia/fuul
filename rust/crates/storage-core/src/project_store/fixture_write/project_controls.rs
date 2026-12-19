@@ -111,7 +111,7 @@ fn insert_public_source(conn: &Connection, account: i64, project: i64, raw: &str
     let url = raw.trim();
     let captures = BOOK
         .get_or_init(|| {
-            Regex::new(r"^https://(?:www\.)?(?:(69shuba\.com|101kanshu\.com|101kks\.com|twkan\.com)/book/([0-9]{1,20})(?:\.html?|/index\.html|/)?|(twbook\.cc|timotxt\.com)/([0-9]{1,20})(?:/dir)?/?|(greatlyname\.com)/shu/([0-9]{1,20})\.html/?|(qidiy\.com)/book/([0-9]{1,20})/?|(ixdzs\.tw|ixdzs8\.com)/read/([0-9]{1,20})/?|(quanben-xiaoshuo\.com)/n/([A-Za-z0-9_-]{1,128})(?:/xiaoshuo\.html)?/?|(nana00\.com)/(xs[0-9]{1,20})/?|(ttks\.tw)/novel/chapters/([A-Za-z0-9_-]{1,128})(?:/index\.html)?/?|(ffxs8\.com)/trxs/([0-9]{1,20})\.html/?)$").unwrap()
+            Regex::new(r"^https://(?:www\.)?(?:(69shuba\.com|101kanshu\.com|101kks\.com|twkan\.com)/book/([0-9]{1,20})(?:\.html?|/index\.html|/)?|(twbook\.cc|timotxt\.com)/([0-9]{1,20})(?:/dir)?/?|(greatlyname\.com)/shu/([0-9]{1,20})\.html/?|(qidiy\.com)/book/([0-9]{1,20})/?|(ixdzs\.tw|ixdzs8\.com)/read/([0-9]{1,20})/?|(quanben-xiaoshuo\.com)/n/([A-Za-z0-9_-]{1,128})(?:/xiaoshuo\.html)?/?|(nana00\.com)/(xs[0-9]{1,20})/?|(ttks\.tw)/novel/chapters/([A-Za-z0-9_-]{1,128})(?:/index\.html)?/?|(ffxs8\.com)/trxs/([0-9]{1,20})\.html/?|(fictionzone\.net)/novel/([a-z0-9-]{1,128})/?)$").unwrap()
         })
         .captures(url)
         .ok_or("unsupported public book URL")?;
@@ -123,12 +123,12 @@ fn insert_public_source(conn: &Connection, account: i64, project: i64, raw: &str
     if account <= 0 || project <= 0 || !valid {
         return Err("project outside account".into());
     }
-    let domain = [1, 3, 5, 7, 9, 11, 13, 15, 17]
+    let domain = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]
         .into_iter()
         .find_map(|i| captures.get(i))
         .ok_or("missing source domain")?
         .as_str();
-    let external = [2, 4, 6, 8, 10, 12, 14, 16, 18]
+    let external = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20]
         .into_iter()
         .find_map(|i| captures.get(i))
         .ok_or("missing source book")?
@@ -274,6 +274,8 @@ mod public_source_tests {
         .is_err());
         insert_public_source(&conn, 7, 1, "https://www.ffxs8.com/trxs/42.html").unwrap();
         assert!(insert_public_source(&conn, 7, 1, "https://ffxs8.com/trxs/42/1.html").is_err());
+        insert_public_source(&conn, 7, 1, "https://fictionzone.net/novel/test-book").unwrap();
+        assert!(insert_public_source(&conn, 7, 1, "https://fictionzone.net/novel/test-book/7").is_err());
         let counts: (i64, i64, i64, i64) = conn
             .query_row(
                 "SELECT COUNT(*),SUM(is_primary),SUM(auto_check),SUM(source_book_id) FROM project_sources",
@@ -281,6 +283,6 @@ mod public_source_tests {
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )
             .unwrap();
-        assert_eq!(counts, (13, 1, 0, 0));
+        assert_eq!(counts, (14, 1, 0, 0));
     }
 }

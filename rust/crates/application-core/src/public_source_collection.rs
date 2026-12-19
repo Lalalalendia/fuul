@@ -1,5 +1,6 @@
 //! Explicit public HTTPS reads for supported source layouts.
 mod dynamic_catalog;
+mod fiction_browser;
 mod http;
 mod identity;
 
@@ -17,6 +18,7 @@ pub struct Reader {
     client: http::Client,
     book: Book,
     driver: Option<PathBuf>,
+    fiction: Option<fiction_browser::Browser>,
 }
 
 impl Reader {
@@ -37,14 +39,24 @@ impl Reader {
         {
             return Err("invalid explicit ChromeDriver path".into());
         }
+        let fiction = if book.layout() == "fictionzone" {
+            let driver = driver.clone().ok_or("explicit FictionZone ChromeDriver required")?;
+            Some(fiction_browser::Browser::new(book.clone(), driver)?)
+        } else {
+            None
+        };
         Ok(Self {
             client: http::Client::new()?,
             book,
             driver,
+            fiction,
         })
     }
 
     async fn catalog(&mut self) -> Result<Vec<TocEntry>> {
+        if let Some(browser) = &self.fiction {
+            return Ok(browser.catalog().await?);
+        }
         if let Some(driver) = self.driver.clone() {
             let book = self.book.clone();
             return dynamic_catalog::capture_async(book, driver)
@@ -140,6 +152,16 @@ impl Reader {
         let url = entry["url"].as_str().ok_or("missing chapter URL")?;
         let title = entry["title"].as_str().ok_or("missing chapter title")?;
         self.book.check_chapter(url)?;
+        if let Some(browser) = &self.fiction {
+            let page = browser.chapter(url, title).await?;
+            let count = page.text.chars().count();
+            let warning = if count < 200 {
+                format!("short chapter accepted: {count} < 200")
+            } else {
+                String::new()
+            };
+            return Ok(ReaderPage { title: page.title, text: page.text, warning });
+        }
         let layout = self.book.layout();
         if layout == "ffxs8" {
             return self.ebook_chapter(url, title).await;

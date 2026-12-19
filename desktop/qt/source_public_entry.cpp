@@ -21,11 +21,11 @@ namespace {
 bool supported(const QJsonObject &source) {
     const auto domain=source["domain"].toString();
     const auto url=source["source_url"].toString();
-    const QRegularExpression book("^https://(?:www\\.)?(?:(69shuba\\.com|101kanshu\\.com|101kks\\.com|twkan\\.com)/book/[0-9]{1,20}(?:\\.html?|/index\\.html|/)?|(twbook\\.cc|timotxt\\.com)/[0-9]{1,20}(?:/dir)?/?|(greatlyname\\.com)/shu/[0-9]{1,20}\\.html/?|(qidiy\\.com)/book/[0-9]{1,20}/?|(ixdzs\\.tw|ixdzs8\\.com)/read/[0-9]{1,20}/?|(quanben-xiaoshuo\\.com)/n/[A-Za-z0-9_-]{1,128}(?:/xiaoshuo\\.html)?/?|(nana00\\.com)/xs[0-9]{1,20}/?|(ttks\\.tw)/novel/chapters/[A-Za-z0-9_-]{1,128}(?:/index\\.html)?/?|(ffxs8\\.com)/trxs/[0-9]{1,20}\\.html/?)$");
+    const QRegularExpression book("^https://(?:www\\.)?(?:(69shuba\\.com|101kanshu\\.com|101kks\\.com|twkan\\.com)/book/[0-9]{1,20}(?:\\.html?|/index\\.html|/)?|(twbook\\.cc|timotxt\\.com)/[0-9]{1,20}(?:/dir)?/?|(greatlyname\\.com)/shu/[0-9]{1,20}\\.html/?|(qidiy\\.com)/book/[0-9]{1,20}/?|(ixdzs\\.tw|ixdzs8\\.com)/read/[0-9]{1,20}/?|(quanben-xiaoshuo\\.com)/n/[A-Za-z0-9_-]{1,128}(?:/xiaoshuo\\.html)?/?|(nana00\\.com)/xs[0-9]{1,20}/?|(ttks\\.tw)/novel/chapters/[A-Za-z0-9_-]{1,128}(?:/index\\.html)?/?|(ffxs8\\.com)/trxs/[0-9]{1,20}\\.html/?|(fictionzone\\.net)/novel/[a-z0-9-]{1,128}/?)$");
     const auto match=book.match(url);
     const auto host=domain.startsWith("www.")?domain.mid(4):domain;
     QString matchedHost;
-    for (int i=1;i<=9;++i) {
+    for (int i=1;i<=10;++i) {
         if (!match.captured(i).isEmpty()) { matchedHost=match.captured(i); break; }
     }
     return match.hasMatch() && host==matchedHost && source["id"].toInteger()>0
@@ -35,7 +35,7 @@ bool supported(const QJsonObject &source) {
 bool dynamicSource(const QJsonObject &source) {
     auto domain=source["domain"].toString();
     if (domain.startsWith("www.")) domain=domain.mid(4);
-    return domain=="ixdzs.tw" || domain=="ixdzs8.com";
+    return domain=="ixdzs.tw" || domain=="ixdzs8.com" || domain=="fictionzone.net";
 }
 
 bool addBrowserDriver(const QJsonObject &source,const QString &root,QWidget *parent,QJsonObject &request) {
@@ -50,9 +50,9 @@ QJsonObject readReview(QWidget *parent,const QString &program,const QStringList 
                        const QString &mode,const QJsonObject &request) {
     auto args=scope;
     args.prepend(mode);
-    const bool readOnly=request["consent"]=="READ_PUBLIC_SOURCE_CATALOG";
+    const bool readOnly=request["consent"]=="READ_PUBLIC_SOURCE_CATALOG" && !request.contains("browser_driver");
     QProgressDialog wait(request.contains("browser_driver")
-        ?QString("Раскрывается полное оглавление в Chrome…")
+        ?QString("Чтение в Chrome. При необходимости войдите вручную и вернитесь к выбранной странице…")
         :QString("Читается открытое оглавление выбранной книги…"),readOnly?QString("Остановить"):QString(),0,0,parent);
     if (!readOnly) wait.setCancelButton(nullptr);
     wait.setWindowModality(Qt::ApplicationModal);
@@ -198,7 +198,10 @@ bool Window::startPublicCollection(const QJsonObject &source,qint64 account,qint
     const auto owners=accounts_->selectionModel()->selectedRows(0);
     if (owners.size()!=1 || owners.front().data(Qt::UserRole).toLongLong()!=account) return false;
     if (QMessageBox::question(this,"Читать открытый источник",
-        dynamicSource(source)
+        source["domain"].toString().endsWith("fictionzone.net")
+            ?QString("Открыть FictionZone в отдельном видимом Chrome? Вход и проверка выполняются только вручную. "
+                     "Будут сохранены только полностью доступные главы. При новом задании может понадобиться повторный вход.")
+            :dynamicSource(source)
             ?QString("Раскрыть полное оглавление в отдельном Chrome без входа в аккаунт? "
                      "Тексты читаются обычным HTTPS; при отказе сбор остановится.")
             :QString("Запросить оглавление указанного сайта? Используется обычный HTTPS-запрос без аккаунта, cookies "
