@@ -43,7 +43,9 @@ fn entry(before: &Value, snapshot: &Value, req: &Request) -> Result<Value> {
         .as_str()
         .filter(|s| !s.trim().is_empty())
         .ok_or("missing saved chapter title")?;
-    let rows = before["existing"].as_array().ok_or("missing local catalog")?;
+    let rows = before["existing"]
+        .as_array()
+        .ok_or("missing local catalog")?;
     let mut matches = rows.iter().filter(|item| item["chapter_url"] == url);
     if !matches
         .next()
@@ -95,7 +97,9 @@ pub(super) fn run(root: &Path, scope: Scope, req: Request) -> Result<()> {
         .enable_all()
         .build()?;
     let page = runtime.block_on(reader.chapter(&entry))?;
-    let domain = before["source"]["domain"].as_str().ok_or("missing domain")?;
+    let domain = before["source"]["domain"]
+        .as_str()
+        .ok_or("missing domain")?;
     let text = candidate(domain, &page.text)?;
     if read()?["revision"] != req.revision || public_source::read_snapshot(root, scope)? != before {
         return Err("source changed during recollection".into());
@@ -138,9 +142,10 @@ mod tests {
         stale["revision"] = json!("b".repeat(64));
         assert!(entry(&before, &stale, &req).is_err());
         let mut ambiguous = before.clone();
-        ambiguous["existing"].as_array_mut().unwrap().push(
-            json!({"chapter_index":5,"chapter_url":"https://101kks.com/txt/123/9.html"}),
-        );
+        ambiguous["existing"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"chapter_index":5,"chapter_url":"https://101kks.com/txt/123/9.html"}));
         assert!(entry(&ambiguous, &snapshot, &req).is_err());
         let mut empty = snapshot;
         empty["chapter"]["parse_status"] = json!("fuul_toc");
