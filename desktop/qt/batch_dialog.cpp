@@ -203,9 +203,23 @@ void BatchDialog::acceptEvent(const QJsonObject &message) {
     if (live_ || repair_) {
         if ((stage=="translate" || stage=="repair") && reply==BatchProtocol::Continue)
             network="Отправка разрешена; результат ещё не подтверждён";
-        else if (stage=="wave_joined")
-            network=QString("Подтверждённых результатов Gemini: %1/%2 в последней волне; текущая связь не измерялась")
+        else if (stage=="wave_joined") {
+            network=QString("Подтверждённых результатов Gemini: %1/%2 в последней волне")
                 .arg(message["completed"].toInteger()).arg(message["workers_joined"].toInteger());
+            if (message.contains("outcomes")) {
+                QStringList codes;
+                int stopped=0;
+                for (const auto &value:message["outcomes"].toArray()) {
+                    const auto outcome=value.toObject();
+                    if (outcome["state"]=="PROVIDER_STOP") ++stopped;
+                    if (!outcome["http_status"].isNull())
+                        codes.append(QString::number(outcome["http_status"].toInteger()));
+                }
+                network+=codes.isEmpty()?"; HTTP-ответы не подтверждены":"; HTTP: "+codes.join(", ");
+                if (stopped) network+=QString("; остановок провайдера: %1").arg(stopped);
+                network+="; автоматический повтор запрещён";
+            } else network+="; HTTP-статусы не переданы";
+        }
     }
     const int active=stopRequested_?0:repair_?1:protocol_.activeWidth();
     reportTask(TaskState::Running,active,network);
@@ -238,7 +252,7 @@ void BatchDialog::complete(int code,QProcess::ExitStatus exit) {
         cancelled_?TaskState::Stopped:terminal=="REPAIR_RECEIVED"?TaskState::Waiting:TaskState::Success;
     QString network;
     if (repair_ && confirmed_ && terminal=="REPAIR_RECEIVED") network="Ответ Gemini сохранён; требуется локальный импорт";
-    else if ((live_ || repair_) && !confirmed_) network="Результат не подтверждён; причина не обязательно сетевая";
+    else if ((live_ || repair_) && !confirmed_) network=taskNetwork_+"; итог не подтверждён, причина не обязательно сетевая";
     reportTask(state,0,network);
     if (begin_) begin_->setEnabled(false);
     stop_->setEnabled(false);

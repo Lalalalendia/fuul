@@ -50,6 +50,22 @@ BatchProtocol::Reply BatchProtocol::joined(const QJsonObject &message,int done) 
     const auto completed=message["completed"].toInteger(-1);
     if ((!live_ && workers_<=1) || phase_!=Translating || done!=done_ || joined!=width_
         || completed<0 || completed>joined) return fail();
+    if (message.contains("outcomes")) {
+        const auto outcomes=message["outcomes"].toArray();
+        if (!live_ || !message["outcomes"].isArray() || outcomes.size()!=joined
+            || message["automatic_retry"]!=QJsonValue(false)) return fail();
+        int verified=0;
+        for (const auto &value:outcomes) {
+            if (!value.isObject()) return fail();
+            const auto outcome=value.toObject();
+            const auto state=outcome["state"].toString();
+            if (state=="COMPLETED") ++verified;
+            else if (state!="PROVIDER_STOP" && state!="NOT_COMPLETED" && state!="UNCONFIRMED") return fail();
+            const auto code=outcome["http_status"];
+            if (!code.isNull() && (code.toInteger(-1)<100 || code.toInteger(-1)>599)) return fail();
+        }
+        if (verified!=completed) return fail();
+    }
     completed_=static_cast<int>(completed);
     phase_=Joined;
     return NoReply;

@@ -38,6 +38,8 @@ bool liveProtocol() {
         auto joined=event("wave_joined",i);
         joined["workers_joined"]=1;
         joined["completed"]=1;
+        joined["outcomes"]=QJsonArray{QJsonObject{{"state","COMPLETED"},{"http_status",200}}};
+        joined["automatic_retry"]=false;
         auto receipt=event("chapter_saved",i+1);
         receipt["chapter_index"]=i+1;
         receipt["revision_id"]=i+101;
@@ -62,6 +64,14 @@ bool liveProtocol() {
     terminal["saved"]=QJsonArray{};
     terminal["provider_mode"]="replay";
     if (cancel.accept(terminal,true)!=BatchProtocol::Fault) return false;
+    BatchProtocol invalidHttp(chapters,2,false,waves);
+    auto malformed=event("wave_joined",0);
+    malformed["workers_joined"]=1;
+    malformed["completed"]=1;
+    malformed["automatic_retry"]=false;
+    malformed["outcomes"]=QJsonArray{QJsonObject{{"state","COMPLETED"},{"http_status",999}}};
+    if (invalidHttp.accept(event("translate",0),false)!=BatchProtocol::Continue
+        || invalidHttp.accept(malformed,false)!=BatchProtocol::Fault) return false;
     BatchProtocol invalidWidth(chapters,2,false,waves);
     auto joined=event("wave_joined",0);
     joined["workers_joined"]=2; joined["completed"]=2;
