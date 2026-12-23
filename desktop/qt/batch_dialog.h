@@ -1,5 +1,6 @@
 #pragma once
 #include "batch_protocol.h"
+#include "translation_tasks.h"
 #include <QDialog>
 #include <QProcess>
 
@@ -15,6 +16,7 @@ public:
                 const QJsonObject &repairApproval={},int repairPrefix=-1);
     ~BatchDialog() override;
     void start();
+    void setTaskObserver(TaskObserver observer) { taskObserver_=std::move(observer); }
     bool confirmed() const { return confirmed_; }
     bool cancelled() const { return cancelled_; }
     QString terminalStatus() const { return protocol_.terminalStatus(); }
@@ -27,9 +29,14 @@ private:
     void acceptEvent(const QJsonObject &message);
     void permitFirstSend();
     void stop();
-    void fault();
+    void fault(const QString &reason={});
+    void reportTask(TaskState state,int active=0,const QString &network={});
     void complete(int code,QProcess::ExitStatus exit);
     BatchProtocol protocol_;
+    QJsonArray taskChapters_;
+    TaskObserver taskObserver_;
+    QString taskNetwork_;
+    int taskSaved_=-1;
     QProcess process_;
     QByteArray buffer_;
     QLabel *status_=nullptr;

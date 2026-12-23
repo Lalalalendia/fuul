@@ -108,6 +108,7 @@ bool Window::startBatch(const QJsonArray &chapters,qint64 account,qint64 project
         root.absolutePath(),QString::number(account),QString::number(project),QString::number(source),batchHash_};
     auto *job=new BatchDialog(batchExecutor_,args,batchManifest_["chapters"].toArray(),
         static_cast<int>(batchManifest_.value("workers").toInteger(1)),resume,this);
+    job->setTaskObserver(translationTaskObserver(account,project,source));
     collectionJob_=job;
     collectionActive_=true;
     job->setAttribute(Qt::WA_DeleteOnClose);

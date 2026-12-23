@@ -7,6 +7,7 @@
 #include <QJsonDocument>
 #include <QTimer>
 #include <QListWidget>
+#include <QListView>
 #include <QSpinBox>
 #include <QPlainTextEdit>
 #include <QApplication>
@@ -16,6 +17,7 @@
 #include <QTest>
 #include <functional>
 
+bool runRetainedTaskScopeTest();
 int runLiveBatchExercise(Window &window,ProjectCard *card,QTableWidget *toc,const QString &output);
 int runBatchRecoveryExercise(Window &window,ProjectCard *card,QTableWidget *toc,const QString &output);
 
@@ -157,13 +159,33 @@ bool exercise(Window &window,ProjectCard *card,const QString &output,bool cancel
     }
     if (!job->grab().save(QDir(output).filePath(cancel?"batch-cancelled.png":"batch-complete.png"))) return false;
     close->click();
-    return await([&]{return window.collectionIdle() && !window.findChild<QDialog*>("translation_batch_job")
-        && card->loaded() && card->sourceLoaded();});
+    if (!await([&]{return window.collectionIdle() && !window.findChild<QDialog*>("translation_batch_job")
+        && card->loaded() && card->sourceLoaded();})) return false;
+    auto *tabs=card->findChild<QTabWidget*>("card_tabs");
+    auto *tasks=card->findChild<QListView*>("card_tasks_list");
+    auto *taskProgress=card->findChild<QProgressBar*>("card_tasks_progress");
+    auto *filter=card->findChild<QComboBox*>("card_tasks_filter");
+    auto *network=card->findChild<QLabel*>("card_tasks_network");
+    auto *status=card->findChild<QLabel*>("card_tasks_status");
+    auto *raw=card->findChild<QPlainTextEdit*>("card_log_raw");
+    if (!tabs || !tasks || !taskProgress || !filter || !network || !status || !raw) return false;
+    tabs->setCurrentIndex(3);
+    const bool projected=tasks->model()->rowCount()==2 && taskProgress->value()==(cancel?1:2)
+        && taskProgress->maximum()==2 && network->text().contains("сеть не используется")
+        && status->text().contains(cancel?"Остановлено":"Готово") &&
+        raw->toPlainText().contains(cancel?"Остановлено":"Готово");
+    filter->setCurrentIndex(3);
+    const bool saved=tasks->model()->rowCount()==(cancel?1:2);
+    filter->setCurrentIndex(5);
+    const bool stopped=tasks->model()->rowCount()==(cancel?1:0);
+    filter->setCurrentIndex(0);
+    tabs->setCurrentIndex(0);
+    return projected && saved && stopped;
 }
 }
 
 int runBatchTest(Window &window,const QString &output,bool recoveryTest) {
-    if (!protocolTest() || !QDir().mkpath(output)) return 160;
+    if (!protocolTest() || !runRetainedTaskScopeTest() || !QDir().mkpath(output)) return 160;
     auto *tabs=window.findChild<QTabWidget*>("main_tabs");
     auto *projects=window.findChild<QTableView*>("projects_table");
     if (!tabs || !projects) return 161;
