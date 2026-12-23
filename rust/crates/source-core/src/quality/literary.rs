@@ -2,14 +2,14 @@
 use crate::{
     book_text::Result,
     chapter_context::sha,
-    html_dom::{Fragment, Kind, tag_name},
+    html_dom::{tag_name, Fragment, Kind},
     html_slots::visible_slots,
     quality::repair::apply_replacements,
     translation_unicode::casefold,
 };
 use regex::Regex;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use std::{collections::BTreeSet, sync::OnceLock};
 
 fn numbers() -> &'static Regex {
@@ -35,9 +35,9 @@ fn cjk() -> &'static Regex {
 fn plain(text: &str) -> bool {
     !text.trim().is_empty()
         && text.chars().count() <= 12_000
-        && !text.chars().any(|c| {
-            c.is_control() || matches!(c, '<' | '>' | '\u{2028}' | '\u{2029}')
-        })
+        && !text
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '<' | '>' | '\u{2028}' | '\u{2029}'))
         && russian().is_match(text)
         && !cjk().is_match(text)
 }
@@ -70,8 +70,18 @@ fn scope(html: &str, selected: &str) -> Result<(usize, usize, String)> {
         while let Some(id) = ancestor {
             if matches!(
                 tag_name(&dom.nodes[id].kind),
-                "a" | "pre" | "code" | "script" | "style" | "template" | "head"
-                    | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+                "a" | "pre"
+                    | "code"
+                    | "script"
+                    | "style"
+                    | "template"
+                    | "head"
+                    | "h1"
+                    | "h2"
+                    | "h3"
+                    | "h4"
+                    | "h5"
+                    | "h6"
             ) {
                 return Err("protected literary selection".into());
             }
@@ -119,9 +129,8 @@ impl Plan {
         if locks.len() > 256 || locks.iter().map(String::len).sum::<usize>() > 8192 {
             return Err("too many locked terms in selection".into());
         }
-        let id = sha(
-            &json!(["FUUL_LITERARY_V1", sha(html), slot, start, selection, locks]).to_string(),
-        );
+        let id =
+            sha(&json!(["FUUL_LITERARY_V1", sha(html), slot, start, selection, locks]).to_string());
         Ok(Self {
             html: html.to_owned(),
             selection: selection.to_owned(),
@@ -216,7 +225,8 @@ mod tests {
 
     #[test]
     fn exact_fragment_edit_keeps_other_nodes_and_canonical_terms() {
-        let html = "<body><h1>Глава 7</h1><p>Древо Мира росло 12 лет.</p><p>Соседний текст.</p></body>";
+        let html =
+            "<body><h1>Глава 7</h1><p>Древо Мира росло 12 лет.</p><p>Соседний текст.</p></body>";
         let plan = Plan::new(html, "росло 12 лет.", &["Древо Мира".into()]).unwrap();
         let result = plan.validate(&answer(&plan, "выросло за 12 лет.")).unwrap();
         assert_eq!(
@@ -245,7 +255,12 @@ mod tests {
         .unwrap();
         assert!(plan.validate(&answer(&plan, "Вселенной стоит.")).is_err());
         assert!(plan.validate(&answer(&plan, "<b>Мира стоит.</b>")).is_err());
-        assert!(plan.validate(r#"{"request_id":"other","replacement":"Мира стоит.","reason":"Нет"}"#).is_err());
-        assert_eq!(plan.validate(&answer(&plan, "Мира стоит.")).unwrap()["status"], "NO_CHANGE");
+        assert!(plan
+            .validate(r#"{"request_id":"other","replacement":"Мира стоит.","reason":"Нет"}"#)
+            .is_err());
+        assert_eq!(
+            plan.validate(&answer(&plan, "Мира стоит.")).unwrap()["status"],
+            "NO_CHANGE"
+        );
     }
 }

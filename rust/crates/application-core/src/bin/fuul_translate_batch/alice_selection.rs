@@ -2,13 +2,12 @@
 //! One explicitly approved request, no redirect, proxy, fallback or retry.
 use fuul_source_core::quality::literary::Plan;
 use fuul_storage_core::{
-    Result,
-    project_store::{ProjectGlossary, desktop_read::chapter_view},
-    workspace_profile,
+    project_store::{desktop_read::chapter_view, ProjectGlossary},
+    workspace_profile, Result,
 };
 use reqwest::{Client, Response};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use std::{
     io::{self, Read},
     path::Path,
@@ -45,7 +44,9 @@ fn request() -> Result<Request> {
 
 async fn bounded(mut response: Response) -> Result<Value> {
     if !response.status().is_success()
-        || response.content_length().is_some_and(|n| n > MAX_RESPONSE as u64)
+        || response
+            .content_length()
+            .is_some_and(|n| n > MAX_RESPONSE as u64)
     {
         return Err("Alice adapter did not return a bounded successful response".into());
     }
