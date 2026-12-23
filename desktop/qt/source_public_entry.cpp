@@ -7,6 +7,7 @@
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFileInfo>
+#include <QElapsedTimer>
 #include <QHeaderView>
 #include <QJsonDocument>
 #include <QMessageBox>
@@ -310,4 +311,75 @@ bool runQueuedSource(const QString &program,const QStringList &ownerScope,qint64
     job.clear();
     uncertain=!dialog.confirmed();
     return true;
+}
+
+bool Window::publicRecollectAvailable(const QJsonObject &source) const {
+    return publicCollectionAvailable(source) && !dynamicSource(source);
+}
+
+QJsonObject Window::previewPublicChapter(const QJsonObject &source,qint64 account,qint64 project,
+        qint64 chapter,const QString &revision,const QString &url,QWidget *parent) {
+    if (!publicRecollectAvailable(source) || source["project_id"].toInteger()!=project ||
+        account<=0 || project<=0 || chapter<=0 || revision.size()!=64 || url.isEmpty()) return {};
+    const auto owners=accounts_->selectionModel()->selectedRows(0);
+    if (owners.size()!=1 || owners.front().data(Qt::UserRole).toLongLong()!=account) return {};
+    const auto sourceId=source["id"].toInteger();
+    const auto root=QFileInfo(backend_.arguments().front()).dir().absolutePath();
+    const QJsonObject request{{"consent","READ_SAVED_PUBLIC_CHAPTER"},{"chapter",chapter},{"revision",revision}};
+    const auto bytes=QJsonDocument(request).toJson(QJsonDocument::Compact)+'\n';
+    QProgressDialog wait("Читается сохранённый адрес главы. Запись в базу не выполняется.",
+        "Остановить",0,0,parent);
+    wait.setWindowModality(Qt::ApplicationModal);
+    wait.setMinimumDuration(0);
+    wait.setAutoClose(false);
+    wait.setAutoReset(false);
+    QProcess process;
+    collectionActive_=true;
+    collectionJob_=&wait;
+    wait.show();
+    process.start(backend_.program(),{"--workspace-source-recollect",root,QString::number(account),
+        QString::number(project),QString::number(sourceId)});
+    bool accepted=process.waitForStarted(5000) && process.write(bytes)==bytes.size();
+    process.closeWriteChannel();
+    QElapsedTimer timer;
+    timer.start();
+    QByteArray output;
+    constexpr qint64 limit=2*1024*1024;
+    while (accepted && process.state()!=QProcess::NotRunning) {
+        process.waitForFinished(100);
+        const auto part=process.readAllStandardOutput();
+        process.readAllStandardError();
+        if (part.size()>limit-output.size()) {accepted=false;break;}
+        output+=part;
+        QApplication::processEvents();
+        if (wait.wasCanceled() || !wait.isVisible() || draining_ || timer.elapsed()>180000)
+            accepted=false;
+    }
+    if (process.state()!=QProcess::NotRunning) {
+        process.kill();
+        process.waitForFinished(3000);
+    }
+    const auto tail=process.readAllStandardOutput();
+    accepted=accepted && tail.size()<=limit-output.size() &&
+        process.state()==QProcess::NotRunning && process.exitCode()==0 && process.exitStatus()==QProcess::NormalExit &&
+        !wait.wasCanceled() && !draining_;
+    collectionJob_.clear();
+    collectionActive_=false;
+    if (process.state()!=QProcess::NotRunning) collectionUncertain_=true;
+    wait.hide();
+    if (!accepted) return {};
+    output+=tail;
+    QJsonParseError error;
+    const auto document=QJsonDocument::fromJson(output,&error);
+    const auto result=document.object(),scope=result["scope"].toObject();
+    const auto text=result["text"].toString();
+    if (error.error!=QJsonParseError::NoError || !document.isObject() ||
+        (result["status"]!="CANDIDATE" && result["status"]!="UNCHANGED") ||
+        result["cache_written"]!=QJsonValue(false) || result["revision"]!=revision ||
+        result["chapter"].toInteger()!=chapter || result["url"]!=url ||
+        scope["account"].toInteger()!=account || scope["project"].toInteger()!=project ||
+        scope["source"].toInteger()!=sourceId || !result["text"].isString() ||
+        text.trimmed().isEmpty() || text.toUtf8().size()>200000 ||
+        !result["warning"].isString() || !result["title"].isString()) return {};
+    return result;
 }

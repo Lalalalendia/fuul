@@ -45,6 +45,9 @@ public:
     bool configureCollection(const QString &collector, const QString &worker, const QString &origin);
     bool collectionAvailable(const QJsonObject &source) const;
     bool publicCollectionAvailable(const QJsonObject &source) const;
+    bool publicRecollectAvailable(const QJsonObject &source) const;
+    QJsonObject previewPublicChapter(const QJsonObject &source,qint64 account,qint64 project,
+        qint64 chapter,const QString &revision,const QString &url,QWidget *parent);
     bool syncPublicSourceToc(const QJsonObject &source,qint64 account,qint64 project,QWidget *parent);
     bool startPublicCollection(const QJsonObject &source,qint64 account,qint64 project,
                                std::function<void(bool,bool)> done);

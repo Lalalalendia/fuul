@@ -41,8 +41,11 @@ void ProjectCard::openSourceChapter(int row,int column) {
     if (!indexes.contains(index)) indexes.append(index);
     std::sort(indexes.begin(),indexes.end());
     indexes.erase(std::unique(indexes.begin(),indexes.end()),indexes.end());
+    QJsonObject sourceInfo;
+    for (const auto &value:sourceRows_)
+        if (value.toObject()["id"].toInteger()==source) sourceInfo=value.toObject();
     auto *dialog=new ChapterDialog(backend_,database_,account_,project_,source,index,indexes,
-                                   dynamic_cast<Window*>(parentWidget()),this);
+                                   dynamic_cast<Window*>(parentWidget()),this,sourceInfo);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     connect(dialog,&QDialog::finished,this,[this,dialog,source]{
         if (!dialog->changed()) return;

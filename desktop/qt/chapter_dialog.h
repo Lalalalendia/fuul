@@ -13,7 +13,8 @@ class Window;
 class ChapterDialog final : public QDialog {
 public:
     ChapterDialog(const QString &backend,const QString &database,qint64 account,qint64 project,
-                  qint64 source,qint64 chapter,QList<qint64> indexes,Window *host,QWidget *parent);
+                  qint64 source,qint64 chapter,QList<qint64> indexes,Window *host,QWidget *parent,
+                  const QJsonObject &sourceInfo={});
     ~ChapterDialog() override;
     bool changed() const { return changed_; }
     void accept() override;
@@ -31,10 +32,12 @@ private:
     void saveCopy(qint64 next = 0,bool close = false);
     bool confirmLeave(qint64 next,bool close);
     void exportText();
+    void recollect();
 
     const QString backend_,database_;
     const qint64 account_,project_,source_;
     const QList<qint64> indexes_;
+    const QJsonObject sourceInfo_;
     Window *const host_;
     qint64 chapter_;
     OwnedReadProcess process_;
@@ -45,5 +48,5 @@ private:
     QLabel *title_=nullptr,*meta_=nullptr,*status_=nullptr;
     QPlainTextEdit *editor_=nullptr;
     QTextBrowser *browser_=nullptr;
-    QPushButton *prev_=nullptr,*next_=nullptr,*save_=nullptr,*reset_=nullptr,*export_=nullptr,*close_=nullptr;
+    QPushButton *prev_=nullptr,*next_=nullptr,*save_=nullptr,*reset_=nullptr,*export_=nullptr,*close_=nullptr,*recollect_=nullptr;
 };
