@@ -87,7 +87,13 @@ pub fn term_consistency(db: &Path, account: i64, project: i64) -> Result<Value> 
     let conn = open_read_only(db)?;
     let tx = conn.unchecked_transaction()?;
     scoped_project(&tx, account, project)?;
-    let (glossary, versioned) = glossary_ops::consistency_glossary(db, &tx, project)?;
+    let Some((glossary, versioned)) = glossary_ops::consistency_glossary(db, &tx, project)? else {
+        tx.commit()?;
+        return Ok(json!({
+            "account_id":account,"project_id":project,"mode":"term_consistency",
+            "cache_written":false,"status":"glossary_conflict","terms":[]
+        }));
+    };
     let budget = one(
         &tx,
         "SELECT COUNT(*) AS chapters,COALESCE(SUM(

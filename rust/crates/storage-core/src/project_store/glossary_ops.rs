@@ -43,7 +43,7 @@ pub(super) fn consistency_glossary(
     db: &Path,
     conn: &Connection,
     project: i64,
-) -> Result<(Vec<Value>, std::collections::BTreeSet<String>)> {
+) -> Result<Option<(Vec<Value>, std::collections::BTreeSet<String>)>> {
     translation_view::consistency_glossary(db, conn, project)
 }
 

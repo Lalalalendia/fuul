@@ -126,11 +126,11 @@ pub(super) fn consistency_glossary(
     db: &Path,
     conn: &rusqlite::Connection,
     project: i64,
-) -> Result<(Vec<Value>, BTreeSet<String>)> {
+) -> Result<Option<(Vec<Value>, BTreeSet<String>)>> {
     let sql = mirror::rows(conn, project)?;
     let file = card_view::checked_rows(db, project)?;
     if !file.is_empty() && !sql.is_empty() && mirror::signature(&file) != mirror::signature(&sql) {
-        return Err("project glossary JSON and SQLite disagree".into());
+        return Ok(None);
     }
     let rows = canonical_rows(if file.is_empty() { &sql } else { &file })?;
     let versions = version_map(db, project)?;
@@ -140,5 +140,8 @@ pub(super) fn consistency_glossary(
     {
         return Err("oversized consistency glossary".into());
     }
-    Ok((rows, versions.into_iter().map(|(term, _)| term).collect()))
+    Ok(Some((
+        rows,
+        versions.into_iter().map(|(term, _)| term).collect(),
+    )))
 }

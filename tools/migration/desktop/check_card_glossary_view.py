@@ -57,7 +57,26 @@ def view():
     return current()["glossary"]
 
 
+def consistency(owner=account, success=True):
+    before = hashes()
+    proc = subprocess.run([str(bridge), "--card-term-consistency", str(db), str(owner), str(pid)],
+                          capture_output=True, encoding="utf-8", timeout=20)
+    assert hashes() == before, "consistency changed durable data"
+    if not success:
+        assert proc.returncode != 0 and not proc.stdout, proc
+        return None
+    assert proc.returncode == 0, proc
+    value = json.loads(proc.stdout)
+    assert value["mode"] == "term_consistency" and value["cache_written"] is False
+    assert value["account_id"] == owner and value["project_id"] == pid
+    return value
+
+
 assert view()["origin"] == "sqlite" and view()["rows"][0]["original"] == "甲"
+report = consistency()
+assert report["checked"] == 0 and report["unverified"] == report["chapters"] == 4
+assert report["terms"][0]["status"] == "not_observed"
+consistency(foreign, success=False)
 assert len(view()["edit_revision"]) == 64
 assert current()["numbering"]["issue_count"] == 1
 with closing(sqlite3.connect(db)) as conn:
@@ -78,6 +97,9 @@ glossary.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
 actual = view()
 assert actual["origin"] == "json" and actual["warning"] and len(actual["rows"]) == 105
 assert actual["edit_revision"] is None
+report = consistency()
+assert report["status"] == "glossary_conflict" and report["terms"] == []
+assert "checked" not in report and "chapters" not in report
 assert actual["rows"][0]["sort_keys"] == ["词000", "перевод 104", ""]
 denied = read(foreign)
 assert denied.returncode != 0 and not denied.stdout

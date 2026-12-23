@@ -77,6 +77,16 @@ void CardQuality::startConsistency() {
 }
 
 bool CardQuality::finishConsistency(const QJsonObject &value) {
+    if (value["mode"]=="term_consistency" && value["status"]=="glossary_conflict") {
+        if (!value["terms"].isArray() || !value["terms"].toArray().isEmpty() ||
+            value.contains("checked") || value.contains("chapters")) return false;
+        setBusy(false);
+        clearConsistency();
+        termStatus_->setText("Конфликт глоссария");
+        termSummary_->setText("JSON и SQLite различаются. Сначала согласуйте глоссарий; проверка не выполнялась.");
+        log_->record("warning","Качество","Конфликт глоссария","Проверка терминов не выполнена; данные не изменены");
+        return true;
+    }
     const auto chapters=number(value,"chapters"), checked=number(value,"checked"), unknown=number(value,"unverified");
     if (value["mode"]!="term_consistency" || chapters<0 || chapters>20000 || checked<0 ||
         checked>chapters || unknown!=chapters-checked || !value["terms"].isArray()) return false;

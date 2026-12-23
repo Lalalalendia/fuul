@@ -30,6 +30,7 @@ GlossaryPage::GlossaryPage(Window *host,qint64 account,qint64 project,std::funct
     auto *status = new QHBoxLayout;
     status_ = new QLabel("Глоссарий проекта: не загружен");
     warning_ = new QLabel;
+    warning_->setObjectName("card_glossary_warning");
     warning_->setTextFormat(Qt::PlainText);
     warning_->setStyleSheet("font-weight:bold; color:#b27600;");
     status->addWidget(status_);
