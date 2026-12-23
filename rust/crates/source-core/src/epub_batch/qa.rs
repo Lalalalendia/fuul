@@ -12,6 +12,7 @@ mod entities;
 mod forms;
 mod lexical;
 use diagnostics::{finding, quote, slot_ids};
+pub use lexical::CanonicalMatcher;
 use lexical::{adjacent, binding_surface, core_tokens, family, short};
 
 fn strings(value: &Value) -> Vec<String> {

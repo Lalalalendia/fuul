@@ -55,7 +55,8 @@ public:
     bool configureBatch(const QString &executor,bool live=false);
     bool liveBatchPilot() const { return liveBatchPilot_; }
     TaskSnapshot translationTask(qint64 account,qint64 project) const;
-    QJsonObject generateGlossary(qint64 account,qint64 project,qint64 source,const QJsonArray &chapters,QWidget *parent);
+    QJsonObject generateGlossary(qint64 account,qint64 project,qint64 source,const QJsonArray &chapters,QWidget *parent,
+                                 const QJsonArray &initial={});
     bool batchRecoveryAvailable(qint64 account,qint64 project,qint64 source) const;
     bool recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *parent,
                       const QString &expectedSha={});

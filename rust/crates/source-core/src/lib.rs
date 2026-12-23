@@ -18,6 +18,7 @@ mod coverage_provenance;
 mod coverage_repair;
 mod coverage_response;
 mod coverage_wire;
+pub mod database_source;
 pub mod debt_prompt;
 pub mod debt_response;
 pub mod emergency_chunk;

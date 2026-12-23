@@ -67,6 +67,7 @@ fn snapshot(
         return match mode {
             "--card-metrics" => metrics::snapshot(db, account, project),
             "--card-quick-review" => quality_view::quick_review(db, account, project),
+            "--card-term-consistency" => quality_view::term_consistency(db, account, project),
             _ => Err("unsupported card read mode".into()),
         };
     }

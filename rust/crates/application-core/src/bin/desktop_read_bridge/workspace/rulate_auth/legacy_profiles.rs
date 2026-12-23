@@ -126,9 +126,12 @@ mod tests {
     struct Fixture(PathBuf);
     impl Fixture {
         fn new() -> Self {
+            use std::sync::atomic::{AtomicU64, Ordering};
+            static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
             let path = env::temp_dir().join(format!(
-                "fuul-legacy-browser-{}-{}",
+                "fuul-legacy-browser-{}-{}-{}",
                 std::process::id(),
+                NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed),
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .unwrap()

@@ -5,6 +5,7 @@
 #include <QPointer>
 #include <QSet>
 #include <QSignalBlocker>
+#include <QTimer>
 #include <algorithm>
 
 namespace {
@@ -39,7 +40,7 @@ void GlossaryPage::updateEditing() {
     const bool exchange=host_ && host_->workspaceRegistry();
     import_->setEnabled(exchange && edit && !dirty_);
     generate_->setEnabled(exchange && edit && !dirty_ && host_->batchMode() && bool(generateAction_));
-    generate_->setToolTip("Выбор глав, извлечение и канонизация Gemini; сохранить новые термины после проверки");
+    generate_->setToolTip("Выбор сохранённых глав, извлечение и канонизация Gemini; сохранить новые термины после проверки");
     export_->setEnabled(exchange && ready_ && !dirty_ && !saving_ && !awaiting_ && !conflict_ && revision_.size()==64);
     import_->setToolTip("Импорт терминов JSON/TXT с предпросмотром; затем сохраните изменения");
     export_->setToolTip("Экспорт сохранённых терминов, не резервная копия истории");
@@ -74,15 +75,21 @@ void GlossaryPage::onCellChanged(QTableWidgetItem *item) {
     rows_[index]=row;
     dirty_=true;
     updateEditing();
+    // Refresh a filtered view only after the current editor has committed.
+    // Preserve row identities in rows_; the existing revision-bound patch
+    // remains independent of search and page ordering.
+    if (!search_->text().trimmed().isEmpty() || filter_->currentIndex()!=0)
+        QTimer::singleShot(0,this,[this]{if (!saving_ && !awaiting_) render();});
 }
 
 void GlossaryPage::addRow() {
     if (!writable()) return;
+    clearFilters();
     const int index=rows_.size();
     rows_.append(QJsonObject{{"original",""},{"rus",""},{"note",""},
                               {"sort_keys",QJsonArray{"","",""}}});
     dirty_=true;
-    page_=totalPages()-1;
+    page_=static_cast<int>(rows_.size()); // render clamps after rebuilding the full order
     render();
     for (int row=0;row<table_->rowCount();++row) {
         auto *item=table_->item(row,0);

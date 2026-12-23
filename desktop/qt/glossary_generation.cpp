@@ -13,6 +13,8 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QHBoxLayout>
+#include <QSignalBlocker>
 #include <algorithm>
 
 namespace {
@@ -59,7 +61,7 @@ QJsonArray selectedChapters(const QListWidget &chapters) {
 }
 
 QJsonObject review(QWidget *parent,const QString &program,const QStringList &args,
-        const QJsonArray &chapters,const QJsonArray &keys) {
+        const QJsonArray &chapters,const QJsonArray &keys,const QJsonArray &initial) {
     QDialog dialog(parent);
     dialog.setObjectName("glossary_generation_review");
     dialog.setWindowTitle("Генерация глоссария — выбор глав");
@@ -79,9 +81,23 @@ QJsonObject review(QWidget *parent,const QString &program,const QStringList &arg
         auto *item=new QListWidgetItem(QString("%1 · %2").arg(index).arg(row["chapter_title"].toString()),list);
         item->setData(Qt::UserRole,index);
         item->setFlags(Qt::ItemIsEnabled|Qt::ItemIsUserCheckable);
-        item->setCheckState(Qt::Unchecked);
+        item->setCheckState(initial.size()<=10 && initial.contains(QJsonValue(index))?Qt::Checked:Qt::Unchecked);
     }
     form.addRow("Главы:",list);
+    auto *selectionActions=new QHBoxLayout;
+    auto *latest=new QPushButton("Последние 10 сохранённых");
+    latest->setObjectName("glossary_generation_latest");
+    auto *clear=new QPushButton("Снять выбор");
+    clear->setObjectName("glossary_generation_clear");
+    auto *selectionCount=new QLabel;
+    selectionCount->setObjectName("glossary_generation_selection_count");
+    selectionActions->addWidget(latest);
+    selectionActions->addWidget(clear);
+    selectionActions->addWidget(selectionCount,1);
+    form.addRow(selectionActions);
+    auto *coverageNote=new QLabel("Последние главы выбираются по номеру, а не по истории генерации. Проверьте выбор перед отправкой.");
+    coverageNote->setWordWrap(true);
+    form.addRow(coverageNote);
     auto *model=new QComboBox;
     model->setObjectName("glossary_generation_model");
     QStringList models;
@@ -122,9 +138,30 @@ QJsonObject review(QWidget *parent,const QString &program,const QStringList &arg
         approve->setEnabled(false);
         details->clear();
         const auto count=selectedChapters(*list).size();
+        selectionCount->setText(QString("Выбрано: %1 / 10").arg(count));
         draft->setEnabled(count>=1 && count<=10 && key->currentData().toString().size()==64
                           && !model->currentText().isEmpty());
     };
+    const auto selectLatest=[&](bool select) {
+        {
+            const QSignalBlocker blocker(list);
+            QList<QListWidgetItem*> items;
+            for (int i=0;i<list->count();++i) {
+                list->item(i)->setCheckState(Qt::Unchecked);
+                items.append(list->item(i));
+            }
+            if (select) {
+                std::sort(items.begin(),items.end(),[](auto *a,auto *b){
+                    return a->data(Qt::UserRole).toLongLong()>b->data(Qt::UserRole).toLongLong();
+                });
+                for (int i=0;i<qMin(10,int(items.size()));++i)
+                    items[i]->setCheckState(Qt::Checked);
+            }
+        }
+        invalidate();
+    };
+    QObject::connect(latest,&QPushButton::clicked,&dialog,[&]{selectLatest(true);});
+    QObject::connect(clear,&QPushButton::clicked,&dialog,[&]{selectLatest(false);});
     QObject::connect(list,&QListWidget::itemChanged,&dialog,invalidate);
     QObject::connect(cap,&QSpinBox::valueChanged,&dialog,invalidate);
     QObject::connect(key,&QComboBox::currentIndexChanged,&dialog,invalidate);
@@ -191,12 +228,22 @@ void ProjectCard::generateGlossary() {
         QMessageBox::information(this,"Глоссарий","Выберите источник с сохранёнными главами.");
         return;
     }
-    const auto result=window->generateGlossary(account_,project_,selectedSource(),chapterRows_,this);
+    QJsonArray initial;
+    for (const auto &item:toc_->selectionModel()->selectedRows(0)) {
+        const auto row=item.row();
+        if (row<0 || row>=chapterRows_.size()) continue;
+        const auto chapter=chapterRows_[row].toObject();
+        const auto index=chapter["chapter_index"].toInteger();
+        if (index>0 && chapter["parse_status"]=="saved" && !initial.contains(QJsonValue(index)))
+            initial.append(index);
+    }
+    const auto result=window->generateGlossary(account_,project_,selectedSource(),chapterRows_,this,initial);
     if (result["status"]=="GLOSSARY_READY") glossary_->stageGenerated(result["terms"].toArray());
     updateControls();
 }
 
-QJsonObject Window::generateGlossary(qint64 account,qint64 project,qint64 source,const QJsonArray &chapters,QWidget *parent) {
+QJsonObject Window::generateGlossary(qint64 account,qint64 project,qint64 source,const QJsonArray &chapters,QWidget *parent,
+                                     const QJsonArray &initial) {
     if (!workspaceRegistry_ || !managedProfile_ || !liveBatchPilot_ || !batchMode()
         || !fixtureWritable() || !loaded() || account<=0 || project<=0 || source<=0) return {};
     const auto owners=accounts_->selectionModel()->selectedRows(0);
@@ -208,7 +255,7 @@ QJsonObject Window::generateGlossary(qint64 account,qint64 project,qint64 source
         QMessageBox::information(parent,"Глоссарий","Настройте ключи Gemini и журнал RPD перед генерацией.");
         return {};
     }
-    const auto plan=review(parent,batchExecutor_,args,chapters,options["keys"].toArray());
+    const auto plan=review(parent,batchExecutor_,args,chapters,options["keys"].toArray(),initial);
     if (plan.isEmpty() || !collectionIdle()) return {};
     auto events=args;
     events.prepend("--disposable-glossary-events");

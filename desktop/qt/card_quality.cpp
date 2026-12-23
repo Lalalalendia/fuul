@@ -35,7 +35,10 @@ CardQuality::CardQuality(QTabWidget *tabs,const QString &backend,const QString &
 }
 
 void CardQuality::setSummary(const QJsonObject &counts,qsizetype glossaryTerms) {
+    if (running_) abort("Данные карточки изменились");
+    clearConsistency();
     counts_ = counts;
+    glossaryTerms_ = glossaryTerms;
     ready_ = counts["review_chapters"].isDouble();
     const auto translated = counts["translated_chapters"].toInteger();
     const auto aligned = counts["aligned_chapters"].toInteger();
@@ -45,7 +48,8 @@ void CardQuality::setSummary(const QJsonObject &counts,qsizetype glossaryTerms) 
     if (!glossaryTerms) termSummary_->setText(stats+"Глоссарий пуст.");
     else if (!aligned) termSummary_->setText(stats+"Нет глав с alignment provenance.");
     else termSummary_->setText(stats+"Наличие ID ревизии не подтверждает корректность provenance.");
-    termStatus_->setText("Проверка единообразия ещё не подключена");
+    termStatus_->setText(glossaryTerms_ && review>0?"Готово к проверке":"Недостаточно данных");
+    termStart_->setEnabled(ready_ && !running_ && glossaryTerms_>0 && review>0);
     reviewSummary_->setText(QString("Переведённых глав: %1. Быстрая проверка пересчитывается без сохранения QC-кэша.").arg(review));
     quick_->setEnabled(ready_ && !running_ && review > 0);
 }
@@ -57,6 +61,8 @@ void CardQuality::invalidate() {
     reviewSummary_->setText("Снимок устарел — перечитайте данные");
     ready_ = false;
     quick_->setEnabled(false);
+    clearConsistency();
+    termStart_->setEnabled(false);
     termStatus_->setText("Данные карточки недоступны");
     if (running_) abort("Данные карточки недоступны");
 }
@@ -64,13 +70,18 @@ void CardQuality::invalidate() {
 void CardQuality::setBusy(bool busy) {
     running_ = busy;
     quick_->setEnabled(ready_ && !busy && counts_["review_chapters"].toInteger() > 0);
-    stop_->setEnabled(busy);
-    progress_->setVisible(busy);
+    stop_->setEnabled(busy && !consistencyRunning_);
+    progress_->setVisible(busy && !consistencyRunning_);
+    termStart_->setEnabled(ready_ && !busy && glossaryTerms_>0 && counts_["review_chapters"].toInteger()>0);
+    termStop_->setEnabled(busy && consistencyRunning_);
+    termProgress_->setVisible(busy && consistencyRunning_);
+    if (!busy) consistencyRunning_=false;
 }
 
 void CardQuality::start() {
     if (!ready_ || running_ || process_->state() != QProcess::NotRunning) return;
     abortReason_.clear();
+    consistencyRunning_=false;
     findings_.clear();
     page_ = 0;
     render();
@@ -91,8 +102,13 @@ void CardQuality::abort(const QString &reason) {
 }
 void CardQuality::fail(const QString &reason) {
     timeout_->stop();
+    const bool consistency=consistencyRunning_;
     setBusy(false);
-    reviewSummary_->setText(reason);
+    if (consistency) {
+        clearConsistency();
+        termStatus_->setText(reason);
+        termSummary_->setText("Подтверждённый результат не получен");
+    } else reviewSummary_->setText(reason);
     const auto stopped = reason == "Проверка остановлена";
     log_->record(stopped ? "warning" : "error","Качество",reason,"Результаты не приняты");
 }
@@ -107,7 +123,15 @@ void CardQuality::receive(int code,QProcess::ExitStatus status) {
     if (code != 0 || status != QProcess::NormalExit || bytes.size() > 64*1024*1024 ||
         error.error != QJsonParseError::NoError || !doc.isObject() ||
         value["account_id"].toInteger(-1) != account_ || value["project_id"].toInteger() != project_ ||
-        value["mode"].toString() != "quick" || value["cache_written"].toBool(true) || !value["findings"].isArray()) {
+        value["cache_written"]!=QJsonValue(false)) {
+        fail(consistencyRunning_?"Не удалось завершить проверку терминов":"Не удалось завершить быструю проверку");
+        return;
+    }
+    if (consistencyRunning_) {
+        if (!finishConsistency(value)) fail("Не удалось подтвердить результат проверки терминов");
+        return;
+    }
+    if (value["mode"]!="quick" || !value["findings"].isArray()) {
         fail("Не удалось завершить быструю проверку");
         return;
     }

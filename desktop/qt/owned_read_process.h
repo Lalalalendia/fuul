@@ -57,6 +57,7 @@ private:
         if (program() != program_ || args.size() < 4 || args[1] != database_) return false;
         const auto command = args[0];
         if (command == "--card-publication") return args.size() == 5;
+        if (command == "--card-term-consistency") return args.size() == 4;
         return command == "--card-read" || command == "--card-metrics"
             || command == "--card-quick-review" || command == "--card-chapter";
     }
