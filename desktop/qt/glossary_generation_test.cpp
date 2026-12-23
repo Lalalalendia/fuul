@@ -35,8 +35,15 @@ int exerciseGlossaryGeneration(ProjectCard &card) {
             auto *key=modal->findChild<QComboBox*>("glossary_generation_key");
             auto *draft=modal->findChild<QPushButton*>("glossary_generation_draft");
             auto *approve=modal->findChild<QPushButton*>("glossary_generation_approve");
-            if (!chapters||chapters->count()!=2||!model||!key||!draft||!approve) { modal->reject(); return; }
-            for (int i=0;i<2;++i) chapters->item(i)->setCheckState(Qt::Checked);
+            auto *latest=modal->findChild<QPushButton*>("glossary_generation_latest");
+            auto *clear=modal->findChild<QPushButton*>("glossary_generation_clear");
+            auto *count=modal->findChild<QLabel*>("glossary_generation_selection_count");
+            if (!chapters||chapters->count()!=2||!model||!key||!draft||!approve||!latest||!clear||!count) { modal->reject(); return; }
+            clear->click();
+            if (draft->isEnabled() || !count->text().contains("0 / 10")) { modal->reject(); return; }
+            latest->click();
+            if (!count->text().contains("2 / 10") || chapters->item(0)->checkState()!=Qt::Checked ||
+                chapters->item(1)->checkState()!=Qt::Checked) { modal->reject(); return; }
             const int index=model->findText("gemini-2.5-flash");
             if (index<0) { modal->reject(); return; }
             model->setCurrentIndex(index);

@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QLineEdit>
+#include <QComboBox>
 #include <QPushButton>
 #include <QTest>
 #include <QTabBar>
@@ -48,9 +49,27 @@ int runGlossaryCardActions(ProjectCard *card,QTabWidget *tabs,const QString &out
     if (!table||!add||!remove||!save||!reload||!next||!first||!page ||
         table->rowCount()!=100||!add->isEnabled()||save->isEnabled()||
         !page->text().contains("Всего: 105")) return 100;
+    auto *search=card->findChild<QLineEdit*>("glossary_search");
+    auto *filter=card->findChild<QComboBox*>("glossary_filter");
+    auto *clear=card->findChild<QPushButton*>("glossary_clear_filters");
+    if (!search || !filter || !clear) return 101;
+    search->setText("词104");
+    if (table->rowCount()!=1 || table->item(0,0)->text()!="词104" || next->isEnabled() ||
+        !page->text().contains("найдено: 1") || save->isEnabled()) return 101;
+    if (!edit(table,0,1,"Исправленный термин")) return 101;
+    search->setText("ИСПРАВЛЕННЫЙ");
+    if (table->rowCount()!=1 || table->item(0,0)->text()!="词104" || !save->isEnabled()) return 101;
+    search->setText("NO_SUCH_SYNTHETIC_TERM");
+    if (table->rowCount()!=0 || next->isEnabled()) return 101;
+    clear->click();
+    filter->setCurrentIndex(1);
+    if (table->rowCount()!=0) return 101;
+    filter->setCurrentIndex(2);
+    if (table->rowCount()!=0) return 101;
+    clear->click();
     QTest::mouseClick(next,Qt::LeftButton);
     if (table->rowCount()!=5 || table->item(4,0)->text()!="词104" ||
-        !edit(table,4,1,"Исправленный термин")) return 101;
+        table->item(4,1)->text()!="Исправленный термин") return 101;
     table->selectRow(3);
     if (table->item(3,0)->text()!="词103"||!remove->isEnabled()) return 102;
     QTest::mouseClick(remove,Qt::LeftButton);
