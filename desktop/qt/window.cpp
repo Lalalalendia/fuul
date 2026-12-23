@@ -334,3 +334,39 @@ void Window::configureWorkspaceTranslation() {
     // existing batch review and first-send handshake remain mandatory.
     configureBatch(program.canonicalFilePath(),true);
 }
+
+namespace {
+QString taskScope(qint64 account,qint64 project) {
+    return QString::number(account)+":"+QString::number(project);
+}
+}
+
+TaskSnapshot Window::translationTask(qint64 account,qint64 project) const {
+    const auto key=taskScope(account,project);
+    const auto existing=translationTasks_.constFind(key);
+    if (existing!=translationTasks_.constEnd()) return existing.value();
+    auto retained=retainedTranslationTask(account,project);
+    if (!retained.kind.isEmpty()) return retained;
+    TaskSnapshot idle;
+    idle.executor=batchMode() || !translator_.isEmpty()?
+        "Gemini Translator: исполнитель настроен":"Gemini Translator: исполнитель не настроен в этом режиме";
+    idle.status="Нет заданий в текущем сеансе";
+    idle.network="Не проверялась · активных запросов нет";
+    return idle;
+}
+
+TaskObserver Window::translationTaskObserver(qint64 account,qint64 project,qint64 source) {
+    const QPointer<Window> self(this);
+    return [self,account,project,source](const TaskSnapshot &value) {
+        if (!self || account<0 || project<=0 || source<=0) return;
+        auto snapshot=value;
+        snapshot.source=source;
+        const auto key=taskScope(account,project);
+        if (!self->translationTasks_.contains(key) && self->translationTasks_.size()>=64)
+            self->translationTasks_.erase(self->translationTasks_.begin());
+        self->translationTasks_.insert(key,snapshot);
+        for (auto *dialog:self->findChildren<QDialog*>("project_card",Qt::FindDirectChildrenOnly))
+            if (auto *card=dynamic_cast<ProjectCard*>(dialog))
+                card->presentTranslationTask(account,project,snapshot);
+    };
+}

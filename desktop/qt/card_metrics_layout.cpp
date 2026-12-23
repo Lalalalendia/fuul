@@ -32,12 +32,6 @@ QPushButton *pending(QLayout *layout, const QString &text) {
     layout->addWidget(b);
     return b;
 }
-QProgressBar *progress() {
-    auto *p = new QProgressBar;
-    p->setRange(0,100);
-    p->setValue(0);
-    return p;
-}
 QTableView *table(const QString &id, MetricsTable *model) {
     auto *w = new QTableView;
     w->setObjectName(id);
@@ -99,7 +93,10 @@ QWidget *CardMetrics::buildAds() {
     auto *status = new QHBoxLayout;
     adStatus_ = label("Откройте вкладку для чтения данных");
     status->addWidget(adStatus_,1);
-    status->addWidget(progress(),2);
+    adProgress_=new QProgressBar;
+    adProgress_->setRange(0,0);
+    adProgress_->hide();
+    status->addWidget(adProgress_,2);
     root->addLayout(status);
 
     auto *usageGroup = new QGroupBox("В каких проектах рекламируется эта книга");
@@ -200,15 +197,19 @@ QWidget *CardMetrics::buildTasks() {
     auto *page = new QWidget;
     auto *root = column(page,8,8);
     auto *toolbar = new QHBoxLayout;
-    auto *filter = new QComboBox;
-    filter->addItems({"Все задачи","Ожидание","В работе","Успешно","Ошибки","Глоссарий","Перевод"});
-    filter->setEnabled(false);
-    toolbar->addWidget(filter);
-    toolbar->addWidget(label("Очередь нативных задач ещё не подключена","card_tasks_status"),1);
+    taskFilter_ = new QComboBox;
+    taskFilter_->setObjectName("card_tasks_filter");
+    taskFilter_->addItems({"Все задачи","Ожидание","В работе","Успешно","Требуют проверки","Остановлено","Глоссарий","Перевод"});
+    taskFilter_->setEnabled(false);
+    toolbar->addWidget(taskFilter_);
+    taskStatus_=label("Нет заданий в текущем сеансе","card_tasks_status");
+    taskStatus_->setWordWrap(true);
+    toolbar->addWidget(taskStatus_,1);
     root->addLayout(toolbar);
     auto *tasks = new QListView;
     tasks->setObjectName("card_tasks_list");
-    tasks->setModel(new QStringListModel(tasks));
+    taskRows_=new QStringListModel(tasks);
+    tasks->setModel(taskRows_);
     tasks->setViewMode(QListView::IconMode);
     tasks->setFlow(QListView::LeftToRight);
     tasks->setWrapping(true);
@@ -216,8 +217,16 @@ QWidget *CardMetrics::buildTasks() {
     tasks->setMovement(QListView::Static);
     tasks->setEditTriggers(QAbstractItemView::NoEditTriggers);
     root->addWidget(tasks,1);
-    root->addWidget(label("Gemini Translator: нативный исполнитель не подключён"));
-    root->addWidget(label("🌐 Сеть: нет подключения к исполнителю"));
-    root->addWidget(progress());
+    taskExecutor_=label("Gemini Translator: состояние не проверено","card_tasks_executor");
+    taskNetwork_=label("Сеть: не проверялась","card_tasks_network");
+    taskNetwork_->setWordWrap(true);
+    root->addWidget(taskExecutor_);
+    root->addWidget(taskNetwork_);
+    taskProgress_=new QProgressBar;
+    taskProgress_->setObjectName("card_tasks_progress");
+    taskProgress_->hide();
+    root->addWidget(taskProgress_);
+    root->addWidget(label("Последнее задание проекта в текущем сеансе. Состояние сети — только по событиям исполнителя."));
+    connect(taskFilter_,qOverload<int>(&QComboBox::currentIndexChanged),this,[this]{renderTasks();});
     return page;
 }

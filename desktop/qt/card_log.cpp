@@ -72,7 +72,7 @@ CardLog::CardLog(QWidget *parent) : QWidget(parent) {
 
     auto *rawPage = new QWidget;
     auto *rawLayout = column(rawPage,4,4);
-    rawLayout->addWidget(label("Локальные события текущей карточки. Поток Gemini/Alice и браузерных исполнителей ещё не подключён."));
+    rawLayout->addWidget(label("Локальные события карточки и подтверждённые этапы перевода/глоссария. Сырые ответы провайдеров не записываются."));
     raw_ = new QPlainTextEdit;
     raw_->setObjectName("card_log_raw");
     raw_->setReadOnly(true);
