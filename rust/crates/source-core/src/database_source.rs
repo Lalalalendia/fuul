@@ -23,4 +23,3 @@ pub fn xhtml(title: &str, text: &str) -> String {
         .join("\n");
     format!("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\">\n<head><title>{title}</title></head>\n<body><h1>{title}</h1>\n{body}</body>\n</html>")
 }
-

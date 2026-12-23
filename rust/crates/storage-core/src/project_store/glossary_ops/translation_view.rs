@@ -120,7 +120,6 @@ impl ProjectGlossary {
     }
 }
 
-
 /// Same strict file/mirror authority used for translation, without requiring
 /// a blank target or selecting a chapter. Scoped caller owns the read tx.
 pub(super) fn consistency_glossary(
@@ -135,7 +134,10 @@ pub(super) fn consistency_glossary(
     }
     let rows = canonical_rows(if file.is_empty() { &sql } else { &file })?;
     let versions = version_map(db, project)?;
-    if rows.len() > 4096 || versions.len() > 4096 || serde_json::to_vec(&rows)?.len() > 4 * 1024 * 1024 {
+    if rows.len() > 4096
+        || versions.len() > 4096
+        || serde_json::to_vec(&rows)?.len() > 4 * 1024 * 1024
+    {
         return Err("oversized consistency glossary".into());
     }
     Ok((rows, versions.into_iter().map(|(term, _)| term).collect()))

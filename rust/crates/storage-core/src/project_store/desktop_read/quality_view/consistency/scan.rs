@@ -53,7 +53,10 @@ fn groups(edges: &[Value]) -> Vec<Group> {
     for edge in edges {
         let index = units[text(edge, "source_unit_id")];
         let group = result.entry(root(&mut parents, index)).or_default();
-        group.sources.entry(index).or_insert_with(|| text(edge, "source_text").into());
+        group
+            .sources
+            .entry(index)
+            .or_insert_with(|| text(edge, "source_text").into());
         if seen.insert(text(edge, "target_fragment_id")) {
             group.targets.push(text(edge, "translated_text").into());
         }
@@ -87,7 +90,10 @@ impl Scanner {
         for row in rows {
             let original = text(row, "original").trim().to_owned();
             let canonical = text(row, "rus").trim().to_owned();
-            if original.is_empty() || original.chars().count()>256 || canonical.chars().count()>256 {
+            if original.is_empty()
+                || original.chars().count() > 256
+                || canonical.chars().count() > 256
+            {
                 return Err("invalid consistency term length".into());
             }
             let excluded = canonical.is_empty() || versioned.contains(&original);
@@ -108,7 +114,12 @@ impl Scanner {
             }
         }
         let matcher = Matcher::new(terms.keys().cloned());
-        Ok(Self { matcher, terms, evidence: 0, matches: 0 })
+        Ok(Self {
+            matcher,
+            terms,
+            evidence: 0,
+            matches: 0,
+        })
     }
 
     pub(super) fn chapter(&mut self, row: &Value, edges: &[Value]) -> Result<()> {
@@ -159,29 +170,37 @@ impl Scanner {
     }
 
     pub(super) fn finish(self) -> Vec<Value> {
-        let mut rows = self.terms.into_values().map(|term| {
-            let status = if term.excluded {
-                "excluded"
-            } else if term.total == 0 {
-                "not_observed"
-            } else if term.matched < term.total {
-                "review"
-            } else {
-                "matched"
-            };
-            let forms = term.forms.into_iter().map(|(form, count)| json!({"form":form,"count":count})).collect::<Vec<_>>();
-            json!({
-                "original":term.original,"canonical":term.canonical,"status":status,
-                "occurrences":term.total,"matched":term.matched,
-                "review":term.total-term.matched,"chapters":term.chapters.len(),
-                "forms":forms,"evidence":term.evidence,"omitted":term.omitted
+        let mut rows = self
+            .terms
+            .into_values()
+            .map(|term| {
+                let status = if term.excluded {
+                    "excluded"
+                } else if term.total == 0 {
+                    "not_observed"
+                } else if term.matched < term.total {
+                    "review"
+                } else {
+                    "matched"
+                };
+                let forms = term
+                    .forms
+                    .into_iter()
+                    .map(|(form, count)| json!({"form":form,"count":count}))
+                    .collect::<Vec<_>>();
+                json!({
+                    "original":term.original,"canonical":term.canonical,"status":status,
+                    "occurrences":term.total,"matched":term.matched,
+                    "review":term.total-term.matched,"chapters":term.chapters.len(),
+                    "forms":forms,"evidence":term.evidence,"omitted":term.omitted
+                })
             })
-        }).collect::<Vec<_>>();
+            .collect::<Vec<_>>();
         rows.sort_by_key(|row| match row["status"].as_str() {
-            Some("review")=>0,
-            Some("matched")=>1,
-            Some("not_observed")=>2,
-            _=>3,
+            Some("review") => 0,
+            Some("matched") => 1,
+            Some("not_observed") => 2,
+            _ => 3,
         });
         rows
     }

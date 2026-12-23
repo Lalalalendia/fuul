@@ -116,7 +116,6 @@ pub(super) fn adjacent(previous: &str, current: &str, target: &str, note: &str) 
     String::new()
 }
 
-
 /// Reuse the existing bounded Russian inflections for all non-overlapping
 /// occurrences in an aligned fragment. This is lexical evidence, not a
 /// semantic or grammatical verdict.
@@ -140,7 +139,10 @@ impl CanonicalMatcher {
         if width == 0 || actual.len() < width {
             return Vec::new();
         }
-        let normalized = actual.iter().map(|word| normalize(word)).collect::<Vec<_>>();
+        let normalized = actual
+            .iter()
+            .map(|word| normalize(word))
+            .collect::<Vec<_>>();
         let mut found = Vec::new();
         let mut i = 0;
         while i + width <= actual.len() {

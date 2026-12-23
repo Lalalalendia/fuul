@@ -2,7 +2,10 @@
 //! Unbound legacy/edited/imported chapters are reported as unverified, never OK.
 mod scan;
 
-use super::super::{super::base::{clean, one, query}, card::scoped_project};
+use super::super::{
+    super::base::{clean, one, query},
+    card::scoped_project,
+};
 use crate::{
     open_read_only,
     project_store::glossary_ops,
@@ -43,8 +46,10 @@ fn open_quality(db: &Path, project: i64) -> Result<Option<QualityStore>> {
     ] {
         let item = folder.join(name);
         match fs::symlink_metadata(&item) {
-            Ok(meta) if meta.is_file() && !meta.file_type().is_symlink()
-                && item.canonicalize()? == item => {}
+            Ok(meta)
+                if meta.is_file()
+                    && !meta.file_type().is_symlink()
+                    && item.canonicalize()? == item => {}
             Ok(_) => return Err("invalid quality audit path".into()),
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
                 if item == path {
@@ -60,7 +65,9 @@ fn open_quality(db: &Path, project: i64) -> Result<Option<QualityStore>> {
 fn bound(row: &Value, audit: &AuditSnapshot) -> bool {
     let source = current_source(row);
     let chapter = row["chapter_index"].as_i64().unwrap_or(0);
-    if chapter <= 0 || source.trim().is_empty() || row["translation_status"] != "translated"
+    if chapter <= 0
+        || source.trim().is_empty()
+        || row["translation_status"] != "translated"
         || !field(row, "translation_edited_at").is_empty()
         || field(row, "translation_source_hash") != sha(source)
         || field(row, "translated_html").is_empty()

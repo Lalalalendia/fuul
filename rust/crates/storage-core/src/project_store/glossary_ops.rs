@@ -39,7 +39,6 @@ use std::path::Path;
 #[cfg(test)]
 mod tests;
 
-
 pub(super) fn consistency_glossary(
     db: &Path,
     conn: &Connection,
