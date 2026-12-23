@@ -98,8 +98,10 @@ QWidget *TranslationDialog::buildEditor() {
     htmlExport_=button(actions,"🌐 HTML","translation_html_export");
     reload_=button(actions,"↻ Вернуть сохранённый","translation_reload");
     pending(actions,"🗑 Удалить главу");
-    pending(actions,"✨ Alice: выделение");
-    pending(actions,"⏹ Alice");
+    alice_=button(actions,"Alice: выделение…","translation_alice_selection");
+    alice_->setEnabled(false);
+    alice_->setToolTip("Сохранённая глава; выделите уникальный фрагмент внутри одного абзаца. Требуется локальный сервер Alice :8765.");
+    connect(alice_,&QPushButton::clicked,this,&TranslationDialog::aliceSelection);
     actions->addStretch();
     root->addLayout(actions);
     auto *maintenance=new QHBoxLayout;

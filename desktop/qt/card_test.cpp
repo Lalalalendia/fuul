@@ -142,6 +142,9 @@ int translationViews(ProjectCard *card,QTabWidget *workspace,QTableWidget *toc,c
         !code->toPlainText().isEmpty()) return 87;
     tabs->setCurrentIndex(2);
     if (code->toPlainText()!=original || save->isEnabled()) return 88;
+    auto *alice=dialog->findChild<QPushButton*>("translation_alice_selection");
+    // An isolated fixture must never be permitted to send to Alice.
+    if (!alice || alice->isEnabled() || !alice->toolTip().contains(":8765")) return 88;
     auto *bookQc=dialog->findChild<QPushButton*>("translation_book_qc");
     auto *bookStop=dialog->findChild<QPushButton*>("translation_book_qc_stop");
     auto *bookSummary=dialog->findChild<QLabel*>("translation_book_qc_summary");

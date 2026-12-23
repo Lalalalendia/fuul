@@ -1,0 +1,7 @@
+# Native Alice selection: limited optional adapter
+
+The signed native bundle does not contain Python or the old direct Alice transport. This vertical slice uses the repository's existing separately started OpenAI-compatible Alice server at 127.0.0.1:8765, model alice. It does not install or launch that service. The operator must explicitly approve sending a selected fragment. No direct native Alice WebSocket implementation or whole-book literary pass is claimed.
+
+Rust reads the account/project/source/chapter-scoped saved translation revision and strict glossary, rejects ambiguous, markup-spanning or protected selections, sends only selected text and matching glossary forms, validates the completed model response, checks numbers, URLs and glossary locks, rechecks the saved revision and glossary and returns a candidate HTML draft. Qt presents before/after/reason and applies only after confirmation; the existing revision-checked save action remains separate. No automatic retry or fallback is added. Stopping local wait does not prove upstream cancellation.
+
+Limitations: unique selection inside a plain text node in p/li/blockquote only; no cross-node selection, paragraph merging, automatic whole-book edits, or guarantee of semantic accuracy. Exact glossary spellings are checked, not every inflection. No real Alice request has been exercised during source editing. Tests include pure Rust proposal validation and a fixture GUI assertion that Alice cannot send from the disposable profile. Direct native transport and live end-to-end testing remain outstanding.

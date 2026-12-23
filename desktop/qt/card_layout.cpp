@@ -352,5 +352,7 @@ void ProjectCard::presentTranslationTask(qint64 account,qint64 project,const Tas
     if (snapshot.done>=0 && snapshot.total>0)
         detail+=" · "+QString(snapshot.progressFormat).replace("%v",QString::number(snapshot.done))
             .replace("%m",QString::number(snapshot.total));
-    cardLog_->record(severity,snapshot.executor.startsWith("AI Studio")?"Задачи":"Gemini",snapshot.status,detail);
+    const auto category=snapshot.executor.startsWith("Alice")?"Alice":
+        snapshot.executor.startsWith("AI Studio")?"Задачи":"Gemini";
+    cardLog_->record(severity,category,snapshot.status,detail);
 }
