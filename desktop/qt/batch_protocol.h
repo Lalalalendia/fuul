@@ -13,6 +13,8 @@ public:
     bool cancelled() const;
     QString terminalStatus() const { return terminalStatus_; }
     int saved() const { return done_ < 0 ? 0 : done_; }
+    int knownSaved() const { return done_; }
+    int activeWidth() const { return width_; }
     int total() const { return static_cast<int>(chapters_.size()); }
 private:
     enum Phase { Ready, Translating, Joined, Committing, Stopped, Finished, Broken };

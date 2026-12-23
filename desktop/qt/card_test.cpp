@@ -9,6 +9,7 @@
 #include <QPushButton>
 #include <QLineEdit>
 #include <QListView>
+#include <QProgressBar>
 #include <QListWidget>
 #include <QPlainTextEdit>
 #include <QTextBrowser>
@@ -335,8 +336,13 @@ int runCardTest(Window &window, const QString &output, bool write, bool translat
     QTest::mouseClick(cardTabs->tabBar(), Qt::LeftButton, Qt::NoModifier, cardTabs->tabBar()->tabRect(3).center());
     auto *tasks = card->findChild<QListView*>("card_tasks_list");
     auto *tasksStatus = card->findChild<QLabel*>("card_tasks_status");
-    if (!tasks || !tasksStatus || tasks->model()->rowCount() != 0 ||
-        !tasksStatus->text().contains("не подключена") || !shot(card, output, "card_05_tab_3")) return 56;
+    auto *network=card->findChild<QLabel*>("card_tasks_network");
+    auto *taskProgress=card->findChild<QProgressBar*>("card_tasks_progress");
+    auto *taskFilter=card->findChild<QComboBox*>("card_tasks_filter");
+    if (!tasks || !tasksStatus || !network || !taskProgress || !taskFilter || tasks->model()->rowCount()!=0 ||
+        !tasksStatus->text().contains("Нет заданий") || !network->text().contains("проверялась") ||
+        !taskProgress->isHidden() || taskFilter->isEnabled() ||
+        !shot(card, output, "card_05_tab_3")) return 56;
     if (const auto code = qualityAndLogs(card,cardTabs,output); code != 0) return code;
     card->reject();
     if (!waitFor([&] { return window.findChild<QDialog*>("project_card") == nullptr; })) return 43;

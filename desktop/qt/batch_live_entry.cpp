@@ -46,6 +46,7 @@ bool Window::startApprovedBatch(const QByteArray &approved,qint64 account,qint64
     const QStringList args{"--disposable-live-batch-events",root.absolutePath(),QString::number(account),
         QString::number(project),QString::number(source),sha};
     BatchDialog job(batchExecutor_,args,chapters,static_cast<int>(workers),false,this,waves);
+    job.setTaskObserver(translationTaskObserver(account,project,source));
     collectionJob_=&job;
     collectionActive_=true;
     job.start();

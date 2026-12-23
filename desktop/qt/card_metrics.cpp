@@ -96,6 +96,7 @@ CardMetrics::CardMetrics(QTabWidget *tabs, const QString &backend, const QString
 void CardMetrics::setLoading(bool loading) {
     pending_ = loading;
     refresh_->setEnabled(!loading);
+    adProgress_->setVisible(loading);
     if (loading) {
         adStatus_->setText("Чтение сохранённых данных…");
         statsStatus_->setText("Чтение сохранённых данных…");
@@ -183,4 +184,38 @@ void CardMetrics::showStatistics(const QJsonObject &value) {
     bookmarkRows_->setRows(points);
     chart_->setPoints(points);
     statsStatus_->setText(QString("Дней статистики: %1 · накоплено закладок: %2").arg(integer(daily.size()),integer(total)));
+}
+
+void CardMetrics::setTasks(const TaskSnapshot &snapshot) {
+    taskSnapshot_=snapshot;
+    renderTasks();
+}
+
+void CardMetrics::renderTasks() {
+    const auto &snapshot=taskSnapshot_;
+    const auto filter=taskFilter_->currentIndex();
+    QStringList rows;
+    for (const auto &row:snapshot.rows) {
+        const bool include=filter==0 || (filter==1 && row.state==TaskState::Waiting)
+            || (filter==2 && row.state==TaskState::Running)
+            || (filter==3 && row.state==TaskState::Success)
+            || (filter==4 && row.state==TaskState::Held)
+            || (filter==5 && row.state==TaskState::Stopped)
+            || (filter==6 && snapshot.kind=="Глоссарий")
+            || (filter==7 && snapshot.kind=="Перевод");
+        if (include) rows.append(row.label+" · "+taskStateText(row.state));
+    }
+    taskRows_->setStringList(rows);
+    taskFilter_->setEnabled(!snapshot.rows.isEmpty());
+    taskStatus_->setText(snapshot.status.isEmpty()?"Нет заданий в текущем сеансе":
+        (snapshot.source>0?QString("Источник #%1 · ").arg(snapshot.source):QString())+snapshot.status);
+    taskExecutor_->setText(snapshot.executor.isEmpty()?"Gemini Translator: состояние не проверено":snapshot.executor);
+    taskNetwork_->setText("Сеть: "+(snapshot.network.isEmpty()?QString("Не проверялась"):snapshot.network));
+    const bool known=snapshot.done>=0 && snapshot.total>0 && snapshot.done<=snapshot.total;
+    taskProgress_->setVisible(known);
+    if (known) {
+        taskProgress_->setRange(0,snapshot.total);
+        taskProgress_->setFormat(snapshot.progressFormat);
+        taskProgress_->setValue(snapshot.done);
+    }
 }

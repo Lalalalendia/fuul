@@ -1,6 +1,8 @@
 //! Local-only recovery on the original disposable live manifest.
 #include "window.h"
 #include "batch_dialog.h"
+#include "workspace_legacy_profile.h"
+#include <QTemporaryDir>
 #include "project_card.h"
 #include "card_quality.h"
 #include <QComboBox>
@@ -21,11 +23,17 @@ struct Retained {
     QString sha;
 };
 
-Retained readRetained(const QDir &root,qint64 account,qint64 project,qint64 source) {
-    const QFileInfo marker(root.filePath(".fuul-test-profile"));
-    QFile lease(marker.absoluteFilePath());
-    if (!root.dirName().startsWith("fuul-native-") || !marker.isFile() || marker.isSymLink()
-        || !lease.open(QIODevice::ReadOnly) || lease.read(32)!="disposable\n") return {};
+Retained readRetained(const QDir &root,qint64 account,qint64 project,qint64 source,bool managed) {
+    // Managed live profiles and disposable fixtures have distinct markers.
+    // The Rust worker still validates the full manifest, digest and write lease.
+    const bool live=isLiveWorkspace(root.absolutePath());
+    if (live && !managed) return {};
+    if (!live) {
+        const QFileInfo marker(root.filePath(".fuul-test-profile"));
+        QFile lease(marker.absoluteFilePath());
+        if (!root.dirName().startsWith("fuul-native-") || !marker.isFile() || marker.isSymLink()
+            || !lease.open(QIODevice::ReadOnly) || lease.read(32)!="disposable\n") return {};
+    }
     const QFileInfo path(root.filePath(".fuul-translation-live-batch.json"));
     QFile file(path.absoluteFilePath());
     if (!path.isFile() || path.isSymLink() || path.size()>1024*1024
@@ -36,7 +44,8 @@ Retained readRetained(const QDir &root,qint64 account,qint64 project,qint64 sour
     const auto chapters=manifest["chapters"].toArray();
     if (manifest["consent"]!="SEND_SELECTED_BATCH_TO_GEMINI_ONCE"
         || manifest["account"].toInteger()!=account || manifest["project"].toInteger()!=project
-        || manifest["source"].toInteger()!=source || chapters.isEmpty() || chapters.size()>32) return {};
+        || manifest["source"].toInteger()<=0 || (source>0 && manifest["source"].toInteger()!=source)
+        || chapters.isEmpty() || chapters.size()>32) return {};
     qint64 previous=0;
     for (const auto &row:chapters) {
         const auto id=row.toObject()["chapter_index"].toInteger();
@@ -146,7 +155,7 @@ bool Window::batchRecoveryAvailable(qint64 account,qint64 project,qint64 source)
     if (!liveBatchPilot_ || !batchMode() || collectionActive_ || !loaded() || fixtureMode_
         || account<=0 || project<=0 || source<=0) return false;
     const QDir root=QFileInfo(backend_.arguments().front()).dir();
-    return !readRetained(root,account,project,source).bytes.isEmpty();
+    return !readRetained(root,account,project,source,managedProfile_).bytes.isEmpty();
 }
 
 bool Window::recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *parent,
@@ -155,7 +164,7 @@ bool Window::recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *p
     const auto owners=accounts_->selectionModel()->selectedRows(0);
     if (owners.size()!=1 || owners.front().data(Qt::UserRole).toLongLong()!=account) return false;
     const QDir root=QFileInfo(backend_.arguments().front()).dir();
-    const auto retained=readRetained(root,account,project,source);
+    const auto retained=readRetained(root,account,project,source,managedProfile_);
     if (retained.bytes.isEmpty() || (!expectedSha.isEmpty() && retained.sha!=expectedSha)) return false;
     const QFileInfo journal(root.filePath(".fuul-batch-"+retained.sha));
     const bool hasJournal=journal.isDir() && !journal.isSymLink();
@@ -180,7 +189,7 @@ bool Window::recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *p
     menu.exec();
     const auto *selected=menu.clickedButton();
     if (selected!=recover && selected!=inspect && selected!=repair && selected!=retire) return false;
-    if (readRetained(root,account,project,source).bytes!=retained.bytes || collectionActive_) return false;
+    if (readRetained(root,account,project,source,managedProfile_).bytes!=retained.bytes || collectionActive_) return false;
     const QStringList scope{root.absolutePath(),QString::number(account),
         QString::number(project),QString::number(source),retained.sha};
     auto args=scope;
@@ -196,7 +205,20 @@ bool Window::recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *p
         const bool ok=result["status"]=="BATCH_RETIRED" && result["archived_sha256"]==retained.sha
             && result["total"].toInteger(-1)==chapters.size()
             && !QFileInfo::exists(root.filePath(".fuul-translation-live-batch.json"));
-        if (ok) { collectionUncertain_=false; autoBatchRecoveryOnly_=false; }
+        if (ok) {
+            collectionUncertain_=false; autoBatchRecoveryOnly_=false;
+            TaskSnapshot snapshot;
+            snapshot.kind="Перевод";
+            snapshot.executor="Gemini Translator · локальное восстановление";
+            snapshot.status="Задание закрыто; история сохранена";
+            snapshot.network="Локальное закрытие · без запросов";
+            const auto count=result["done"].toInteger(-1);
+            if (count>=0 && count<=chapters.size()) snapshot.done=static_cast<int>(count);
+            snapshot.total=static_cast<int>(chapters.size());
+            snapshot.state=TaskState::Stopped;
+            snapshot.rows=chapterTaskRows(chapters,snapshot.done,0,TaskState::Stopped);
+            translationTaskObserver(account,project,source)(snapshot);
+        }
         QMessageBox::information(parent,"Закрытие задания",ok?
             "История сохранена. Можно подготовить следующее задание.":
             "HOLD: закрытие не подтверждено; сохранённое задание остаётся.");
@@ -209,13 +231,14 @@ bool Window::recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *p
         collectionActive_=false;
         const auto approval=showReview(result,chapters,retained.manifest,parent);
         if (approval.isEmpty() || collectionActive_
-            || readRetained(root,account,project,source).bytes!=retained.bytes) return false;
+            || readRetained(root,account,project,source,managedProfile_).bytes!=retained.bytes) return false;
         auto sendArgs=scope;
         sendArgs.prepend("--disposable-live-batch-repair-events");
         const auto prefix=static_cast<int>(result["done"].toInteger(-1));
         if (prefix<0 || prefix>=chapters.size()) return false;
         const bool priorUncertain=collectionUncertain_;
         BatchDialog job(batchExecutor_,sendArgs,chapters,1,false,this,{},false,approval,prefix);
+        job.setTaskObserver(translationTaskObserver(account,project,source));
         collectionJob_=&job;
         collectionActive_=true;
         job.start();
@@ -228,6 +251,7 @@ bool Window::recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *p
     args.prepend(selected==repair?"--disposable-live-batch-repair-import":"--disposable-live-batch-recover");
     const bool priorUncertain=collectionUncertain_;
     BatchDialog job(batchExecutor_,args,chapters,1,true,this,{},true);
+    job.setTaskObserver(translationTaskObserver(account,project,source));
     collectionJob_=&job;
     collectionActive_=true;
     job.start();
@@ -253,4 +277,43 @@ void ProjectCard::recoverBatchSelected() {
     sourceLoaded_=false;
     updateControls();
     request();
+}
+
+TaskSnapshot Window::retainedTranslationTask(qint64 account,qint64 project) const {
+    if (!liveBatchPilot_ || !batchMode() || fixtureMode_ || account<=0 || project<=0
+        || backend_.arguments().isEmpty()) return {};
+    const QDir root=QFileInfo(backend_.arguments().front()).dir();
+    const auto retained=readRetained(root,account,project,0,managedProfile_);
+    if (retained.bytes.isEmpty()) return {};
+    const auto chapters=retained.manifest["chapters"].toArray();
+    TaskSnapshot snapshot;
+    snapshot.kind="Перевод";
+    snapshot.executor="Gemini Translator · сохранённое задание";
+    snapshot.status="Найден сохранённый план; прогресс не проверен. Откройте «Восстановление Gemini».";
+    snapshot.network="Не проверялась · запросы не выполняются";
+    snapshot.source=retained.manifest["source"].toInteger();
+    snapshot.total=static_cast<int>(chapters.size());
+    snapshot.state=TaskState::Held;
+    snapshot.rows=chapterTaskRows(chapters,-1,0,TaskState::Held);
+    return snapshot;
+}
+
+bool runRetainedTaskScopeTest() {
+    QTemporaryDir temp;
+    if (!temp.isValid()) return false;
+    const QDir root(temp.path());
+    const auto write=[&](const QString &name,const QByteArray &bytes) {
+        QFile file(root.filePath(name));
+        return file.open(QIODevice::WriteOnly|QIODevice::NewOnly) && file.write(bytes)==bytes.size() && file.flush();
+    };
+    const QJsonObject manifest{{"consent","SEND_SELECTED_BATCH_TO_GEMINI_ONCE"},{"account",2},{"project",3},
+        {"source",4},{"chapters",QJsonArray{QJsonObject{{"chapter_index",7}},QJsonObject{{"chapter_index",8}}}}};
+    const auto bytes=QJsonDocument(manifest).toJson(QJsonDocument::Compact);
+    if (!write(".fuul-live-profile","FUUL live profile v1\n") || !write(".fuul-translation-live-batch.json",bytes)) return false;
+    return readRetained(root,2,3,4,true).bytes==bytes
+        && readRetained(root,2,3,0,true).bytes==bytes
+        && readRetained(root,2,3,4,false).bytes.isEmpty()
+        && readRetained(root,1,3,4,true).bytes.isEmpty()
+        && readRetained(root,2,9,4,true).bytes.isEmpty()
+        && readRetained(root,2,3,5,true).bytes.isEmpty();
 }

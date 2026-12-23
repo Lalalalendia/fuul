@@ -63,7 +63,22 @@ QJsonObject options(const QString &root,int count,QWidget *parent) {
 }
 
 QJsonObject execute(const QString &program,const QStringList &args,const QByteArray &input,
-                    int count,int timeout,QWidget *parent) {
+                    int count,int timeout,QWidget *parent,const TaskObserver &observer) {
+    auto publish=[&](TaskState state,const QString &status,int drafts) {
+        if (!observer) return;
+        TaskSnapshot snapshot;
+        snapshot.kind="Перевод";
+        snapshot.executor="AI Studio Web · Chrome";
+        snapshot.status=status;
+        snapshot.network="Браузерный режим; состояние сети отдельно не измеряется";
+        snapshot.state=state;
+        snapshot.total=count;
+        snapshot.done=drafts;
+        snapshot.progressFormat="Черновиков %v / %m";
+        snapshot.rows.append(TaskRow{QString("Пакет AI Studio · %1 глав").arg(count),state});
+        observer(snapshot);
+    };
+    publish(TaskState::Waiting,"Открытие Chrome…",-1);
     QProgressDialog wait("AI Studio Web: открытие Chrome…","Остановить",0,count,parent);
     wait.setWindowModality(Qt::ApplicationModal);
     wait.setMinimumDuration(0);
@@ -80,6 +95,7 @@ QJsonObject execute(const QString &program,const QStringList &args,const QByteAr
     QElapsedTimer clock,stopClock;
     clock.start();
     bool stopped=false,ok=true;
+    int lastDrafts=-1;
     QByteArray output,progress;
     const auto budget=120000LL+1000LL*(timeout+700)*count;
     while (process.state()!=QProcess::NotRunning) {
@@ -96,13 +112,21 @@ QJsonObject execute(const QString &program,const QStringList &args,const QByteAr
             if (parts.size()==2) {
                 bool parsed=false;
                 const auto done=parts[0].toInt(&parsed);
-                if (parsed && done>=0 && done<=count) wait.setValue(done);
-                wait.setLabelText("AI Studio: сохранены черновики "+QString::fromLatin1(line.mid(prefix.size())));
+                bool parsedTotal=false;
+                const auto total=parts[1].toInt(&parsedTotal);
+                if (parsed && parsedTotal && total==count && done>=0 && done<=count && done>=lastDrafts) {
+                    wait.setValue(done);
+                    const auto status=QString("AI Studio: сохранены черновики %1/%2").arg(done).arg(count);
+                    wait.setLabelText(status);
+                    if (done!=lastDrafts) publish(TaskState::Running,status,done);
+                    lastDrafts=done;
+                }
             }
         }
         if (progress.size()>16384) progress.clear();
         if (wait.wasCanceled() && !stopped) {
             stopped=true;
+            publish(TaskState::Running,"Остановка после текущей операции",lastDrafts);
             stopClock.start();
             process.write("x",1);
             process.closeWriteChannel();
@@ -166,11 +190,28 @@ void Window::runAiStudio(qint64 account,qint64 project,qint64 source,const QJson
     request["chapters"]=indexes;
     request["consent"]="SEND_SELECTED_CHAPTERS_TO_AI_STUDIO";
     const auto input=QJsonDocument(request).toJson(QJsonDocument::Compact)+'\n';
+    const auto observer=translationTaskObserver(account,project,source);
     const auto result=execute(backend_.program(),{"--ai-studio-web",root,driver},input,
-        chapters.size(),request["timeout"].toInt(),parent);
+        chapters.size(),request["timeout"].toInt(),parent,observer);
     collectionActive_=false;
     updateCounters();
-    const bool confirmed=result["mode"]=="AI_STUDIO_WEB" && result["saved"].isDouble();
+    const auto saved=result["saved"].toInteger(-1);
+    const auto completed=result["completed"].toInteger(-1);
+    const bool confirmed=result["mode"]=="AI_STUDIO_WEB" && saved>=0 && saved<=chapters.size()
+        && completed>=0 && completed<=chapters.size();
+    TaskSnapshot snapshot;
+    snapshot.kind="Перевод";
+    snapshot.executor="AI Studio Web · Chrome";
+    snapshot.network="Браузерный режим; текущее состояние сети не измерялось";
+    snapshot.total=static_cast<int>(chapters.size());
+    snapshot.done=confirmed?static_cast<int>(saved):-1;
+    snapshot.state=!confirmed?TaskState::Held:
+        result["status"]=="DATABASE_SAVED" && saved==chapters.size()?TaskState::Success:
+        result["status"]=="CANDIDATES_READY"?TaskState::Waiting:TaskState::Held;
+    snapshot.status=!confirmed?"HOLD: отчёт AI Studio не подтверждён":
+        QString("Ответов: %1/%2 · сохранено в БД: %3").arg(completed).arg(chapters.size()).arg(saved);
+    snapshot.rows.append(TaskRow{QString("Пакет AI Studio · %1 глав").arg(chapters.size()),snapshot.state});
+    observer(snapshot);
     const auto message=confirmed?QString("Ответов: %1/%2. Сохранено в БД: %3. %4\n%5")
         .arg(result["completed"].toInteger()).arg(chapters.size()).arg(result["saved"].toInteger())
         .arg(result["status"]=="DATABASE_SAVED"?"Переводы сохранены, качество не проверено.":

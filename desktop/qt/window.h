@@ -15,6 +15,7 @@
 #include <QTimer>
 #include <QHash>
 #include <functional>
+#include "translation_tasks.h"
 
 class CollectionDialog;
 class LinkedNetworkPage;
@@ -52,6 +53,7 @@ public:
     void runAiStudio(qint64 account,qint64 project,qint64 source,const QJsonArray &chapters,QWidget *parent);
     bool configureBatch(const QString &executor,bool live=false);
     bool liveBatchPilot() const { return liveBatchPilot_; }
+    TaskSnapshot translationTask(qint64 account,qint64 project) const;
     QJsonObject generateGlossary(qint64 account,qint64 project,qint64 source,const QJsonArray &chapters,QWidget *parent);
     bool batchRecoveryAvailable(qint64 account,qint64 project,qint64 source) const;
     bool recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *parent,
@@ -88,9 +90,12 @@ protected:
     void closeEvent(QCloseEvent *event) override;
 
 private:
+    TaskObserver translationTaskObserver(qint64 account,qint64 project,qint64 source);
+    TaskSnapshot retainedTranslationTask(qint64 account,qint64 project) const;
     bool startApprovedBatch(const QByteArray &approved,qint64 account,qint64 project,qint64 source);
     bool startOwnedJob(const QString &program,const QStringList &args,int total,qint64 chapter,
-                       std::function<void(bool,bool)> done,const QByteArray &initialInput={});
+                       std::function<void(bool,bool)> done,const QByteArray &initialInput={},
+                       TaskObserver observer={});
     bool submitFixtureWrite(QJsonObject request, std::function<void(bool)> done);
     bool saveChapterEdit(const QString &operation, qint64 account, qint64 project, qint64 source,
                          qint64 chapter, const QString &revision, const QString &text, std::function<void(bool)> done);
@@ -211,6 +216,7 @@ private:
     bool liveApproved_ = false;
     QString batchExecutor_, batchHash_, publicationLab_, workspacePublication_;
     QJsonObject batchManifest_;
+    QHash<QString,TaskSnapshot> translationTasks_;
     bool liveBatchPilot_ = false;
     QPointer<QDialog> collectionJob_;
     bool collectionActive_ = false, collectionUncertain_ = false;

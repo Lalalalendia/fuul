@@ -213,6 +213,7 @@ QJsonObject Window::generateGlossary(qint64 account,qint64 project,qint64 source
     auto events=args;
     events.prepend("--disposable-glossary-events");
     GlossaryGenerationJob job(batchExecutor_,events,plan,parent);
+    job.setTaskObserver(translationTaskObserver(account,project,source));
     collectionJob_=&job;
     collectionActive_=true;
     job.start();

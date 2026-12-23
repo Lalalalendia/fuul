@@ -1,4 +1,6 @@
 #include "project_card.h"
+#include <QListView>
+#include <QProgressBar>
 #include <QAbstractButton>
 #include <QApplication>
 #include <QComboBox>
@@ -67,5 +69,12 @@ int exerciseGlossaryGeneration(ProjectCard &card) {
     monitor.start();
     button->click();
     monitor.stop();
-    return prepared && approved && stopped && closed && table->rowCount()==3 && !save->isEnabled()?0:173;
+    const auto *tasks=card.findChild<QListView*>("card_tasks_list");
+    const auto *taskProgress=card.findChild<QProgressBar*>("card_tasks_progress");
+    const auto *taskStatus=card.findChild<QLabel*>("card_tasks_status");
+    const bool taskPaused=tasks && taskProgress && taskStatus && tasks->model()->rowCount()==1
+        && tasks->model()->index(0,0).data().toString().contains("Остановлено")
+        && taskProgress->value()==0 && taskProgress->format().contains("Запросов")
+        && taskStatus->text().contains("Пауза.");
+    return prepared && approved && stopped && closed && taskPaused && table->rowCount()==3 && !save->isEnabled()?0:173;
 }

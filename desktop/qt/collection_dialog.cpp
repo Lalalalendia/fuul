@@ -81,7 +81,24 @@ CollectionDialog::~CollectionDialog() {
     }
 }
 
-void CollectionDialog::start() { process_.start(); }
+void CollectionDialog::start() {
+    reportTranslationTask(TaskState::Waiting,"Запрос ещё не начат");
+    process_.start();
+}
+
+void CollectionDialog::reportTranslationTask(TaskState state,const QString &network,int saved) {
+    if (!translationChapter_ || !taskObserver_) return;
+    TaskSnapshot snapshot;
+    snapshot.kind="Перевод";
+    snapshot.executor=liveTranslation_?"Gemini Translator · одна глава":"Gemini Translator · записанный ответ";
+    snapshot.status=status_->text();
+    snapshot.network=liveTranslation_?network:QString("Локальный режим · сеть не используется");
+    snapshot.state=state;
+    snapshot.done=saved;
+    snapshot.total=1;
+    snapshot.rows.append(TaskRow{QString("Глава #%1").arg(translationChapter_),state});
+    taskObserver_(snapshot);
+}
 
 void CollectionDialog::requestStop() {
     if (finished_ || commitAdmitted_ || stopRequested_) return;
@@ -89,6 +106,7 @@ void CollectionDialog::requestStop() {
     stop_->setEnabled(false);
     status_->setText(translationChapter_?"Остановка на границе перевода; сохранение очереди…":
                      "Остановка после текущего запроса; ожидается закрытие браузера…");
+    reportTranslationTask(TaskState::Running,"Ожидается подтверждение остановки");
 }
 
 void CollectionDialog::reject() {
@@ -106,6 +124,7 @@ void CollectionDialog::fault() {
     faulted_=true;
     stop_->setEnabled(false);
     status_->setText("HOLD: протокол задания нарушен; ожидается выход процесса");
+    reportTranslationTask(TaskState::Held,"Состояние связи не подтверждено",-1);
     process_.closeWriteChannel();
 }
 
@@ -146,7 +165,9 @@ void CollectionDialog::event(const QJsonObject &message) {
     } else { fault(); return; }
     const QByteArray reply=stopRequested_?"cancel\n":"continue\n";
     if (stopRequested_) stopSent_=true;
-    if (process_.write(reply)!=reply.size()) fault();
+    if (process_.write(reply)!=reply.size()) { fault(); return; }
+    reportTranslationTask(TaskState::Running,commitAdmitted_?"Результат получен; ожидается сохранение":
+        stopRequested_?"Ожидается остановка":"Отправка разрешена; результат ещё не подтверждён");
 }
 
 void CollectionDialog::complete(int code,QProcess::ExitStatus exit) {
@@ -171,6 +192,9 @@ void CollectionDialog::complete(int code,QProcess::ExitStatus exit) {
         && !faulted_ && buffer_.isEmpty() && terminal_["worker_closed"]==QJsonValue(true)):
         translationChapter_?translationReceipt(receipt):cancelled_ || saved;
     renderTerminal();
+    reportTranslationTask(!confirmed_?TaskState::Held:cancelled_?TaskState::Stopped:TaskState::Success,
+        confirmed_&&!cancelled_?"Результат подтверждён и сохранён; текущая связь не измерялась":
+            "Текущая связь не измерялась",confirmed_?(cancelled_?0:1):-1);
     stop_->setEnabled(false);
     close_->setEnabled(true);
 }

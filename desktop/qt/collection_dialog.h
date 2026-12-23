@@ -1,5 +1,6 @@
 #pragma once
 #include <QDialog>
+#include "translation_tasks.h"
 #include <QJsonObject>
 #include <QList>
 #include <QProcess>
@@ -17,6 +18,7 @@ public:
                      qint64 translationChapter=0,const QByteArray &initialInput={});
     ~CollectionDialog() override;
     void start();
+    void setTaskObserver(TaskObserver observer) { taskObserver_=std::move(observer); }
     bool confirmed() const { return confirmed_; }
     bool cancelled() const { return cancelled_; }
     QByteArray fixtureDiagnostic() const;
@@ -29,6 +31,8 @@ private:
     void consume();
     void event(const QJsonObject &message);
     void fault();
+    void reportTranslationTask(TaskState state,const QString &network,int saved=0);
+    TaskObserver taskObserver_;
     void requestStop();
     void complete(int code,QProcess::ExitStatus exit);
     void renderTerminal();

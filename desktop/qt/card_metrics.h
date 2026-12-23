@@ -13,6 +13,10 @@
 #include <QTabWidget>
 #include <QTimer>
 #include <QTableView>
+#include <QComboBox>
+#include <QProgressBar>
+#include <QStringListModel>
+#include "translation_tasks.h"
 
 class MetricsTable;
 class BookmarkChart;
@@ -23,6 +27,7 @@ class CardMetrics final : public QObject {
 public:
     CardMetrics(QTabWidget *tabs, const QString &backend, const QString &database,
                 qint64 account, qint64 project, QObject *parent);
+    void setTasks(const TaskSnapshot &snapshot);
 
 private:
     QWidget *buildAds();
@@ -34,6 +39,7 @@ private:
     void showAds(const QJsonObject &value);
     void showStatistics(const QJsonObject &value);
     void setLoading(bool loading);
+    void renderTasks();
 
     const QString backend_, database_;
     const qint64 account_, project_;
@@ -48,6 +54,11 @@ private:
     BookmarkChart *chart_ = nullptr;
     QLabel *scope_ = nullptr, *statsStatus_ = nullptr;
     QHash<QString, QLabel*> values_;
+    QProgressBar *adProgress_=nullptr,*taskProgress_=nullptr;
+    QComboBox *taskFilter_=nullptr;
+    QStringListModel *taskRows_=nullptr;
+    QLabel *taskStatus_=nullptr,*taskExecutor_=nullptr,*taskNetwork_=nullptr;
+    TaskSnapshot taskSnapshot_;
 };
 
 class MetricsTable final : public QAbstractTableModel {

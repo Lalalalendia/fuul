@@ -83,6 +83,27 @@ fn terminal(status: &str, saved: &[Value], total: usize) -> Value {
         "worker_closed":true,"production_authority":false,"automatic_retry":false})
 }
 
+// Only expose bounded status codes, never provider bodies or request data.
+fn wave_outcomes(results: &[Option<Value>]) -> Vec<Value> {
+    results
+        .iter()
+        .map(|result| {
+            let Some(result) = result else {
+                return json!({"state":"UNCONFIRMED","http_status":null});
+            };
+            let state = match result["status"].as_str() {
+                Some("COMPLETED") => "COMPLETED",
+                Some("PROVIDER_STOP") => "PROVIDER_STOP",
+                _ => "NOT_COMPLETED",
+            };
+            let code = result["attempt"]["http_status"]
+                .as_u64()
+                .filter(|code| (100..=599).contains(code));
+            json!({"state":state,"http_status":code})
+        })
+        .collect()
+}
+
 async fn wave(
     session: &Arc<Session>,
     jobs: &[Arc<DatabaseChapterJob>],
@@ -139,7 +160,8 @@ async fn execute(
             .count();
         emit(
             &json!({"event":"wave_joined","done":saved.len(),"total":total,
-            "workers_joined":joined,"completed":completed}),
+            "workers_joined":joined,"completed":completed,
+            "outcomes":wave_outcomes(&results),"automatic_retry":false}),
         )?;
         let status = parallel::settle(
             writer,
@@ -178,4 +200,28 @@ pub(crate) async fn run(root: &Path, scope: [i64; 3], digest: &str) -> Result<Va
         elapsed.as_secs_f64(),
     )
     .await
+}
+
+#[cfg(test)]
+mod telemetry_tests {
+    use super::*;
+
+    #[test]
+    fn wave_outcomes_expose_only_confirmed_codes_and_bounded_states() {
+        let outcomes = wave_outcomes(&[
+            Some(json!({"status":"COMPLETED","attempt":{"http_status":200,"body":"private"}})),
+            Some(json!({"status":"PROVIDER_STOP","attempt":{"http_status":429}})),
+            Some(json!({"status":"DEFERRED","attempt":{"http_status":999}})),
+            None,
+        ]);
+        assert_eq!(
+            outcomes,
+            vec![
+                json!({"state":"COMPLETED","http_status":200}),
+                json!({"state":"PROVIDER_STOP","http_status":429}),
+                json!({"state":"NOT_COMPLETED","http_status":null}),
+                json!({"state":"UNCONFIRMED","http_status":null}),
+            ]
+        );
+    }
 }

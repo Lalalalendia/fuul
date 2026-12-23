@@ -77,12 +77,8 @@ void ProjectCard::build() {
     status_ = new QLabel("Загрузка…");
     status_->setObjectName("card_status");
     projectRoot->addWidget(status_);
-    auto *progress = new QProgressBar;
-    progress->setRange(0, 100);
-    progress->setValue(0);
-    projectRoot->addWidget(progress);
     tabs_->addTab(project, "Проект");
-    new CardMetrics(tabs_, backend_, database_, account_, project_, this);
+    metrics_ = new CardMetrics(tabs_, backend_, database_, account_, project_, this);
     glossary_ = new GlossaryPage(dynamic_cast<Window*>(parentWidget()), account_, project_, [this] {
         refreshSource_ = selectedSource();
         failed_ = false;
@@ -97,6 +93,8 @@ void ProjectCard::build() {
     cardLog_ = new CardLog;
     qualityPages_ = new CardQuality(tabs_, backend_, database_, account_, project_, cardLog_, this);
     tabs_->addTab(cardLog_, "Логи");
+    if (const auto *window=dynamic_cast<Window*>(parentWidget()))
+        presentTranslationTask(account_,project_,window->translationTask(account_,project_),false);
     connect(sources_, &QTableWidget::itemSelectionChanged, this, &ProjectCard::chooseSource);
     connect(sources_, &QTableWidget::itemChanged, this, &ProjectCard::changeSourceMonitor);
     connect(toc_, &QTableWidget::itemSelectionChanged, this, &ProjectCard::updateSelection);
@@ -337,4 +335,17 @@ QWidget *ProjectCard::buildSource() {
     layout->addLayout(timing);
     root->addWidget(group, 1);
     return page;
+}
+
+void ProjectCard::presentTranslationTask(qint64 account,qint64 project,const TaskSnapshot &snapshot,bool record) {
+    if (account!=account_ || project!=project_ || !metrics_) return;
+    metrics_->setTasks(snapshot);
+    if (!record || !cardLog_ || snapshot.kind.isEmpty()) return;
+    const auto severity=snapshot.state==TaskState::Held || snapshot.state==TaskState::Stopped?"warning":
+        snapshot.state==TaskState::Success?"success":"info";
+    auto detail=QString("Источник #%1 · %2").arg(snapshot.source).arg(snapshot.network);
+    if (snapshot.done>=0 && snapshot.total>0)
+        detail+=" · "+QString(snapshot.progressFormat).replace("%v",QString::number(snapshot.done))
+            .replace("%m",QString::number(snapshot.total));
+    cardLog_->record(severity,snapshot.executor.startsWith("AI Studio")?"Задачи":"Gemini",snapshot.status,detail);
 }

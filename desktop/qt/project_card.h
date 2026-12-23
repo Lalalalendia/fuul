@@ -9,11 +9,13 @@
 #include <QTableWidget>
 #include <QTabWidget>
 #include <QTimer>
+#include "translation_tasks.h"
 
 class Window;
 class GlossaryPage;
 class CardQuality;
 class CardLog;
+class CardMetrics;
 class QShowEvent;
 class QPushButton;
 
@@ -25,6 +27,7 @@ public:
     bool loaded() const { return loaded_; }
     bool sourceLoaded() const { return sourceLoaded_; }
     bool failed() const { return failed_; }
+    void presentTranslationTask(qint64 account,qint64 project,const TaskSnapshot &snapshot,bool record=true);
     void accept() override;
     void reject() override;
 
@@ -105,6 +108,7 @@ private:
     GlossaryPage *glossary_ = nullptr;
     CardQuality *qualityPages_ = nullptr;
     CardLog *cardLog_ = nullptr;
+    CardMetrics *metrics_ = nullptr;
 };
 
 int runCardTest(Window &window, const QString &output, bool write = false, bool translationWrite = false, bool glossaryWrite = false);
