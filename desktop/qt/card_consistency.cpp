@@ -167,7 +167,11 @@ void CardQuality::renderEvidence() {
             statusText(row["status"].toString()),row["original_excerpt"].toString(),
             row["translation_excerpt"].toString(),row["form"].toString(),
             QString("%1 / %2").arg(number(row,"matched")).arg(number(row,"occurrences"))});
+        auto *identity=termEvidence_->item(termEvidence_->rowCount()-1,0);
+        identity->setData(Qt::UserRole,number(row,"source"));
+        identity->setData(Qt::UserRole+1,number(row,"chapter"));
     }
+    updateChapterActions();
     evidencePrev_->setEnabled(evidencePage_>0);
     evidenceNext_->setEnabled(evidencePage_+1<pages);
     evidencePageLabel_->setText(QString("%1 / %2").arg(rows.isEmpty()?0:evidencePage_+1).arg(rows.isEmpty()?0:pages));

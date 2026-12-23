@@ -88,6 +88,7 @@ void ProjectCard::loadProject(const QJsonObject &value) {
     lifecycleState_ = field(summary, "lifecycle_status");
     const QStringList states{"active","completed","archive"};
     lifecycle_->setCurrentIndex(states.indexOf(lifecycleState_));
+    qualityOpenSource_=qualityOpenChapter_=0;
     sourceRows_ = value["sources"].toArray();
     rulateRows_ = value["rulate"].toArray();
     rulate_->setRowCount(0);
@@ -143,6 +144,8 @@ void ProjectCard::chooseSource() {
     toc_->setRowCount(0);
     renderRulate({});
     const auto row = sources_->currentRow();
+    if (qualityOpenSource_ && selectedSource()!=qualityOpenSource_)
+        qualityOpenSource_=qualityOpenChapter_=0;
     if (row < 0 || row >= sourceRows_.size()) {
         quality_->setText("Проверка TOC: —");
         quality_->setStyleSheet("");
@@ -233,6 +236,7 @@ void ProjectCard::loadSource(const QJsonObject &value) {
     updateSelection();
     cardLog_->record("success","Источник","Оглавление прочитано",
         QString("Источник #%1 · сохранённых глав: %2").arg(num(source,"id")).arg(toc_->rowCount()));
+    completeQualityNavigation();
 }
 
 void ProjectCard::renderRulate(const QJsonArray &links) {

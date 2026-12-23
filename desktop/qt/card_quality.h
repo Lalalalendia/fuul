@@ -12,6 +12,7 @@
 #include <QTableWidget>
 #include <QTabWidget>
 #include <QTimer>
+#include <functional>
 
 class CardLog;
 
@@ -21,6 +22,7 @@ public:
                 qint64 account, qint64 project, CardLog *log, QObject *parent);
     void setSummary(const QJsonObject &counts, qsizetype glossaryTerms);
     void invalidate();
+    void setChapterAction(std::function<void(qint64,qint64)> action);
 private:
     QWidget *buildConsistency();
     QWidget *buildReview();
@@ -36,6 +38,8 @@ private:
     void setBusy(bool busy);
     void render();
     void showDetail();
+    void updateChapterActions();
+    void openSelectedChapter(QTableWidget *table);
 
     const QString backend_,database_;
     const qint64 account_,project_;
@@ -62,4 +66,6 @@ private:
     QProgressBar *progress_ = nullptr;
     QTableWidget *reviewTable_ = nullptr;
     QPlainTextEdit *details_ = nullptr;
+    QPushButton *reviewOpen_=nullptr,*evidenceOpen_=nullptr;
+    std::function<void(qint64,qint64)> chapterAction_;
 };
