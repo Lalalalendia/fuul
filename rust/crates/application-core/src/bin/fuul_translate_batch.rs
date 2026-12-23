@@ -4,6 +4,8 @@ use fuul_storage_core::Result;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
+#[path = "fuul_translate_batch/alice_selection.rs"]
+mod alice_selection;
 #[path = "fuul_translate_batch/journal.rs"]
 mod journal;
 #[path = "fuul_translate_batch/live_batch.rs"]
@@ -94,6 +96,7 @@ async fn live_receipt(args: &Args) -> Result<Value> {
 async fn main() -> Result<()> {
     let args = arguments()?;
     let receipt = match args.mode.as_str() {
+        "--alice-selection" => alice_selection::run(&args.root, args.scope).await?,
         "--disposable-glossary-options"
         | "--disposable-glossary-draft"
         | "--disposable-glossary-events" => {

@@ -8,6 +8,7 @@ use crate::{
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
+pub mod literary;
 pub mod repair;
 pub mod semantic;
 
