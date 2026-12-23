@@ -5,7 +5,7 @@
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include <algorithm>
-#include <numeric>
+#include <QHash>
 
 namespace {
 constexpr int pageSize = 100;
@@ -14,11 +14,6 @@ QPushButton *button(QHBoxLayout *layout, const QString &title, const QString &id
     if (!id.isEmpty()) b->setObjectName(id);
     layout->addWidget(b);
     return b;
-}
-void pending(QHBoxLayout *layout, const QString &title) {
-    auto *b = button(layout, title);
-    b->setEnabled(false);
-    b->setToolTip("Действие ещё не подключено; просмотр не изменяет глоссарий");
 }
 }
 
@@ -36,6 +31,19 @@ GlossaryPage::GlossaryPage(Window *host,qint64 account,qint64 project,std::funct
     status->addStretch();
     status->addWidget(warning_);
     root->addLayout(status);
+    auto *filters=new QHBoxLayout;
+    search_=new QLineEdit;
+    search_->setObjectName("glossary_search");
+    search_->setPlaceholderText("Поиск по оригиналу, переводу и контексту");
+    search_->setClearButtonEnabled(true);
+    search_->setMaxLength(4096);
+    filters->addWidget(search_,1);
+    filter_=new QComboBox;
+    filter_->setObjectName("glossary_filter");
+    filter_->addItems({"Все термины","Без перевода","Повтор оригинала","Без оригинала"});
+    filters->addWidget(filter_);
+    auto *clear=button(filters,"Сбросить","glossary_clear_filters");
+    root->addLayout(filters);
     table_ = new QTableWidget(0,3);
     table_->setObjectName("card_glossary_table");
     table_->setHorizontalHeaderLabels({"Оригинал", "Перевод", "Примечание (Контекст)"});
@@ -94,9 +102,14 @@ GlossaryPage::GlossaryPage(Window *host,qint64 account,qint64 project,std::funct
     connect(generate_,&QPushButton::clicked,this,[this] {
         if (writable() && !dirty_ && generateAction_) generateAction_();
     });
-    for (const QString &title : QStringList{"🛠️ Менеджер…","✨ Обновить по новым главам","❌ Прервать"})
-        pending(actions,title);
     root->addLayout(actions);
+    generate_->setText("Пополнить по главам…");
+    auto *generationHint=new QLabel("Выбор глав и остановка генерации — в окне задания. Существующие термины не заменяются.");
+    generationHint->setWordWrap(true);
+    root->addWidget(generationHint);
+    connect(search_,&QLineEdit::textChanged,this,[this]{page_=0;render();});
+    connect(filter_,qOverload<int>(&QComboBox::currentIndexChanged),this,[this]{page_=0;render();});
+    connect(clear,&QPushButton::clicked,this,[this]{clearFilters();page_=0;render();});
     render();
 }
 
@@ -116,15 +129,45 @@ void GlossaryPage::setSnapshot(const QJsonObject &value) {
         row["_index"] = i;
         rows_.append(row);
     }
-    page_ = qMin(page_,totalPages()-1);
     ready_ = value["rows"].isArray();
     dirty_ = saving_ = awaiting_ = conflict_ = false;
     status_->setToolTip(value["origin"].toString()=="json"?"JSON":"SQLite");
     render();
 }
 
+void GlossaryPage::clearFilters() {
+    const QSignalBlocker searchBlock(search_),filterBlock(filter_);
+    search_->clear();
+    filter_->setCurrentIndex(0);
+}
+
+QList<int> GlossaryPage::filteredRows() const {
+    const auto query=search_->text().trimmed().toCaseFolded();
+    const auto filter=filter_->currentIndex();
+    QHash<QString,int> originals;
+    if (filter==2)
+        for (const auto &entry:rows_) {
+            const auto key=entry.toObject()["original"].toString().trimmed().toCaseFolded();
+            if (!key.isEmpty()) ++originals[key];
+        }
+    QList<int> result;
+    result.reserve(rows_.size());
+    for (int i=0;i<rows_.size();++i) {
+        const auto row=rows_[i].toObject();
+        const auto original=row["original"].toString().trimmed().toCaseFolded();
+        const auto translation=row["rus"].toString().trimmed().toCaseFolded();
+        if ((filter==1 && !translation.isEmpty()) ||
+            (filter==2 && (original.isEmpty() || originals.value(original)<2)) ||
+            (filter==3 && !original.isEmpty())) continue;
+        if (!query.isEmpty() && !original.contains(query) && !translation.contains(query) &&
+            !row["note"].toString().toCaseFolded().contains(query)) continue;
+        result.append(i);
+    }
+    return result;
+}
+
 int GlossaryPage::totalPages() const {
-    return qMax(1, (int(rows_.size()) + pageSize - 1) / pageSize);
+    return qMax(1, (int(order_.size()) + pageSize - 1) / pageSize);
 }
 
 void GlossaryPage::changePage(int page) {
@@ -136,8 +179,8 @@ void GlossaryPage::render() {
     const QSignalBlocker block(table_);
     // Rust supplies Python-compatible Unicode casefold/trim keys. Sort over the
     // full list, not the current 100-row page; keep empty cells last in both orders.
-    order_.resize(rows_.size());
-    std::iota(order_.begin(),order_.end(),0);
+    order_=filteredRows();
+    page_=qBound(0,page_,totalPages()-1);
     QList<QByteArray> keys;
     keys.reserve(rows_.size());
     for (const auto &row : rows_)
@@ -162,7 +205,8 @@ void GlossaryPage::render() {
             table_->setItem(visible,col,item);
         }
     }
-    pageInfo_->setText(QString("Страница %1 / %2 (Всего: %3)").arg(page_+1).arg(totalPages()).arg(rows_.size()));
+    pageInfo_->setText(QString("Страница %1 / %2 (Всего: %3)%4").arg(page_+1).arg(totalPages()).arg(rows_.size())
+        .arg(order_.size()==rows_.size()?QString():QString(" · найдено: %1").arg(order_.size())));
     first_->setEnabled(page_>0);
     prev_->setEnabled(page_>0);
     next_->setEnabled(page_+1<totalPages());

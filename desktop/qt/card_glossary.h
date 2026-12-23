@@ -5,6 +5,8 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QTableWidget>
+#include <QComboBox>
+#include <QLineEdit>
 #include <functional>
 
 class Window;
@@ -19,6 +21,8 @@ public:
     bool stageGenerated(const QJsonArray &terms);
 private:
     void render();
+    void clearFilters();
+    QList<int> filteredRows() const;
     int totalPages() const;
     void changePage(int page);
     void updateEditing();
@@ -47,6 +51,8 @@ private:
     Qt::SortOrder direction_ = Qt::AscendingOrder;
     QLabel *status_ = nullptr, *warning_ = nullptr, *pageInfo_ = nullptr;
     QTableWidget *table_ = nullptr;
+    QLineEdit *search_ = nullptr;
+    QComboBox *filter_ = nullptr;
     QPushButton *first_ = nullptr, *prev_ = nullptr, *next_ = nullptr, *last_ = nullptr;
     QPushButton *import_ = nullptr, *export_ = nullptr, *generate_ = nullptr;
     std::function<void()> generateAction_;
