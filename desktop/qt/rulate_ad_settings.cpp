@@ -38,12 +38,26 @@ QJsonObject exchange(QWidget *parent,const QString &program,const QStringList &a
 
 bool flag(const QJsonValue &value) { return value.isBool()?value.toBool():value.toInteger()!=0; }
 
-QJsonObject edit(QWidget *parent,const QJsonObject &snapshot) {
+QJsonArray scopedRows(const QJsonArray &all,qint64 project) {
+    if (project==0) return all;
+    QJsonArray rows;
+    for (const auto &value:all)
+        if (value.toObject()["id"].toInteger()==project) rows.append(value);
+    return rows.size()==1?rows:QJsonArray{};
+}
+
+QJsonObject buildPatch(qint64 project,const QString &mode,int minimum,const QJsonArray &changes) {
+    if (project>0) return {{"projects",changes}};
+    return {{"mode",mode},{"minimum",minimum},{"projects",changes}};
+}
+
+QJsonObject edit(QWidget *parent,const QJsonObject &snapshot,qint64 project) {
     const auto settings=snapshot["settings"].toObject();
-    const auto rows=snapshot["projects"].toArray();
+    const auto rows=scopedRows(snapshot["projects"].toArray(),project);
+    if (project>0 && rows.size()!=1) return {};
     QDialog dialog(parent);
     dialog.setObjectName("rulate_ad_settings");
-    dialog.setWindowTitle("Рекламный пул аккаунта Rulate");
+    dialog.setWindowTitle(project>0?"Настройки рекламы книги":"Рекламный пул аккаунта Rulate");
     dialog.resize(970,610);
     auto *layout=new QVBoxLayout(&dialog);
     auto *form=new QFormLayout;
@@ -58,8 +72,9 @@ QJsonObject edit(QWidget *parent,const QJsonObject &snapshot) {
     minimum->setValue(settings["ads_new_min_book_id"].toInteger());
     form->addRow("Режим:",mode);
     form->addRow("Минимальный ID новой книги:",minimum);
-    minimum->setEnabled(mode->currentData()=="new");
-    QObject::connect(mode,&QComboBox::currentIndexChanged,&dialog,[=]{minimum->setEnabled(mode->currentData()=="new");});
+    mode->setEnabled(project==0);
+    minimum->setEnabled(project==0 && mode->currentData()=="new");
+    QObject::connect(mode,&QComboBox::currentIndexChanged,&dialog,[=]{minimum->setEnabled(project==0 && mode->currentData()=="new");});
     layout->addLayout(form);
     auto *table=new QTableWidget(rows.size(),6);
     table->setObjectName("ad_pool_projects");
@@ -84,7 +99,8 @@ QJsonObject edit(QWidget *parent,const QJsonObject &snapshot) {
         }
     }
     layout->addWidget(table,1);
-    auto *hint=new QLabel("Изменения сохраняются только локально. Устаревшие рекламные размещения помечаются для обновления. Сами главы на сайте не изменяются.");
+    auto *hint=new QLabel((project>0?QString("Настройки пула аккаунта не изменяются. "):QString())+
+        "Изменения сохраняются только локально. Устаревшие рекламные размещения помечаются для обновления. Сами главы на сайте не изменяются.");
     hint->setWordWrap(true);
     layout->addWidget(hint);
     auto *buttons=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel);
@@ -106,36 +122,62 @@ QJsonObject edit(QWidget *parent,const QJsonObject &snapshot) {
         }
         if (patch.size()>1) changes.append(patch);
     }
-    return {{"mode",mode->currentData().toString()},{"minimum",minimum->value()},{"projects",changes}};
+    return buildPatch(project,mode->currentData().toString(),minimum->value(),changes);
 }
 }
 
 void Window::openWorkspaceAdSettings() {
-    if (!workspaceRegistry_ || !loaded() || !fixtureWritable()) return;
     const auto owners=accounts_->selectionModel()->selectedRows(0);
     if (owners.size()!=1) return;
-    const auto account=owners.front().data(Qt::UserRole).toLongLong();
-    if (account<=0) return;
+    editWorkspaceAdSettings(owners.front().data(Qt::UserRole).toLongLong(),0,this);
+}
+
+bool Window::editWorkspaceAdSettings(qint64 account,qint64 project,QWidget *parent) {
+    const auto admitted=[&] {
+        if (!workspaceRegistry_ || !loaded() || !fixtureWritable() || account<=0 || project<0)
+            return false;
+        const auto owners=accounts_->selectionModel()->selectedRows(0);
+        return owners.size()==1 && owners.front().data(Qt::UserRole).toLongLong()==account;
+    };
+    if (!admitted()) return false;
     const QDir root=QFileInfo(backend_.arguments().front()).dir();
     const QStringList args{"--rulate-ad-settings",root.absolutePath(),QString::number(account)};
-    const auto snapshot=exchange(this,backend_.program(),args,{{"action","read"}});
-    if (snapshot["fingerprint"].toString().size()!=64 || snapshot["account"].toInteger()!=account) {
-        QMessageBox::warning(this,"Реклама","Не удалось прочитать настройки аккаунта.");
-        return;
+    const auto snapshot=exchange(parent,backend_.program(),args,{{"action","read"}});
+    if (snapshot["fingerprint"].toString().size()!=64 || snapshot["account"].toInteger()!=account ||
+        !snapshot["projects"].isArray() || !snapshot["settings"].isObject() ||
+        (project>0 && scopedRows(snapshot["projects"].toArray(),project).size()!=1)) {
+        QMessageBox::warning(parent,"Реклама","Не удалось прочитать настройки выбранной книги или аккаунта.");
+        return false;
     }
-    const auto patch=edit(this,snapshot);
-    if (patch.isEmpty()) return;
+    const auto patch=edit(parent,snapshot,project);
+    if (patch.isEmpty() || !admitted()) return false;
+    if (project>0 && patch["projects"].toArray().isEmpty()) return false;
     registryOperation_="ad_settings";
     updateRegistryActions();
-    const auto result=exchange(this,backend_.program(),args,{{"action","save"},{"consent","SAVE_LOCAL_AD_SETTINGS"},
+    const auto result=exchange(parent,backend_.program(),args,{{"action","save"},{"consent","SAVE_LOCAL_AD_SETTINGS"},
         {"expected",snapshot["fingerprint"]},{"patch",patch}});
     registryOperation_.clear();
     updateRegistryActions();
     if (result["status"]!="SAVED" || result["account"].toInteger()!=account) {
         status_->setText("Настройки рекламы не подтверждены. Перечитайте текущий пул.");
-        return;
+        QMessageBox::warning(parent,"Реклама","Сохранение не подтверждено. Перечитайте настройки и проверьте результат.");
+        return false;
     }
     const auto changes=result["result"].toObject();
     status_->setText(QString("Рекламный пул сохранён. Изменено книг: %1. К обновлению: %2.")
         .arg(changes["changed_projects"].toInteger()).arg(changes["marked_regen"].toInteger()));
+    return true;
+}
+
+bool runAdSettingsScopeTest() {
+    const QJsonArray all{QJsonObject{{"id",1},{"ad_title","A"}},QJsonObject{{"id",2},{"ad_title","B"}}};
+    const auto selected=scopedRows(all,2);
+    const QJsonArray change{QJsonObject{{"id",2},{"ad_title","Updated"},{"ads_excluded",true}}};
+    const auto single=buildPatch(2,"new",123,change);
+    const auto account=buildPatch(0,"new",123,change);
+    return scopedRows(all,0)==all && selected.size()==1 &&
+        selected.first().toObject()["id"].toInteger()==2 &&
+        scopedRows(all,3).isEmpty() && scopedRows(QJsonArray{all[0],all[0]},1).isEmpty() &&
+        single.size()==1 && single["projects"]==QJsonValue(change) &&
+        account["mode"]=="new" && account["minimum"].toInteger()==123;
 }

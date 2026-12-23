@@ -1,4 +1,5 @@
 #include "project_card.h"
+#include "card_metrics.h"
 #include "window.h"
 #include "card_glossary.h"
 #include <QMessageBox>
@@ -105,6 +106,7 @@ void ProjectCard::updateControls() {
     rulateToc_->setEnabled(rulateRead);
     rulateTexts_->setEnabled(rulateRead);
     rulateAds_->setEnabled(rulateRead);
+    if (metrics_) metrics_->setAdvertisingAccess(writable && window->workspaceRegistry() && account_>0 && project_>0,rulateRead);
     rulateAds_->setToolTip("Обновить рекламу в выбранных, бесплатных или устаревших главах; текст книги не заменяется");
     const auto selectedRemote=rulate_->selectionModel()->selectedRows(0).size();
     for (auto *button:{reuploadFile_,reuploadLinked_}) {
@@ -351,6 +353,7 @@ void ProjectCard::maintainAds() {
     const auto source=selectedSource();
     const auto ids=selectedIds(rulate_,rulateRows_,"rulate_chapter_id");
     if (!window->maintainWorkspaceAds(account_,project_,ids,this)) return;
+    if (metrics_) metrics_->refreshAdvertising();
     refreshSource_=source;
     loaded_=false;
     sourceLoaded_=false;
