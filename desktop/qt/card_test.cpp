@@ -90,6 +90,8 @@ int chapterViews(ProjectCard *card,QTabWidget *workspace,QTableWidget *rulate,QT
     auto *save=editor->findChild<QPushButton*>("chapter_source_save");
     auto *next=editor->findChild<QPushButton*>("chapter_source_next");
     auto *prev=editor->findChild<QPushButton*>("chapter_source_prev");
+    auto *recollect=editor->findChild<QPushButton*>("chapter_recollect");
+    if (!recollect || recollect->isEnabled() || !recollect->toolTip().contains("HTTPS")) return 76;
     auto *meta=editor->findChild<QLabel*>("chapter_view_meta");
     auto *status=editor->findChild<QLabel*>("chapter_source_status");
     if (!text || !save || !next || !prev || !meta || !status ||

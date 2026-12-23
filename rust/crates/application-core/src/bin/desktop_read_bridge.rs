@@ -192,6 +192,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         | "--workspace-source-monitor"
         | "--workspace-source-monitor-tick"
         | "--workspace-source-collect"
+        | "--workspace-source-recollect"
         | "--workspace-auto-source-review"
         | "--workspace-auto-source-collect"),
     ) = mode.as_deref().and_then(std::ffi::OsStr::to_str)

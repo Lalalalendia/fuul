@@ -5,6 +5,8 @@ mod execution;
 mod monitor;
 #[path = "public_source/queue.rs"]
 mod queue;
+#[path = "public_source/recollect.rs"]
+mod recollect;
 #[path = "public_source/review.rs"]
 mod review;
 
@@ -36,6 +38,9 @@ pub(super) fn run(
     };
     if mode == "--workspace-source-monitor" {
         return monitor::run(&root, scope);
+    }
+    if mode == "--workspace-source-recollect" {
+        return recollect::run(&root, scope, request()?);
     }
     let req: review::Request = request()?;
     let queued = matches!(

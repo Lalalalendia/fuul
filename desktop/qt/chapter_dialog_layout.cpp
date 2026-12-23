@@ -67,9 +67,10 @@ void ChapterDialog::buildSource() {
     auto *meta = new QHBoxLayout;
     meta_ = label("chapter_view_meta");
     meta->addWidget(meta_,1);
-    auto *recollect = button(meta,"↻ Пересобрать эту главу из источника","chapter_recollect");
-    recollect->setEnabled(false);
-    recollect->setToolTip("Сетевой исполнитель ещё не подключён");
+    recollect_ = button(meta,"↻ Пересобрать главу…","chapter_recollect");
+    recollect_->setEnabled(false);
+    recollect_->setToolTip("Повторное чтение сохранённого HTTPS-адреса с предпросмотром. Браузерные источники пока не поддерживаются.");
+    connect(recollect_,&QPushButton::clicked,this,&ChapterDialog::recollect);
     root->addLayout(meta);
     editor_ = new QPlainTextEdit;
     editor_->setObjectName("chapter_source_text");

@@ -42,6 +42,7 @@ pub(super) fn run(mode: &str, args: &[OsString]) -> Result<()> {
             "--workspace-source-review"
             | "--workspace-source-monitor"
             | "--workspace-source-collect"
+            | "--workspace-source-recollect"
             | "--workspace-auto-source-review"
             | "--workspace-auto-source-collect",
             [root, owner, project, source],
