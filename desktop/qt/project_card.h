@@ -78,6 +78,8 @@ private:
     void openRulateChapter(int row, int column);
     void openSourceChapter(int row, int column);
     void openTranslation(int row, int column);
+    void openQualityChapter(qint64 source,qint64 chapter);
+    void completeQualityNavigation();
 
     const QString backend_, database_;
     const qint64 account_, project_;
@@ -87,6 +89,7 @@ private:
     bool loaded_ = false, sourceLoaded_ = false, failed_ = false;
     QJsonArray sourceRows_, rulateRows_, chapterRows_;
     qint64 refreshSource_ = 0;
+    qint64 qualityOpenSource_=0,qualityOpenChapter_=0;
     QLabel *id_ = nullptr, *url_ = nullptr, *count_ = nullptr, *owner_ = nullptr;
     QLabel *sync_ = nullptr, *cover_ = nullptr, *status_ = nullptr, *quality_ = nullptr;
     QLabel *numbering_ = nullptr, *selection_ = nullptr;

@@ -97,6 +97,7 @@ void ProjectCard::build() {
     tabs_->addTab(glossary_, "Глоссарий");
     cardLog_ = new CardLog;
     qualityPages_ = new CardQuality(tabs_, backend_, database_, account_, project_, cardLog_, this);
+    qualityPages_->setChapterAction([this](qint64 source,qint64 chapter){openQualityChapter(source,chapter);});
     tabs_->addTab(cardLog_, "Логи");
     if (const auto *window=dynamic_cast<Window*>(parentWidget()))
         presentTranslationTask(account_,project_,window->translationTask(account_,project_),false);

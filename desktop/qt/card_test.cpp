@@ -257,7 +257,26 @@ int qualityAndLogs(ProjectCard *card,QTabWidget *tabs,const QString &output) {
         stop->isEnabled() || findings->rowCount()==0) return 61;
     if (!click(findings,0) || !detail->toPlainText().contains("DETAILS:") ||
         !shot(card,output,"card_08_review_results")) return 62;
-    if (!visit(7)) return 63;
+    auto *open=card->findChild<QPushButton*>("card_review_open_chapter");
+    auto *evidenceOpen=card->findChild<QPushButton*>("card_consistency_open_chapter");
+    if (!open || !evidenceOpen || evidenceOpen->isEnabled()) return 62;
+    int target=-1;
+    for (int i=0;i<findings->rowCount();++i)
+        if (findings->item(i,0)->data(Qt::UserRole+1).toLongLong()==7) {target=i;break;}
+    if (target<0 || !click(findings,target) || !open->isEnabled()) return 62;
+    open->click();
+    QDialog *editor=nullptr;
+    if (!waitFor([&]{
+        editor=card->findChild<QDialog*>("card_translation_editor");
+        if (!editor) return false;
+        const auto *chapters=editor->findChild<QTableWidget*>("translation_chapters");
+        const auto *preview=editor->findChild<QTextEdit*>("translation_preview");
+        return chapters && preview && chapters->currentRow()>=0 &&
+            chapters->item(chapters->currentRow(),0)->text()=="7" && !preview->toPlainText().isEmpty();
+    })) return 62;
+    editor->reject();
+    if (!waitFor([&]{return !card->findChild<QDialog*>("card_translation_editor");}) ||
+        !visit(7)) return 63;
     auto *events = card->findChild<QListWidget*>("card_log_events");
     auto *filter = card->findChild<QComboBox*>("card_log_filter");
     auto *search = card->findChild<QLineEdit*>("card_log_search");

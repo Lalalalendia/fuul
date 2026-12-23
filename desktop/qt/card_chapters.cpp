@@ -5,6 +5,7 @@
 #include "card_log.h"
 #include "window.h"
 #include <QMessageBox>
+#include <QSignalBlocker>
 #include <algorithm>
 
 void ProjectCard::openRulateChapter(int row,int column) {
@@ -76,4 +77,49 @@ void ProjectCard::openTranslation(int row,int column) {
         request();
     });
     dialog->open();
+}
+
+void ProjectCard::openQualityChapter(qint64 source,qint64 chapter) {
+    if (!loaded_ || failed_ || controlPending_ || source<=0 || chapter<=0) return;
+    int row=-1;
+    for (int i=0;i<sourceRows_.size();++i)
+        if (sourceRows_[i].toObject()["id"].toInteger()==source) {
+            if (row>=0) return; // ambiguous source identity
+            row=i;
+        }
+    if (row<0) {
+        QMessageBox::information(this,"Перепроверка","Источник больше не доступен. Перечитайте карточку.");
+        return;
+    }
+    qualityOpenSource_=source;
+    qualityOpenChapter_=chapter;
+    if (selectedSource()==source && sourceLoaded_) {
+        completeQualityNavigation();
+        return;
+    }
+    {
+        const QSignalBlocker blocker(sources_);
+        sources_->selectRow(row);
+    }
+    chooseSource();
+}
+
+void ProjectCard::completeQualityNavigation() {
+    if (!qualityOpenSource_ || !sourceLoaded_) return;
+    const auto source=qualityOpenSource_,chapter=qualityOpenChapter_;
+    qualityOpenSource_=qualityOpenChapter_=0;
+    if (!loaded_ || failed_ || controlPending_ || selectedSource()!=source) return;
+    for (int i=0;i<chapterRows_.size();++i) {
+        const auto row=chapterRows_[i].toObject();
+        if (row["project_source_id"].toInteger()!=source || row["chapter_index"].toInteger()!=chapter)
+            continue;
+        const auto state=row["translation_status"].toString();
+        if (row["translated_text_len"].toInteger()>0 &&
+            (state=="translated" || state=="edited" || state=="stale")) {
+            openTranslation(i,4);
+            return;
+        }
+        break;
+    }
+    QMessageBox::information(this,"Перепроверка","Сохранённый перевод этой главы недоступен. Перечитайте данные.");
 }

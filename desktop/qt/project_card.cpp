@@ -98,6 +98,7 @@ void ProjectCard::receive(QProcess *proc, quint64 generation, qint64 source) {
 }
 
 void ProjectCard::fail() {
+    qualityOpenSource_=qualityOpenChapter_=0;
     glossary_->unavailable();
     failed_ = true;
     qualityPages_->invalidate();

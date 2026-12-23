@@ -37,6 +37,9 @@ CardQuality::CardQuality(QTabWidget *tabs,const QString &backend,const QString &
 void CardQuality::setSummary(const QJsonObject &counts,qsizetype glossaryTerms) {
     if (running_) abort("Данные карточки изменились");
     clearConsistency();
+    findings_.clear();
+    page_=0;
+    render();
     counts_ = counts;
     glossaryTerms_ = glossaryTerms;
     ready_ = counts["review_chapters"].isDouble();
@@ -76,6 +79,7 @@ void CardQuality::setBusy(bool busy) {
     termStop_->setEnabled(busy && consistencyRunning_);
     termProgress_->setVisible(busy && consistencyRunning_);
     if (!busy) consistencyRunning_=false;
+    updateChapterActions();
 }
 
 void CardQuality::start() {
@@ -169,6 +173,10 @@ void CardQuality::render() {
         for (int col=0;col<values.size();++col) {
             auto *item = new QTableWidgetItem(values[col]);
             item->setFlags(item->flags() & ~Qt::ItemIsEditable);
+            if (col==0) {
+                item->setData(Qt::UserRole,finding["project_source_id"].toInteger());
+                item->setData(Qt::UserRole+1,number);
+            }
             reviewTable_->setItem(row,col,item);
         }
     }
@@ -177,9 +185,11 @@ void CardQuality::render() {
     prev_->setEnabled(page_>0);
     next_->setEnabled(page_+1<pages);
     details_->clear();
+    updateChapterActions();
 }
 
 void CardQuality::showDetail() {
+    updateChapterActions();
     const int row = reviewTable_->currentRow();
     const int index = page_*pageSize+row;
     if (row<0 || index>=findings_.size()) { details_->clear(); return; }
@@ -187,4 +197,32 @@ void CardQuality::showDetail() {
     details_->setPlainText(QString("Слой: Быстрая\nКод: %1\nВажность: %2\nОписание: %3\n\nDETAILS:\n%4")
         .arg(finding["code"].toString(),finding["severity"].toString(),finding["message"].toString(),
              QString::fromUtf8(QJsonDocument(finding["details"].toObject()).toJson(QJsonDocument::Indented))));
+}
+
+namespace {
+QTableWidgetItem *selectedChapterItem(QTableWidget *table) {
+    if (!table || !table->selectionModel()) return nullptr;
+    const auto selected=table->selectionModel()->selectedRows(0);
+    if (selected.size()!=1) return nullptr;
+    auto *item=table->item(selected.front().row(),0);
+    return item && item->data(Qt::UserRole).toLongLong()>0 &&
+        item->data(Qt::UserRole+1).toLongLong()>0?item:nullptr;
+}
+}
+
+void CardQuality::setChapterAction(std::function<void(qint64,qint64)> action) {
+    chapterAction_=std::move(action);
+    updateChapterActions();
+}
+
+void CardQuality::updateChapterActions() {
+    const bool ready=ready_ && !running_ && bool(chapterAction_);
+    if (reviewOpen_) reviewOpen_->setEnabled(ready && selectedChapterItem(reviewTable_));
+    if (evidenceOpen_) evidenceOpen_->setEnabled(ready && selectedChapterItem(termEvidence_));
+}
+
+void CardQuality::openSelectedChapter(QTableWidget *table) {
+    const auto *item=selectedChapterItem(table);
+    if (!ready_ || running_ || !chapterAction_ || !item) return;
+    chapterAction_(item->data(Qt::UserRole).toLongLong(),item->data(Qt::UserRole+1).toLongLong());
 }

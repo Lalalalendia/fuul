@@ -105,6 +105,8 @@ QWidget *CardQuality::buildConsistency() {
     evidenceNext_ = button(bar,"→","card_consistency_evidence_next");
     evidencePageLabel_ = label("0 / 0","card_consistency_evidence_page");
     bar->addWidget(evidencePageLabel_);
+    evidenceOpen_=button(bar,"Открыть главу","card_consistency_open_chapter");
+    evidenceOpen_->setEnabled(false);
     layout->addLayout(bar);
     termEvidence_ = table("card_consistency_evidence",
         {"Источник / глава","Статус","Source-фрагмент","Перевод","Форма","Вхождений"},
@@ -128,6 +130,9 @@ QWidget *CardQuality::buildConsistency() {
     connect(termTable_,&QTableWidget::itemSelectionChanged,this,[this]{evidencePage_=0;renderEvidence();});
     connect(evidencePrev_,&QPushButton::clicked,this,[this]{--evidencePage_;renderEvidence();});
     connect(evidenceNext_,&QPushButton::clicked,this,[this]{++evidencePage_;renderEvidence();});
+    connect(termEvidence_,&QTableWidget::itemSelectionChanged,this,&CardQuality::updateChapterActions);
+    connect(evidenceOpen_,&QPushButton::clicked,this,[this]{openSelectedChapter(termEvidence_);});
+    connect(termEvidence_,&QTableWidget::cellDoubleClicked,this,[this](int,int){openSelectedChapter(termEvidence_);});
     clearConsistency();
     return page;
 }
@@ -165,7 +170,8 @@ QWidget *CardQuality::buildReview() {
     pager->addWidget(pageLabel_);
     pager->addStretch();
     pending(pager,"Применить безопасные правки главы");
-    pending(pager,"Открыть главу");
+    reviewOpen_=button(pager,"Открыть главу","card_review_open_chapter");
+    reviewOpen_->setEnabled(false);
     root->addLayout(pager);
     details_ = new QPlainTextEdit;
     details_->setObjectName("card_review_details");
@@ -179,6 +185,8 @@ QWidget *CardQuality::buildReview() {
     connect(prev_,&QPushButton::clicked,this,[this]{--page_;render();});
     connect(next_,&QPushButton::clicked,this,[this]{++page_;render();});
     connect(reviewTable_,&QTableWidget::itemSelectionChanged,this,&CardQuality::showDetail);
+    connect(reviewOpen_,&QPushButton::clicked,this,[this]{openSelectedChapter(reviewTable_);});
+    connect(reviewTable_,&QTableWidget::cellDoubleClicked,this,[this](int,int){openSelectedChapter(reviewTable_);});
     render();
     return page;
 }
