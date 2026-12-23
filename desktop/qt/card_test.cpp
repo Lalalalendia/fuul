@@ -188,7 +188,7 @@ int qualityAndLogs(ProjectCard *card,QTabWidget *tabs,const QString &output) {
     if (!termStart || !termStop || !termStatus || !termIssues || !termSearch || !termStart->isEnabled()) return 58;
     const auto *glossaryWarning=card->findChild<QLabel*>("card_glossary_warning");
     if (!glossaryWarning) return 58;
-    const bool conflict=glossaryWarning->text().contains("различаются");
+    const bool conflict=glossaryWarning->toolTip().contains("JSON и SQLite различаются");
     QTest::mouseClick(termStart,Qt::LeftButton);
     if (!waitFor([&]{return termStart->isEnabled() &&
         termStatus->text()==(conflict?"Конфликт глоссария":"Нет проверенных глав");}) ||
