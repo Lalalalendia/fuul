@@ -115,3 +115,61 @@ pub(super) fn adjacent(previous: &str, current: &str, target: &str, note: &str) 
     }
     String::new()
 }
+
+
+/// Reuse the existing bounded Russian inflections for all non-overlapping
+/// occurrences in an aligned fragment. This is lexical evidence, not a
+/// semantic or grammatical verdict.
+pub struct CanonicalMatcher {
+    expected: Vec<std::collections::BTreeSet<String>>,
+}
+
+impl CanonicalMatcher {
+    pub fn new(target: &str) -> Self {
+        Self {
+            expected: tokens(target)
+                .iter()
+                .map(|token| inflections(token, true))
+                .collect(),
+        }
+    }
+
+    pub fn surfaces(&self, text: &str) -> Vec<String> {
+        let actual = tokens(text);
+        let width = self.expected.len();
+        if width == 0 || actual.len() < width {
+            return Vec::new();
+        }
+        let normalized = actual.iter().map(|word| normalize(word)).collect::<Vec<_>>();
+        let mut found = Vec::new();
+        let mut i = 0;
+        while i + width <= actual.len() {
+            if normalized[i..i + width]
+                .iter()
+                .zip(&self.expected)
+                .all(|(word, forms)| forms.contains(word))
+            {
+                found.push(actual[i..i + width].join(" "));
+                i += width;
+            } else {
+                i += 1;
+            }
+        }
+        found
+    }
+}
+
+#[cfg(test)]
+mod consistency_tests {
+    use super::CanonicalMatcher;
+
+    #[test]
+    fn counts_inflections_without_overlapping_or_substring_matches() {
+        let matcher = CanonicalMatcher::new("Древо Мира");
+        assert_eq!(
+            matcher.surfaces("У Древа Мира стояло Древо Мира."),
+            vec!["Древа Мира", "Древо Мира"]
+        );
+        assert!(matcher.surfaces("поддрево Мира").is_empty());
+    }
+}

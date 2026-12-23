@@ -249,3 +249,19 @@ pub(super) fn read_provenance(conn: &Connection, revision: i64) -> Result<Vec<Va
     }
     Ok(rows)
 }
+
+
+pub(super) fn validate_audit_units(units: &[Value], items: &[Value]) -> Result<()> {
+    let translatable = units
+        .iter()
+        .filter(|unit| !unit["translation_order"].is_null())
+        .cloned()
+        .collect::<Vec<_>>();
+    if translatable.is_empty() || items.is_empty()
+        || items.iter().any(|edge| edge["alignment_kind"] == "LEGACY")
+    {
+        return Err("unverified alignment".into());
+    }
+    prepare(&translatable, items)?;
+    Ok(())
+}

@@ -11,6 +11,7 @@ mod diagnostics;
 mod entities;
 mod forms;
 mod lexical;
+pub use lexical::CanonicalMatcher;
 use diagnostics::{finding, quote, slot_ids};
 use lexical::{adjacent, binding_surface, core_tokens, family, short};
 

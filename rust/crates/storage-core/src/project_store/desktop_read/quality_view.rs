@@ -1,5 +1,7 @@
 //! Scoped local QC, recomputed from a read-only snapshot. Never updates a cache.
+mod consistency;
 mod review;
+pub use consistency::term_consistency;
 
 use super::{super::base::one, card::scoped_project};
 use crate::{open_read_only, Result};

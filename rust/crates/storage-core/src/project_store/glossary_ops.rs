@@ -38,3 +38,19 @@ use std::path::Path;
 
 #[cfg(test)]
 mod tests;
+
+
+pub(super) fn consistency_glossary(
+    db: &Path,
+    conn: &Connection,
+    project: i64,
+) -> Result<(Vec<Value>, std::collections::BTreeSet<String>)> {
+    translation_view::consistency_glossary(db, conn, project)
+}
+
+pub(super) fn consistency_quality_folder(
+    db: &Path,
+    project: i64,
+) -> Result<Option<std::path::PathBuf>> {
+    card_view::checked_folder(db, project)
+}

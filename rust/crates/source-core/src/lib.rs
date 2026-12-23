@@ -12,6 +12,7 @@ pub mod chapter_order;
 pub mod chapter_pipeline;
 mod chapter_postprocess;
 pub mod chapter_split;
+pub mod database_source;
 mod coverage_checkpoint;
 mod coverage_model;
 mod coverage_provenance;
