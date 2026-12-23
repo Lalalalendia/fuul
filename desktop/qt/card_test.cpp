@@ -180,6 +180,23 @@ int qualityAndLogs(ProjectCard *card,QTabWidget *tabs,const QString &output) {
         !termSummary->text().contains("переведённых глав: 4") ||
         !termSummary->text().contains("Нет глав с alignment provenance.") ||
         !shot(card,output,"card_07_tab_5")) return 58;
+    auto *termStart=card->findChild<QPushButton*>("card_consistency_start");
+    auto *termStop=card->findChild<QPushButton*>("card_consistency_stop");
+    auto *termStatus=card->findChild<QLabel*>("card_consistency_status");
+    auto *termIssues=card->findChild<QCheckBox*>("card_consistency_issues");
+    auto *termSearch=card->findChild<QLineEdit*>("card_consistency_search");
+    if (!termStart || !termStop || !termStatus || !termIssues || !termSearch || !termStart->isEnabled()) return 58;
+    QTest::mouseClick(termStart,Qt::LeftButton);
+    // The card fixture has no verified translation revisions. A zero-coverage
+    // result must never be shown as a clean book.
+    if (!waitFor([&]{return termStart->isEnabled() && termStatus->text()=="Нет проверенных глав";}) ||
+        !termSummary->text().contains("Проверено 0 из 4") || termStop->isEnabled() || terms->rowCount()!=0) return 58;
+    termIssues->setChecked(false);
+    if (terms->rowCount()==0 || terms->item(0,0)->text()!="Нет данных") return 58;
+    termSearch->setText("NO_SUCH_SYNTHETIC_TERM");
+    if (terms->rowCount()!=0 || evidence->rowCount()!=0) return 58;
+    termSearch->clear();
+    if (!shot(card,output,"card_07_consistency_unverified")) return 58;
     if (!visit(6)) return 59;
     auto *quick = card->findChild<QPushButton*>("card_review_quick");
     auto *stop = card->findChild<QPushButton*>("card_review_stop");
