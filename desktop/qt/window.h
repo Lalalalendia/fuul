@@ -94,7 +94,8 @@ private:
     TaskSnapshot retainedTranslationTask(qint64 account,qint64 project) const;
     bool startApprovedBatch(const QByteArray &approved,qint64 account,qint64 project,qint64 source);
     bool startOwnedJob(const QString &program,const QStringList &args,int total,qint64 chapter,
-                       std::function<void(bool,bool)> done,const QByteArray &initialInput={});
+                       std::function<void(bool,bool)> done,const QByteArray &initialInput={},
+                       TaskObserver observer={});
     bool submitFixtureWrite(QJsonObject request, std::function<void(bool)> done);
     bool saveChapterEdit(const QString &operation, qint64 account, qint64 project, qint64 source,
                          qint64 chapter, const QString &revision, const QString &text, std::function<void(bool)> done);

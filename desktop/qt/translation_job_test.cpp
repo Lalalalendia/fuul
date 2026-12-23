@@ -1,5 +1,6 @@
 #include "window.h"
 #include "project_card.h"
+#include <QListView>
 #include "collection_dialog.h"
 #include "live_translation_settings.h"
 #include <QApplication>
@@ -103,6 +104,15 @@ bool exercise(Window &window,ProjectCard *card,const QString &output,bool cancel
         && card->loaded() && card->sourceLoaded();})) {
         job=nullptr;
         return failure("card-refresh");
+    }
+    const auto *tasks=card->findChild<QListView*>("card_tasks_list");
+    const auto *taskProgress=card->findChild<QProgressBar*>("card_tasks_progress");
+    const auto *taskStatus=card->findChild<QLabel*>("card_tasks_status");
+    if (!tasks || !taskProgress || !taskStatus || tasks->model()->rowCount()!=1
+        || taskProgress->value()!=(cancel?0:1) || taskProgress->maximum()!=1
+        || !taskStatus->text().contains(cancel?"Отменено":"Готово")) {
+        job=nullptr;
+        return failure("task-monitor");
     }
     return true;
 }

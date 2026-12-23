@@ -141,5 +141,6 @@ bool Window::startTranslation(const QJsonObject &chapter,qint64 account,qint64 p
         QString::number(project),QString::number(chapter["project_source_id"].toInteger()),QString::number(index)};
     if (live) args<<liveReviewHash_<<QString::fromLatin1(
         QCryptographicHash::hash(draft,QCryptographicHash::Sha256).toHex());
-    return startOwnedJob(translator_,args,1,index,std::move(done),draft);
+    return startOwnedJob(translator_,args,1,index,std::move(done),draft,
+        translationTaskObserver(account,project,chapter["project_source_id"].toInteger()));
 }

@@ -63,7 +63,25 @@ GlossaryGenerationJob::~GlossaryGenerationJob() {
     }
 }
 
-void GlossaryGenerationJob::start() { process_.start(); }
+void GlossaryGenerationJob::start() {
+    reportTask(TaskState::Waiting,"Запросы ещё не разрешены");
+    process_.start();
+}
+
+void GlossaryGenerationJob::reportTask(TaskState state,const QString &network,int used) {
+    if (!taskObserver_) return;
+    TaskSnapshot snapshot;
+    snapshot.kind="Глоссарий";
+    snapshot.executor="Gemini Translator · генерация глоссария";
+    snapshot.status=status_->text();
+    snapshot.network=network;
+    snapshot.state=state;
+    snapshot.done=used;
+    snapshot.total=budget_;
+    snapshot.progressFormat="Запросов %v / лимит %m";
+    snapshot.rows.append(TaskRow{"Генерация глоссария",state});
+    taskObserver_(snapshot);
+}
 
 void GlossaryGenerationJob::reject() {
     if (finished_) QDialog::reject();
@@ -81,6 +99,7 @@ void GlossaryGenerationJob::stop() {
     stop_->setEnabled(false);
     send_->setEnabled(false);
     status_->setText("Остановка на границе запроса; очередь сохраняется…");
+    reportTask(TaskState::Running,"Остановка запрошена; ожидается результат");
     if (pending_) permit(false);
 }
 
@@ -92,7 +111,10 @@ void GlossaryGenerationJob::permit(bool send) {
     if (send) ++allowed_;
     send_->setEnabled(false);
     if (process_.write(command)!=command.size()) { fault(); return; }
-    if (send) status_->setText(QString("Запрос %1 из %2 выполняется; ожидается подтверждённый результат…").arg(allowed_).arg(budget_));
+    if (send) {
+        status_->setText(QString("Запрос %1 из %2 выполняется; ожидается подтверждённый результат…").arg(allowed_).arg(budget_));
+        reportTask(TaskState::Running,"Отправка разрешена; результат ещё не подтверждён");
+    }
 }
 
 void GlossaryGenerationJob::fault() {
@@ -101,6 +123,7 @@ void GlossaryGenerationJob::fault() {
     send_->setEnabled(false);
     stop_->setEnabled(false);
     status_->setText("HOLD: результат не подтверждён. Повторять запрос автоматически нельзя.");
+    reportTask(TaskState::Held,"Причина не подтверждена; это не обязательно сетевая ошибка");
     process_.closeWriteChannel();
 }
 
@@ -145,6 +168,7 @@ void GlossaryGenerationJob::acceptEvent(const QJsonObject &message) {
     status_->setText(QString("%1. Запрос %2 из %3. Нажмите «Разрешить», чтобы отправить данные Gemini.")
         .arg(kind=="glossary_discovery"?"Извлечение терминов":"Канонизация терминов").arg(allowed_+1).arg(budget_));
     send_->setEnabled(true);
+    reportTask(TaskState::Waiting,"Ожидается разрешение следующего запроса");
 }
 
 void GlossaryGenerationJob::complete(int code,QProcess::ExitStatus exit) {
@@ -164,6 +188,10 @@ void GlossaryGenerationJob::complete(int code,QProcess::ExitStatus exit) {
         receipt_={};
         status_->setText("HOLD: завершение не подтверждено. Сохранённое задание требует проверки.");
     }
+    reportTask(!confirmed_?TaskState::Held:receipt_["status"]=="GLOSSARY_READY"?TaskState::Success:TaskState::Stopped,
+        confirmed_?QString("Итог исполнителя подтверждён; текущая связь не измерялась"):
+            QString("Результат не подтверждён; автоматический повтор запрещён"),
+        confirmed_?receipt_["used"].toInt(-1):-1);
     send_->setEnabled(false);
     stop_->setEnabled(false);
     close_->setEnabled(true);
