@@ -1,0 +1,5 @@
+# Next stable FUUL release
+
+Existing published v0.2.0 is immutable. The next suggested patch release is 0.2.1, previous 0.2.0. Manual dispatch still requires explicit main and publish_release=true.
+
+The personal release gate requires Repository rules, Rust reusable core, M10 signed updater transaction, M06 backup policy parity and M04 Python Rust parity laboratory to succeed for the exact main commit. Path-filtered main push triggers made that impossible after Qt-only merges without extra manual dispatches. Main push checks now run for every commit; PR path filters are retained. The backup policy's existing migration/backup-policy push branch is retained as well (now unfiltered). This deliberately increases main CI work; it does not relax acceptance, signing, immutable asset verification, backup or updater requirements. The PR candidate fallback version remains unchanged; only the manual release defaults advance. Production release is not dispatched until all current UI PRs are merged and final main checks succeed.

@@ -2,13 +2,7 @@ name: M06 backup policy parity
 on:
   push:
     branches: [main, migration/backup-policy]
-    paths:
-      - 'tools/migration/update/**'
-      - '.github/workflows/m10-release-candidate.yml'
-      - 'rust/**'
-      - 'tools/migration/parity/run_backup_policy.py'
-      - 'src/full_cycle_app/storage/backup.py'
-      - '.github/workflows/backup-policy.yml'
+    # Release acceptance requires successful checks at the exact main SHA.
   pull_request:
     paths:
       - 'rust/**'

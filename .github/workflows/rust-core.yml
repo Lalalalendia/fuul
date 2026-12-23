@@ -2,21 +2,7 @@ name: Rust reusable core
 on:
   push:
     branches: [main]
-    paths:
-      - 'tools/migration/update/**'
-      - '.github/workflows/m10-release-candidate.yml'
-      - 'rust/**'
-      - 'tools/migration/parity/run_*.py'
-      - 'tools/migration/audit_baseline.py'
-      - '.github/workflows/rust-core.yml'
-      - '.gitattributes'
-      - 'src/full_cycle_app/sources/parsers/domain_health.py'
-      - 'src/full_cycle_app/sources/chapter_order.py'
-      - 'src/full_cycle_app/sources/chapter_titles.py'
-      - 'src/full_cycle_app/storage/**'
-      - 'src/full_cycle_app/sources/repository.py'
-      - 'tools/migration/requirements-reviewed.txt'
-      - 'full_cycle_app99.zip'
+    # Release acceptance requires successful checks at the exact main SHA.
   pull_request:
     paths:
       - 'rust/**'
