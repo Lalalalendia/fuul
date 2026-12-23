@@ -17,12 +17,12 @@ on:
         description: 'Candidate version (MAJOR.MINOR.PATCH)'
         type: string
         required: true
-        default: '0.2.0'
+        default: '0.2.1'
       previous:
         description: 'Previous release version'
         type: string
         required: true
-        default: '0.0.0'
+        default: '0.2.0'
       publish_release:
         description: 'Build, verify and publish signed stable release (main only)'
         type: boolean

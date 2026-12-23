@@ -15,18 +15,7 @@ on:
       - '.github/workflows/m10-updater.yml'
   push:
     branches: [main]
-    paths:
-      - 'rust/crates/application-core/src/updater/**'
-      - 'rust/crates/application-core/src/updater.rs'
-      - 'rust/crates/application-core/src/bin/fuul_update_verify.rs'
-      - 'rust/crates/application-core/src/bin/fuul_update_bridge.rs'
-      - 'rust/crates/application-core/src/bin/fuul_update_install.rs'
-      - 'rust/crates/application-core/src/bin/fuul_update_profile_lab.rs'
-      - 'rust/crates/application-core/src/bin/fuul_update_profile_lab/**'
-      - 'rust/crates/application-core/Cargo.toml'
-      - 'rust/Cargo.lock'
-      - 'tools/migration/update/**'
-      - '.github/workflows/m10-updater.yml'
+    # Release acceptance requires successful checks at the exact main SHA.
   workflow_dispatch:
 permissions:
   contents: read
