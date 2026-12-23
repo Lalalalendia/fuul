@@ -121,10 +121,40 @@ QWidget *TranslationDialog::buildEditor() {
     auto *find=button(finder,"🔎 Найти","translation_find");
     auto *prev=button(finder,"◀");
     auto *next=button(finder,"▶");
-    pending(finder,"🔁 Поиск/замена");
+    toggleFind_=button(finder,"Поиск/замена","translation_literal_toggle");
     findStatus_=label("");
     finder->addWidget(findStatus_,1);
     root->addLayout(finder);
+    findPanel_=new QWidget;
+    auto *findLayout=column(findPanel_,0,4);
+    auto *searchRow=new QHBoxLayout;
+    findText_=new QLineEdit;
+    findText_->setObjectName("translation_literal_find");
+    findText_->setPlaceholderText("Текст в текущей главе");
+    findText_->setMaxLength(4096);
+    searchRow->addWidget(findText_,1);
+    matchCase_=new QCheckBox("Регистр");
+    matchCase_->setObjectName("translation_literal_case");
+    wholeWords_=new QCheckBox("Целые слова");
+    wholeWords_->setObjectName("translation_literal_words");
+    searchRow->addWidget(matchCase_);
+    searchRow->addWidget(wholeWords_);
+    findPrev_=button(searchRow,"Назад","translation_literal_prev");
+    findNext_=button(searchRow,"Далее","translation_literal_next");
+    findLayout->addLayout(searchRow);
+    auto *replaceRow=new QHBoxLayout;
+    replaceText_=new QLineEdit;
+    replaceText_->setObjectName("translation_literal_replace");
+    replaceText_->setPlaceholderText("Заменить на (пусто — удалить)");
+    replaceText_->setMaxLength(4096);
+    replaceRow->addWidget(replaceText_,1);
+    replaceOne_=button(replaceRow,"Заменить","translation_literal_one");
+    replaceAll_=button(replaceRow,"Заменить все","translation_literal_all");
+    findLayout->addLayout(replaceRow);
+    literalStatus_=label("Только видимый текст текущей главы; изменения сохраняются отдельной кнопкой.","translation_literal_status");
+    findLayout->addWidget(literalStatus_);
+    findPanel_->hide();
+    root->addWidget(findPanel_);
     tabs_=new QTabWidget;
     tabs_->setObjectName("translation_views");
     preview_=new OfflineEdit;
@@ -152,6 +182,17 @@ QWidget *TranslationDialog::buildEditor() {
     connect(find,&QPushButton::clicked,this,[this]{findForeign();});
     connect(next,&QPushButton::clicked,this,[this]{findForeign();});
     connect(prev,&QPushButton::clicked,this,[this]{findForeign(true);});
+    connect(toggleFind_,&QPushButton::clicked,this,[this]{
+        const bool open=findPanel_->isHidden();
+        findPanel_->setVisible(open);
+        if (open) {findText_->setFocus();findText_->selectAll();}
+    });
+    connect(findText_,&QLineEdit::textChanged,this,[this]{updateFindControls();});
+    connect(findText_,&QLineEdit::returnPressed,this,[this]{findLiteral();});
+    connect(findNext_,&QPushButton::clicked,this,[this]{findLiteral();});
+    connect(findPrev_,&QPushButton::clicked,this,[this]{findLiteral(true);});
+    connect(replaceOne_,&QPushButton::clicked,this,[this]{replaceLiteral(false);});
+    connect(replaceAll_,&QPushButton::clicked,this,[this]{replaceLiteral(true);});
     return page;
 }
 QWidget *TranslationDialog::buildRich() {
@@ -185,10 +226,10 @@ QWidget *TranslationDialog::buildQc() {
     auto *header=new QHBoxLayout;
     header->addWidget(label("🧪 QC Builder"));
     header->addStretch();
-    auto *automatic=new QCheckBox("Авто QC");
-    automatic->setEnabled(false);
-    header->addWidget(automatic);
-    pending(header,"Проверить книгу");
+    bookQc_=button(header,"Проверить книгу","translation_book_qc");
+    bookQc_->setEnabled(false);
+    bookStop_=button(header,"Стоп","translation_book_qc_stop");
+    bookStop_->setEnabled(false);
     root->addLayout(header);
     qcSummary_=label("QC: —","translation_qc_summary");
     root->addWidget(qcSummary_);
@@ -197,8 +238,13 @@ QWidget *TranslationDialog::buildQc() {
     issues_->setObjectName("translation_qc_issues");
     root->addWidget(issues_,1);
     root->addWidget(label("🌍 Глобальные проблемы книги:"));
+    bookSummary_=label("Проверка сохранённых глав не запускалась","translation_book_qc_summary");
+    root->addWidget(bookSummary_);
     global_=new QListWidget;
-    global_->addItem("Живая проверка книги ещё не подключена");
+    global_->setObjectName("translation_book_findings");
+    global_->setWordWrap(true);
     root->addWidget(global_,1);
+    connect(bookQc_,&QPushButton::clicked,this,&TranslationDialog::startBookQc);
+    connect(bookStop_,&QPushButton::clicked,this,[this]{stopBookQc("Проверка остановлена");});
     return page;
 }

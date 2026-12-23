@@ -45,6 +45,13 @@ private:
     void exportFile(bool html);
     void findForeign(bool backwards=false);
     void showQc();
+    void findLiteral(bool backwards=false);
+    void replaceLiteral(bool all);
+    void updateFindControls();
+    void startBookQc();
+    void stopBookQc(const QString &reason);
+    void receiveBookQc(int code,QProcess::ExitStatus status);
+    void clearBookQc();
 
     const QString backend_,database_;
     const qint64 account_,project_,source_;
@@ -54,6 +61,10 @@ private:
     int row_=-1;
     OwnedReadProcess reader_;
     QTimer timeout_;
+    OwnedReadProcess bookReader_;
+    QTimer bookTimeout_;
+    bool bookRunning_=false;
+    QString bookAbort_;
     QString html_,revision_;
     QJsonObject chapterData_;
     bool writable_=false,ready_=false,saving_=false,dirty_=false,changed_=false,syncing_=false;
@@ -67,4 +78,11 @@ private:
     QLabel *status_=nullptr,*rulate_=nullptr,*qcSummary_=nullptr,*findStatus_=nullptr,*alignment_=nullptr;
     QListWidget *issues_=nullptr,*global_=nullptr;
     QCheckBox *latin_=nullptr,*cjk_=nullptr;
+    QWidget *findPanel_=nullptr;
+    QLineEdit *findText_=nullptr,*replaceText_=nullptr;
+    QCheckBox *matchCase_=nullptr,*wholeWords_=nullptr;
+    QPushButton *toggleFind_=nullptr,*findNext_=nullptr,*findPrev_=nullptr;
+    QPushButton *replaceOne_=nullptr,*replaceAll_=nullptr;
+    QPushButton *bookQc_=nullptr,*bookStop_=nullptr;
+    QLabel *literalStatus_=nullptr,*bookSummary_=nullptr;
 };

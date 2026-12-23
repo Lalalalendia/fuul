@@ -140,6 +140,36 @@ int translationViews(ProjectCard *card,QTabWidget *workspace,QTableWidget *toc,c
         !code->toPlainText().isEmpty()) return 87;
     tabs->setCurrentIndex(2);
     if (code->toPlainText()!=original || save->isEnabled()) return 88;
+    auto *bookQc=dialog->findChild<QPushButton*>("translation_book_qc");
+    auto *bookStop=dialog->findChild<QPushButton*>("translation_book_qc_stop");
+    auto *bookSummary=dialog->findChild<QLabel*>("translation_book_qc_summary");
+    auto *bookFindings=dialog->findChild<QListWidget*>("translation_book_findings");
+    if (!bookQc||!bookStop||!bookSummary||!bookFindings||!bookQc->isEnabled()) return 88;
+    bookQc->click();
+    if (!waitFor([&]{return bookQc->isEnabled() && bookSummary->text().contains("проверено 3 из 4");})||
+        bookStop->isEnabled()||bookFindings->count()==0) return 88;
+    auto *toggle=dialog->findChild<QPushButton*>("translation_literal_toggle");
+    auto *find=dialog->findChild<QLineEdit*>("translation_literal_find");
+    auto *replacement=dialog->findChild<QLineEdit*>("translation_literal_replace");
+    auto *nextMatch=dialog->findChild<QPushButton*>("translation_literal_next");
+    auto *replaceOne=dialog->findChild<QPushButton*>("translation_literal_one");
+    auto *replaceAll=dialog->findChild<QPushButton*>("translation_literal_all");
+    if (!toggle||!find||!replacement||!nextMatch||!replaceOne||!replaceAll) return 88;
+    toggle->click();
+    find->setText("остатком");
+    nextMatch->click();
+    if ((write?rich:preview)->textCursor().selectedText()!="остатком"||
+        replaceOne->isEnabled()!=write||replaceAll->isEnabled()!=write||save->isEnabled()) return 88;
+    if (write) {
+        replacement->setText("остатком");
+        replaceAll->click();
+        if (save->isEnabled()) return 88;
+        replacement->setText("текстом");
+        replaceOne->click();
+        if (!rich->toPlainText().contains("с текстом 甲.")||!save->isEnabled()) return 88;
+    }
+    toggle->click();
+    tabs->setCurrentIndex(2);
     if (write) {
         const auto html=QString("<h2>Глава 2</h2><p>Исправленный перевод.</p><p><b>Сохранённый формат.</b></p>");
         code->setPlainText(html);

@@ -27,6 +27,17 @@ TranslationDialog::TranslationDialog(const QString &backend,const QString &datab
     connect(&reader_,&QProcess::readyReadStandardOutput,this,[this]{
         if (reader_.bytesAvailable()>16*1024*1024) {failure();reader_.kill();}
     });
+    bookTimeout_.setSingleShot(true);
+    connect(&bookTimeout_,&QTimer::timeout,this,[this]{stopBookQc("Превышено время проверки книги");});
+    connect(&bookReader_,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),
+            this,&TranslationDialog::receiveBookQc);
+    connect(&bookReader_,&QProcess::errorOccurred,this,[this](QProcess::ProcessError error){
+        if (error==QProcess::FailedToStart) stopBookQc("Не удалось запустить проверку книги");
+    });
+    connect(&bookReader_,&QProcess::readyReadStandardError,this,[this]{bookReader_.readAllStandardError();});
+    connect(&bookReader_,&QProcess::readyReadStandardOutput,this,[this]{
+        if (bookReader_.bytesAvailable()>64*1024*1024) stopBookQc("Превышен размер отчёта");
+    });
     for (int i=0;i<chapters_.size();++i)
         if (chapters_[i].toObject()["chapter_index"].toInteger()==initial) {
             const QSignalBlocker block(toc_);
@@ -39,6 +50,12 @@ TranslationDialog::TranslationDialog(const QString &backend,const QString &datab
 
 TranslationDialog::~TranslationDialog() {
     timeout_.stop();
+    bookTimeout_.stop();
+    disconnect(&bookReader_,nullptr,this,nullptr);
+    if (bookReader_.state()!=QProcess::NotRunning) {
+        bookReader_.kill();
+        bookReader_.waitForFinished(2000);
+    }
     disconnect(&reader_,nullptr,this,nullptr);
     if (reader_.state()!=QProcess::NotRunning) {
         reader_.kill();
@@ -133,17 +150,20 @@ void TranslationDialog::updateControls() {
     toc_->setEnabled(!saving_&&reader_.state()==QProcess::NotRunning);
     rich_->setReadOnly(!active||!writable_);
     code_->setReadOnly(!active||!writable_);
-    save_->setEnabled(active&&writable_&&dirty_&&!html_.trimmed().isEmpty());
+    save_->setEnabled(active&&writable_&&dirty_&&!bookRunning_&&!html_.trimmed().isEmpty());
     reload_->setEnabled(!saving_&&row_>=0&&reader_.state()==QProcess::NotRunning);
     txt_->setEnabled(active&&!html_.trimmed().isEmpty());
     htmlExport_->setEnabled(active&&!html_.trimmed().isEmpty());
     for (auto *b:formatting_) b->setEnabled(active&&writable_);
+    updateFindControls();
+    bookQc_->setEnabled(active&&!dirty_&&!bookRunning_&&bookReader_.state()==QProcess::NotRunning);
+    bookStop_->setEnabled(bookRunning_);
     status_->setText(QString("Глава #%1 | %2%3").arg(chapter_)
         .arg(saving_?"Сохранение…":dirty_?"Есть несохранённые изменения":ready_?"Сохранённый снимок":"Загрузка…")
         .arg(writable_?"":" | только чтение"));
 }
 void TranslationDialog::save() {
-    if (!ready_||!writable_||saving_||!dirty_||!host_) return;
+    if (!ready_||!writable_||saving_||bookRunning_||!dirty_||!host_) return;
     saving_=true;
     updateControls();
     const QPointer<TranslationDialog> self(this);
@@ -157,6 +177,7 @@ void TranslationDialog::save() {
         }
         self->changed_=true;
         self->dirty_=false;
+        self->clearBookQc();
         self->load(self->row_);
     })) {
         saving_=false;
