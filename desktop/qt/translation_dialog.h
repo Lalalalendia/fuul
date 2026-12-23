@@ -52,6 +52,7 @@ private:
     void stopBookQc(const QString &reason);
     void receiveBookQc(int code,QProcess::ExitStatus status);
     void clearBookQc();
+    void aliceSelection();
 
     const QString backend_,database_;
     const qint64 account_,project_,source_;
@@ -83,6 +84,6 @@ private:
     QCheckBox *matchCase_=nullptr,*wholeWords_=nullptr;
     QPushButton *toggleFind_=nullptr,*findNext_=nullptr,*findPrev_=nullptr;
     QPushButton *replaceOne_=nullptr,*replaceAll_=nullptr;
-    QPushButton *bookQc_=nullptr,*bookStop_=nullptr;
+    QPushButton *bookQc_=nullptr,*bookStop_=nullptr,*alice_=nullptr;
     QLabel *literalStatus_=nullptr,*bookSummary_=nullptr;
 };

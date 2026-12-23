@@ -60,6 +60,9 @@ public:
     bool recoverBatch(qint64 account,qint64 project,qint64 source,QWidget *parent,
                       const QString &expectedSha={});
     bool batchMode() const { return !batchExecutor_.isEmpty(); }
+    bool aliceSelectionAvailable() const;
+    QJsonObject reviewAliceSelection(qint64 account,qint64 project,qint64 source,qint64 chapter,
+        const QString &revision,const QString &selection,QWidget *parent);
     bool batchReviewAvailable(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source) const;
     bool reviewBatchKeys(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source,QWidget *parent);
     bool batchAvailable(const QJsonArray &chapters,qint64 account,qint64 project,qint64 source) const;

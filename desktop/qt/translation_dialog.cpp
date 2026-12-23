@@ -15,6 +15,7 @@ TranslationDialog::TranslationDialog(const QString &backend,const QString &datab
     setWindowTitle("Редактор перевода");
     writable_=host_ && host_->fixtureWritable();
     build();
+    connect(tabs_,&QTabWidget::currentChanged,this,[this]{updateControls();});
     if (const auto *screen=parent?QGuiApplication::screenAt(parent->frameGeometry().center()):QGuiApplication::primaryScreen())
         resize(size().boundedTo(screen->availableGeometry().size()-QSize(40,70)));
     timeout_.setSingleShot(true);
@@ -158,6 +159,9 @@ void TranslationDialog::updateControls() {
     updateFindControls();
     bookQc_->setEnabled(active&&!dirty_&&!bookRunning_&&bookReader_.state()==QProcess::NotRunning);
     bookStop_->setEnabled(bookRunning_);
+    const bool aliceReady=active&&writable_&&!dirty_&&!bookRunning_&&host_&&host_->aliceSelectionAvailable()
+        && !chapterData_["translated_html"].toString().isEmpty() && tabs_->currentIndex()<=1;
+    alice_->setEnabled(aliceReady);
     status_->setText(QString("Глава #%1 | %2%3").arg(chapter_)
         .arg(saving_?"Сохранение…":dirty_?"Есть несохранённые изменения":ready_?"Сохранённый снимок":"Загрузка…")
         .arg(writable_?"":" | только чтение"));
