@@ -53,17 +53,21 @@ QWidget *CardQuality::buildConsistency() {
     auto *page = new QWidget;
     auto *root = column(page,6,6);
     auto *toolbar = new QHBoxLayout;
-    pending(toolbar,"🔎 Проверить всю книгу");
-    auto *issues = new QCheckBox("Только проблемы");
-    issues->setChecked(true);
-    issues->setEnabled(false);
-    toolbar->addWidget(issues);
+    termStart_ = button(toolbar,"🔎 Проверить всю книгу","card_consistency_start");
+    termStart_->setEnabled(false);
+    termStop_ = button(toolbar,"Стоп","card_consistency_stop");
+    termStop_->setEnabled(false);
+    termIssues_ = new QCheckBox("Требуют проверки");
+    termIssues_->setObjectName("card_consistency_issues");
+    termIssues_->setChecked(true);
+    toolbar->addWidget(termIssues_);
     toolbar->addWidget(label("Поиск:"));
-    auto *search = new QLineEdit;
-    search->setPlaceholderText("оригинал или перевод");
-    search->setMaximumWidth(300);
-    search->setEnabled(false);
-    toolbar->addWidget(search);
+    termSearch_ = new QLineEdit;
+    termSearch_->setObjectName("card_consistency_search");
+    termSearch_->setPlaceholderText("оригинал или перевод");
+    termSearch_->setClearButtonEnabled(true);
+    termSearch_->setMaximumWidth(260);
+    toolbar->addWidget(termSearch_);
     toolbar->addStretch();
     termStatus_ = label("Ещё не проверено","card_consistency_status");
     toolbar->addWidget(termStatus_);
@@ -71,34 +75,60 @@ QWidget *CardQuality::buildConsistency() {
     termSummary_ = label("Чтение сведений о главах…","card_consistency_summary");
     termSummary_->setWordWrap(true);
     root->addWidget(termSummary_);
+    termProgress_ = new QProgressBar;
+    termProgress_->setRange(0,0);
+    termProgress_->hide();
+    root->addWidget(termProgress_);
     auto *split = new QSplitter(Qt::Vertical);
     split->setChildrenCollapsible(false);
-    auto *terms = table("card_consistency_terms",
-        {"Статус","Оригинал","По глоссарию","Фактические формы","Совпало","Проблем","Вхождений","Глав"},
+    auto *termPane = new QWidget;
+    auto *termLayout = column(termPane,0,4);
+    termTable_ = table("card_consistency_terms",
+        {"Статус","Оригинал","По глоссарию","Найденные формы","Совпало","Проверить","Вхождений","Глав"},
         {130,0,0,0,90,90,90,90});
-    split->addWidget(terms);
+    termLayout->addWidget(termTable_,1);
+    auto *termPager = new QHBoxLayout;
+    termPrev_ = button(termPager,"←","card_consistency_term_prev");
+    termNext_ = button(termPager,"→","card_consistency_term_next");
+    termPageLabel_ = label("0 / 0","card_consistency_term_page");
+    termPager->addWidget(termPageLabel_);
+    termPager->addStretch();
+    termLayout->addLayout(termPager);
+    split->addWidget(termPane);
     auto *details = new QWidget;
     auto *layout = column(details,0,4);
     auto *bar = new QHBoxLayout;
-    auto *hint = label("Выберите термин");
-    hint->setWordWrap(true);
-    bar->addWidget(hint,1);
-    pending(bar,"←")->setFixedWidth(34);
-    auto *pageInfo = label("—");
-    pageInfo->setMinimumWidth(92);
-    pageInfo->setAlignment(Qt::AlignCenter);
-    bar->addWidget(pageInfo);
-    pending(bar,"→")->setFixedWidth(34);
-    pending(bar,"✓ Допустимая форма");
-    pending(bar,"✗ Не считать формой");
+    termHint_ = label("Выберите термин");
+    termHint_->setWordWrap(true);
+    bar->addWidget(termHint_,1);
+    evidencePrev_ = button(bar,"←","card_consistency_evidence_prev");
+    evidenceNext_ = button(bar,"→","card_consistency_evidence_next");
+    evidencePageLabel_ = label("0 / 0","card_consistency_evidence_page");
+    bar->addWidget(evidencePageLabel_);
     layout->addLayout(bar);
-    layout->addWidget(table("card_consistency_evidence",
-        {"Глава","Статус","Source-фрагмент","Перевод","Форма","Вхождений"},
-        {170,120,0,0,150,80}),1);
+    termEvidence_ = table("card_consistency_evidence",
+        {"Источник / глава","Статус","Source-фрагмент","Перевод","Форма","Вхождений"},
+        {140,115,0,0,150,80});
+    termEvidence_->setWordWrap(true);
+    termEvidence_->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    layout->addWidget(termEvidence_,1);
     split->addWidget(details);
     split->setStretchFactor(0,2);
     split->setStretchFactor(1,3);
     root->addWidget(split,1);
+    auto *note=label("Локальная лексическая проверка. Расхождение требует просмотра: допустимы склонения, местоимения и контекстные замены. Правила глоссария и главы не изменяются.");
+    note->setWordWrap(true);
+    root->addWidget(note);
+    connect(termStart_,&QPushButton::clicked,this,&CardQuality::startConsistency);
+    connect(termStop_,&QPushButton::clicked,this,[this]{abort("Проверка остановлена");});
+    connect(termIssues_,&QCheckBox::toggled,this,[this]{termPage_=0;renderTerms();});
+    connect(termSearch_,&QLineEdit::textChanged,this,[this]{termPage_=0;renderTerms();});
+    connect(termPrev_,&QPushButton::clicked,this,[this]{--termPage_;renderTerms();});
+    connect(termNext_,&QPushButton::clicked,this,[this]{++termPage_;renderTerms();});
+    connect(termTable_,&QTableWidget::itemSelectionChanged,this,[this]{evidencePage_=0;renderEvidence();});
+    connect(evidencePrev_,&QPushButton::clicked,this,[this]{--evidencePage_;renderEvidence();});
+    connect(evidenceNext_,&QPushButton::clicked,this,[this]{++evidencePage_;renderEvidence();});
+    clearConsistency();
     return page;
 }
 

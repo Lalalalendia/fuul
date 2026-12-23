@@ -211,6 +211,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         option @ ("--card-read"
         | "--card-metrics"
         | "--card-quick-review"
+        | "--card-term-consistency"
         | "--card-chapter"
         | "--account-report"
         | "--book-catalog"

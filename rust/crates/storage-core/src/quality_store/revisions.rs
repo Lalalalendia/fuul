@@ -5,7 +5,7 @@ use super::{
     edges,
 };
 use crate::Result;
-use rusqlite::{params, Connection, TransactionBehavior};
+use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde_json::Value;
 
 pub struct Revision<'a> {
@@ -99,6 +99,32 @@ impl QualityStore {
     pub fn audit_snapshot(&self, revision: i64) -> Result<Option<AuditSnapshot>> {
         let tx = self.conn.unchecked_transaction()?;
         let snapshot = read_snapshot(&tx, revision)?;
+        tx.commit()?;
+        Ok(snapshot)
+    }
+
+    /// Bounded read-only audit from one quality transaction.
+    pub(crate) fn bounded_audit(&self, revision: i64) -> Result<Option<AuditSnapshot>> {
+        let tx = self.conn.unchecked_transaction()?;
+        let size: Option<i64> = tx.query_row(
+            "SELECT LENGTH(CAST(d.source_content AS BLOB))+
+                    LENGTH(CAST(r.translated_content AS BLOB))+
+                    COALESCE((SELECT SUM(LENGTH(CAST(u.source_text AS BLOB))+512)
+                              FROM source_units u WHERE u.document_id=d.document_id),0)+
+                    COALESCE((SELECT SUM(LENGTH(CAST(e.translated_text AS BLOB))+512)
+                              FROM translation_alignment_edges e WHERE e.revision_id=r.revision_id),0)
+             FROM translation_revisions r JOIN source_documents d ON d.document_id=r.document_id
+             WHERE r.revision_id=?",
+            [revision],
+            |row| row.get(0),
+        ).optional()?;
+        if size.is_none_or(|size| size > 8 * 1024 * 1024 || size < 0) {
+            return Ok(None);
+        }
+        let snapshot = read_snapshot(&tx, revision)?;
+        if let Some(snapshot) = &snapshot {
+            edges::validate_audit_units(snapshot.units(), snapshot.provenance())?;
+        }
         tx.commit()?;
         Ok(snapshot)
     }

@@ -17,7 +17,7 @@ pub use context::BatchGlossary;
 pub use preparation::{combined, prepare};
 pub use prompt::{build_prompt, build_raw_prompt};
 pub use provenance::{build_provenance, finalize_marked};
-pub use qa::{lexical_gates, lexical_probe};
+pub use qa::{lexical_gates, lexical_probe, CanonicalMatcher};
 
 #[cfg(test)]
 mod tests {

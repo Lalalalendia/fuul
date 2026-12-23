@@ -10,6 +10,13 @@ pub struct QualityStore {
 }
 
 impl QualityStore {
+    /// Existing project quality DB only; never initialize or migrate it.
+    pub(crate) fn open_audit(path: &Path) -> Result<Self> {
+        Ok(Self {
+            conn: crate::open_read_only(path)?,
+        })
+    }
+
     pub fn open(project: &Path) -> Result<Self> {
         fs::create_dir_all(project)?;
         let path = project.join("translation_quality.sqlite");

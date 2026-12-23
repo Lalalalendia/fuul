@@ -119,3 +119,29 @@ impl ProjectGlossary {
         })
     }
 }
+
+/// Same strict file/mirror authority used for translation, without requiring
+/// a blank target or selecting a chapter. Scoped caller owns the read tx.
+pub(super) fn consistency_glossary(
+    db: &Path,
+    conn: &rusqlite::Connection,
+    project: i64,
+) -> Result<Option<(Vec<Value>, BTreeSet<String>)>> {
+    let sql = mirror::rows(conn, project)?;
+    let file = card_view::checked_rows(db, project)?;
+    if !file.is_empty() && !sql.is_empty() && mirror::signature(&file) != mirror::signature(&sql) {
+        return Ok(None);
+    }
+    let rows = canonical_rows(if file.is_empty() { &sql } else { &file })?;
+    let versions = version_map(db, project)?;
+    if rows.len() > 4096
+        || versions.len() > 4096
+        || serde_json::to_vec(&rows)?.len() > 4 * 1024 * 1024
+    {
+        return Err("oversized consistency glossary".into());
+    }
+    Ok(Some((
+        rows,
+        versions.into_iter().map(|(term, _)| term).collect(),
+    )))
+}
