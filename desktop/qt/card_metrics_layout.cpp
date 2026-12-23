@@ -25,10 +25,11 @@ QVBoxLayout *column(QWidget *w, int margin, int spacing) {
     layout->setSpacing(spacing);
     return layout;
 }
-QPushButton *pending(QLayout *layout, const QString &text) {
-    auto *b = new QPushButton(text);
+QPushButton *action(QLayout *layout,const QString &text,const QString &id,const QString &tip) {
+    auto *b=new QPushButton(text);
+    b->setObjectName(id);
     b->setEnabled(false);
-    b->setToolTip("Действие ещё не подключено в нативной сборке");
+    b->setToolTip(tip);
     layout->addWidget(b);
     return b;
 }
@@ -63,8 +64,10 @@ QWidget *CardMetrics::buildAds() {
     settings->addWidget(newBook_);
     settings->addWidget(newExcluded_);
     settings->addStretch();
-    pending(settings,"Сохранить книгу");
-    pending(settings,"Настроить пул аккаунта…");
+    adBook_=action(settings,"Настроить книгу…","card_ad_edit_book",
+        "Изменить рекламное название, тег новой книги и исключение только этой книги");
+    adPool_=action(settings,"Настроить пул аккаунта…","card_ad_edit_pool",
+        "Редактировать локальные настройки рекламного пула текущего аккаунта");
     layout->addLayout(settings);
     mode_ = label();
     mode_->setWordWrap(true);
@@ -72,7 +75,7 @@ QWidget *CardMetrics::buildAds() {
     auto *poolRow = new QHBoxLayout;
     pool_ = label("—","card_ad_pool");
     poolRow->addWidget(pool_,1);
-    toggle_ = pending(poolRow,"🚫 Исключить из рекламы");
+    pool_->setWordWrap(true);
     layout->addLayout(poolRow);
     mapping_ = label("Собственные рекламные блоки: mapping — | к обновлению —");
     layout->addWidget(mapping_);
@@ -81,18 +84,17 @@ QWidget *CardMetrics::buildAds() {
     auto *chapterGroup = new QGroupBox("Реклама в главах этой книги");
     auto *actions = new QHBoxLayout(chapterGroup);
     actions->setContentsMargins(10,8,10,8);
-    actions->addWidget(new QLabel("Режим:"));
-    auto *mode = new QComboBox;
-    mode->addItems({"Только устаревшие","Выбранные главы (принудительно)","Бесплатные главы","Все опубликованные"});
-    mode->setEnabled(false);
-    actions->addWidget(mode);
-    pending(actions,"♻ Добавить/обновить");
-    pending(actions,"⏹ Стоп рекламы");
+    adMaintain_=action(actions,"Добавить/обновить рекламу…","card_ad_maintain",
+        "Открыть действующий план рекламы: выбранные, устаревшие, бесплатные или все главы; применение после подтверждения");
+    auto *adHint=label("Режим, предпросмотр, подтверждение и остановка — в окне операции.");
+    adHint->setWordWrap(true);
+    actions->addWidget(adHint,1);
     actions->addStretch();
     root->addWidget(chapterGroup);
     auto *status = new QHBoxLayout;
     adStatus_ = label("Откройте вкладку для чтения данных");
     status->addWidget(adStatus_,1);
+    adRefresh_=action(status,"Обновить данные","card_ad_refresh","Перечитать локальную базу, без запросов к Rulate");
     adProgress_=new QProgressBar;
     adProgress_->setRange(0,0);
     adProgress_->hide();
@@ -112,7 +114,7 @@ QWidget *CardMetrics::buildAds() {
     header->setSectionResizeMode(0,QHeaderView::Stretch);
     for (int col=1; col<5; ++col) header->setSectionResizeMode(col,QHeaderView::ResizeToContents);
     usages->addWidget(usageTable,1);
-    auto *hint = label("В список попадают только реальные сохранённые mappings. Открытие проекта через браузер ещё не подключено.");
+    auto *hint = label("В списке только реальные сохранённые рекламные размещения. ID главы доступен в подсказке строки.");
     hint->setWordWrap(true);
     usages->addWidget(hint);
     root->addWidget(usageGroup,1);

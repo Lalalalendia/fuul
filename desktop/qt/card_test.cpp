@@ -18,6 +18,8 @@
 #include "chapter_dialog.h"
 #include <functional>
 
+bool runAdSettingsScopeTest();
+
 namespace {
 bool waitFor(const std::function<bool()> &predicate) {
     QElapsedTimer clock;
@@ -248,7 +250,7 @@ int qualityAndLogs(ProjectCard *card,QTabWidget *tabs,const QString &output) {
 }
 
 int runCardTest(Window &window, const QString &output, bool write, bool translationWrite, bool glossaryWrite) {
-    if (!QDir().mkpath(output)) return 30;
+    if (!runAdSettingsScopeTest() || !QDir().mkpath(output)) return 30;
     auto *tabs = window.findChild<QTabWidget*>("main_tabs");
     auto *projects = window.findChild<QTableView*>("projects_table");
     if (!tabs || !projects) return 31;
@@ -345,7 +347,17 @@ int runCardTest(Window &window, const QString &output, bool write, bool translat
         !adTitle->isReadOnly() || ads->model()->index(0,1).data().toString() != "900002" ||
         ads->model()->index(0,2).data().toString() != "2" ||
         ads->model()->index(0,3).data().toString() != "1") return 50;
-    if (!shot(card, output, "card_03_tab_1")) return 51;
+    auto *adBook=card->findChild<QPushButton*>("card_ad_edit_book");
+    auto *adPool=card->findChild<QPushButton*>("card_ad_edit_pool");
+    auto *adMaintain=card->findChild<QPushButton*>("card_ad_maintain");
+    auto *adRefresh=card->findChild<QPushButton*>("card_ad_refresh");
+    if (!adBook || !adPool || !adMaintain || !adRefresh ||
+        adBook->isEnabled() || adPool->isEnabled() || adMaintain->isEnabled() || !adRefresh->isEnabled() ||
+        adBook->toolTip().contains("не подключено") || adMaintain->toolTip().contains("не подключено"))
+        return 51;
+    adRefresh->click();
+    if (!waitFor([&]{return adRefresh->isEnabled() && adTitle->text()=="Короткий эталон";}) ||
+        !shot(card, output, "card_03_tab_1")) return 51;
     QTest::mouseClick(cardTabs->tabBar(), Qt::LeftButton, Qt::NoModifier, cardTabs->tabBar()->tabRect(2).center());
     auto *daily = card->findChild<QTableView*>("card_statistics_daily");
     auto *bookmarks = card->findChild<QTableView*>("card_statistics_bookmarks");

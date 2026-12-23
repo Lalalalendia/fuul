@@ -79,6 +79,11 @@ void ProjectCard::build() {
     projectRoot->addWidget(status_);
     tabs_->addTab(project, "Проект");
     metrics_ = new CardMetrics(tabs_, backend_, database_, account_, project_, this);
+    metrics_->configureAdvertising([this](qint64 project){
+        auto *window=dynamic_cast<Window*>(parentWidget());
+        return window && loaded_ && !failed_ && !controlPending_ &&
+            window->editWorkspaceAdSettings(account_,project,this);
+    },[this]{maintainAds();});
     glossary_ = new GlossaryPage(dynamic_cast<Window*>(parentWidget()), account_, project_, [this] {
         refreshSource_ = selectedSource();
         failed_ = false;

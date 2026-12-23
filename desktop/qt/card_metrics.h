@@ -5,6 +5,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QHash>
+#include <functional>
 #include <QCheckBox>
 #include <QLabel>
 #include <QLineEdit>
@@ -28,6 +29,9 @@ public:
     CardMetrics(QTabWidget *tabs, const QString &backend, const QString &database,
                 qint64 account, qint64 project, QObject *parent);
     void setTasks(const TaskSnapshot &snapshot);
+    void configureAdvertising(std::function<bool(qint64)> edit,std::function<void()> maintain);
+    void setAdvertisingAccess(bool local,bool remote);
+    void refreshAdvertising();
 
 private:
     QWidget *buildAds();
@@ -40,6 +44,7 @@ private:
     void showStatistics(const QJsonObject &value);
     void setLoading(bool loading);
     void renderTasks();
+    void renderAdvertisingAccess();
 
     const QString backend_, database_;
     const qint64 account_, project_;
@@ -49,7 +54,11 @@ private:
     QLineEdit *adTitle_ = nullptr;
     QCheckBox *newBook_ = nullptr, *newExcluded_ = nullptr;
     QLabel *mode_ = nullptr, *pool_ = nullptr, *mapping_ = nullptr, *usage_ = nullptr, *adStatus_ = nullptr;
-    QPushButton *toggle_ = nullptr, *refresh_ = nullptr;
+    QPushButton *adBook_ = nullptr, *adPool_ = nullptr, *adMaintain_ = nullptr, *adRefresh_ = nullptr;
+    QPushButton *refresh_ = nullptr;
+    bool adFresh_=false, adLocal_=false, adRemote_=false, adActing_=false;
+    std::function<bool(qint64)> editAds_;
+    std::function<void()> maintainAds_;
     MetricsTable *adRows_ = nullptr, *dailyRows_ = nullptr, *bookmarkRows_ = nullptr;
     BookmarkChart *chart_ = nullptr;
     QLabel *scope_ = nullptr, *statsStatus_ = nullptr;

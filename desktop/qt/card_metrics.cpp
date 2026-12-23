@@ -91,12 +91,61 @@ CardMetrics::CardMetrics(QTabWidget *tabs, const QString &backend, const QString
         if ((index == adsIndex || index == statsIndex) && !loaded_) load();
     });
     connect(refresh_, &QPushButton::clicked, this, &CardMetrics::load);
+    connect(adRefresh_, &QPushButton::clicked, this, &CardMetrics::load);
+    const auto edit=[this](qint64 project) {
+        if (!adFresh_ || !adLocal_ || adActing_ || pending_ || !editAds_) return;
+        adActing_=true;
+        renderAdvertisingAccess();
+        const bool changed=editAds_(project);
+        adActing_=false;
+        if (changed) refreshAdvertising();
+        renderAdvertisingAccess();
+    };
+    connect(adBook_,&QPushButton::clicked,this,[this,edit]{edit(project_);});
+    connect(adPool_,&QPushButton::clicked,this,[edit]{edit(0);});
+    connect(adMaintain_,&QPushButton::clicked,this,[this]{
+        if (!adFresh_ || !adRemote_ || adActing_ || pending_ || !maintainAds_) return;
+        adActing_=true;
+        renderAdvertisingAccess();
+        maintainAds_();
+        adActing_=false;
+        renderAdvertisingAccess();
+    });
+    renderAdvertisingAccess();
+}
+
+void CardMetrics::configureAdvertising(std::function<bool(qint64)> edit,std::function<void()> maintain) {
+    editAds_=std::move(edit);
+    maintainAds_=std::move(maintain);
+    renderAdvertisingAccess();
+}
+
+void CardMetrics::setAdvertisingAccess(bool local,bool remote) {
+    adLocal_=local;
+    adRemote_=remote;
+    renderAdvertisingAccess();
+}
+
+void CardMetrics::refreshAdvertising() {
+    adFresh_=false;
+    loaded_=false;
+    renderAdvertisingAccess();
+    load();
+}
+
+void CardMetrics::renderAdvertisingAccess() {
+    const bool ready=adFresh_ && !pending_ && !adActing_;
+    adBook_->setEnabled(ready && adLocal_ && bool(editAds_));
+    adPool_->setEnabled(ready && adLocal_ && bool(editAds_));
+    adMaintain_->setEnabled(ready && adRemote_ && bool(maintainAds_));
+    adRefresh_->setEnabled(!pending_ && !adActing_);
 }
 
 void CardMetrics::setLoading(bool loading) {
     pending_ = loading;
     refresh_->setEnabled(!loading);
     adProgress_->setVisible(loading);
+    renderAdvertisingAccess();
     if (loading) {
         adStatus_->setText("Чтение сохранённых данных…");
         statsStatus_->setText("Чтение сохранённых данных…");
@@ -112,6 +161,7 @@ void CardMetrics::load() {
 }
 void CardMetrics::failure() {
     timeout_->stop();
+    adFresh_=false;
     setLoading(false);
     const auto status = loaded_ ? "Ошибка чтения · показан предыдущий снимок" : "Не удалось прочитать данные";
     adStatus_->setText(status);
@@ -134,6 +184,7 @@ void CardMetrics::receive(int code, QProcess::ExitStatus status) {
     showAds(value["advertising"].toObject());
     showStatistics(value);
     loaded_ = true;
+    adFresh_ = true;
     setLoading(false);
 }
 
@@ -150,7 +201,7 @@ void CardMetrics::showAds(const QJsonObject &data) {
     mode_->setText("Пул аккаунта: " + mode);
     const auto count = data["usage_count"].toInteger();
     pool_->setText(QString("%1 · используется в %2 главах").arg(text(data["pool_reason"], "в пуле аккаунта")).arg(count));
-    toggle_->setText(data["ads_excluded"].toBool() ? "✅ Вернуть в рекламу" : "🚫 Исключить из рекламы");
+    if (data["ads_excluded"].toBool()) pool_->setText(pool_->text()+" · исключена вручную");
     mapping_->setText(QString("Собственные рекламные блоки: mapping %1 | к обновлению %2")
                           .arg(data["mapped_chapters"].toInteger()).arg(data["pending_regen"].toInteger()));
     const auto rows = data["usage_projects"].toArray();
@@ -159,7 +210,7 @@ void CardMetrics::showAds(const QJsonObject &data) {
     usage_->setText(QString("Рекламируется в проектах: %1 · глав: %2 · из них ждут обновления: %3")
                         .arg(rows.size()).arg(count).arg(pending));
     adRows_->setRows(rows);
-    adStatus_->setText("Сохранённые данные · только чтение");
+    adStatus_->setText("Сохранённые данные · изменения через настройки");
 }
 
 void CardMetrics::showStatistics(const QJsonObject &value) {
